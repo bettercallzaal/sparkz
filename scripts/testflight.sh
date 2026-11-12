@@ -76,7 +76,8 @@ for tool in npx xcodebuild xcrun git jq curl /usr/libexec/PlistBuddy; do
 done
 
 # --- preflight ---------------------------------------------------------------------
-XV="$(xcodebuild -version | head -1 | awk '{print $2}')"
+# awk reads all input: `| head -1` would SIGPIPE the writer and, under pipefail, end the run silently.
+XV="$(xcodebuild -version 2>/dev/null | awk 'NR==1 {print $2}')"
 [ "${XV%%.*}" -ge "${MIN_XCODE:-26}" ] 2>/dev/null \
   || die "Xcode ${XV:-unknown} is below ${MIN_XCODE:-26}; App Store Connect refuses uploads from old Xcode versions"
 ENC="$(/usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' "$IOS/App/Info.plist" 2>/dev/null || true)"
@@ -143,10 +144,10 @@ CURRENT="$(grep -oE 'CURRENT_PROJECT_VERSION = [0-9]+;' "$PBX" | grep -oE '[0-9]
 ASC_MAX=""
 asc_max_build() {
   local token out code app bundle
-  bundle="$(grep -oE 'PRODUCT_BUNDLE_IDENTIFIER = [^;]+;' "$PBX" | head -1 | sed -E 's/.* = (.*);/\1/')"
+  bundle="$(grep -oE 'PRODUCT_BUNDLE_IDENTIFIER = [^;]+;' "$PBX" | awk 'NR==1' | sed -E 's/.* = (.*);/\1/')"
   [ -n "$bundle" ] || die "no PRODUCT_BUNDLE_IDENTIFIER in $PBX"
   token="$(xcrun altool --generate-jwt --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" \
-    --p8-file-path "$KEY_ABS" 2>&1 | grep -oE 'eyJ[A-Za-z0-9._-]+' | head -1 || true)"
+    --p8-file-path "$KEY_ABS" 2>&1 | grep -oE 'eyJ[A-Za-z0-9._-]+' | awk 'NR==1' || true)"
   [ -n "$token" ] || die "could not make an App Store Connect token (altool --generate-jwt)"
   out="$(mktemp)"
   code="$(curl -sg -o "$out" -w '%{http_code}' -H "Authorization: Bearer $token" \
@@ -179,7 +180,7 @@ restore() { if [ -f "$PBX.testflight-bak" ]; then mv "$PBX.testflight-bak" "$PBX
 trap restore EXIT
 
 sed -i '' -E "s/CURRENT_PROJECT_VERSION = [0-9]+;/CURRENT_PROJECT_VERSION = $NEXT;/" "$PBX"
-VERSION="$(grep -oE 'MARKETING_VERSION = [^;]+;' "$PBX" | head -1 | sed -E 's/MARKETING_VERSION = (.*);/\1/')"
+VERSION="$(grep -oE 'MARKETING_VERSION = [^;]+;' "$PBX" | awk 'NR==1' | sed -E 's/MARKETING_VERSION = (.*);/\1/')"
 say "version $VERSION, build $CURRENT -> $NEXT"
 
 # --- archive -----------------------------------------------------------------
@@ -215,7 +216,7 @@ xcodebuild -exportArchive -archivePath "$ARCHIVE" \
   -exportOptionsPlist "$OUT/ExportOptions.plist" -exportPath "$OUT/export" \
   "${SIGN[@]}" > "$OUT/export.log" 2>&1 \
   || { tail -30 "$OUT/export.log" >&2; die "export failed (full log: $OUT/export.log). If it names signing, check Xcode > Settings > Accounts is signed in to team $TEAM."; }
-IPA="$(find "$OUT/export" -maxdepth 1 -name '*.ipa' | head -1)"
+IPA="$(find "$OUT/export" -maxdepth 1 -name '*.ipa' | awk 'NR==1')"
 [ -n "$IPA" ] || die "export finished but wrote no .ipa (log: $OUT/export.log)"
 
 if [ "$DRY_RUN" = 1 ]; then

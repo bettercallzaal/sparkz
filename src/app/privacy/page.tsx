@@ -3,7 +3,7 @@ import Link from "next/link";
 import { canonicalOrigin } from "@/lib/origin";
 
 const BASE = canonicalOrigin();
-const UPDATED = "24 November 2026";
+const UPDATED = "29 November 2026";
 
 export const metadata: Metadata = {
   title: "Privacy - Sparkz",
@@ -30,6 +30,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
     body: [
       "When you sign in we set one session cookie so you stay signed in. It lasts up to 7 days and is removed when you sign out.",
       "We do not use advertising cookies or third-party analytics trackers.",
+      "When usage counting is on, Vercel Web Analytics counts page views, sign-ups, returning visits, Hearth views and boosts with no cookies and without your name, FID, wallet, email or IP address. It is off in the iOS app and when your browser sends Do Not Track or Global Privacy Control.",
     ],
   },
   {

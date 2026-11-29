@@ -3,6 +3,7 @@
 import { AuthKitProvider } from "@farcaster/auth-kit";
 import "@farcaster/auth-kit/styles.css";
 import { ToastProvider } from "./toast";
+import UsageAnalytics from "./UsageAnalytics";
 import { CANONICAL_HOST, CANONICAL_URL } from "@/lib/origin";
 
 // App-wide Sign-In-With-Farcaster context, so the header, /profile, and the create
@@ -19,7 +20,10 @@ const config = {
 export default function Providers({ children }: { children: React.ReactNode }) {
   return (
     <AuthKitProvider config={config}>
-      <ToastProvider>{children}</ToastProvider>
+      <ToastProvider>
+        <UsageAnalytics />
+        {children}
+      </ToastProvider>
     </AuthKitProvider>
   );
 }

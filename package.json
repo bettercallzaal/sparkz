@@ -34,6 +34,7 @@
     "@sentry/nextjs": "11.12.0",
     "@supabase/supabase-js": "^2.109.0",
     "@tanstack/react-query": "^5.101.4",
+    "@vercel/analytics": "2.0.1",
     "@vercel/blob": "2.8.2",
     "arctic": "3.7.0",
     "clanker-sdk": "4.2.16",

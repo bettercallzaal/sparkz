@@ -7,6 +7,7 @@ import { isAdmin } from "@/lib/auth";
 import { sessionClaims } from "@/lib/session";
 import { boosterId } from "@/lib/boost-state";
 import { ALPHA_CLOSED_MESSAGE, ALPHA_LOCK } from "@/lib/alpha-access";
+import { trackServerEvent } from "@/lib/analytics-server";
 
 // POST /api/boost - public "Boost this Hearth" (the boost engine): a free support
 // signal, not a payment. A signed-in backer boosts in one tap: the identity comes from
@@ -95,6 +96,8 @@ export async function POST(req: NextRequest) {
     if (error?.code === "23505") return ok({ boosted: true, deduped: true }, 200);
     if (error) throw error;
 
+    // Usage count (lib/analytics.ts): a stored back, no props, off unless the flag is set.
+    await trackServerEvent("back", req.headers);
     return ok({ boosted: true }, 201);
   } catch (err) {
     return serverError(err, "boost.POST");

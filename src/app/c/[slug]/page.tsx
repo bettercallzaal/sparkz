@@ -15,6 +15,7 @@ import HearthActions from "@/app/_components/HearthActions";
 import PendingApprove from "@/app/_components/PendingApprove";
 import Flame from "@/app/_components/Flame";
 import SparkLit from "@/app/_components/SparkLit";
+import HearthViewEvent from "@/app/_components/HearthViewEvent";
 import EmpireLeaderboard from "@/app/_components/EmpireLeaderboard";
 import HearthTabs from "@/app/_components/HearthTabs";
 import HearthBountiesTab from "@/app/_components/HearthBountiesTab";
@@ -255,6 +256,7 @@ export default async function HearthPage({
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
       <SparkLit />
+      <HearthViewEvent slug={hearth.slug} />
       <Link href="/explore" className="text-sm text-muted hover:text-foreground">
         &larr; Explore
       </Link>

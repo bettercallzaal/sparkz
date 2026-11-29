@@ -18,8 +18,7 @@ export function meIdentity(req: NextRequest): MeIdentity | null {
   return null;
 }
 
-// bio is the one-line description on My Hearths (lib/my-hearths-view.ts).
-const HEARTH_COLS = "id, slug, name, type, status, bio, metadata, created_at";
+const HEARTH_COLS = "id, slug, name, type, status, metadata, created_at";
 
 /** Hearths the person owns, including their own pending ones. */
 export async function ownedHearths(me: MeIdentity): Promise<HearthRow[]> {

@@ -66,20 +66,27 @@ export async function GET(req: NextRequest) {
 
     const rows = assembleMyHearths({ owned, backings: backed, team, hearths: others });
 
-    // Boosts, backers and last activity for every listed Hearth in ONE read (no query per
-    // row). A failed read is an error, never zero counts.
+    // Boosts, backers and last activity for every listed Hearth in ONE read, and the bio
+    // (the one-line description) in ONE more read, both by the listed ids (no query per
+    // row). The bio read selects only id and bio, and only for Hearths already listed
+    // above, so it widens no visibility. A failed read is an error, never zero counts.
     const listed = [...owned, ...others];
+    const listedIds = listed.map((h) => h.id);
     let backingRows: BackingRow[] = [];
-    if (listed.length > 0) {
-      const { data, error } = await supabase
-        .from("hearth_backers")
-        .select("hearth_id, backer_id, kind, created_at")
-        .in("hearth_id", listed.map((h) => h.id));
-      if (error) throw error;
-      backingRows = (data as BackingRow[]) ?? [];
+    const bioById = new Map<string, unknown>();
+    if (listedIds.length > 0) {
+      const [backingRes, bioRes] = await Promise.all([
+        supabase.from("hearth_backers").select("hearth_id, backer_id, kind, created_at").in("hearth_id", listedIds),
+        supabase.from("hearths").select("id, bio").in("id", listedIds),
+      ]);
+      if (backingRes.error) throw backingRes.error;
+      if (bioRes.error) throw bioRes.error;
+      backingRows = (backingRes.data as BackingRow[]) ?? [];
+      for (const b of (bioRes.data as { id: string; bio: unknown }[]) ?? []) bioById.set(b.id, b.bio);
     }
 
-    const decorated = decorateMyHearths(rows, listed, activityByHearth(backingRows));
+    const withBio = listed.map((h) => ({ ...h, bio: bioById.get(h.id) }));
+    const decorated = decorateMyHearths(rows, withBio, activityByHearth(backingRows));
     const { matched, shown } = viewMyHearths(decorated, parsed.data);
     return NextResponse.json({
       ok: true,

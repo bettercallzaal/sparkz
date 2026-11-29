@@ -121,7 +121,7 @@ export function activityByHearth(rows: BackingRow[]): Map<string, HearthActivity
   return out;
 }
 
-// bio is read beside the HearthRow columns (api/me/owned.ts HEARTH_COLS).
+// bio is read by /api/me/hearths in its own grouped read and merged onto each row.
 type HearthSource = HearthRow & { bio?: unknown };
 
 function oneLine(bio: unknown): string {

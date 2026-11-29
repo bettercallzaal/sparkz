@@ -1,10 +1,13 @@
 // An in-memory stand-in for the service client, for route tests only (never imported by
 // app code). It answers the small supabase-js surface Sparkz routes use: from().select()
 // .eq().in().ilike().order().limit().single().maybeSingle(), insert(...).select().single(),
-// update(...).eq().select().single() and delete().eq(). Results are { data, error } like
-// the real client.
+// update(...).eq().lt().gt().select() and delete().eq().select(). lt and gt compare with
+// JavaScript < and >, which matches Postgres for numbers and for ISO timestamps written by
+// toISOString(). Each query runs in one synchronous step when awaited, so a conditional
+// update here is atomic the way one UPDATE statement is in Postgres. Results are
+// { data, error } like the real client.
 type Row = Record<string, unknown>;
-type Filter = { col: string; op: "eq" | "in" | "ilike"; v: unknown };
+type Filter = { col: string; op: "eq" | "in" | "ilike" | "lt" | "gt"; v: unknown };
 
 export type FakeTables = Record<string, Row[]>;
 
@@ -45,6 +48,8 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
   update(row: Row): this { this.mode = "update"; this.payload = row; return this; }
   delete(): this { this.mode = "delete"; return this; }
   eq(col: string, v: unknown): this { this.filters.push({ col, op: "eq", v }); return this; }
+  lt(col: string, v: unknown): this { this.filters.push({ col, op: "lt", v }); return this; }
+  gt(col: string, v: unknown): this { this.filters.push({ col, op: "gt", v }); return this; }
   in(col: string, v: unknown[]): this { this.filters.push({ col, op: "in", v }); return this; }
   ilike(col: string, pattern: string): this { this.filters.push({ col, op: "ilike", v: likeRegex(pattern) }); return this; }
   // .or() (the public-review filter) is not modelled: every row passes. Tests that need it
@@ -56,13 +61,14 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
   maybeSingle(): this { this.one = "maybe"; return this; }
 
   private match(r: Row): boolean {
-    return this.filters.every((f) =>
-      f.op === "eq"
-        ? r[f.col] === f.v
-        : f.op === "ilike"
-          ? typeof r[f.col] === "string" && (f.v as RegExp).test(r[f.col] as string)
-          : (f.v as unknown[]).includes(r[f.col]),
-    );
+    return this.filters.every((f) => {
+      const v = r[f.col];
+      if (f.op === "eq") return v === f.v;
+      if (f.op === "lt") return (v as number | string) < (f.v as number | string);
+      if (f.op === "gt") return (v as number | string) > (f.v as number | string);
+      if (f.op === "ilike") return typeof v === "string" && (f.v as RegExp).test(v);
+      return (f.v as unknown[]).includes(v);
+    });
   }
 
   private run(): { data: unknown; error: null | { message: string } } {

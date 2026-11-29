@@ -6,8 +6,9 @@ import { getServiceClient } from "@/lib/supabase/server";
 // the six digits where they asked for them.
 //
 // Storage (email_sign_in_codes, migration 0011): keyed by an HMAC of the email, holding
-// an HMAC of the code, never either in plain text. 10 minutes, 5 tries, then gone. Both
-// HMACs use SPARKZ_SESSION_SECRET, so nothing works without it (fails closed).
+// an HMAC of the code, never either in plain text. 10 minutes, 5 tries (each taken
+// atomically before the compare, see checkCode), then gone. Both HMACs use
+// SPARKZ_SESSION_SECRET, so nothing works without it (fails closed).
 //
 // Sending: Resend's HTTP API (resend.com) with a plain fetch, so no extra dependency.
 // Off until RESEND_API_KEY and SPARKZ_EMAIL_FROM are set (lib/sign-in-providers.ts).
@@ -64,45 +65,79 @@ export async function storeCode(email: string, code: string): Promise<boolean> {
 
 export type CodeCheck = "ok" | "wrong" | "expired";
 
+interface CodeRow {
+  code_hash: string;
+  attempts: number;
+  expires_at: string;
+}
+
 // Check a typed code. A right code is used up; a wrong one counts a try, and the fifth
 // wrong try (or an expired code) removes the row, so a new code has to be asked for.
+//
+// The try is consumed BEFORE the code is compared, in one atomic step: an UPDATE that
+// moves attempts from the value just read to that value plus one, and only while the row
+// still holds the same code, is under MAX_CODE_ATTEMPTS and has not expired. Postgres
+// re-checks that WHERE on the locked row, so of several parallel checks that read the same
+// count exactly one wins the step; the rest get no row back and read again. So at most
+// MAX_CODE_ATTEMPTS compares ever happen per code, however many requests arrive at once.
+// A right code is then deleted by email_hash AND code_hash, and only the caller whose
+// delete removed that one row gets "ok", so a code signs in at most once.
 export async function checkCode(email: string, code: string): Promise<CodeCheck> {
   const eh = emailHash(email);
   const ch = codeHash(email, code);
   if (!eh || !ch) return "expired";
   const supabase = getServiceClient();
-  const { data, error } = await supabase
-    .from("email_sign_in_codes")
-    .select("code_hash, attempts, expires_at")
-    .eq("email_hash", eh)
-    .maybeSingle();
-  if (error) throw error;
-  const row = data as { code_hash: string; attempts: number; expires_at: string } | null;
-  if (!row) return "expired";
 
-  const remove = async () => {
-    const { error: delErr } = await supabase.from("email_sign_in_codes").delete().eq("email_hash", eh);
-    if (delErr) throw delErr;
+  const removeCode = async (rowCodeHash: string): Promise<number> => {
+    const { data, error } = await supabase
+      .from("email_sign_in_codes")
+      .delete()
+      .eq("email_hash", eh)
+      .eq("code_hash", rowCodeHash)
+      .select("code_hash");
+    if (error) throw error;
+    return Array.isArray(data) ? data.length : 0;
   };
-  if (new Date(row.expires_at).getTime() < Date.now() || row.attempts >= MAX_CODE_ATTEMPTS) {
-    await remove();
-    return "expired";
-  }
 
-  const a = Buffer.from(row.code_hash);
-  const b = Buffer.from(ch);
-  if (a.length === b.length && timingSafeEqual(a, b)) {
-    await remove();
-    return "ok";
+  // Each lost race means another check took a try, so attempts only grows and the loop
+  // ends within MAX_CODE_ATTEMPTS + 1 rounds. Running out fails closed.
+  for (let round = 0; round <= MAX_CODE_ATTEMPTS; round++) {
+    const { data, error } = await supabase
+      .from("email_sign_in_codes")
+      .select("code_hash, attempts, expires_at")
+      .eq("email_hash", eh)
+      .maybeSingle();
+    if (error) throw error;
+    const row = data as CodeRow | null;
+    if (!row) return "expired";
+
+    if (new Date(row.expires_at).getTime() <= Date.now() || row.attempts >= MAX_CODE_ATTEMPTS) {
+      await removeCode(row.code_hash);
+      return "expired";
+    }
+
+    const attempts = row.attempts + 1;
+    const { data: claimed, error: claimErr } = await supabase
+      .from("email_sign_in_codes")
+      .update({ attempts })
+      .eq("email_hash", eh)
+      .eq("code_hash", row.code_hash)
+      .eq("attempts", row.attempts)
+      .lt("attempts", MAX_CODE_ATTEMPTS)
+      .gt("expires_at", new Date().toISOString())
+      .select("code_hash");
+    if (claimErr) throw claimErr;
+    if (!Array.isArray(claimed) || claimed.length !== 1) continue;
+
+    const a = Buffer.from(row.code_hash);
+    const b = Buffer.from(ch);
+    if (a.length === b.length && timingSafeEqual(a, b)) {
+      return (await removeCode(row.code_hash)) === 1 ? "ok" : "expired";
+    }
+    if (attempts >= MAX_CODE_ATTEMPTS) await removeCode(row.code_hash);
+    return "wrong";
   }
-  const attempts = row.attempts + 1;
-  if (attempts >= MAX_CODE_ATTEMPTS) {
-    await remove();
-  } else {
-    const { error: upErr } = await supabase.from("email_sign_in_codes").update({ attempts }).eq("email_hash", eh);
-    if (upErr) throw upErr;
-  }
-  return "wrong";
+  return "expired";
 }
 
 // Send the code. Throws when the mail service refuses, so the route can answer with an

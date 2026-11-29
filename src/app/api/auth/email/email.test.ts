@@ -160,6 +160,56 @@ test("after five wrong tries the code is gone, even the right one", async () => 
   assert.equal(await checkCode(EMAIL, "424242"), "expired");
 });
 
+// Parallel checks against one code. The fake runs each query as one synchronous step, so
+// a conditional update in it is atomic like one UPDATE in Postgres, while the awaits between
+// queries still interleave the way parallel requests do. The spy counts the tries that got
+// past the gate (an update that returned the row), which is when a compare happens.
+function countClaims(): { claims: () => number } {
+  let n = 0;
+  const base = fakeClient(tables);
+  setServiceClientForTests({
+    from(table: string) {
+      const q = base.from(table);
+      const update = q.update.bind(q);
+      q.update = (row: Record<string, unknown>) => {
+        const out = update(row);
+        type Res = { data: unknown };
+        type Then = (ok?: (v: Res) => unknown, fail?: (e: unknown) => unknown) => PromiseLike<unknown>;
+        const then = out.then.bind(out) as unknown as Then;
+        const counted: Then = (ok, fail) =>
+          then((res) => {
+            if (table === "email_sign_in_codes" && Array.isArray(res.data)) n += res.data.length;
+            return ok ? ok(res) : res;
+          }, fail);
+        out.then = counted as unknown as typeof out.then;
+        return out;
+      };
+      return q;
+    },
+  });
+  return { claims: () => n };
+}
+
+test("parallel wrong guesses get at most five compares between them", async () => {
+  await storeCode(EMAIL, "424242");
+  const spy = countClaims();
+  const guesses = Array.from({ length: 20 }, (_, i) => String(100000 + i));
+  const results = await Promise.all(guesses.map((g) => checkCode(EMAIL, g)));
+  assert.ok(spy.claims() <= MAX_CODE_ATTEMPTS, `claims ${spy.claims()}`);
+  assert.equal(results.filter((r) => r === "wrong").length, spy.claims());
+  assert.ok(results.every((r) => r === "wrong" || r === "expired"));
+  assert.equal(await checkCode(EMAIL, "424242"), "expired");
+});
+
+test("the right code sent many times at once signs in once", async () => {
+  await storeCode(EMAIL, "424242");
+  const spy = countClaims();
+  const results = await Promise.all(Array.from({ length: 10 }, () => checkCode(EMAIL, "424242")));
+  assert.equal(results.filter((r) => r === "ok").length, 1);
+  assert.ok(spy.claims() <= MAX_CODE_ATTEMPTS);
+  assert.equal(tables.email_sign_in_codes.length, 0);
+});
+
 test("an expired code is refused and removed", async () => {
   await storeCode(EMAIL, "424242");
   tables.email_sign_in_codes[0].expires_at = new Date(Date.now() - 1000).toISOString();

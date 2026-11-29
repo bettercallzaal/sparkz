@@ -63,6 +63,10 @@ scripts/db-migrate.sh against Production on every push to main that touches
 supabase/migrations/. So a PR that adds a migration puts a HOLD line first in its body,
 carries the `hold` label, and cites a run on a scratch database (a Neon branch) before
 Zaal merges it. Migrations are additive and idempotent (`if not exists`), with RLS on.
+The Migrations check workflow (`scripts/check-migrations.sh`, also runnable locally against
+any empty Postgres) applies them all to a throwaway Postgres, re-applies 0006 onwards and
+fails on any table without RLS. It does not replace the scratch Neon branch run, which is
+still required before any migration merges.
 Work is PR-only from the lane's backlog. For a schema change, a new product surface or a
 money/token decision, plan it with Zaal first (one round of questions, then confirm).
 

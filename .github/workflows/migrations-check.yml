@@ -1,0 +1,41 @@
+name: Migrations check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Applies every supabase/migrations/*.sql to a throwaway Postgres (a service container,
+# no secrets, never Production or Neon), runs the runner a second time, re-applies the
+# migrations from 0006 on, and fails if any table in public lacks row-level security.
+# The logic is scripts/check-migrations.sh, which also runs locally against any empty
+# Postgres. This does NOT replace the scratch Neon branch run a migration PR cites
+# before it merges (CLAUDE.md).
+permissions:
+  contents: read
+
+jobs:
+  migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          # Throwaway container password, local to this job; not a secret.
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: scratch
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: psql client
+        run: command -v psql || { sudo apt-get update -q && sudo apt-get install -y -q postgresql-client; }
+      - name: Check migrations
+        run: bash scripts/check-migrations.sh "postgresql://postgres:postgres@localhost:5432/scratch"

@@ -10,6 +10,7 @@ import NativeShell from "./_components/NativeShell";
 import TabBar from "./_components/TabBar";
 import NativeChrome from "./_components/NativeChrome";
 import { ViewAsBar } from "./_components/ViewAs";
+import Onboarding from "./_components/Onboarding";
 import { canonicalOrigin } from "@/lib/origin";
 
 const ORIGIN = canonicalOrigin();
@@ -116,6 +117,8 @@ export default function RootLayout({
           {children}
           <Footer />
           <TabBar />
+          {/* First-run intro, once per device (lib/onboarding.ts). */}
+          <Onboarding />
         </Providers>
       </body>
     </html>

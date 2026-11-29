@@ -63,9 +63,11 @@ test("the native bar and the HTML fallback both draw the shared list", () => {
 });
 
 test("both new tabs have a page with a signed-out sign-in prompt", () => {
-  for (const dir of ["my-hearths", "my-sparkz"]) {
-    const src = readFileSync(join(process.cwd(), "src", "app", dir, "page.tsx"), "utf8");
-    assert.match(src, /state\.kind === "signed-out" && <SignInPrompt/, `${dir} handles signed out`);
+  // My Sparkz's page reads the URL filter on the server and hands the list to a client
+  // component, which holds the signed-out branch.
+  for (const file of ["my-hearths/page.tsx", "my-sparkz/MySparkzList.tsx"]) {
+    const src = readFileSync(join(process.cwd(), "src", "app", file), "utf8");
+    assert.match(src, /state\.kind === "signed-out" && <SignInPrompt/, `${file} handles signed out`);
   }
   const prompt = readFileSync(join(process.cwd(), "src", "app", "_components", "MeList.tsx"), "utf8");
   assert.match(prompt, /href="\/profile"/, "the prompt links to sign-in");

@@ -12,12 +12,16 @@
 //   - a poidh bounty on a Hearth they own (hearth_bounties; POST /api/hearth-bounties
 //     records one only after the owner's own wallet created it);
 //   - the token Spark of a Hearth they own (hearths.metadata.spark, lib/token-spark.ts);
-//   - a boost they gave (hearth_backers kind 'boost').
+//   - a boost they gave (hearth_backers kind 'boost'), one row per Hearth.
+// Filters, counts, sort, empty states and each row's next action are in
+// lib/my-sparkz-view.ts, which the page imports (this file pulls viem; that one does not).
 // Word note: the code sometimes calls a whole Hearth a "spark" (hearths.status 'spark',
 // YourSparks.tsx). Here a Spark is always a thing that lives on a Hearth.
 
 import { readTokenSpark } from "@/lib/token-spark";
-import { poidhUrlId } from "@/lib/poidh/abi";
+import { hearthLogo } from "@/lib/hearth-logo";
+import { poidhBountyUrl, poidhUrlId } from "@/lib/poidh/abi";
+import type { BountyStatus } from "@/lib/poidh/vote-state";
 
 export type HearthRow = {
   id: string;
@@ -92,27 +96,64 @@ export function assembleMyHearths(input: {
 
 export type MySparkKind = "moment" | "token" | "nft" | "bounty" | "event" | "boost";
 export type MySparkRole = "started" | "posted" | "launched" | "boosted";
+export type SparkStatus = "planned" | "live" | "ended" | "cancelled";
+
+// A poidh bounty as My Sparkz shows it: open or closed, and how many claims it has.
+// "unknown" when the Base read failed or was not made: never a guessed state.
+export type BountyOpenState = "open" | "closed" | "unknown";
+export type MyBounty = {
+  state: BountyOpenState;
+  claims: number | null; // null when the chain read failed
+  poidhId: string; // the id poidh.xyz shows in its URL, not the on-chain id
+  url: string;
+};
+
+export type MySparkHearth = HearthRef & { logo: string | null };
 
 export type MySpark = {
   key: string;
   kind: MySparkKind;
   role: MySparkRole;
   title: string;
-  hearth: HearthRef;
+  hearth: MySparkHearth;
   at: string;
+  status?: SparkStatus | null; // a sparks row's own status
+  boosts?: number; // a boost row: how many boost rows this person has on the Hearth
+  bounty?: MyBounty;
 };
 
-const SPARK_KINDS = new Set(["moment", "token", "nft", "bounty", "event"]);
+// The live state of one bounty, read from Base by the route (lib/poidh/client.ts).
+export type BountyChainSummary = { name: string; status: BountyStatus; claims: number };
 
-function ref(h: HearthRow): HearthRef {
-  return { slug: h.slug, name: h.name, href: `/c/${h.slug}` };
+const SPARK_KINDS = new Set(["moment", "token", "nft", "bounty", "event"]);
+const SPARK_STATUSES = new Set(["planned", "live", "ended", "cancelled"]);
+
+function ref(h: HearthRow): MySparkHearth {
+  return { slug: h.slug, name: h.name, href: `/c/${h.slug}`, logo: hearthLogo(h) };
 }
 
-/** Every Spark the person owns, newest first, each with its Hearth. */
+/**
+ * poidh's five states folded to the two a list needs. A vote in progress or waiting to be
+ * resolved is still open (no claim accepted yet); accepted and cancelled are closed.
+ * No chain read means unknown, never open.
+ */
+export function bountyOpenState(status: BountyStatus | null | undefined): BountyOpenState {
+  if (status === "open" || status === "voting" || status === "vote_ended") return "open";
+  if (status === "accepted" || status === "cancelled") return "closed";
+  return "unknown";
+}
+
+/** Every Spark the person owns, newest first, each with its Hearth. Boosts are one row per Hearth. */
 export function assembleMySparkz(input: {
   owned: HearthRow[];
   sparks: { id: string; hearth_id: string; kind: string; title: string; status?: string; created_at: string }[];
-  bounties: { id: string; hearth_id: string; bounty_id: string | number; created_at: string }[];
+  bounties: {
+    id: string;
+    hearth_id: string;
+    bounty_id: string | number;
+    created_at: string;
+    chain?: BountyChainSummary | null;
+  }[];
   boosts: { hearth_id: string; created_at: string }[];
   hearths: HearthRow[];
 }): MySpark[] {
@@ -123,7 +164,8 @@ export function assembleMySparkz(input: {
   for (const s of input.sparks) {
     const h = byId.get(s.hearth_id);
     if (!h || !SPARK_KINDS.has(s.kind)) continue;
-    out.push({ key: `spark:${s.id}`, kind: s.kind as MySparkKind, role: "started", title: s.title, hearth: ref(h), at: s.created_at });
+    const status = s.status && SPARK_STATUSES.has(s.status) ? (s.status as SparkStatus) : null;
+    out.push({ key: `spark:${s.id}`, kind: s.kind as MySparkKind, role: "started", title: s.title, hearth: ref(h), at: s.created_at, status });
   }
 
   const seenBounty = new Set<string>();
@@ -131,7 +173,17 @@ export function assembleMySparkz(input: {
     const h = byId.get(b.hearth_id);
     if (!h || seenBounty.has(b.id)) continue;
     seenBounty.add(b.id);
-    out.push({ key: `bounty:${b.id}`, kind: "bounty", role: "posted", title: `poidh bounty #${poidhUrlId(b.bounty_id)}`, hearth: ref(h), at: b.created_at });
+    const poidhId = poidhUrlId(b.bounty_id);
+    const chain = b.chain ?? null;
+    out.push({
+      key: `bounty:${b.id}`,
+      kind: "bounty",
+      role: "posted",
+      title: chain?.name.trim() || `poidh bounty #${poidhId}`,
+      hearth: ref(h),
+      at: b.created_at,
+      bounty: { state: bountyOpenState(chain?.status), claims: chain ? chain.claims : null, poidhId, url: poidhBountyUrl(b.bounty_id) },
+    });
   }
 
   for (const h of input.owned) {
@@ -139,17 +191,24 @@ export function assembleMySparkz(input: {
     out.push({ key: `token:${h.id}`, kind: "token", role: "launched", title: `${h.name} token`, hearth: ref(h), at: h.created_at ?? "" });
   }
 
-  // One boost per Hearth (the boost unique index, migration 0007); keep the newest.
-  const boosted = new Map<string, string>();
+  // Boosts grouped by Hearth: one row each, with how many boost rows and the newest date.
+  // The database allows one boost per person per Hearth (migration 0007), so the count is
+  // 1 today; grouping keeps the row honest if that ever changes.
+  const boosted = new Map<string, { at: string; n: number }>();
   for (const b of input.boosts) {
     const cur = boosted.get(b.hearth_id);
-    if (!cur || b.created_at > cur) boosted.set(b.hearth_id, b.created_at);
+    if (!cur) boosted.set(b.hearth_id, { at: b.created_at, n: 1 });
+    else boosted.set(b.hearth_id, { at: b.created_at > cur.at ? b.created_at : cur.at, n: cur.n + 1 });
   }
-  for (const [id, at] of boosted) {
+  for (const [id, g] of boosted) {
     const h = byId.get(id);
     if (!h) continue;
-    out.push({ key: `boost:${id}`, kind: "boost", role: "boosted", title: `You boosted ${h.name}`, hearth: ref(h), at });
+    out.push({ key: `boost:${id}`, kind: "boost", role: "boosted", title: h.name, hearth: ref(h), at: g.at, boosts: g.n });
   }
 
-  return out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  return out.sort(newestFirst);
+}
+
+function newestFirst(a: MySpark, b: MySpark): number {
+  return a.at < b.at ? 1 : a.at > b.at ? -1 : 0;
 }

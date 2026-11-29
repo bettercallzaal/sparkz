@@ -8,29 +8,33 @@ import Flame from "./Flame";
 // /api/me route, and when signed out show a plain sign-in prompt with a way to keep
 // browsing (App Review browses without signing in, so neither tab is a dead end).
 
-export type MeListState<T> =
+// `meta` is whatever the route sends beside `data` (My Sparkz sends the chip counts).
+export type MeListState<T, M = undefined> =
   | { kind: "loading" }
   | { kind: "signed-out" }
   | { kind: "error" }
-  | { kind: "ready"; rows: T[] };
+  | { kind: "ready"; rows: T[]; meta: M | undefined };
 
-export function useMeList<T>(url: string): MeListState<T> {
-  const [state, setState] = useState<MeListState<T>>({ kind: "loading" });
+export function useMeList<T, M = undefined>(url: string): MeListState<T, M> {
+  // Each result remembers the url it answers, so a new url (My Sparkz's filter chips)
+  // reads as loading until its own answer arrives, never as the old list.
+  const [result, setResult] = useState<{ url: string; state: MeListState<T, M> } | null>(null);
   useEffect(() => {
     let alive = true;
+    const set = (state: MeListState<T, M>) => alive && setResult({ url, state });
     fetch(url, { credentials: "same-origin" })
       .then(async (r) => {
         if (!alive) return;
-        if (r.status === 401) return setState({ kind: "signed-out" });
+        if (r.status === 401) return set({ kind: "signed-out" });
         const j = await r.json();
-        setState(j?.ok ? { kind: "ready", rows: j.data as T[] } : { kind: "error" });
+        set(j?.ok ? { kind: "ready", rows: j.data as T[], meta: j.meta as M | undefined } : { kind: "error" });
       })
-      .catch(() => alive && setState({ kind: "error" }));
+      .catch(() => set({ kind: "error" }));
     return () => {
       alive = false;
     };
   }, [url]);
-  return state;
+  return result && result.url === url ? result.state : { kind: "loading" };
 }
 
 export function MeListHeader({ title, blurb }: { title: string; blurb: string }) {

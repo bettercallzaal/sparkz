@@ -16,7 +16,7 @@ import {
 } from "@/lib/onboarding";
 
 // First-run intro: three short screens, once per device, skippable on every screen, and
-// re-opened from Me with OnboardingReopen. Rules and copy live in lib/onboarding.ts.
+// re-opened from /support with OnboardingReopen. Rules and copy live in lib/onboarding.ts.
 // Mounted once in the root layout. No animation of its own, so reduced motion needs no
 // special case; the dialog is a bottom sheet on phones (like DeleteAccount) and padded
 // for the iPhone home indicator.
@@ -36,7 +36,7 @@ export default function Onboarding() {
   const dialogRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
-  // First visit opens it; the Me row opens it again. Runs after mount, so the server
+  // First visit opens it; the /support button opens it again. Runs after mount, so the server
   // render and the first client render agree (both render nothing).
   useEffect(() => {
     if (shouldShowOnboarding(browserStore())) dispatch({ type: "open" });
@@ -179,16 +179,15 @@ export default function Onboarding() {
   );
 }
 
-/** The row on Me that opens the intro again, styled like the other settings rows. */
+/** The button on /support that opens the intro again. */
 export function OnboardingReopen() {
   return (
     <button
       type="button"
       onClick={() => requestOnboarding(window)}
-      className="flex min-h-11 w-full items-center justify-between rounded-md px-3 text-left text-sm active:bg-white/10"
+      className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm hover:border-accent"
     >
       Show the intro again
-      <span aria-hidden className="text-muted">&rsaquo;</span>
     </button>
   );
 }

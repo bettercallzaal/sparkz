@@ -11,7 +11,6 @@ import YourSparks from "@/app/_components/YourSparks";
 import HypersnapSigner from "@/app/_components/HypersnapSigner";
 import DeleteAccount from "@/app/_components/DeleteAccount";
 import BlockedList from "@/app/_components/BlockedList";
-import { OnboardingReopen } from "@/app/_components/Onboarding";
 import TermsNote from "@/app/_components/TermsNote";
 import ReviewCodeBox from "@/app/_components/ReviewCodeBox";
 import { REVIEW_ADDRESS } from "@/lib/review-address";
@@ -282,7 +281,6 @@ export default function ProfilePage() {
 
       <SettingsSection title="Support and legal">
         <SettingsLink href="/support" label="Support" />
-        <OnboardingReopen />
         <SettingsLink href="/privacy" label="Privacy Policy" />
         <SettingsLink href="/terms" label="Terms of Use" />
       </SettingsSection>

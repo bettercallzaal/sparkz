@@ -104,9 +104,9 @@ test("copy keeps the Sparkz framing: no percentages, no raise or investment word
   assert.doesNotMatch(text, /\u2014/); // no em dash
 });
 
-test("the intro is mounted in the root layout and re-openable from Me", () => {
+test("the intro is mounted in the root layout and re-openable from /support", () => {
   const layout = readFileSync(join(process.cwd(), "src", "app", "layout.tsx"), "utf8");
   assert.match(layout, /<Onboarding \/>/);
-  const profile = readFileSync(join(process.cwd(), "src", "app", "profile", "page.tsx"), "utf8");
-  assert.match(profile, /<OnboardingReopen \/>/);
+  const support = readFileSync(join(process.cwd(), "src", "app", "support", "page.tsx"), "utf8");
+  assert.match(support, /<OnboardingReopen \/>/);
 });

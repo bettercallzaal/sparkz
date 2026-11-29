@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { canonicalOrigin } from "@/lib/origin";
+import { OnboardingReopen } from "@/app/_components/Onboarding";
 
 const BASE = canonicalOrigin();
 
@@ -46,6 +47,11 @@ export default function SupportPage() {
           <p className="text-muted leading-relaxed">{s.body}</p>
         </section>
       ))}
+
+      <section className="space-y-2">
+        <h2 className="text-base font-medium">New to Sparkz?</h2>
+        <OnboardingReopen />
+      </section>
 
       <section className="space-y-2">
         <h2 className="text-base font-medium">Contact the team</h2>

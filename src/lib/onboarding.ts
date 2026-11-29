@@ -1,5 +1,5 @@
 // First-run onboarding (ORD-1045 item 2, Zaal 2026-11-29): three short screens shown
-// once per device on the first visit, skippable on every screen, re-openable from Me.
+// once per device on the first visit, skippable on every screen, re-openable from /support.
 //
 // "Seen" is kept in the browser's localStorage (no account, no database table), the same
 // way HearthActivity keeps its "last look". In the iPhone app that is the WKWebView's
@@ -47,7 +47,7 @@ export type SeenStore = Pick<Storage, "getItem" | "setItem">;
 /**
  * True when this device has not seen the intro. A store that is missing or throws (server
  * render, storage blocked) answers false: an intro that would come back on every visit is
- * worse than none, and it can still be opened from Me.
+ * worse than none, and it can still be opened from /support.
  */
 export function shouldShowOnboarding(store: SeenStore | null): boolean {
   if (!store) return false;
@@ -81,7 +81,7 @@ export type OnboardingAction =
 
 export const ONBOARDING_CLOSED: OnboardingState = { open: false, step: 0 };
 
-/** Open always starts at screen one, whether first visit or re-opened from Me. */
+/** Open always starts at screen one, whether first visit or re-opened from /support. */
 export function onboardingReducer(state: OnboardingState, action: OnboardingAction): OnboardingState {
   const last = ONBOARDING_SCREENS.length - 1;
   switch (action.type) {
@@ -96,7 +96,7 @@ export function onboardingReducer(state: OnboardingState, action: OnboardingActi
   }
 }
 
-/** Ask the mounted intro to open again (the "Show the intro again" row on Me). */
+/** Ask the mounted intro to open again (the "Show the intro again" button on /support). */
 export function requestOnboarding(target: EventTarget): void {
   target.dispatchEvent(new Event(ONBOARDING_EVENT));
 }

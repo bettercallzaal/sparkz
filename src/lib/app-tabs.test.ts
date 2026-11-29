@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { APP_TABS, tabFor, type AppTab } from "./app-tabs";
 
@@ -63,9 +63,16 @@ test("the native bar and the HTML fallback both draw the shared list", () => {
 });
 
 test("both new tabs have a page with a signed-out sign-in prompt", () => {
+  // A tab's page may read the URL filter on the server and hand the list to a client
+  // component in the same folder, which then holds the signed-out branch.
   for (const dir of ["my-hearths", "my-sparkz"]) {
-    const src = readFileSync(join(process.cwd(), "src", "app", dir, "page.tsx"), "utf8");
-    assert.match(src, /state\.kind === "signed-out" && <SignInPrompt/, `${dir} handles signed out`);
+    const folder = join(process.cwd(), "src", "app", dir);
+    const files = readdirSync(folder).filter((f) => f.endsWith(".tsx"));
+    assert.ok(files.includes("page.tsx"), `${dir} has a page`);
+    const handled = files.some((f) =>
+      /state\.kind === "signed-out" && <SignInPrompt/.test(readFileSync(join(folder, f), "utf8")),
+    );
+    assert.ok(handled, `${dir} handles signed out`);
   }
   const prompt = readFileSync(join(process.cwd(), "src", "app", "_components", "MeList.tsx"), "utf8");
   assert.match(prompt, /href="\/profile"/, "the prompt links to sign-in");

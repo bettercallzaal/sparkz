@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useToast } from "./toast";
+import { trackEvent } from "@/lib/analytics-client";
 
 export default function JoinForm({ interest }: { interest?: string }) {
   const toast = useToast();
@@ -19,6 +20,7 @@ export default function JoinForm({ interest }: { interest?: string }) {
       });
       const json = await res.json();
       setState(json.ok ? "done" : "error");
+      if (json.ok) trackEvent("sign_up", { kind: "waitlist" });
       toast(
         json.ok ? "You're on the list - welcome to Sparkz." : json.error ?? "Try again.",
         json.ok ? "success" : "error",

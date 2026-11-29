@@ -33,6 +33,7 @@
     "@reown/appkit-adapter-wagmi": "^1.8.22",
     "@supabase/supabase-js": "^2.109.0",
     "@tanstack/react-query": "^5.101.4",
+    "@vercel/analytics": "2.0.1",
     "@vercel/blob": "2.8.2",
     "clanker-sdk": "4.2.16",
     "next": "16.4.6",

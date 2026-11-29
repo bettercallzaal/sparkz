@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
 import { ok, badRequest, serverError } from "@/lib/http";
 import { requireHearthOwner } from "@/lib/auth";
-import { activityLabel } from "@/lib/activity";
+import { activityLabels } from "@/lib/activity";
 import { backerStats, type StatRow } from "@/lib/backer-stats";
 
 export const dynamic = "force-dynamic";
@@ -31,11 +31,12 @@ export async function GET(req: NextRequest) {
     if (error) throw error;
     const rows = (data as (StatRow & { id: string })[]) ?? [];
 
+    const labels = await activityLabels(rows.slice(0, 50).map((r) => r.backer_id));
     return ok({
       stats: backerStats(rows),
       backers: rows.slice(0, 50).map((r) => ({
         id: r.id,
-        who: activityLabel(r.backer_id),
+        who: labels.get(r.backer_id) ?? "a supporter",
         kind: r.kind,
         at: r.created_at,
       })),

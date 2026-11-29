@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
 import { ok, serverError } from "@/lib/http";
 import { sessionFid } from "@/lib/session";
-import { activityLabel } from "@/lib/activity";
+import { activityLabels } from "@/lib/activity";
 
 export const dynamic = "force-dynamic";
 
@@ -16,8 +16,8 @@ const LIMIT = 30;
 //
 // Only ever the caller's own Hearths: the FID comes from the verified session cookie,
 // never from the request. Backer identities are shown the same way the public Hearth
-// page shows them, with one addition for the owner: a Farcaster backer appears as its
-// verified FID (lib/activity.ts). Emails and IP hashes never leave the server.
+// page shows them, with one addition for the owner: a Farcaster backer appears as the
+// @username on its verified FID's record (lib/activity.ts). Emails and IP hashes never leave the server.
 export async function GET(req: NextRequest) {
   try {
     const fid = sessionFid(req);
@@ -44,7 +44,9 @@ export async function GET(req: NextRequest) {
       .limit(LIMIT);
     if (bErr) throw bErr;
 
-    const items = ((rows as { id: string; hearth_id: string; backer_id: string; kind: string; created_at: string }[]) ?? [])
+    const typed = (rows as { id: string; hearth_id: string; backer_id: string; kind: string; created_at: string }[]) ?? [];
+    const labels = await activityLabels(typed.map((r) => r.backer_id));
+    const items = typed
       .map((r) => {
         const h = byId.get(r.hearth_id);
         if (!h) return null;
@@ -52,7 +54,7 @@ export async function GET(req: NextRequest) {
           id: r.id,
           hearth: { slug: h.slug, name: h.name },
           kind: r.kind,
-          who: activityLabel(r.backer_id),
+          who: labels.get(r.backer_id) ?? "a supporter",
           at: r.created_at,
         };
       })

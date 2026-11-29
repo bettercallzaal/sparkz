@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useToast } from "./toast";
 import { useViewer } from "@/lib/view-as";
+import { trackEvent } from "@/lib/analytics-client";
 import JoinForm from "./JoinForm";
 
 type Spark = { slug: string; name: string };
@@ -51,6 +52,7 @@ export default function JoinTeamForm({
       const json = await res.json();
       if (json.ok) {
         setState("done");
+        trackEvent("sign_up", { kind: "team" });
         toast(applying ? "Application sent." : "You're on the team list.", "success");
       } else {
         setState("error");

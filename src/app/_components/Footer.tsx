@@ -24,6 +24,9 @@ export default function Footer() {
           <Link href="/access" className="hover:text-foreground">
             What you can do
           </Link>
+          <Link href="/help" className="hover:text-foreground">
+            Help
+          </Link>
           <a
             href="https://github.com/bettercallzaal/sparkz"
             target="_blank"

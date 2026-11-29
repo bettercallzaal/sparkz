@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { SignInButton } from "@farcaster/auth-kit";
 import { useViewer, useViewerProfile } from "@/lib/view-as";
@@ -13,9 +13,12 @@ import DeleteAccount from "@/app/_components/DeleteAccount";
 import BlockedList from "@/app/_components/BlockedList";
 import TermsNote from "@/app/_components/TermsNote";
 import ReviewCodeBox from "@/app/_components/ReviewCodeBox";
+import OtherSignIn from "@/app/_components/OtherSignIn";
+import { signInResultIsError, signInResultMessage } from "@/lib/sign-in-results";
 import { REVIEW_ADDRESS } from "@/lib/review-address";
 import pkg from "../../../package.json";
 import {
+  currentAccountId,
   currentAddress,
   currentFid,
   exchangeSiwf,
@@ -49,10 +52,16 @@ export default function ProfilePage() {
   const serverAddress = viewer.viewAs === "guest" ? null : realServerAddress;
   // The App Review code box shows only while the server has SPARKZ_REVIEW_CODE set.
   const [reviewOn, setReviewOn] = useState(false);
+  // A Sparkz account session (Apple, Google, GitHub or email; lib/accounts.ts).
+  const [realServerAccountId, setServerAccountId] = useState<string | null>(null);
+  const serverAccountId = viewer.viewAs === "guest" ? null : realServerAccountId;
+  // ?signin=<code> from an Apple, Google or GitHub sign-in (lib/sign-in-results.ts).
+  const signInResult = useSyncExternalStore(noSubscribe, readSignInParam, () => null);
 
   useEffect(() => {
     currentFid().then(setServerFid).catch(() => setServerFid(null));
     currentAddress().then(setServerAddress).catch(() => setServerAddress(null));
+    currentAccountId().then(setServerAccountId).catch(() => setServerAccountId(null));
     inMiniApp().then(setMiniApp);
     reviewSignInOn().then(setReviewOn);
   }, []);
@@ -98,7 +107,11 @@ export default function ProfilePage() {
   const miniAppSession = !isAuthenticated && serverFid !== null;
   // Signed in with a wallet only (no Farcaster identity).
   const walletSession = !isAuthenticated && serverFid === null && serverAddress !== null;
-  const signedIn = isAuthenticated || serverFid !== null || walletSession;
+  // Signed in with Apple, Google, GitHub or email, with no FID or wallet linked.
+  const accountSession =
+    !isAuthenticated && serverFid === null && serverAddress === null && serverAccountId !== null;
+  const signedIn = isAuthenticated || serverFid !== null || walletSession || accountSession;
+  const resultMessage = signInResultMessage(signInResult);
 
   return (
     <main className="mx-auto w-full max-w-md flex-1 px-4 py-10">
@@ -120,10 +133,19 @@ export default function ProfilePage() {
           <p className="text-sm text-muted">
             {signedIn
               ? "Your Hearths and your Farcaster identity."
-              : "Sign in with Farcaster - your identity across Sparkz."}
+              : "Sign in to boost Hearths and see your Sparkz."}
           </p>
         </div>
       </header>
+
+      {resultMessage && (
+        <p
+          role="status"
+          className={`mb-6 text-sm ${signInResultIsError(signInResult) ? "text-red-400" : "text-muted"}`}
+        >
+          {resultMessage}
+        </p>
+      )}
 
       {miniAppSession ? (
         <section className="glass p-5">
@@ -154,6 +176,13 @@ export default function ProfilePage() {
             You can browse and boost Hearths. Opening a Hearth needs a Farcaster account.
           </p>
         </section>
+      ) : accountSession ? (
+        <section className="glass p-5">
+          <div className="text-lg font-semibold">Signed in</div>
+          <p className="mt-4 text-sm text-muted">
+            You can browse, boost, report and block. Opening a Hearth needs a Farcaster account.
+          </p>
+        </section>
       ) : !isAuthenticated ? (
         <section className="glass p-5">
           <p className="mb-4 text-sm text-muted">
@@ -181,6 +210,7 @@ export default function ProfilePage() {
             />
           )}
           {signInError && <p className="mt-3 text-sm text-red-400">{signInError}</p>}
+          <OtherSignIn mode="signin" />
           <TermsNote action="signing in" />
           {reviewOn && (
             <ReviewCodeBox
@@ -257,11 +287,13 @@ export default function ProfilePage() {
               label="Wallet"
               value={shortAddr(walletSession ? serverAddress : (verifications?.[0] ?? null)) ?? "None linked"}
             />
+            <OtherSignIn mode="link" />
             <div className="px-3 pb-2">
               <SignOutLink
                 onDone={() => {
                   setServerAddress(null);
                   setServerFid(null);
+                  setServerAccountId(null);
                 }}
               />
             </div>
@@ -439,6 +471,15 @@ function SignOutLink({ onDone }: { onDone: () => void }) {
 function appVersionLabel(): string {
   const sha = process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA;
   return sha ? `${pkg.version} (${sha.slice(0, 7)})` : pkg.version;
+}
+
+// The URL does not change under this page, so there is nothing to subscribe to.
+function noSubscribe(): () => void {
+  return () => {};
+}
+
+function readSignInParam(): string | null {
+  return new URLSearchParams(window.location.search).get("signin");
 }
 
 function shortAddr(a: string | null | undefined): string | null {

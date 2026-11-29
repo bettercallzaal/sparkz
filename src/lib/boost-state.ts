@@ -1,11 +1,14 @@
 import type { SessionClaims } from "@/lib/session";
 
 // The ledger key a signed-in backer boosts under: "fid:<n>" for a Farcaster session,
-// the lowercased address for a wallet session, null when signed out. /api/boost writes
+// the lowercased address for a wallet session, "acct:<id>" for an account that signed in
+// with Apple, Google, GitHub or email and linked neither (lib/accounts.ts), null when
+// signed out. /api/boost writes
 // it and the Hearth page reads it, so a boost and the "already boosted" check agree.
 export function boosterId(claims: SessionClaims | null): string | null {
   if (claims?.fid) return `fid:${claims.fid}`;
   if (claims?.address) return claims.address;
+  if (claims?.accountId) return `acct:${claims.accountId}`;
   return null;
 }
 

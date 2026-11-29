@@ -6,6 +6,7 @@ import { ok, serverError, forbidCrossSite, zodError } from "@/lib/http";
 import { sessionClaims, clearSessionCookie } from "@/lib/session";
 import { viewerIdentity } from "@/lib/moderation";
 import { getProfile } from "@/lib/hypersnap";
+import { deleteAccountFor } from "@/lib/accounts";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,10 @@ export const dynamic = "force-dynamic";
 // A Hearth they own that is still awake blocks the delete (Zaal, D5: give it away or put
 // it to sleep first), so no live Hearth is left without an owner. The response names
 // those Hearths so the app can say which. Their Farcaster account is never touched.
+//
+// A Sparkz account (Apple, Google, GitHub or email sign-in, migration 0011) is deleted too:
+// the accounts row and every way to sign in to it, the stored email included. Its boosts,
+// keyed "acct:<id>", are anonymised like an FID's.
 //
 // The session is a signed cookie with no server-side store, so ending it means clearing
 // the cookie on this response.
@@ -78,7 +83,7 @@ export async function POST(req: NextRequest) {
     if (crossSite) return crossSite;
 
     const claims = sessionClaims(req);
-    if (!claims || (!claims.fid && !claims.address)) {
+    if (!claims || (!claims.fid && !claims.address && !claims.accountId)) {
       return NextResponse.json({ ok: false, error: IDENTITY_REQUIRED }, { status: 401 });
     }
 
@@ -124,7 +129,11 @@ export async function POST(req: NextRequest) {
     }
 
     // Nothing is deleted from hearth_backers; every row tied to the person is anonymised.
-    const backerIds = [fid ? `fid:${fid}` : null, address].filter((v): v is string => v !== null);
+    const backerIds = [
+      fid ? `fid:${fid}` : null,
+      address,
+      claims.accountId ? `acct:${claims.accountId}` : null,
+    ].filter((v): v is string => v !== null);
     for (const backerId of backerIds) {
       const keepsWallet = backerId === address;
       // Row by row, so each row's metadata loses the keys that can point back to a person
@@ -188,6 +197,9 @@ export async function POST(req: NextRequest) {
         .eq("id", h.id);
       if (error) throw error;
     }
+
+    // The account and its sign-in identities, last, once nothing above failed.
+    await deleteAccountFor(claims);
 
     const res = ok({ deleted: true });
     clearSessionCookie(res);

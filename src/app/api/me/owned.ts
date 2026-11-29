@@ -15,6 +15,9 @@ export function meIdentity(req: NextRequest): MeIdentity | null {
   // The same key /api/boost stores a backing under.
   if (claims?.fid) return { fid: claims.fid, address: claims.address, backerId: `fid:${claims.fid}` };
   if (claims?.address) return { fid: null, address: claims.address, backerId: claims.address };
+  // An account with no FID or wallet: it owns no Hearths (ownedHearths answers []) but has
+  // its own boosts.
+  if (claims?.accountId) return { fid: null, address: null, backerId: `acct:${claims.accountId}` };
   return null;
 }
 
@@ -22,6 +25,7 @@ const HEARTH_COLS = "id, slug, name, type, status, metadata, created_at";
 
 /** Hearths the person owns, including their own pending ones. */
 export async function ownedHearths(me: MeIdentity): Promise<HearthRow[]> {
+  if (!me.fid && !me.address) return [];
   const supabase = getServiceClient();
   const q = supabase.from("hearths").select(HEARTH_COLS);
   const { data, error } = await (me.fid ? q.eq("owner_fid", me.fid) : q.eq("owner_wallet", me.address));

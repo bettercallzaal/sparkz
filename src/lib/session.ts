@@ -39,9 +39,18 @@ export interface SessionClaims {
   fid: number | null;
   /** Lowercased address, for a Sign-In with Ethereum session. */
   address: string | null;
+  /**
+   * The Sparkz account id (accounts table, migration 0011) for a session that came from
+   * Apple, Google, GitHub or an email code, or that linked one of them. Farcaster and
+   * wallet sessions that never linked anything have none. When the account links a FID or
+   * a wallet, fid and address carry them too, so every route keyed on those keeps working.
+   */
+  accountId?: string | null;
 }
 
-function mint(claims: { fid?: number; addr?: string }): string | null {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+function mint(claims: { fid?: number; addr?: string; uid?: string }): string | null {
   const key = secret();
   if (!key) return null;
   const exp = Math.floor(Date.now() / 1000) + SESSION_MAX_AGE;
@@ -59,6 +68,21 @@ export function mintAddressSession(address: string): string | null {
   return mint({ addr: address.toLowerCase() });
 }
 
+// Mint the cookie value for a Sparkz account (lib/accounts.ts), carrying the FID and wallet
+// the account has linked, if any. Null when unconfigured.
+export function mintAccountSession(account: {
+  accountId: string;
+  fid: number | null;
+  address: string | null;
+}): string | null {
+  if (!UUID.test(account.accountId)) return null;
+  return mint({
+    uid: account.accountId,
+    ...(account.fid ? { fid: account.fid } : {}),
+    ...(account.address ? { addr: account.address.toLowerCase() } : {}),
+  });
+}
+
 // Read the verified claims from a cookie value, or null on any failure.
 export function readSessionClaims(value: string | undefined): SessionClaims | null {
   const key = secret();
@@ -69,12 +93,15 @@ export function readSessionClaims(value: string | undefined): SessionClaims | nu
   const given = Buffer.from(mac);
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
   try {
-    const { fid, addr, exp } = JSON.parse(Buffer.from(payload, "base64url").toString());
+    const { fid, addr, uid, exp } = JSON.parse(Buffer.from(payload, "base64url").toString());
     if (typeof exp !== "number" || exp < Math.floor(Date.now() / 1000)) return null;
     const validFid = typeof fid === "number" && Number.isInteger(fid) && fid > 0 ? fid : null;
     const validAddr = typeof addr === "string" && /^0x[0-9a-f]{40}$/.test(addr) ? addr : null;
-    if (validFid === null && validAddr === null) return null;
-    return { fid: validFid, address: validAddr };
+    const validUid = typeof uid === "string" && UUID.test(uid) ? uid : null;
+    if (validFid === null && validAddr === null && validUid === null) return null;
+    // accountId is present only on an account session, so a Farcaster or wallet session
+    // reads exactly as it did before accounts existed.
+    return validUid ? { fid: validFid, address: validAddr, accountId: validUid } : { fid: validFid, address: validAddr };
   } catch {
     return null;
   }
@@ -162,4 +189,34 @@ export function consumeNonce(nonce: string): boolean {
   if (usedNonces.has(nonce)) return false;
   usedNonces.set(nonce, now + NONCE_MAX_AGE * 1000);
   return true;
+}
+
+// A short-lived signed value (the OAuth sign-in state cookie, lib/sign-in-providers.ts):
+// `${base64url(json)}.${mac}`, with its own expiry, signed with the session secret so a
+// client cannot write its own. Null when unconfigured or on any failure.
+export function mintSignedValue(data: Record<string, unknown>, maxAgeSeconds: number): string | null {
+  const key = secret();
+  if (!key) return null;
+  const exp = Math.floor(Date.now() / 1000) + maxAgeSeconds;
+  const payload = Buffer.from(JSON.stringify({ d: data, exp })).toString("base64url");
+  return `${payload}.${sign(`v:${payload}`, key)}`;
+}
+
+export function readSignedValue(value: string | undefined): Record<string, unknown> | null {
+  const key = secret();
+  if (!key || !value) return null;
+  const [payload, mac] = value.split(".");
+  if (!payload || !mac) return null;
+  // The "v:" prefix keeps a signed value from ever being accepted as a session, and back.
+  const expected = Buffer.from(sign(`v:${payload}`, key));
+  const given = Buffer.from(mac);
+  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
+  try {
+    const { d, exp } = JSON.parse(Buffer.from(payload, "base64url").toString());
+    if (typeof exp !== "number" || exp < Math.floor(Date.now() / 1000)) return null;
+    if (!d || typeof d !== "object" || Array.isArray(d)) return null;
+    return d as Record<string, unknown>;
+  } catch {
+    return null;
+  }
 }

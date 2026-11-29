@@ -49,8 +49,9 @@ Live alpha at trysparkz.com. On main: migrations 0001 to 0009 (supabase/migratio
 Hearth (src/app/c/[slug]/, src/app/api/capsules/), Sparks (src/app/api/sparks/), backing
 (src/app/api/boost/, src/lib/adapters/backing-provider/), report and block
 (src/app/api/reports/, src/app/api/blocks/), account deletion (src/app/api/account/delete/),
-Farcaster and wallet sign-in plus the App Review sign-in (src/app/api/auth/), and the iOS
-shell (ios/).
+Farcaster and wallet sign-in plus the App Review sign-in (src/app/api/auth/), sign-in
+without crypto (Apple, Google, GitHub, email code; each off until its env vars are set;
+src/lib/accounts.ts, migration 0011), and the iOS shell (ios/).
 
 The Meme Engine is deprecated: its pages and the Receipts tab are gone from the product
 (#424). Its code (src/lib/meme-engine/, src/app/api/signals/, src/app/api/receipts/) is

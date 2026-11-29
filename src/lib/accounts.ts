@@ -1,0 +1,203 @@
+import { randomUUID } from "node:crypto";
+import { getServiceClient } from "@/lib/supabase/server";
+import type { SessionClaims } from "@/lib/session";
+
+// Sparkz accounts for sign-in without crypto (migration 0011, ORD-1045 item 1).
+//
+// A person who signs in with Apple, Google, GitHub or an email code gets an account row,
+// and each way they can sign in is a row in account_identities. A Farcaster or wallet
+// session that never links anything has no account and works exactly as before.
+//
+// Linking: a signed-in person (any session: Farcaster, wallet or account) can add another
+// way to sign in. The current session's account is found (or made, with the FID or wallet
+// attached), then the new identity joins it. An identity that already belongs to a
+// DIFFERENT account is refused, never moved: merging two accounts silently would hand one
+// person's boosts and Hearths to whoever signed in second.
+//
+// When an account has a FID or a wallet linked, its session carries them
+// (mintAccountSession), so Hearth ownership, boosts and the alpha and allowlist rules
+// (lib/alpha-access.ts) see the same identity they always did.
+//
+// Server-only: it uses the service client, which bypasses RLS. Callers have already
+// verified the identity (an OAuth code exchange, an email code, or a signed session).
+
+export const PROVIDERS = ["farcaster", "wallet", "apple", "google", "github", "email"] as const;
+export type Provider = (typeof PROVIDERS)[number];
+
+export interface AccountView {
+  accountId: string;
+  fid: number | null;
+  address: string | null;
+}
+
+export interface LinkedMethod {
+  provider: Provider;
+  /** What the person sees for it on the Me page: the email, the FID, a short wallet, or nothing. */
+  label: string | null;
+}
+
+export type LinkResult = { ok: true; account: AccountView } | { ok: false; reason: "taken" };
+
+type IdentityRow = { account_id: string; provider: Provider; subject: string };
+
+const UNIQUE_VIOLATION = "23505";
+
+async function ownerOf(provider: Provider, subject: string): Promise<string | null> {
+  const { data, error } = await getServiceClient()
+    .from("account_identities")
+    .select("account_id")
+    .eq("provider", provider)
+    .eq("subject", subject)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as { account_id: string } | null)?.account_id ?? null;
+}
+
+async function accountExists(accountId: string): Promise<boolean> {
+  const { data, error } = await getServiceClient()
+    .from("accounts")
+    .select("id")
+    .eq("id", accountId)
+    .maybeSingle();
+  if (error) throw error;
+  return data !== null;
+}
+
+async function createAccount(): Promise<string> {
+  const id = randomUUID();
+  const { error } = await getServiceClient().from("accounts").insert({ id });
+  if (error) throw error;
+  return id;
+}
+
+// Attach an identity to an account. Returns the account that owns it afterwards: this one,
+// or another one when the identity was already taken (including by a concurrent request).
+async function attach(accountId: string, provider: Provider, subject: string): Promise<string> {
+  const existing = await ownerOf(provider, subject);
+  if (existing) return existing;
+  const { error } = await getServiceClient()
+    .from("account_identities")
+    .insert({ account_id: accountId, provider, subject });
+  if (!error) return accountId;
+  if (error.code !== UNIQUE_VIOLATION) throw error;
+  const winner = await ownerOf(provider, subject);
+  if (!winner) throw error;
+  return winner;
+}
+
+// The account as a session sees it: its id plus the FID and wallet it has linked.
+export async function accountView(accountId: string): Promise<AccountView> {
+  const rows = await identitiesOf(accountId);
+  const fc = rows.find((r) => r.provider === "farcaster");
+  const wallet = rows.find((r) => r.provider === "wallet");
+  const fid = fc ? Number(fc.subject) : NaN;
+  return {
+    accountId,
+    fid: Number.isInteger(fid) && fid > 0 ? fid : null,
+    address: wallet && /^0x[0-9a-f]{40}$/.test(wallet.subject) ? wallet.subject : null,
+  };
+}
+
+async function identitiesOf(accountId: string): Promise<IdentityRow[]> {
+  const { data, error } = await getServiceClient()
+    .from("account_identities")
+    .select("account_id, provider, subject")
+    .eq("account_id", accountId)
+    .order("created_at", { ascending: true });
+  if (error) throw error;
+  return (data as IdentityRow[]) ?? [];
+}
+
+// Sign in with a verified non-crypto identity: its account, made on first sign-in.
+export async function signInWith(provider: Provider, subject: string): Promise<AccountView> {
+  const existing = await ownerOf(provider, subject);
+  if (existing) return accountView(existing);
+  const fresh = await createAccount();
+  const owner = await attach(fresh, provider, subject);
+  // Lost a race with a concurrent first sign-in: use the winner's account. The empty row
+  // left behind holds nothing about anyone.
+  return accountView(owner);
+}
+
+// The account behind the current session, made when a Farcaster or wallet session links
+// its first extra sign-in. Null for no session.
+async function accountForSession(claims: SessionClaims): Promise<string | null> {
+  if (claims.accountId && (await accountExists(claims.accountId))) return claims.accountId;
+  if (claims.fid) {
+    const byFid = await ownerOf("farcaster", String(claims.fid));
+    if (byFid) return byFid;
+  }
+  if (claims.address) {
+    const byWallet = await ownerOf("wallet", claims.address.toLowerCase());
+    if (byWallet) return byWallet;
+  }
+  if (!claims.fid && !claims.address) return null;
+  const fresh = await createAccount();
+  let owner = fresh;
+  if (claims.fid) owner = await attach(owner, "farcaster", String(claims.fid));
+  if (claims.address) {
+    const walletOwner = await attach(owner, "wallet", claims.address.toLowerCase());
+    // The wallet already sits on another account: keep the FID's account and leave the
+    // wallet where it is.
+    if (walletOwner !== owner && claims.fid) return owner;
+    owner = walletOwner;
+  }
+  return owner;
+}
+
+// Add a verified identity to the signed-in person's account.
+export async function linkTo(claims: SessionClaims, provider: Provider, subject: string): Promise<LinkResult | null> {
+  const accountId = await accountForSession(claims);
+  if (!accountId) return null;
+  const owner = await attach(accountId, provider, subject);
+  if (owner !== accountId) return { ok: false, reason: "taken" };
+  return { ok: true, account: await accountView(accountId) };
+}
+
+function shortWallet(a: string): string {
+  return `${a.slice(0, 6)}...${a.slice(-4)}`;
+}
+
+// The ways the signed-in person can sign in, for the Me page. Empty for a session with no
+// account (a Farcaster or wallet session that never linked anything).
+export async function linkedMethods(claims: SessionClaims): Promise<LinkedMethod[]> {
+  let accountId: string | null = claims.accountId ?? null;
+  if (!accountId && claims.fid) accountId = await ownerOf("farcaster", String(claims.fid));
+  if (!accountId && claims.address) accountId = await ownerOf("wallet", claims.address.toLowerCase());
+  if (!accountId) return [];
+  const rows = await identitiesOf(accountId);
+  return rows.map((r) => ({
+    provider: r.provider,
+    label:
+      r.provider === "email"
+        ? r.subject
+        : r.provider === "farcaster"
+          ? `fid ${r.subject}`
+          : r.provider === "wallet"
+            ? shortWallet(r.subject)
+            : null,
+  }));
+}
+
+// Account deletion (POST /api/account/delete): the account and every way to sign in to
+// it, the stored email included. Identities go first so the fake test client (no cascade)
+// and Postgres (on delete cascade) end in the same state.
+export async function deleteAccountFor(claims: SessionClaims): Promise<void> {
+  const ids = new Set<string>();
+  if (claims.accountId) ids.add(claims.accountId);
+  if (claims.fid) {
+    const a = await ownerOf("farcaster", String(claims.fid));
+    if (a) ids.add(a);
+  }
+  if (claims.address) {
+    const a = await ownerOf("wallet", claims.address.toLowerCase());
+    if (a) ids.add(a);
+  }
+  const supabase = getServiceClient();
+  for (const id of ids) {
+    const { error: idErr } = await supabase.from("account_identities").delete().eq("account_id", id);
+    if (idErr) throw idErr;
+    const { error: accErr } = await supabase.from("accounts").delete().eq("id", id);
+    if (accErr) throw accErr;
+  }
+}

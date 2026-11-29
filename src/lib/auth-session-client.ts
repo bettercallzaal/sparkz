@@ -104,3 +104,51 @@ export async function inMiniApp(): Promise<boolean> {
 export async function signOut(): Promise<void> {
   await call("/api/auth/logout", { method: "POST" });
 }
+
+// The session's Sparkz account id (Apple, Google, GitHub or email sign-in), or null.
+export async function currentAccountId(): Promise<string | null> {
+  const r = await fetch("/api/auth/me", { credentials: "include" }).catch(() => null);
+  const j = (await r?.json().catch(() => null)) as { ok?: boolean; data?: { accountId?: unknown } } | null;
+  return j?.ok && typeof j.data?.accountId === "string" ? j.data.accountId : null;
+}
+
+export type OtherProvider = "apple" | "google" | "github" | "email";
+
+export interface SignInOptions {
+  providers: Record<OtherProvider, boolean>;
+  linked: { provider: string; label: string | null }[];
+}
+
+// Which ways beyond Farcaster and a wallet are switched on, and which this person has
+// linked (GET /api/auth/providers). Everything off when the server cannot be reached.
+export async function signInOptions(): Promise<SignInOptions> {
+  const off: SignInOptions = { providers: { apple: false, google: false, github: false, email: false }, linked: [] };
+  const r = await fetch("/api/auth/providers", { credentials: "include" }).catch(() => null);
+  const j = (await r?.json().catch(() => null)) as { ok?: boolean; data?: Partial<SignInOptions> } | null;
+  if (!j?.ok || !j.data?.providers) return off;
+  return {
+    providers: { ...off.providers, ...j.data.providers },
+    linked: Array.isArray(j.data.linked) ? j.data.linked : [],
+  };
+}
+
+// Email a sign-in code. Returns null when sent, or the server's error message.
+export async function emailCodeStart(email: string): Promise<string | null> {
+  const j = await call("/api/auth/email/start", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  return j.ok ? null : (j.error ?? "Could not send the code");
+}
+
+// Check the emailed code: sign in, or (link) add the email to this account. Null on
+// success, or the server's error message.
+export async function emailCodeVerify(email: string, code: string, link: boolean): Promise<string | null> {
+  const j = await call("/api/auth/email/verify", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(link ? { email, code, link: true } : { email, code }),
+  });
+  return j.ok ? null : (j.error ?? "Sign-in failed");
+}

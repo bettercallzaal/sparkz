@@ -30,6 +30,8 @@ const EVENT = "sparkz:view-as";
 
 interface Me {
   fid: number | null;
+  /** Any verified server session: a FID, a wallet, or a Sparkz account (lib/accounts.ts). */
+  session: boolean;
   admin: boolean;
   writesOpen: boolean;
   alphaLock: boolean;
@@ -46,12 +48,15 @@ function loadMe(): Promise<Me> {
       .then((r) => r.json())
       .then((j) => ({
         fid: j?.ok && typeof j.data?.fid === "number" ? j.data.fid : null,
+        session: Boolean(
+          j?.ok && (typeof j.data?.fid === "number" || j.data?.address || j.data?.accountId),
+        ),
         admin: Boolean(j?.ok && j.data?.admin),
         // Older servers did not send it: assume open, so nothing is hidden by mistake.
         writesOpen: j?.ok && typeof j.data?.writesOpen === "boolean" ? j.data.writesOpen : true,
         alphaLock: Boolean(j?.ok && j.data?.alphaLock),
       }))
-      .catch(() => ({ fid: null, admin: false, writesOpen: true, alphaLock: false }))
+      .catch(() => ({ fid: null, session: false, admin: false, writesOpen: true, alphaLock: false }))
       .then((me) => {
         meValue = me;
         meListeners.forEach((l) => l());
@@ -104,6 +109,12 @@ export interface Viewer {
   /** What the UI should treat as the signed-in FID (null for Guest). */
   fid: number | null;
   signedIn: boolean;
+  /**
+   * A verified server session of any kind: Farcaster, a wallet, or Apple, Google, GitHub or
+   * email (which have no FID). Boost keys on this, since the server takes the identity
+   * from the session, not from the FID.
+   */
+  hasSession: boolean;
   /** Admin-only UI should key off this, so viewing as someone else hides it. */
   admin: boolean;
   /** True only in the ZAO member view; false or null otherwise (unknown for real). */
@@ -132,6 +143,7 @@ export function useViewer(): Viewer {
       viewAs,
       fid: null,
       signedIn: false,
+      hasSession: false,
       admin: false,
       member: false,
       // What a signed-out visitor gets: closed while the alpha lock is on.
@@ -145,6 +157,7 @@ export function useViewer(): Viewer {
       viewAs,
       fid: realFid,
       signedIn: realFid !== null,
+      hasSession: Boolean(me?.session),
       admin: false,
       member: viewAs === "member",
       writesOpen: realWritesOpen,
@@ -156,6 +169,7 @@ export function useViewer(): Viewer {
     viewAs,
     fid: realFid,
     signedIn: realFid !== null,
+    hasSession: Boolean(me?.session),
     admin: realAdmin,
     member: null,
     writesOpen: realWritesOpen,

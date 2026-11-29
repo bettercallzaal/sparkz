@@ -29,11 +29,12 @@ export default function BoostForm({
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [state, setState] = useState<"idle" | "busy" | "done" | "error">(initialBoosted ? "done" : "idle");
 
-  const { ready, writesOpen } = useViewer();
+  const { ready, writesOpen, hasSession } = useViewer();
   // One tap for any signed-in backer: the server takes the identity from the session
   // cookie. On the session alone (app reopened, auth-kit empty) there is a FID but no
-  // username yet (lib/session-profile.ts).
-  const oneTap = isAuthenticated && !!(profile?.username || profile?.fid) && !needsSignIn;
+  // username yet (lib/session-profile.ts). A session with no FID (a wallet, or Apple,
+  // Google, GitHub or email) boosts too.
+  const oneTap = ((isAuthenticated && !!(profile?.username || profile?.fid)) || hasSession) && !needsSignIn;
 
   const boost = async () => {
     if (!oneTap) return;

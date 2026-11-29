@@ -12,6 +12,8 @@ export function viewerIdentity(claims: SessionClaims | null): string | null {
   if (!claims) return null;
   if (claims.fid) return `fid:${claims.fid}`;
   if (claims.address) return claims.address.toLowerCase();
+  // An account with no FID or wallet (Apple, Google, GitHub or email sign-in).
+  if (claims.accountId) return `acct:${claims.accountId}`;
   return null;
 }
 

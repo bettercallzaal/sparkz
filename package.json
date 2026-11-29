@@ -31,6 +31,7 @@
     "@noble/hashes": "^1.4.0",
     "@reown/appkit": "^1.8.22",
     "@reown/appkit-adapter-wagmi": "^1.8.22",
+    "@sentry/nextjs": "11.12.0",
     "@supabase/supabase-js": "^2.109.0",
     "@tanstack/react-query": "^5.101.4",
     "@vercel/blob": "2.8.2",

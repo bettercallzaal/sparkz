@@ -6,7 +6,6 @@ import {
   countMyHearths,
   decorateMyHearths,
   emptyStateFor,
-  formatActivityDate,
   hearthPill,
   matchesSearch,
   myHearthsHref,
@@ -207,11 +206,8 @@ test("empty-state and label copy has no betting, price, raise or investment word
   assert.doesNotMatch(all, /\b(bet|betting|price|raise|invest|investment|profit|returns?)\b/i);
 });
 
-test("roles line and dates", () => {
+test("roles line", () => {
   assert.equal(rolesLine(["owner", "backer"]), "Yours, you back it");
   assert.equal(rolesLine(["team"]), "On the team");
   assert.equal(rolesLine([]), "");
-  assert.equal(formatActivityDate("2026-11-29T23:30:00Z"), "Nov 29, 2026");
-  assert.equal(formatActivityDate(""), "");
-  assert.equal(formatActivityDate("not a date"), "");
 });

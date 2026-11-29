@@ -10,7 +10,6 @@ import {
   MY_HEARTHS_SEARCH_MAX,
   MY_HEARTHS_SORTS,
   emptyStateFor,
-  formatActivityDate,
   myHearthsHref,
   myHearthsSearch,
   rolesLine,
@@ -19,6 +18,7 @@ import {
   type MyHearthsCounts,
   type MyHearthsQuery,
 } from "@/lib/my-hearths-view";
+import { formatSparkDate } from "@/lib/my-sparkz-view";
 
 interface MyHearthsListProps {
   query: MyHearthsQuery;
@@ -181,7 +181,7 @@ const PILL_CLASS: Record<HearthPill["tone"], string> = {
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 function HearthRowItem({ row }: { row: MyHearthView }) {
-  const date = formatActivityDate(row.last_activity);
+  const date = formatSparkDate(row.last_activity);
   return (
     <li>
       <Link href={`/c/${row.slug}`} className="glass glass-hover flex min-h-16 items-start gap-3 p-3">

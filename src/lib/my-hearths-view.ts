@@ -212,12 +212,3 @@ export function emptyStateFor(q: MyHearthsQuery): EmptyState {
       return { text: "You are not on a Hearth team yet. A team sign-up made with your wallet shows up here.", cta: explore };
   }
 }
-
-const DATE = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-
-/** "Nov 29, 2026", or "" for a missing or unreadable date. UTC so server and phone agree. */
-export function formatActivityDate(iso: string): string {
-  if (!iso) return "";
-  const t = Date.parse(iso);
-  return Number.isNaN(t) ? "" : DATE.format(t);
-}

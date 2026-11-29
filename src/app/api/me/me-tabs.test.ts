@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 import { SESSION_COOKIE, mintSession } from "@/lib/session";
 import { setServiceClientForTests } from "@/lib/supabase/server";
 import { fakeClient, type FakeTables } from "@/lib/db/fake-client";
+import { setBaseClientForTests } from "@/lib/poidh/client";
 
 // /api/me/hearths and /api/me/sparkz back the My Hearths and My Sparkz tabs. Signed out
 // is a plain 401 (the page shows a sign-in prompt); signed in lists only the session
@@ -36,7 +37,36 @@ beforeEach(() => {
     team_signups: [],
   };
   setServiceClientForTests(fakeClient(tables));
+  setBaseClientForTests(fakeBase);
 });
+
+// A fake Base client for /api/me/sparkz's poidh reads, so no test touches the network.
+// On-chain bounty 7 is open with one claim; any other id is past the end (null).
+const ZERO = "0x0000000000000000000000000000000000000000";
+const ISSUER = "0x1111111111111111111111111111111111111111";
+const fakeBase = {
+  async readContract({ functionName }: { functionName: string }) {
+    switch (functionName) {
+      case "getBountiesLength":
+        return 8n;
+      case "bounties":
+        return [7n, ISSUER, "Fix the docs", "desc", 1n, ZERO, 1_764_000_000n, 0n];
+      case "bountyCurrentVotingClaim":
+        return 0n;
+      case "bountyVotingTracker":
+        return [0n, 0n, 0n];
+      case "getClaimsByBountyId":
+        return [
+          { id: 1n, issuer: "0x2222222222222222222222222222222222222222", bountyId: 7n, bountyIssuer: ISSUER, name: "done", description: "", createdAt: 1n, accepted: false },
+          { id: 0n, issuer: ZERO, bountyId: 0n, bountyIssuer: ZERO, name: "", description: "", createdAt: 0n, accepted: false },
+        ];
+      case "getParticipantsPaged":
+        return [[ISSUER], [1n]];
+      default:
+        throw new Error(`unexpected read ${functionName}`);
+    }
+  },
+};
 
 function req(path: string, fid?: number) {
   const h = new Headers();
@@ -91,4 +121,44 @@ test("red control: another person's Sparks, bounties and boosts never show in mi
   // And the other person sees their own, not mine.
   const theirs = (await (await GET(req("/api/me/sparkz", OTHER))).json()).data as { key: string }[];
   assert.deepEqual(theirs.map((r) => r.key).sort(), ["boost:h-mine", "bounty:b-theirs", "spark:s-theirs"]);
+});
+
+test("My Sparkz: a bounty row carries its poidh status and claim count, read from Base", async () => {
+  const { GET } = await import("./sparkz/route");
+  const rows = (await (await GET(req("/api/me/sparkz", ME))).json()).data as {
+    key: string; title: string; bounty?: { state: string; claims: number | null; url: string };
+  }[];
+  const b = rows.find((r) => r.key === "bounty:b-mine");
+  assert.ok(b?.bounty);
+  assert.equal(b.title, "Fix the docs");
+  assert.deepEqual(b.bounty, { state: "open", claims: 1, poidhId: "993", url: "https://poidh.xyz/base/bounty/993" });
+});
+
+test("My Sparkz: ?kind= filters on the server and meta.counts counts every kind", async () => {
+  const { GET } = await import("./sparkz/route");
+  const j = await (await GET(req("/api/me/sparkz?kind=boost", ME))).json();
+  assert.deepEqual((j.data as { key: string }[]).map((r) => r.key), ["boost:h-theirs"]);
+  assert.deepEqual(j.meta.counts, { all: 3, bounty: 1, boost: 1, event: 1, token: 0, nft: 0, moment: 0 });
+  assert.deepEqual(j.meta.query, { kind: "boost", sort: "newest" });
+});
+
+test("red control: an unknown ?kind= or ?sort= is a 400, not an empty list", async () => {
+  const { GET } = await import("./sparkz/route");
+  assert.equal((await GET(req("/api/me/sparkz?kind=coins", ME))).status, 400);
+  assert.equal((await GET(req("/api/me/sparkz?sort=price", ME))).status, 400);
+});
+
+test("a failed Base read degrades the bounty to unknown, never fails the list", async () => {
+  setBaseClientForTests({
+    async readContract() {
+      throw new Error("rpc down");
+    },
+  });
+  const { GET } = await import("./sparkz/route");
+  // bounty_id 9 is uncached in this process, so the failing client is really asked.
+  tables.hearth_bounties = [{ id: "b-new", hearth_id: "h-mine", bounty_id: 9, created_at: "2026-11-16" }];
+  const res = await GET(req("/api/me/sparkz?kind=bounty", ME));
+  assert.equal(res.status, 200);
+  const rows = (await res.json()).data as { bounty?: { state: string; claims: number | null } }[];
+  assert.deepEqual(rows.map((r) => [r.bounty?.state, r.bounty?.claims]), [["unknown", null]]);
 });

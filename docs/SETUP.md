@@ -51,6 +51,13 @@ one-off; then raise `SPARKZ_DB_BASELINE` so the runner does not apply it twice.
 RLS is ON for every table with NO anon policies: all access is server-side via
 the service-role key. Add granular public-read policies per surface as needed.
 
+The **Migrations check** workflow (`.github/workflows/migrations-check.yml`) tests every PR
+on a throwaway Postgres: `scripts/check-migrations.sh` applies all migrations with the
+runner, runs it again, re-applies 0006 onwards and fails on any table without RLS. It also
+runs locally against any empty Postgres: `bash scripts/check-migrations.sh <postgres-url>`.
+It does not replace the scratch Neon branch run, which is still required before any
+migration merges.
+
 ## 4. Seed Zoostr
 
 ```bash

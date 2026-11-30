@@ -117,17 +117,22 @@ test("empty Operator line falls back to the author and does not take the next li
   assert.equal(operatorFromBody("Operator: Zaal\nAgent: x", "codex-bot"), "Zaal");
 });
 
-test("same agent name under two operators stays two rows and keeps each payout wallet", async () => {
+test("blank Operator is missing provenance even when author fallback and contribution type exist", async () => {
+  const value = payload() as { pull_request: Record<string, unknown> };
+  value.pull_request.body = "Operator:   \nContribution type: ai\nAgent: Claude Code";
+  await POST(request(value));
+  assert.equal(records[0].operator, "codex-bot");
+  assert.equal(records[0].contribution_type, "ai");
+  assert.equal(records[0].provenance_missing, true);
+});
+
+test("public PR payout wallet is ignored and cannot overwrite an agent payout wallet", async () => {
+  agents = [{ name: "Claude Code", operator: "Zaal", payout_wallet: "0xVERIFIED" }];
   const a = payload() as { pull_request: Record<string, unknown> };
   a.pull_request.body = "Operator: Zaal\nAgent: Claude Code\nPayout wallet: 0xAAA";
-  const b = payload() as { pull_request: Record<string, unknown> };
-  b.pull_request.number = 13;
-  b.pull_request.body = "Operator: Other\nAgent: Claude Code\nPayout wallet: 0xBBB";
   await POST(request(a));
-  await POST(request(b));
-  assert.equal(agents.length, 2);
-  assert.equal(agents.find((r) => r.operator === "Zaal")?.payout_wallet, "0xAAA");
-  assert.equal(agents.find((r) => r.operator === "Other")?.payout_wallet, "0xBBB");
+  assert.equal(agents.length, 1);
+  assert.equal(agents[0].payout_wallet, "0xVERIFIED");
 });
 
 test("merged delivery upserts the contribution record and redelivery remains one record", async () => {

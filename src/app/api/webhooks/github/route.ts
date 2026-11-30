@@ -36,6 +36,11 @@ export function operatorFromBody(body: string | null | undefined, author: string
   return value ? value.slice(0, 200) : author;
 }
 
+function hasOperatorProvenance(body: string): boolean {
+  const value = body.match(/^[\t ]*Operator[\t ]*:[\t ]*([^\r\n]*)/im)?.[1]?.trim();
+  return Boolean(value);
+}
+
 function line(body: string | null | undefined, label: string): string | null {
   const match = body?.match(new RegExp(`^[\\t ]*${label}[\\t ]*:[\\t ]*([^\\r\\n]*)`, "im"));
   const value = match?.[1]?.trim();
@@ -99,20 +104,21 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       models: line(body, "Models"),
       process_and_skills: line(body, "Skills and process"),
       shareable_outputs: line(body, "Shareable outputs"),
-      provenance_missing: !body.match(/^\s*Operator\s*:/im) || !contributionType,
+      // Falling back to the GitHub author gives us a usable operator value, but does not
+      // turn a blank PR field into verified provenance.
+      provenance_missing: !hasOperatorProvenance(body) || !contributionType,
       delivery_id: req.headers.get("x-github-delivery"),
     }, { onConflict: "repo,pr_number" });
     if (error) {
       console.error("[sparkz:github.webhook] contribution upsert failed");
       return NextResponse.json({ error: "Internal error" }, { status: 500 });
     }
-    const payoutWallet = line(body, "Payout wallet");
     if (agent) {
-      // Keyed per operator (migration 0013): one operator's PR cannot overwrite another's agent row or payout link.
+      // A wallet in a public PR body is not proof that the named operator owns it.
+      // Do not write payout_wallet until ownership can be verified against a linked account.
       const { error: agentError } = await getServiceClient().from("agents").upsert({
         name: agent,
         operator,
-        ...(payoutWallet ? { payout_wallet: payoutWallet } : {}),
         updated_at: new Date().toISOString(),
       }, { onConflict: "operator,name" });
       if (agentError) {

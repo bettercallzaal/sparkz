@@ -1,5 +1,6 @@
--- Agents are keyed per operator, so one operator's PR cannot overwrite another operator's
--- agent row or payout link (Desktop grade of #480, route.ts:106 and 0012 line 34).
+-- Replace the name-only uniqueness rule with an operator/name key. This separates rows
+-- by the operator string supplied in the PR body (or GitHub-author fallback); it does not
+-- verify operator identity. The route's current agent upsert is at route.ts:122.
 -- 0012 made agents.name unique on its own; it is already applied in Production, so this is
 -- a new migration, not an edit of 0012. Additive and safe to re-run.
 

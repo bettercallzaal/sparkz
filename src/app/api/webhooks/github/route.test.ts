@@ -10,6 +10,7 @@ const savedSecret = process.env.GITHUB_WEBHOOK_SECRET;
 let records: Record<string, unknown>[];
 let agents: Record<string, unknown>[];
 let upsertAttempts = 0;
+let agentUpsertError = false;
 
 function installDb() {
   const from = (table: string) => ({
@@ -23,6 +24,7 @@ function installDb() {
       } else {
         assert.equal(table, "agents");
         assert.equal(options.onConflict, "operator,name");
+        if (agentUpsertError) return Promise.resolve({ data: null, error: new Error("failed") });
         const index = agents.findIndex((r) => r.name === row.name && r.operator === row.operator);
         if (index < 0) agents.push(row);
         else agents[index] = { ...agents[index], ...row };
@@ -70,6 +72,7 @@ beforeEach(() => {
   records = [];
   agents = [];
   upsertAttempts = 0;
+  agentUpsertError = false;
   installDb();
 });
 
@@ -105,10 +108,11 @@ test("private repository delivery is ignored while public delivery is recorded",
 
 test("empty provenance field does not consume the following line", async () => {
   const value = payload() as { pull_request: Record<string, unknown> };
-  value.pull_request.body = "Operator: Zaal\nContribution type:\nAgent: Claude Code";
-  await POST(request(value));
+  value.pull_request.body = "Operator: Zaal\nModels:\nAgent: Claude Code";
+  const response = await POST(request(value));
+  assert.equal(response.status, 200);
   assert.equal(records.length, 1);
-  assert.equal(records[0].contribution_type, null);
+  assert.equal(records[0].models, null);
   assert.equal(records[0].agent, "Claude Code");
 });
 
@@ -130,9 +134,34 @@ test("public PR payout wallet is ignored and cannot overwrite an agent payout wa
   agents = [{ name: "Claude Code", operator: "Zaal", payout_wallet: "0xVERIFIED" }];
   const a = payload() as { pull_request: Record<string, unknown> };
   a.pull_request.body = "Operator: Zaal\nAgent: Claude Code\nPayout wallet: 0xAAA";
-  await POST(request(a));
+  const response = await POST(request(a));
+  assert.equal(response.status, 200);
+  assert.equal(upsertAttempts, 2);
+  assert.deepEqual(agents.map(({ name, operator }) => ({ name, operator })), [{ name: "Claude Code", operator: "Zaal" }]);
   assert.equal(agents.length, 1);
   assert.equal(agents[0].payout_wallet, "0xVERIFIED");
+});
+
+test("same agent name is stored separately for two operators", async () => {
+  const first = payload() as { pull_request: Record<string, unknown> };
+  first.pull_request.body = "Operator: Zaal\nAgent: Claude Code";
+  const second = payload() as { pull_request: Record<string, unknown> };
+  second.pull_request.body = "Operator: Another operator\nAgent: Claude Code";
+  assert.equal((await POST(request(first))).status, 200);
+  assert.equal((await POST(request(second))).status, 200);
+  assert.deepEqual(agents.map(({ name, operator }) => ({ name, operator })), [
+    { name: "Claude Code", operator: "Zaal" },
+    { name: "Claude Code", operator: "Another operator" },
+  ]);
+});
+
+test("payout wallet test fails if the agent upsert fails", async () => {
+  agentUpsertError = true;
+  const value = payload() as { pull_request: Record<string, unknown> };
+  value.pull_request.body = "Operator: Zaal\nAgent: Claude Code\nPayout wallet: 0xAAA";
+  const response = await POST(request(value));
+  assert.equal(response.status, 500);
+  assert.equal(upsertAttempts, 2);
 });
 
 test("merged delivery upserts the contribution record and redelivery remains one record", async () => {

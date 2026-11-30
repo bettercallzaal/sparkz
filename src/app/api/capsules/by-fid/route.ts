@@ -18,15 +18,17 @@ export async function GET(req: NextRequest) {
     const fid = fidParam ? Number(fidParam) : NaN;
     if (!Number.isInteger(fid) || fid <= 0) return badRequest("valid fid required");
 
+    const viewer = sessionClaims(req);
     const supabase = getServiceClient();
-    const { data, error } = await supabase
+    let query = supabase
       .from("hearths")
       .select("id, slug, name, type, status, bio, metadata, owner_fid, created_at")
       .eq("owner_fid", fid)
       .order("created_at", { ascending: false });
+    if (viewer?.fid !== fid) query = query.or("metadata->>review.eq.approved");
+    const { data, error } = await query;
     if (error) throw error;
 
-    const viewer = sessionClaims(req);
     const hearths = ((data as Hearth[]) ?? []).filter((hearth) =>
       canViewHearth(hearth.metadata, hearth.owner_fid, viewer, false),
     );

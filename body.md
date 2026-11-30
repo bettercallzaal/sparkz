@@ -1,8 +1,8 @@
-# Consolidate selected admin destinations and two tools
+# Admin hub links selected destinations and two tools (ORD-1125)
 
 ## What
 
-Replace the Profile admin dropdown with one Admin link to the admin hub. Its shared destination list preserves the prior profile and hub menu destinations except `/admin`, which is omitted because it would link to the hub itself, and adds `/audit`. The Empire link opens the tokenless Empire treasury flow; it does not open a token deployment flow. The hub consolidates these selected destinations and two tools; it does not include every admin or debug tool. In the Tools section, pending viewer lookup renders nothing, real admins see the tools, and resolved non-admin viewers see `Admins only.`
+Replace the Profile admin dropdown with one Admin link to the admin hub. Its shared destination list preserves the prior profile and hub menu destinations except `/admin`, which is omitted because it would link to the hub itself, and adds `/audit`. The hub links seven selected destinations and shows two tools; it does not expose every admin or debug tool. In the Tools section, pending viewer lookup renders nothing, real admins see the tools, and resolved non-admin viewers see `Admins only.` The Empire link opens the tokenless Empire treasury flow; deployment endpoints authorize the Hearth owner or an operator, rather than requiring admin status for every caller.
 
 ## Added, changed, removed
 
@@ -26,13 +26,12 @@ Not applicable: this change does not touch `src/app/api`, `src/lib/auth.ts`, `sr
 
 ## Verify
 
-Checks below were run in this checkout at base head `bd6822fb057685a4ddec945cb67ff169bf2d76c0`, with the uncommitted changes listed above. The earlier run was against code head `b2e492ef78437ac73fe8e1e20e7a9fee439856d5`; it passed typecheck and had one flaky tampered-session assertion fail in `src/lib/account-session.test.ts`. That assertion now changes the MAC deterministically.
+The code checked out for this review is head `2ac7f0ea481a1cfc6959e295c0a18b0aabd9ed0a`. The following checks were run against that code head; this body documents the results, and its title and claims were checked against the implementation at that head.
 
 - `npx tsc --noEmit` — exit 0.
-- `npm run lint` — exit 0.
 - `npm test` — exit 0: 623 passed, 0 failed, 0 skipped.
 
-The focused destination test checks the exact destinations, duplicate hrefs, labels, descriptions, and page paths. `scripts/test/resolve-ts.mjs` retries local extensionless imports with `.ts`, `.tsx`, and `/index.ts` during `npm test`.
+The Profile change removes 35 lines and adds 2, for a net reduction of 33 lines. The focused destination test checks the exact destinations, duplicate hrefs, labels, descriptions, and page paths. `scripts/test/resolve-ts.mjs` retries local extensionless imports with `.ts`, `.tsx`, and `/index.ts` during `npm test`.
 
 ## Notes
 

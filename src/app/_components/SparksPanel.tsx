@@ -10,8 +10,8 @@ type Counts = { backers: number; boosts: number };
 
 const KIND_LABEL: Record<Spark["kind"], string> = {
   moment: "Moment",
-  token: "Token",
-  nft: "NFT drop",
+  token: "Collectible",
+  nft: "Collectible",
   bounty: "Bounty",
   event: "Event",
 };

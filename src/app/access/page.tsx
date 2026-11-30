@@ -16,12 +16,10 @@ export const metadata: Metadata = {
 //   my activity  /api/me/*        session FID only
 //   team, list   /api/team, /api/waitlist   public, no sign-in
 //   hats         FirstHat         the visitor's own wallet signs the claim
-//   open Hearth  canCreateHearth  invite-only while HEARTH_CREATE_LOCK is on (FID or address)
+//   open Hearth  admin-created
 //   run Hearth   requireHearthOwner, canManageHearth   session FID equal to owner_fid only;
 //                create-spark sets owner_fid from the session FID, so a Hearth opened in a
 //                wallet session has no owner the app can match yet
-//   coin launch  tokenLaunchRefusal (lib/empire/deploy-guard.ts)   operator only for now:
-//                every non-operator gets 403 until the launching wallet is bound to the session
 export type Tier = "out" | "email" | "wallet" | "farcaster";
 
 export const TIERS: { key: Tier; name: string; how: string }[] = [
@@ -38,9 +36,8 @@ export const ROWS: { feature: string; tiers: Tier[]; note?: string }[] = [
   { feature: "Boost a Hearth", tiers: ["wallet", "farcaster"], note: "Free, one boost per Hearth" },
   { feature: "Claim a free hat", tiers: ["wallet"], note: "Your wallet signs, you pay a little gas" },
   { feature: "See your activity and backings on Me", tiers: ["farcaster"] },
-  { feature: "Open a Hearth", tiers: ["wallet", "farcaster"], note: "Invite-only during the beta" },
+  { feature: "Open a Hearth", tiers: [], note: "Admins create Hearths" },
   { feature: "Run your Hearth: Sparks, bounties, settings", tiers: ["farcaster"], note: "Hearth owners. Hearths opened with a wallet are run by the operator for now" },
-  { feature: "Launch your Hearth's coin", tiers: [], note: "Operator only for now" },
 ];
 
 // Drawn marks, not text symbols: an SVG tick for yes and a short line for no.

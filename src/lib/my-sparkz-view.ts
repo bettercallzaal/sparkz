@@ -12,8 +12,8 @@ export const MY_SPARKZ_FILTERS = [
   { value: "bounty", label: "Bounties" },
   { value: "boost", label: "Boosts" },
   { value: "event", label: "Events" },
-  { value: "token", label: "Tokens" },
-  { value: "nft", label: "NFT drops" },
+  { value: "token", label: "Collectibles" },
+  { value: "nft", label: "Collectibles" },
   { value: "moment", label: "Moments" },
 ] as const;
 
@@ -86,8 +86,8 @@ export function filterAndSortMySparkz(rows: MySpark[], q: MySparkzQuery): MySpar
 
 export const KIND_LABEL: Record<MySparkKind, string> = {
   moment: "Moment",
-  token: "Token",
-  nft: "NFT drop",
+  token: "Collectible",
+  nft: "Collectible",
   bounty: "Bounty",
   event: "Event",
   boost: "Boost",
@@ -108,9 +108,9 @@ export function emptyStateFor(kind: MySparkzFilter): EmptyState {
     case "event":
       return { text: "No events yet. Add one from a Hearth you own.", cta: { label: "Your Hearths", href: "/my-hearths" } };
     case "token":
-      return { text: "No tokens yet. A token is optional and only appears on a Hearth that turned one on.", cta: { label: "Your Hearths", href: "/my-hearths" } };
+      return { text: "No collectibles yet.", cta: { label: "Your Hearths", href: "/my-hearths" } };
     case "nft":
-      return { text: "No NFT drops yet.", cta: explore };
+      return { text: "No collectibles yet.", cta: explore };
     case "moment":
       return { text: "No moments yet.", cta: explore };
   }
@@ -153,7 +153,7 @@ export function rowDetail(r: MySpark): string {
     const n = r.boosts ?? 1;
     return n === 1 ? "Boosted once" : `Boosted ${n} times`;
   }
-  if (r.kind === "token") return "Token on Base";
+  if (r.kind === "token") return "Collectible";
   return r.status ? STATUS_LABEL[r.status] : "";
 }
 

@@ -13,11 +13,11 @@ import { iosBetaUrl } from "@/lib/ios-beta";
 export const dynamic = "force-dynamic";
 
 // What Sparkz is for, in three lines. Plain ZAO voice, from docs/strategy/positioning.md:
-// back the album, not buy a coin; member-owned, not SaaS.
+// back the album; member-owned, not SaaS.
 const GOALS = [
   {
     h: "Back the work",
-    p: "Every ZAO project gets a Hearth: a home where people back the show, the festival, the music. No coin to buy, no wallet to start.",
+    p: "Every ZAO project gets a Hearth: a home where people back the show, the festival, and the music.",
   },
   {
     h: "Keep the record",
@@ -67,7 +67,7 @@ export default async function Home() {
               <source src="/brand/sparkz-logo.mp4" type="video/mp4" />
             </video>
             <h1 className="mt-5 max-w-2xl text-[clamp(2rem,6.5vw,3.4rem)] font-bold leading-[1.02] tracking-tight">
-              Back the album, <span className="spark-text whitespace-nowrap">not a coin.</span>
+              Back the album.
             </h1>
             <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted">
               Sparkz is The ZAO&apos;s home for ZAO projects. Every project gets a Hearth: one home

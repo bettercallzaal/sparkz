@@ -8,6 +8,7 @@ import { join } from "node:path";
 // the app stays lean.
 
 const DIR = join(process.cwd(), "content", "articles");
+const HIDDEN_ARTICLES = new Set(["clanker-graduation-rail", "start-with-a-spark"]);
 
 export interface Article {
   slug: string;
@@ -20,13 +21,14 @@ export interface Article {
 }
 
 export function listArticles(): Article[] {
-  const files = readdirSync(DIR).filter((f) => f.endsWith(".md") && f !== "README.md");
+  const files = readdirSync(DIR).filter((f) => f.endsWith(".md") && f !== "README.md" && !HIDDEN_ARTICLES.has(f.replace(/\.md$/, "")));
   return files
     .map((f) => parseArticle(f.replace(/\.md$/, ""), readFileSync(join(DIR, f), "utf8")))
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
 export function getArticle(slug: string): Article | null {
+  if (HIDDEN_ARTICLES.has(slug)) return null;
   try {
     return parseArticle(slug, readFileSync(join(DIR, `${slug}.md`), "utf8"));
   } catch {

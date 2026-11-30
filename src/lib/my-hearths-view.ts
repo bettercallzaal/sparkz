@@ -205,7 +205,7 @@ export function emptyStateFor(q: MyHearthsQuery): EmptyState {
     case "all":
       return { text: "No Hearths yet. Boost one you like and it shows up here, or ask for your own.", cta: explore };
     case "owner":
-      return { text: "You do not own a Hearth yet. Ask for one and it shows up here.", cta: { label: "New Hearth", href: "/start" } };
+      return { text: "You do not own a Hearth yet. Explore Hearths to find a project to support.", cta: explore };
     case "backer":
       return { text: "You do not back a Hearth yet. Boost one you like and it shows up here.", cta: explore };
     case "team":

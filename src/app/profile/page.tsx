@@ -157,12 +157,6 @@ export default function ProfilePage() {
           />
           {shownBio && <p className="mt-4 text-sm text-muted">{shownBio}</p>}
           <YourSparks fid={serverFid} />
-          <Link
-            href="/start"
-            className="btn-spark mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-lg px-4 text-sm"
-          >
-            New Hearth
-          </Link>
         </section>
       ) : walletSession ? (
         <section className="glass p-5">
@@ -254,14 +248,6 @@ export default function ProfilePage() {
           </div>
 
           {fid && <YourSparks fid={fid} />}
-          {fid && (
-            <Link
-              href="/start"
-              className="btn-spark mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-lg px-4 text-sm"
-            >
-              New Hearth
-            </Link>
-          )}
           {serverFid === null && (
             <p className="mt-4 text-xs text-muted">
               {signInError ?? "Verifying your sign-in with the server..."}

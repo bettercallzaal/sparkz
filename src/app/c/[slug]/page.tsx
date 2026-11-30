@@ -28,14 +28,14 @@ import BoostrPanel from "@/app/_components/BoostrPanel";
 import { BOOSTR_HEARTHS, fetchBoostrStats } from "@/lib/boostr";
 import { readContext } from "@/lib/hearth-context";
 import SparksPanel from "@/app/_components/SparksPanel";
-import TokenSparkPanel from "@/app/_components/TokenSparkPanel";
-import { readTokenSpark } from "@/lib/token-spark";
 import { hearthStatusLabel } from "@/lib/hearth-status";
 import ReportMenu from "@/app/_components/ReportMenu";
 import UnblockButton from "@/app/_components/UnblockButton";
 import { viewerBlockedOwners } from "@/lib/blocks-viewer";
 import { cookies } from "next/headers";
 import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
+import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
+import { canViewHearth } from "@/lib/hearth-visibility";
 import { viewerBoosted } from "@/lib/boost-state";
 import { blockedOwnerOf, hearthOwnerIdentity } from "@/lib/moderation";
 
@@ -179,9 +179,12 @@ export default async function HearthPage({
   if (!view) notFound();
 
   const { hearth, backers, boostCount } = view;
-  const ownerIdentity = hearthOwnerIdentity(hearth);
   const jar = await cookies();
-  const alreadyBoosted = viewerBoosted(backers, readSessionClaims(jar.get(SESSION_COOKIE)?.value));
+  const viewer = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
+  const admin = isAdminFid(viewer?.fid) || isAdminAddress(viewer?.address);
+  if (!canViewHearth(hearth.metadata, hearth.owner_fid, viewer, admin)) notFound();
+  const ownerIdentity = hearthOwnerIdentity(hearth);
+  const alreadyBoosted = viewerBoosted(backers, viewer);
   // The viewer blocked this Hearth's owner (migration 0009): show nothing of theirs, only
   // a way to unblock.
   const blockedOwner = blockedOwnerOf(hearth, await viewerBlockedOwners());
@@ -233,7 +236,6 @@ export default async function HearthPage({
   };
   const image = hearthLogo(hearth);
   const pending = meta.review === "pending";
-  const tokenSpark = readTokenSpark(hearth.slug, hearth.metadata);
   const isCreator = hearth.type === "creator";
   const tags = Array.isArray(meta.tags) ? meta.tags : [];
   const links = meta.links ?? {};
@@ -408,11 +410,6 @@ export default async function HearthPage({
             label: "About",
             content: (
               <>
-                {tokenSpark && (
-                  <div className="web-only">
-                    <TokenSparkPanel meta={tokenSpark} />
-                  </div>
-                )}
 
                 {econ.empire_id && (
                   <div className="web-only">

@@ -10,7 +10,7 @@ export default function TryCta() {
   const { isAuthenticated } = useViewerProfile();
   if (isAuthenticated) return null;
   return (
-    <Link href="/start" className="web-only btn-spark rounded-lg px-4 py-1.5 text-sm">
+    <Link href="/explore" className="web-only btn-spark rounded-lg px-4 py-1.5 text-sm">
       Try Sparkz
     </Link>
   );

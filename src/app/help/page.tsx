@@ -40,8 +40,8 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     // src/app/page.tsx (GOALS); src/app/demo/page.tsx
-    q: "Do I need a coin or a wallet?",
-    a: "No. There is no coin to buy and no wallet to start. A token is optional, later, if ever.",
+    q: "Do I need a wallet?",
+    a: "No. You can explore Hearths and back the work without a wallet.",
   },
   {
     // src/app/_components/BoostForm.tsx (signed-out state)

@@ -188,7 +188,7 @@ export function assembleMySparkz(input: {
 
   for (const h of input.owned) {
     if (!readTokenSpark(h.slug, h.metadata)) continue;
-    out.push({ key: `token:${h.id}`, kind: "token", role: "launched", title: `${h.name} token`, hearth: ref(h), at: h.created_at ?? "" });
+    out.push({ key: `token:${h.id}`, kind: "token", role: "launched", title: `${h.name} collectible`, hearth: ref(h), at: h.created_at ?? "" });
   }
 
   // Boosts grouped by Hearth: one row each, with how many boost rows and the newest date.

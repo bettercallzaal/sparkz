@@ -4,8 +4,6 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { SignInButton } from "@farcaster/auth-kit";
 import { useViewer, useViewerProfile } from "@/lib/view-as";
-import { ViewAsSwitcher } from "@/app/_components/ViewAs";
-import { SetupZaoButton } from "@/app/_components/AdminSetup";
 import Flame from "@/app/_components/Flame";
 import YourSparks from "@/app/_components/YourSparks";
 import HypersnapSigner from "@/app/_components/HypersnapSigner";
@@ -309,27 +307,9 @@ export default function ProfilePage() {
       )}
 
       {(admin || viewer.realAdmin) && (
-        <details className="glass mt-6 rounded-lg p-2">
-          <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium text-accent">Admin</summary>
-          {admin && (
-            <>
-              <ul>
-                {ADMIN_LINKS.map((l) => (
-                  <li key={l.href}>
-                    <Link href={l.href} className="flex min-h-11 items-center justify-between rounded-md px-3 text-sm active:bg-white/10">
-                      {l.label}<span aria-hidden className="text-muted">&rsaquo;</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              <details className="mt-1 rounded-md px-3 pb-2 text-sm">
-                <summary className="flex min-h-11 cursor-pointer items-center text-muted">One-time setup</summary>
-                <div className="-mx-3"><SetupZaoButton /></div>
-              </details>
-            </>
-          )}
-          <ViewAsSwitcher />
-        </details>
+        <Link href="/settings/admin" className="glass mt-6 flex min-h-12 items-center justify-between rounded-lg px-5 text-sm font-medium text-accent active:bg-white/10">
+          Admin<span aria-hidden className="text-muted">&rsaquo;</span>
+        </Link>
       )}
 
       <details className="glass mt-6 rounded-lg p-2">
@@ -379,17 +359,6 @@ export default function ProfilePage() {
     </main>
   );
 }
-
-// Shown only to an admin session. The pages call admin-only API routes, which run
-// requireAdmin on the server.
-const ADMIN_LINKS = [
-  { href: "/admin", label: "Admin dashboard" },
-  { href: "/admin/pending", label: "Pending approvals" },
-  { href: "/admin/team", label: "Team applications" },
-  { href: "/admin/new", label: "New Hearth (operator)" },
-  { href: "/admin/add-repo", label: "Add a repo Hearth" },
-  { href: "/admin/empire", label: "Empire tools" },
-];
 
 const ABOUT = [
   { href: "/demo", label: "How it works" },

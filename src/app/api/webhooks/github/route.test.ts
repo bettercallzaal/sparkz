@@ -11,9 +11,17 @@ let records: Record<string, unknown>[];
 let agents: Record<string, unknown>[];
 let upsertAttempts = 0;
 let agentUpsertError = false;
+let deleteAttempts: { table: string; column: string; value: unknown }[];
 
 function installDb() {
   const from = (table: string) => ({
+    delete: () => ({
+      eq: (column: string, value: unknown) => {
+        deleteAttempts.push({ table, column, value });
+        records = records.filter((r) => !(table === "contribution_records" && column === "repo" && r.repo === value));
+        return Promise.resolve({ data: null, error: null });
+      },
+    }),
     upsert: (row: Record<string, unknown>, options: { onConflict?: string }) => {
       upsertAttempts++;
       if (table === "contribution_records") {
@@ -73,6 +81,7 @@ beforeEach(() => {
   agents = [];
   upsertAttempts = 0;
   agentUpsertError = false;
+  deleteAttempts = [];
   installDb();
 });
 
@@ -145,6 +154,36 @@ test("private repository deliveries revoke public listing eligibility on the exi
   assert.equal(agents.length, 1);
 });
 
+test("repository privatized and deleted events remove all contribution records after signature validation", async () => {
+  await POST(request(payload()));
+  const repositoryEvent = (action: string) => ({
+    action,
+    repository: { full_name: "bettercallzaal/sparkz" },
+  });
+
+  const privatized = await POST(request(repositoryEvent("privatized"), { event: "repository" }));
+  assert.equal(privatized.status, 200);
+  assert.deepEqual(await privatized.json(), { ok: true, revoked: true, action: "privatized" });
+  assert.equal(records.length, 0);
+  assert.deepEqual(deleteAttempts, [{ table: "contribution_records", column: "repo", value: "bettercallzaal/sparkz" }]);
+
+  await POST(request(payload()));
+  const deleted = await POST(request(repositoryEvent("deleted"), { event: "repository" }));
+  assert.equal(deleted.status, 200);
+  assert.equal(records.length, 0);
+});
+
+test("unsigned repository events cannot revoke contribution records", async () => {
+  await POST(request(payload()));
+  const response = await POST(request({ action: "deleted", repository: { full_name: "bettercallzaal/sparkz" } }, {
+    event: "repository",
+    signature: `sha256=${"0".repeat(64)}`,
+  }));
+  assert.equal(response.status, 401);
+  assert.equal(records.length, 1);
+  assert.equal(deleteAttempts.length, 0);
+});
+
 test("blank webhook fields do not consume the following field", async () => {
   const value = payload() as { pull_request: Record<string, unknown> };
   value.pull_request.body = "Operator: Zaal\nContribution type: ai\nNon-code work:\nAgent: Claude Code";
@@ -166,4 +205,10 @@ test("agent prerequisite failure does not save a contribution before returning 5
   const response = await POST(request(payload()));
   assert.equal(response.status, 500);
   assert.equal(records.length, 0);
+});
+
+test("repository events that are not a revocation are acknowledged and change nothing", async () => {
+  const response = await POST(request({ action: "renamed", repository: { full_name: "bettercallzaal/sparkz" } }, { event: "repository" }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, ignored: true });
 });

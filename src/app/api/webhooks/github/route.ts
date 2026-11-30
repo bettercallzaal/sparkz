@@ -26,6 +26,11 @@ const payloadSchema = z.object({
   }),
 }).passthrough();
 
+const repositoryEventSchema = z.object({
+  action: z.enum(["privatized", "deleted"]),
+  repository: z.object({ full_name: z.string().min(1).max(255) }),
+}).passthrough();
+
 function validSignature(raw: string, signature: string | null, secret: string): boolean {
   if (!signature || !/^sha256=[0-9a-f]{64}$/i.test(signature)) return false;
   const expected = createHmac("sha256", secret).update(raw).digest();
@@ -51,7 +56,29 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (req.headers.get("x-github-event") !== "pull_request") {
+  const event = req.headers.get("x-github-event");
+  if (event === "repository") {
+    try {
+      const body: unknown = JSON.parse(raw);
+      // Other repository actions (created, renamed, publicized, ...) are not revocations: ack, do nothing.
+      const act = (body as { action?: unknown } | null)?.action;
+      if (act !== "privatized" && act !== "deleted") return NextResponse.json({ ok: true, ignored: true });
+      const parsed = repositoryEventSchema.safeParse(body);
+      if (!parsed.success) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+      const { action, repository } = parsed.data;
+      const { error } = await getServiceClient().from("contribution_records")
+        .delete().eq("repo", repository.full_name);
+      if (error) {
+        console.error("[sparkz:github.webhook] repository contribution revocation failed");
+        return NextResponse.json({ error: "Internal error" }, { status: 500 });
+      }
+      return NextResponse.json({ ok: true, revoked: true, action });
+    } catch {
+      console.error("[sparkz:github.webhook] request failed");
+      return NextResponse.json({ error: "Internal error" }, { status: 500 });
+    }
+  }
+  if (event !== "pull_request") {
     return NextResponse.json({ ok: true, ignored: true });
   }
 

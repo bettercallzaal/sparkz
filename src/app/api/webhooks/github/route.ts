@@ -69,6 +69,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
 
     const body = pr.body ?? "";
+    // Operator and agent names come from the public PR body (or the GitHub author
+    // fallback); neither is verified identity. This privacy guard applies to new
+    // webhook deliveries only and does not remove records written by older handlers.
     const operator = operatorFromBody(body, pr.user.login);
     const agent = line(body, "Agent");
     const issueText = line(body, "Issue closed");

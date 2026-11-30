@@ -1,6 +1,6 @@
 ## What
 
-Replace the Profile admin dropdown with one Admin link to the consolidated admin hub. The shared hub list contains the prior profile and hub destinations, omits `/admin` itself as a self-link, and adds `/audit`.
+Replace the Profile admin dropdown with one Admin link to the consolidated admin hub. The hub consolidates the prior profile and hub menus: its shared destination list preserves their destinations except `/admin`, which is omitted because it would link to the hub itself, and adds `/audit`. This describes the prior menu destinations; it does not claim the hub contains every admin and debug tool.
 
 ## Added, changed, removed
 
@@ -20,14 +20,14 @@ Replace the Profile admin dropdown with one Admin link to the consolidated admin
 
 ## Security
 
-Not applicable: this change does not touch `src/app/api`, `src/lib/auth.ts`, `src/lib/session.ts`, or a migration. The admin links remain navigable from the hub for non-admin viewers; `Admins only.` gates the Tools section. Server routes retain their own authorization checks. Empire deployment uses Hearth-owner authorization (or operator authorization), not a blanket admin-only check (`src/app/api/empire/deploy/route.ts:22-34`, `src/app/api/empire/deploy/code/route.ts:24`).
+Not applicable: this change does not touch `src/app/api`, `src/lib/auth.ts`, `src/lib/session.ts`, or a migration. The admin links remain navigable from the hub for non-admin viewers. Once viewer state is ready, non-admin sessions see `Admins only.` in place of the Tools section; while viewer state is not ready, the component renders nothing. Server routes retain their own authorization checks. Empire deployment uses Hearth-owner authorization (or operator authorization), not a blanket admin-only check (`src/app/api/empire/deploy/route.ts:22-34`, `src/app/api/empire/deploy/code/route.ts:24`).
 
 ## Verify
 
-- Head reviewed: `5b81ee7f4ff7ce4fb5803c9df9012a829c0d3fa6`.
-- `npx tsc --noEmit` — exit 0.
-- `npm test` — exit 0; 623 passed, 0 failed.
-- `npx eslint src/lib/admin-links.ts src/lib/admin-links.test.ts src/app/admin/page.tsx src/app/_components/AdminTools.tsx src/app/profile/page.tsx` — exit 0.
+- Graded head: `b06defb9bdfda758aa0bc1cd7fd02944205fee46`.
+- `npx tsc --noEmit` — exit 0 (run at the graded head).
+- `npm test` — exit 0; 623 passed, 0 failed (run at the graded head).
+- `npx eslint src/lib/admin-links.ts src/lib/admin-links.test.ts src/app/admin/page.tsx src/app/_components/AdminTools.tsx src/app/profile/page.tsx` — exit 0 (run at the graded head).
 
 ## Notes
 

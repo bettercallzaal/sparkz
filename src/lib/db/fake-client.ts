@@ -28,8 +28,9 @@ function likeRegex(pattern: string): RegExp {
 
 class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message: string } }> {
   private filters: Filter[] = [];
-  private mode: "select" | "insert" | "update" | "delete" = "select";
+  private mode: "select" | "insert" | "upsert" | "update" | "delete" = "select";
   private payload: Row | null = null;
+  private conflict = "id";
   private orderCol: string | null = null;
   private asc = true;
   private limitN: number | null = null;
@@ -45,6 +46,7 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
 
   select(): this { return this; }
   insert(row: Row): this { this.mode = "insert"; this.payload = row; return this; }
+  upsert(row: Row, opts?: { onConflict?: string }): this { this.mode = "upsert"; this.payload = row; this.conflict = opts?.onConflict ?? "id"; return this; }
   update(row: Row): this { this.mode = "update"; this.payload = row; return this; }
   delete(): this { this.mode = "delete"; return this; }
   eq(col: string, v: unknown): this { this.filters.push({ col, op: "eq", v }); return this; }
@@ -78,6 +80,11 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
       const row = { id: crypto.randomUUID(), created_at: new Date().toISOString(), ...this.payload };
       rows.push(row);
       out = [row];
+    } else if (this.mode === "upsert") {
+      const columns = this.conflict.split(",").map((column) => column.trim());
+      const existing = rows.find((row) => columns.every((column) => row[column] === this.payload?.[column]));
+      if (existing) { Object.assign(existing, this.payload); out = [existing]; }
+      else { const row = { id: crypto.randomUUID(), created_at: new Date().toISOString(), ...this.payload }; rows.push(row); out = [row]; }
     } else if (this.mode === "update") {
       out = rows.filter((r) => this.match(r));
       for (const r of out) Object.assign(r, this.payload);

@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getServiceClient } from "@/lib/supabase/server";
-import { groupRecentContributions, type FractalContribution } from "@/lib/fractal-latest";
+import { groupRecentContributions, normalizeOperatorFilter, type FractalContribution } from "@/lib/fractal-latest";
+import { PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
+import { httpsHref } from "@/lib/safe-href";
 
 export const dynamic = "force-dynamic";
 
@@ -11,11 +13,11 @@ export const metadata: Metadata = {
 };
 
 type HearthRow = { id: string; name: string; slug: string };
-type Props = { searchParams: Promise<{ operator?: string }> };
+type Props = { searchParams: Promise<{ operator?: string | string[] }> };
 
 export default async function LatestFractalPage({ searchParams }: Props) {
   const params = await searchParams;
-  const filter = params.operator?.trim().slice(0, 100) ?? "";
+  const filter = normalizeOperatorFilter(params.operator);
   const now = new Date();
   const cutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
   const db = getServiceClient();
@@ -27,18 +29,23 @@ export default async function LatestFractalPage({ searchParams }: Props) {
   if (error) throw new Error("Could not load this week's contribution records");
 
   const records = (data ?? []) as FractalContribution[];
-  const grouped = groupRecentContributions(records, now);
-  const visible = filter
-    ? grouped.filter((group) => group.operator.toLocaleLowerCase() === filter.toLocaleLowerCase())
-    : grouped;
-  const hearthIds = [...new Set(visible.flatMap((group) => group.pullRequests.flatMap((pr) => pr.hearth_id ? [pr.hearth_id] : [])))];
+  const referencedHearthIds = [...new Set(records.flatMap((record) => record.hearth_id ? [record.hearth_id] : []))];
   let hearthById = new Map<string, HearthRow>();
-  if (hearthIds.length) {
-    const { data: hearths, error: hearthError } = await db.from("hearths").select("id, name, slug").in("id", hearthIds);
+  if (referencedHearthIds.length) {
+    const { data: hearths, error: hearthError } = await db
+      .from("hearths")
+      .select("id, name, slug")
+      .in("id", referencedHearthIds)
+      .or(PUBLIC_REVIEW_FILTER);
     if (hearthError) throw new Error("Could not load contribution Hearths");
     hearthById = new Map(((hearths ?? []) as HearthRow[]).map((hearth) => [hearth.id, hearth]));
   }
-
+  // Keep Hearth-less records, and discard records whose Hearth is absent or not public.
+  const publicRecords = records.filter((record) => !record.hearth_id || hearthById.has(record.hearth_id));
+  const grouped = groupRecentContributions(publicRecords, now);
+  const visible = filter
+    ? grouped.filter((group) => group.operator.toLocaleLowerCase() === filter.toLocaleLowerCase())
+    : grouped;
   return (
     <main className="mx-auto max-w-3xl space-y-8 px-4 py-8 sm:py-12">
       <header className="space-y-2">
@@ -67,7 +74,11 @@ export default async function LatestFractalPage({ searchParams }: Props) {
                       <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
                         <span>PR #{pr.pr_number}</span>
                         {pr.agent && <span className="rounded-full bg-white/10 px-2 py-0.5">Agent: {pr.agent}</span>}
-                        {pr.bounty_url && <span>{pr.bounty_status === "paid" ? "paid" : "unfunded"}</span>}
+                        {pr.bounty_url && httpsHref(pr.bounty_url) && (
+                          <Link href={httpsHref(pr.bounty_url)!} target="_blank" rel="noreferrer">
+                            {pr.bounty_status === "paid" ? "paid" : "unfunded"}
+                          </Link>
+                        )}
                       </div>
                       <Link href={pr.url} target="_blank" rel="noreferrer" className="mt-1 inline-block font-medium text-accent-3 hover:underline">
                         {pr.title}

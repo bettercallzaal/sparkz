@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupRecentContributions, type FractalContribution } from "./fractal-latest";
+import { groupRecentContributions, normalizeOperatorFilter, type FractalContribution } from "./fractal-latest";
 
 const NOW = new Date("2026-12-07T12:00:00.000Z");
 const record = (overrides: Partial<FractalContribution> = {}): FractalContribution => ({
@@ -31,4 +31,10 @@ test("groups the last seven days by operator and collects distinct non-code work
     ["Mina", 1, []],
     ["Zaal", 2, ["Social media"]],
   ]);
+});
+
+test("operator filter accepts a single value or repeated values using the first", () => {
+  assert.equal(normalizeOperatorFilter("  Zaal  "), "Zaal");
+  assert.equal(normalizeOperatorFilter(["Mina", "Zaal"]), "Mina");
+  assert.equal(normalizeOperatorFilter(undefined), "");
 });

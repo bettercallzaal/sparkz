@@ -18,6 +18,12 @@ export interface OperatorContributions {
   nonCodeWork: string[];
 }
 
+export function normalizeOperatorFilter(value: string | string[] | undefined): string {
+  // Repeated operator parameters use the first value.
+  const first = Array.isArray(value) ? value[0] : value;
+  return first?.trim().slice(0, 100) ?? "";
+}
+
 export function groupRecentContributions<T extends FractalContribution>(
   records: T[],
   now: Date,

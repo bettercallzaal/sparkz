@@ -37,4 +37,5 @@ test("operator filter accepts a single value or repeated values using the first"
   assert.equal(normalizeOperatorFilter("  Zaal  "), "Zaal");
   assert.equal(normalizeOperatorFilter(["Mina", "Zaal"]), "Mina");
   assert.equal(normalizeOperatorFilter(undefined), "");
+  assert.equal(normalizeOperatorFilter("x".repeat(201)).length, 200);
 });

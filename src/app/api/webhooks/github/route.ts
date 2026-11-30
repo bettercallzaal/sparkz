@@ -118,7 +118,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         operator,
         ...(payoutWallet ? { payout_wallet: payoutWallet } : {}),
         updated_at: new Date().toISOString(),
-      }, { onConflict: "name" });
+      }, { onConflict: "name,operator" });
       if (agentError) {
         console.error("[sparkz:github.webhook] agent upsert failed");
         return NextResponse.json({ error: "Internal error" }, { status: 500 });

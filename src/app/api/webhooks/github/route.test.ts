@@ -22,8 +22,8 @@ function installDb() {
         else records[index] = { ...records[index], ...row };
       } else {
         assert.equal(table, "agents");
-        assert.equal(options.onConflict, "name");
-        const index = agents.findIndex((r) => r.name === row.name);
+        assert.equal(options.onConflict, "name,operator");
+        const index = agents.findIndex((r) => r.name === row.name && r.operator === row.operator);
         if (index < 0) agents.push(row);
         else agents[index] = { ...agents[index], ...row };
       }
@@ -110,6 +110,18 @@ test("merged delivery upserts the contribution record and redelivery remains one
   assert.equal(records[0].bounty_status, "unfunded");
   assert.equal(records[0].delivery_id, "delivery-test-001");
   assert.deepEqual(agents, [{ name: "Claude Code", operator: "Zaal", updated_at: agents[0].updated_at }]);
+});
+
+test("same agent name under different operators creates separate agent records", async () => {
+  const first = payload();
+  const second = payload() as { pull_request: Record<string, unknown> };
+  second.pull_request.body = "Operator: Mina\nContribution type: ai\nAgent: Claude Code";
+  await POST(request(first));
+  await POST(request(second));
+  assert.deepEqual(agents.map((agent) => [agent.name, agent.operator]), [
+    ["Claude Code", "Zaal"],
+    ["Claude Code", "Mina"],
+  ]);
 });
 
 test("operator is read from the PR body and falls back to the GitHub author", () => {

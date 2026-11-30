@@ -4,6 +4,8 @@ import { getServiceClient } from "@/lib/supabase/server";
 import { groupRecentContributions, normalizeOperatorFilter, type FractalContribution } from "@/lib/fractal-latest";
 import { PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
 import { httpsHref } from "@/lib/safe-href";
+import { viewerBlockedOwners } from "@/lib/blocks-viewer";
+import { isBlockedHearth } from "@/lib/moderation";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +14,7 @@ export const metadata: Metadata = {
   description: "This week's operator card for the ZAO Fractal.",
 };
 
-type HearthRow = { id: string; name: string; slug: string };
+type HearthRow = { id: string; name: string; slug: string; owner_fid: number | null; owner_wallet: string | null };
 type Props = { searchParams: Promise<{ operator?: string | string[] }> };
 
 export default async function LatestFractalPage({ searchParams }: Props) {
@@ -23,7 +25,7 @@ export default async function LatestFractalPage({ searchParams }: Props) {
   const db = getServiceClient();
   const { data, error } = await db
     .from("contribution_records")
-    .select("pr_number, title, url, merged_at, operator, agent, hearth_id, closed_issue_numbers, bounty_url, bounty_status")
+    .select("pr_number, title, url, merged_at, operator, agent, hearth_id, closed_issue_numbers, bounty_url, bounty_status, non_code_work")
     .eq("repo_visibility", "public")
     .gte("merged_at", cutoff)
     .order("merged_at", { ascending: false });
@@ -35,14 +37,19 @@ export default async function LatestFractalPage({ searchParams }: Props) {
   if (referencedHearthIds.length) {
     const { data: hearths, error: hearthError } = await db
       .from("hearths")
-      .select("id, name, slug")
+      .select("id, name, slug, owner_fid, owner_wallet")
       .in("id", referencedHearthIds)
       .or(PUBLIC_REVIEW_FILTER);
     if (hearthError) throw new Error("Could not load contribution Hearths");
     hearthById = new Map(((hearths ?? []) as HearthRow[]).map((hearth) => [hearth.id, hearth]));
   }
   // Keep Hearth-less records, and discard records whose Hearth is absent or not public.
-  const publicRecords = records.filter((record) => !record.hearth_id || hearthById.has(record.hearth_id));
+  const blocked = await viewerBlockedOwners();
+  const publicRecords = records.filter((record) => {
+    if (!record.hearth_id) return true;
+    const hearth = hearthById.get(record.hearth_id);
+    return !!hearth && !isBlockedHearth(hearth, blocked);
+  });
   const grouped = groupRecentContributions(publicRecords, now);
   const visible = filter
     ? grouped.filter((group) => group.operator.toLocaleLowerCase() === filter.toLocaleLowerCase())
@@ -88,6 +95,7 @@ export default async function LatestFractalPage({ searchParams }: Props) {
                         {hearth && <Link href={`/c/${hearth.slug}`} className="hover:text-foreground">Hearth: {hearth.name}</Link>}
                         {!!pr.closed_issue_numbers?.length && <span>Issues: {pr.closed_issue_numbers.map((issue) => `#${issue}`).join(", ")}</span>}
                       </div>
+                      {pr.non_code_work && <p className="mt-2 text-sm text-muted">Non-code work: {pr.non_code_work}</p>}
                     </li>
                   );
                 })}

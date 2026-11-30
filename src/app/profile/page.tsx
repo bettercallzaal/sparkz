@@ -156,7 +156,6 @@ export default function ProfilePage() {
             fid={serverFid}
           />
           {shownBio && <p className="mt-4 text-sm text-muted">{shownBio}</p>}
-          <YourSparks fid={serverFid} />
         </section>
       ) : walletSession ? (
         <section className="glass p-5">
@@ -225,12 +224,10 @@ export default function ProfilePage() {
 
           {shownBio && <p className="mt-4 text-sm text-muted">{shownBio}</p>}
 
-          {fid ? <HypersnapSigner fid={fid} custody={custody ?? null} /> : null}
-
           <div className="mt-4 space-y-1 text-xs text-muted">
             {custody && (
               <p>
-                custody{" "}
+                custody wallet{" "}
                 <span className="font-mono text-foreground">
                   {custody.slice(0, 6)}...{custody.slice(-4)}
                 </span>
@@ -238,7 +235,7 @@ export default function ProfilePage() {
             )}
             {verifications && verifications.length > 0 && (
               <p>
-                verified{" "}
+                verified wallet{" "}
                 <span className="font-mono text-foreground">
                   {verifications[0].slice(0, 6)}...{verifications[0].slice(-4)}
                 </span>
@@ -247,7 +244,6 @@ export default function ProfilePage() {
             )}
           </div>
 
-          {fid && <YourSparks fid={fid} />}
           {serverFid === null && (
             <p className="mt-4 text-xs text-muted">
               {signInError ?? "Verifying your sign-in with the server..."}
@@ -256,9 +252,20 @@ export default function ProfilePage() {
         </section>
       )}
 
+      {signedIn && (fid || serverFid) && <YourSparks fid={fid ?? serverFid!} />}
+      {signedIn && (
+        <section className="glass mt-4 p-3">
+          <Link href="/my-hearths" className="flex min-h-11 items-center justify-between text-sm">
+            <span className="font-medium">Your Hearths</span>
+            <span className="text-muted">Manage and explore your Hearths <span aria-hidden>&rsaquo;</span></span>
+          </Link>
+        </section>
+      )}
+      {fid ? <HypersnapSigner fid={fid} custody={custody ?? null} /> : null}
+
       {signedIn && (
         <>
-          <SettingsSection title="Account">
+          <SettingsSection title="Account" compact>
             <SettingsRow
               label="Farcaster"
               value={
@@ -270,9 +277,12 @@ export default function ProfilePage() {
               }
             />
             <SettingsRow
-              label="Wallet"
-              value={shortAddr(walletSession ? serverAddress : (verifications?.[0] ?? null)) ?? "None linked"}
+              label={walletSession ? "Signed-in wallet" : "Custody wallet"}
+              value={shortAddr(walletSession ? serverAddress : (custody ?? null)) ?? "None linked"}
             />
+            {!walletSession && verifications?.[0] && (
+              <SettingsRow label="Verified wallet" value={shortAddr(verifications[0]) ?? "None linked"} />
+            )}
             <OtherSignIn mode="link" />
             <div className="px-3 pb-2">
               <SignOutLink
@@ -297,53 +307,43 @@ export default function ProfilePage() {
         </>
       )}
 
-      <SettingsSection title="Support and legal">
+      {(admin || viewer.realAdmin) && (
+        <details className="glass mt-6 rounded-lg p-2">
+          <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium text-accent">Admin</summary>
+          {admin && (
+            <>
+              <ul>
+                {ADMIN_LINKS.map((l) => (
+                  <li key={l.href}>
+                    <Link href={l.href} className="flex min-h-11 items-center justify-between rounded-md px-3 text-sm active:bg-white/10">
+                      {l.label}<span aria-hidden className="text-muted">&rsaquo;</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <details className="mt-1 rounded-md px-3 pb-2 text-sm">
+                <summary className="flex min-h-11 cursor-pointer items-center text-muted">One-time setup</summary>
+                <div className="-mx-3"><SetupZaoButton /></div>
+              </details>
+            </>
+          )}
+          <ViewAsSwitcher />
+        </details>
+      )}
+
+      <details className="glass mt-6 rounded-lg p-2">
+        <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium text-muted">Support and legal</summary>
         <SettingsLink href="/support" label="Support" />
         <SettingsLink href="/privacy" label="Privacy Policy" />
         <SettingsLink href="/terms" label="Terms of Use" />
-      </SettingsSection>
-
-      <ViewAsSwitcher />
-
-      {admin && (
-        <section className="glass mt-6 p-2">
-          <h2 className="px-3 pt-2 pb-1 text-xs font-medium uppercase tracking-wide text-accent">
-            Admin
-          </h2>
-          <ul>
-            {ADMIN_LINKS.map((l) => (
-              <li key={l.href}>
-                <Link
-                  href={l.href}
-                  className="flex min-h-11 items-center justify-between rounded-md px-3 text-sm active:bg-white/10"
-                >
-                  {l.label}
-                  <span aria-hidden className="text-muted">&rsaquo;</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {/* One-time seeding, safe to run twice. Kept out of the main list so it does
-              not read as the page's main action. */}
-          <details className="mt-1 rounded-md px-3 pb-2 text-sm">
-            <summary className="flex min-h-11 cursor-pointer items-center text-muted">
-              One-time setup
-            </summary>
-            <div className="-mx-3">
-              <SetupZaoButton />
-            </div>
-          </details>
-        </section>
-      )}
+      </details>
 
       {/* About Sparkz: in the iPhone app the header menu and footer are hidden, so the
           marketing pages live here under Me as one list (design brief A2; App Store
           guideline 4.2.2: an app should not be mainly marketing pages and links).
           On the website the header and footer already carry these, so it stays hidden. */}
-      <section className="glass mt-6 p-2">
-        <h2 className="px-3 pt-2 pb-1 text-xs font-medium uppercase tracking-wide text-muted">
-          About Sparkz
-        </h2>
+      <details className="glass mt-6 rounded-lg p-2">
+        <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium text-muted">About Sparkz</summary>
         <SettingsRow label="Version" value={appVersionLabel()} />
         <ul className="hidden [html[data-shell=ios]_&]:block">
           {ABOUT.map((l) => (
@@ -374,7 +374,7 @@ export default function ProfilePage() {
         <p className="px-3 pt-1 pb-2 text-xs text-muted">
           Wallet connection: Portions © 2025 Reown, Inc. All Rights Reserved.
         </p>
-      </section>
+      </details>
     </main>
   );
 }
@@ -419,10 +419,8 @@ function ProfileHeader({
   return (
     <div className="flex items-center gap-4">
       {pfp && (
-        <div
-          className="h-16 w-16 shrink-0 rounded-full bg-cover bg-center ring-2 ring-accent"
-          style={{ backgroundImage: `url(${pfp})` }}
-        />
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={pfp} alt="" className="h-16 w-16 shrink-0 rounded-full object-cover ring-2 ring-accent" />
       )}
       <div className="min-w-0">
         <div className="text-lg font-semibold">{name ?? (fid ? `fid ${fid}` : "Signed in")}</div>
@@ -475,10 +473,10 @@ function shortAddr(a: string | null | undefined): string | null {
 // Settings sections on Me (Zaal, 25 Nov 2026: "add way more to the profile for settings
 // etc"). Only things that exist: no notification settings (none exist yet), nothing that
 // moves money or connects a wallet.
-function SettingsSection({ title, children }: { title: string; children: React.ReactNode }) {
+function SettingsSection({ title, children, compact = false }: { title: string; children: React.ReactNode; compact?: boolean }) {
   return (
-    <section className="glass mt-6 p-2">
-      <h2 className="px-3 pt-2 pb-1 text-xs font-medium uppercase tracking-wide text-muted">{title}</h2>
+    <section className={`glass ${compact ? "mt-4 p-1" : "mt-6 p-2"}`}>
+      <h2 className={`px-3 ${compact ? "pt-1 pb-0.5" : "pt-2 pb-1"} text-xs font-medium uppercase tracking-wide text-muted`}>{title}</h2>
       {children}
     </section>
   );

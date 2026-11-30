@@ -10,8 +10,7 @@ export function ViewAsBar() {
   return (
     <div
       role="status"
-      className="sticky top-[env(safe-area-inset-top)] z-50 flex min-h-11 items-center justify-between gap-3 bg-accent px-4 text-sm font-medium text-black"
-      style={{ paddingTop: "env(safe-area-inset-top)" }}
+      className="sticky top-[env(safe-area-inset-top)] z-50 flex min-h-11 items-center justify-between gap-3 bg-accent px-4 pt-[env(safe-area-inset-top)] text-sm font-medium text-black"
     >
       <span>
         Viewing as {VIEW_AS_LABELS[viewAs]}. Your actions still run as you.
@@ -35,15 +34,15 @@ export function ViewAsSwitcher() {
   const { viewAs, realAdmin } = useViewer();
   if (!realAdmin) return null;
   return (
-    <section className="glass mt-6 p-2">
-      <h2 className="px-3 pt-2 pb-1 text-xs font-medium uppercase tracking-wide text-accent">
+    <div className="mt-2 border-t border-border/60 px-2 pt-2">
+      <h2 className="px-1 pt-1 pb-1 text-xs font-medium uppercase tracking-wide text-accent">
         View as
       </h2>
-      <p className="px-3 pb-2 text-xs text-muted">
+      <p className="px-1 pb-2 text-xs text-muted">
         See Sparkz the way someone else does. Changes what you see only; nothing you do
         runs as them.
       </p>
-      <div className="grid grid-cols-2 gap-2 px-1 pb-1">
+      <div className="grid grid-cols-2 gap-2 pb-1">
         {ORDER.map((mode) => (
           <button
             key={mode}
@@ -60,6 +59,6 @@ export function ViewAsSwitcher() {
           </button>
         ))}
       </div>
-    </section>
+    </div>
   );
 }

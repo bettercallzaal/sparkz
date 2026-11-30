@@ -103,8 +103,8 @@
 <rect x="995.6" y="280" width="50.8" height="30" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
 <text x="1006.6" y="300" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1006.6" dy="0">Name</tspan></text>
 <rect x="832" y="334" width="358" height="150" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1" stroke-dasharray="6 4"/>
-<text x="852" y="374" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="14" text-anchor="start" opacity="1"><tspan x="852" dy="0">You do not own a Hearth yet.</tspan><tspan x="852" dy="17.5">Ask for one and it shows up here.</tspan></text>
-<rect x="852" y="424" width="94" height="28" rx="8" stroke="#E8C66A" stroke-width="1" fill="none" opacity="1"/>
-<text x="863" y="442" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="863" dy="0">New Hearth</tspan></text>
+<text x="852" y="374" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="14" text-anchor="start" opacity="1"><tspan x="852" dy="0">You do not own a Hearth yet. Explore Hearths</tspan><tspan x="852" dy="17.5">to find a project to support.</tspan></text>
+<rect x="852" y="424" width="130" height="28" rx="8" stroke="#E8C66A" stroke-width="1" fill="none" opacity="1"/>
+<text x="863" y="442" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="863" dy="0">Explore Hearths</tspan></text>
 <text x="832" y="515" fill="#E8C66A" font-family="Arial, sans-serif" font-size="11" text-anchor="start" opacity="1"><tspan x="832" dy="0">Copy from emptyStateFor() in src/lib/my-hearths-view.ts (PR #468).</tspan><tspan x="832" dy="13.75">A search with no match says so and offers &quot;Clear search&quot;.</tspan></text>
 </svg>

@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
 import { ok, badRequest, serverError } from "@/lib/http";
-import { publicHearth } from "@/lib/sanitize";
+import { publicHearth, PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
 import type { Hearth } from "@/lib/supabase/types";
 import { sessionClaims } from "@/lib/session";
 import { canViewHearth } from "@/lib/hearth-visibility";
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
       .select("id, slug, name, type, status, bio, metadata, owner_fid, created_at")
       .eq("owner_fid", fid)
       .order("created_at", { ascending: false });
-    if (viewer?.fid !== fid) query = query.or("metadata->>review.eq.approved");
+    if (viewer?.fid !== fid) query = query.or(PUBLIC_REVIEW_FILTER);
     const { data, error } = await query;
     if (error) throw error;
 

@@ -14,6 +14,7 @@ beforeEach(() => {
     hearths: [
       { id: "pending", slug: "pending", name: "Pending", type: "creator", status: "spark", bio: null, metadata: { review: "pending" }, owner_fid: OWNER_FID, created_at: "2026-11-01T00:00:00Z" },
       { id: "approved", slug: "approved", name: "Approved", type: "creator", status: "spark", bio: null, metadata: { review: "approved" }, owner_fid: OWNER_FID, created_at: "2026-11-02T00:00:00Z" },
+      { id: "unreviewed", slug: "unreviewed", name: "Unreviewed", type: "creator", status: "spark", bio: null, metadata: { review: null }, owner_fid: OWNER_FID, created_at: "2026-11-03T00:00:00Z" },
     ],
     hearth_backers: [],
   }));
@@ -34,7 +35,7 @@ async function slugs(request: NextRequest) {
 }
 
 test("by-fid shows pending Hearth only to its owner", async () => {
-  assert.deepEqual(await slugs(req()), ["approved"]);
-  assert.deepEqual(await slugs(req(OWNER_FID)), ["approved", "pending"]);
-  assert.deepEqual(await slugs(req(OWNER_FID + 1)), ["approved"]);
+  assert.deepEqual(await slugs(req()), ["approved", "unreviewed"]);
+  assert.deepEqual(await slugs(req(OWNER_FID)), ["approved", "pending", "unreviewed"]);
+  assert.deepEqual(await slugs(req(OWNER_FID + 1)), ["approved", "unreviewed"]);
 });

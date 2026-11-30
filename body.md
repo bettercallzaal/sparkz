@@ -1,8 +1,8 @@
-# Admin hub consolidates selected admin destinations and tools
+# Admin hub links selected destinations and provides admin tools
 
 ## What
 
-Replace the Profile admin dropdown with one Admin link to the consolidated admin hub. The hub consolidates the prior profile and hub menus: its shared destination list preserves their destinations except `/admin`, which is omitted because it would link to the hub itself, and adds `/audit`. This describes the prior menu destinations; it does not claim the hub contains every admin and debug tool.
+Replace the Profile admin dropdown with one Admin link to the admin hub. Its shared destination list preserves the prior profile and hub menu destinations except `/admin`, which is omitted because it would link to the hub itself, and adds `/audit`. The Empire link opens the Empire page; deploy actions remain on that page. This describes selected menu destinations and tools, not every admin or debug tool. The Tools section renders nothing until viewer lookup is ready, then shows tools to real admins and `Admins only.` to non-admin viewers.
 
 ## Added, changed, removed
 
@@ -26,10 +26,12 @@ Not applicable: this change does not touch `src/app/api`, `src/lib/auth.ts`, `sr
 
 ## Verify
 
-Checks below were run against reviewed code head `10249b9f434ff2609311623e9ecab07e96dd6980`.
+Checks below were run against code head `db556d072b9f353f1138cba6a7f1808dfd425bff`. The current worktree change is limited to this PR description.
 
-- `npx tsc --noEmit` — exit 0.
-- `npm test` — exit 0; 623 tests, 623 passed, 0 failed, 0 skipped.
+- `npx tsc --noEmit` — exit 0 at code head `db556d072b9f353f1138cba6a7f1808dfd425bff`.
+- `npm test` — exit 0 at code head `db556d072b9f353f1138cba6a7f1808dfd425bff`; 623 passed, 0 failed, 0 skipped.
+
+The test's extensionless relative import is resolved by `scripts/test/resolve-ts.mjs`, which retries local imports with `.ts`, `.tsx`, and `/index.ts`; the project typecheck also accepts the extensionless import.
 
 ## Notes
 

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Sparkz</string>
+    <string name="title_activity_main">Sparkz</string>
+    <string name="package_name">com.trysparkz.app</string>
+    <string name="custom_url_scheme">com.trysparkz.app</string>
+</resources>

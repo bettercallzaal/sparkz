@@ -1,5 +1,6 @@
 import { ALPHA_CLOSED_MESSAGE, isAlphaAllowed } from "@/lib/alpha-access";
 import type { AccountView } from "@/lib/accounts";
+import { linkTo, signInWith, type Provider, type LinkResult } from "@/lib/accounts";
 import { mintAccountSession, type SessionClaims } from "@/lib/session";
 
 // The last step of every non-crypto sign-in (Apple, Google, GitHub, email code): the same
@@ -20,6 +21,31 @@ export function accountSessionValue(account: AccountView): AccountSessionResult 
   const value = mintAccountSession(account);
   if (!value) return { ok: false, status: 503, error: SIGN_IN_NOT_CONFIGURED };
   return { ok: true, value };
+}
+
+export type CompleteAccountSignIn =
+  | { ok: true; linked: boolean; session: string }
+  | { ok: false; result: "needs-session" | "taken" | "closed" | "unavailable" };
+
+// Shared last step for OAuth callbacks and native Apple sign-in. Provider identity is
+// already verified by the caller; this keeps account linking and session rules identical.
+export async function completeAccountSignIn(
+  provider: Provider,
+  subject: string,
+  linkFrom: SessionClaims | null,
+): Promise<CompleteAccountSignIn> {
+  let account: AccountView;
+  if (linkFrom) {
+    const linked: LinkResult | null = await linkTo(linkFrom, provider, subject);
+    if (!linked) return { ok: false, result: "needs-session" };
+    if (!linked.ok) return { ok: false, result: "taken" };
+    account = linked.account;
+  } else {
+    account = await signInWith(provider, subject);
+  }
+  const session = accountSessionValue(account);
+  if (!session.ok) return { ok: false, result: session.status === 403 ? "closed" : "unavailable" };
+  return { ok: true, linked: linkFrom !== null, session: session.value };
 }
 
 // The session claims a link was started from, as kept in the signed OAuth state cookie.

@@ -16,11 +16,14 @@
     "cap:assets": "capacitor-assets generate --ios --iconBackgroundColor \"#0a0908\" --splashBackgroundColor \"#0a0908\""
   },
   "dependencies": {
+    "@capacitor/app": "8.1.2",
+    "@capacitor/browser": "8.0.5",
     "@capacitor/core": "^8.0.0",
     "@capacitor/haptics": "^8.0.2",
     "@capacitor/ios": "^8.0.0",
     "@capacitor/share": "^8.0.3",
     "@capacitor/splash-screen": "^8.0.0",
+    "@capawesome/capacitor-apple-sign-in": "0.1.4",
     "@capgo/capacitor-native-navigation": "^8.16.2",
     "@farcaster/auth-client": "^0.7.1",
     "@farcaster/auth-kit": "^0.8.2",
@@ -37,6 +40,7 @@
     "@vercel/blob": "2.8.2",
     "arctic": "3.7.0",
     "clanker-sdk": "4.2.16",
+    "jose": "6.1.0",
     "next": "16.4.6",
     "react": "19.2.4",
     "react-dom": "19.2.4",

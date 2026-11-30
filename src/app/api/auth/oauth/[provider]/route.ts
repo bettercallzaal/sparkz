@@ -17,7 +17,7 @@ import {
 export const dynamic = "force-dynamic";
 
 const paramsSchema = z.object({ provider: z.enum(OAUTH_PROVIDERS) });
-const querySchema = z.object({ link: z.enum(["1"]).optional() });
+const querySchema = z.object({ link: z.enum(["1"]).optional(), native: z.enum(["1"]).optional() });
 
 // GET /api/auth/oauth/<apple|google|github>[?link=1] - start a sign-in with that provider.
 // The Me page links here; the browser leaves for the provider and comes back to
@@ -54,7 +54,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
 
     const start = startAuthorization(provider);
     const cookie = start
-      ? mintSignedValue({ p: provider, s: start.state, v: start.codeVerifier, l: link }, OAUTH_STATE_MAX_AGE)
+      ? mintSignedValue({ p: provider, s: start.state, v: start.codeVerifier, l: link, n: query.data.native === "1" }, OAUTH_STATE_MAX_AGE)
       : null;
     if (!start || !cookie) return NextResponse.redirect(signInResultUrl("unavailable"), 303);
 

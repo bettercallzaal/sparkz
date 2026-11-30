@@ -39,8 +39,8 @@ function cookieValue(res: Response, name: string): string | undefined {
   return undefined;
 }
 
-function stateCookie(provider: string, state: string, link: Record<string, unknown> | null = null) {
-  return mintSignedValue({ p: provider, s: state, v: provider === "google" ? "verifier" : null, l: link }, 600) as string;
+function stateCookie(provider: string, state: string, link: Record<string, unknown> | null = null, native = false) {
+  return mintSignedValue({ p: provider, s: state, v: provider === "google" ? "verifier" : null, l: link, n: native }, 600) as string;
 }
 
 beforeEach(() => {
@@ -133,6 +133,31 @@ test("callback: signs in to a new account and clears the state cookie", async ()
   assert.ok(claims?.accountId);
   assert.equal(cookieValue(res, OAUTH_STATE_COOKIE), "");
   assert.deepEqual(tables.account_identities.map((r) => `${r.provider}:${r.subject}`), ["google:user-1"]);
+});
+
+test("callback: native GitHub sign-in returns a short-lived handoff that sets the WebView session", async () => {
+  const { GET } = await import("./[provider]/callback/route");
+  const callback = await GET(
+    get("/api/auth/oauth/github/callback?code=c-native&state=s-native", {
+      [OAUTH_STATE_COOKIE]: stateCookie("github", "s-native", null, true),
+    }),
+    ctx("github"),
+  );
+  const destination = new URL(callback.headers.get("location") as string);
+  assert.equal(`${destination.protocol}//${destination.host}${destination.pathname}`, "sparkz://auth/callback");
+  assert.equal(destination.searchParams.get("result"), "ok");
+  const handoff = destination.searchParams.get("handoff");
+  assert.ok(handoff);
+
+  const { POST } = await import("../native/session/route");
+  const exchange = new NextRequest("https://trysparkz.com/api/auth/native/session", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ handoff }),
+  });
+  const response = await POST(exchange);
+  assert.equal(response.status, 200);
+  assert.ok(readSessionClaims(cookieValue(response, SESSION_COOKIE))?.accountId);
 });
 
 test("callback: refuses a missing or mismatched state, or a state for another provider", async () => {

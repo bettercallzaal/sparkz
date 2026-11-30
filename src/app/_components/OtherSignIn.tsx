@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { Capacitor } from "@capacitor/core";
+import { App } from "@capacitor/app";
+import { Browser } from "@capacitor/browser";
+import { AppleSignIn } from "@capawesome/capacitor-apple-sign-in";
 import { isShell } from "@/app/_components/NativeShell";
 import {
   emailCodeStart,
@@ -17,9 +21,8 @@ import {
 // mode "signin": for a signed-out visitor. mode "link": for a signed-in person, listing the
 // ways they can sign in and offering the rest.
 //
-// In the iPhone app only the email code shows. The app is a web view: Google refuses
-// sign-in inside one, and a provider page opened in Safari would sign Safari in, not the
-// app. Apple and GitHub there need a native step, which is a later change.
+// Native Apple uses AuthenticationServices; GitHub runs the same web OAuth callback in an
+// in-app browser session and returns through the app's sparkz:// URL handler.
 
 const NAMES: Record<string, string> = {
   apple: "Apple",
@@ -40,10 +43,45 @@ interface OtherSignInProps {
 
 export default function OtherSignIn({ mode, onSignedIn }: OtherSignInProps) {
   const [options, setOptions] = useState<SignInOptions | null>(null);
+  const [nativeAvailable, setNativeAvailable] = useState(false);
+  const [nativeBusy, setNativeBusy] = useState(false);
+  const [nativeError, setNativeError] = useState<string | null>(null);
   const inShell = useSyncExternalStore(noSubscribe, isShell, () => false);
 
   useEffect(() => {
     signInOptions().then(setOptions);
+  }, []);
+
+  useEffect(() => {
+    setNativeAvailable(Capacitor.isNativePlatform() && Capacitor.getPlatform() === "ios");
+    const listener = App.addListener("appUrlOpen", async ({ url }) => {
+      let callback: URL;
+      try {
+        callback = new URL(url);
+      } catch {
+        return;
+      }
+      if (callback.protocol !== "sparkz:" || callback.hostname !== "auth" || callback.pathname !== "/callback") return;
+      const handoff = callback.searchParams.get("handoff");
+      if (!handoff) {
+        setNativeError("GitHub sign-in did not finish. Try again.");
+        return;
+      }
+      const response = await fetch("/api/auth/native/session", {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ handoff }),
+      }).catch(() => null);
+      if (!response?.ok) {
+        setNativeError("Could not finish GitHub sign-in. Try again.");
+        return;
+      }
+      window.location.reload();
+    });
+    return () => {
+      void listener.then((handle) => handle.remove());
+    };
   }, []);
 
   if (!options) return null;
@@ -51,8 +89,11 @@ export default function OtherSignIn({ mode, onSignedIn }: OtherSignInProps) {
   const oauth = inShell
     ? []
     : OAUTH.filter((p) => options.providers[p] && !(mode === "link" && linkedProviders.has(p)));
+  const nativeOauth = nativeAvailable
+    ? (["apple", "github"] as const).filter((p) => options.providers[p] && !(mode === "link" && linkedProviders.has(p)))
+    : [];
   const email = options.providers.email && !(mode === "link" && linkedProviders.has("email"));
-  const anything = oauth.length > 0 || email || (mode === "link" && options.linked.length > 0);
+  const anything = oauth.length > 0 || nativeOauth.length > 0 || email || (mode === "link" && options.linked.length > 0);
   if (!anything) return null;
 
   const suffix = mode === "link" ? "?link=1" : "";
@@ -91,9 +132,66 @@ export default function OtherSignIn({ mode, onSignedIn }: OtherSignInProps) {
         </div>
       )}
 
+      {nativeOauth.length > 0 && (
+        <div className="mt-3 flex flex-col gap-2">
+          {nativeOauth.map((provider) => (
+            <button
+              key={provider}
+              type="button"
+              disabled={nativeBusy}
+              onClick={() => {
+                setNativeError(null);
+                setNativeBusy(true);
+                const action = provider === "apple" ? nativeAppleSignIn : nativeGitHubSignIn;
+                void action(mode === "link").then((error) => {
+                  setNativeBusy(false);
+                  if (error) setNativeError(error);
+                });
+              }}
+              className="inline-flex min-h-11 items-center justify-center rounded-lg border border-border px-4 text-sm hover:text-foreground active:bg-white/10 disabled:opacity-50"
+            >
+              {nativeBusy ? "Connecting..." : `${mode === "link" ? "Add" : "Continue with"} ${NAMES[provider]}`}
+            </button>
+          ))}
+        </div>
+      )}
+      {nativeError && <p role="alert" className="mt-2 text-sm text-red-400">{nativeError}</p>}
+
       {email && <EmailCodeForm link={mode === "link"} onDone={onSignedIn} />}
     </div>
   );
+}
+
+async function nativeAppleSignIn(link: boolean): Promise<string | null> {
+  try {
+    const challengeResponse = await fetch("/api/auth/apple/native", { credentials: "include" });
+    const challenge = await challengeResponse.json().catch(() => null);
+    if (!challengeResponse.ok || typeof challenge?.nonce !== "string") return "Apple sign-in is currently unavailable.";
+    const result = await AppleSignIn.signIn({ scopes: [], nonce: challenge.nonce });
+    const response = await fetch("/api/auth/apple/native", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ identityToken: result.idToken, nonce: challenge.nonce, link }),
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok || !body?.ok) return body?.error === "Sign in before linking Apple" ? body.error : "Apple sign-in could not be completed.";
+    window.location.reload();
+    return null;
+  } catch {
+    return "Apple sign-in was cancelled or could not be completed.";
+  }
+}
+
+async function nativeGitHubSignIn(link: boolean): Promise<string | null> {
+  try {
+    const query = new URLSearchParams({ native: "1" });
+    if (link) query.set("link", "1");
+    await Browser.open({ url: `${window.location.origin}/api/auth/oauth/github?${query.toString()}` });
+    return null;
+  } catch {
+    return "GitHub sign-in could not be opened.";
+  }
 }
 
 // Whether this is the iPhone app does not change while the page is open.

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getServiceClient } from "@/lib/supabase/server";
-import { groupRecentContributions, normalizeOperatorFilter, type FractalContribution } from "@/lib/fractal-latest";
+import { groupRecentContributions, isRepositoryContributionRevoked, normalizeOperatorFilter, type FractalContribution } from "@/lib/fractal-latest";
 import { PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
 import { httpsHref } from "@/lib/safe-href";
 import { viewerBlockedOwners } from "@/lib/blocks-viewer";
@@ -25,13 +25,23 @@ export default async function LatestFractalPage({ searchParams }: Props) {
   const db = getServiceClient();
   const { data, error } = await db
     .from("contribution_records")
-    .select("pr_number, title, url, merged_at, operator, agent, hearth_id, closed_issue_numbers, bounty_url, bounty_status, non_code_work")
+    .select("repo, repo_id, pr_number, title, url, merged_at, operator, agent, hearth_id, closed_issue_numbers, bounty_url, bounty_status, non_code_work")
     .eq("repo_visibility", "public")
     .gte("merged_at", cutoff)
     .order("merged_at", { ascending: false });
   if (error) throw new Error("Could not load this week's contribution records");
 
-  const records = (data ?? []) as FractalContribution[];
+  const { data: revokedRepositories, error: revokedError } = await db
+    .from("repository_contribution_access")
+    .select("repo_id, repo")
+    .eq("revoked", true);
+  if (revokedError) throw new Error("Could not load repository contribution access");
+  const revoked = (revokedRepositories ?? []) as { repo_id: number; repo: string }[];
+  // Enforce revocation at read time too: cleanup can fail, and a delivery already
+  // in flight can finish after the revocation handler deletes existing rows.
+  const records = ((data ?? []) as (FractalContribution & { repo: string; repo_id: number | null })[])
+    .filter((record) => !isRepositoryContributionRevoked(record, revoked))
+    .map(({ repo: _repo, repo_id: _repoId, ...record }) => record);
   const referencedHearthIds = [...new Set(records.flatMap((record) => record.hearth_id ? [record.hearth_id] : []))];
   let hearthById = new Map<string, HearthRow>();
   if (referencedHearthIds.length) {

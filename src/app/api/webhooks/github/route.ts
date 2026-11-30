@@ -75,9 +75,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           const { error } = await db.from("contribution_records").update({ repo: repository.full_name, repo_id: repository.id })
             .eq("repo", previousName).is("repo_id", null);
           if (error) return NextResponse.json({ error: "Internal error" }, { status: 500 });
-          const { error: idUpdateError } = await db.from("contribution_records").update({ repo: repository.full_name })
-            .eq("repo_id", repository.id);
-          if (idUpdateError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
         }
         const { error } = await db.from("repository_contribution_access").upsert({ repo_id: repository.id, repo: repository.full_name }, { onConflict: "repo_id", ignoreDuplicates: true });
         if (error) return NextResponse.json({ error: "Internal error" }, { status: 500 });
@@ -86,9 +83,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       const { error: stateError } = await db.from("repository_contribution_access")
         .upsert({ repo_id: repository.id, repo: repository.full_name, revoked: true }, { onConflict: "repo_id" });
       if (stateError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
-      const { error } = await db.from("contribution_records").delete()
-        .or(`repo_id.eq.${repository.id},repo.eq.${repository.full_name}`);
-      if (error) {
+      const { error: idDeleteError } = await db.from("contribution_records").delete().eq("repo_id", repository.id);
+      const { error: legacyDeleteError } = await db.from("contribution_records").delete()
+        .eq("repo", repository.full_name).is("repo_id", null);
+      if (idDeleteError || legacyDeleteError) {
         console.error("[sparkz:github.webhook] repository contribution revocation failed");
         return NextResponse.json({ error: "Internal error" }, { status: 500 });
       }
@@ -117,9 +115,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       const { error: stateError } = await db.from("repository_contribution_access")
         .upsert({ repo_id: repository.id, repo: repository.full_name, revoked: true }, { onConflict: "repo_id" });
       if (stateError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
-      const { error } = await db.from("contribution_records").delete()
-        .or(`repo_id.eq.${repository.id},repo.eq.${repository.full_name}`);
-      if (error) {
+      const { error: idDeleteError } = await db.from("contribution_records").delete().eq("repo_id", repository.id);
+      const { error: legacyDeleteError } = await db.from("contribution_records").delete()
+        .eq("repo", repository.full_name).is("repo_id", null);
+      if (idDeleteError || legacyDeleteError) {
         console.error("[sparkz:github.webhook] private repository contribution revocation failed");
         return NextResponse.json({ error: "Internal error" }, { status: 500 });
       }
@@ -168,7 +167,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
 
     const { error } = await getServiceClient().from("contribution_records").upsert({
-      repo,
+      // Keep the unique key stable across renames and distinguish repositories that
+      // reuse a name. `repo` is an internal identity key for these webhook records.
+      repo: `github-repo:${repository.id}`,
       repo_id: repository.id,
       repo_visibility: repository.visibility,
       pr_number: pr.number,

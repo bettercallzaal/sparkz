@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { NextRequest } from "next/server";
 import { setServiceClientForTests } from "@/lib/supabase/server";
+import { isRepositoryContributionRevoked } from "@/lib/fractal-latest";
 import { POST, operatorFromBody } from "./route";
 
 const SECRET = "test-webhook-secret";
@@ -11,6 +12,7 @@ let records: Record<string, unknown>[];
 let agents: Record<string, unknown>[];
 let upsertAttempts = 0;
 let agentUpsertError = false;
+let revokeDuringAgentUpsert = false;
 let deleteAttempts: { table: string; column: string; value: unknown }[];
 let repoAccess = new Map<number, { repo_id: number; repo: string; revoked: boolean }>();
 
@@ -18,9 +20,12 @@ function installDb() {
   const from = (table: string) => ({
     delete: () => ({
       eq: (column: string, value: unknown) => {
-        deleteAttempts.push({ table, column, value });
-        records = records.filter((r) => !(table === "contribution_records" && column === "repo" && r.repo === value));
-        return Promise.resolve({ data: null, error: null });
+        const run = (nullColumn?: string, nullValue?: null) => {
+          deleteAttempts.push({ table, column: nullColumn ? `${column}+${nullColumn}` : column, value: nullColumn ? [value, nullValue] : value });
+          records = records.filter((r) => !(table === "contribution_records" && r[column] === value && (!nullColumn || r[nullColumn] == null)));
+          return Promise.resolve({ data: null, error: null });
+        };
+        return { then: (resolve: (value: { data: null; error: null }) => void) => run().then(resolve), is: (nullColumn: string, nullValue: null) => run(nullColumn, nullValue) };
       },
       or: (filter: string) => {
         deleteAttempts.push({ table, column: "or", value: filter });
@@ -69,6 +74,9 @@ function installDb() {
         const index = agents.findIndex((r) => r.name === row.name && r.operator === row.operator);
         if (index < 0) agents.push(row);
         else agents[index] = { ...agents[index], ...row };
+        if (revokeDuringAgentUpsert) {
+          repoAccess.set(123, { repo_id: 123, repo: "bettercallzaal/sparkz", revoked: true });
+        }
       }
       return Promise.resolve({ data: null, error: null });
     },
@@ -114,6 +122,7 @@ beforeEach(() => {
   agents = [];
   upsertAttempts = 0;
   agentUpsertError = false;
+  revokeDuringAgentUpsert = false;
   deleteAttempts = [];
   repoAccess = new Map();
   installDb();
@@ -148,7 +157,7 @@ test("merged delivery upserts the contribution record and redelivery remains one
   assert.equal(second.status, 200);
   assert.equal(records.length, 1);
   assert.equal(upsertAttempts, 4); // record and agent each upsert on both deliveries
-  assert.equal(records[0].repo, "bettercallzaal/sparkz");
+  assert.equal(records[0].repo, "github-repo:123");
   assert.equal(records[0].repo_visibility, "public");
   assert.equal(records[0].pr_number, 12);
   assert.equal(records[0].operator, "Zaal");
@@ -187,7 +196,10 @@ test("private repository deliveries delete public rows without retaining private
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ok: true, ignored: true, revoked: true });
   assert.equal(records.length, 0);
-  assert.deepEqual(deleteAttempts, [{ table: "contribution_records", column: "or", value: "repo_id.eq.123,repo.eq.bettercallzaal/sparkz" }]);
+  assert.deepEqual(deleteAttempts, [
+    { table: "contribution_records", column: "repo_id", value: 123 },
+    { table: "contribution_records", column: "repo+repo_id", value: ["bettercallzaal/sparkz", null] },
+  ]);
   assert.equal(agents.length, 1);
 });
 
@@ -210,7 +222,7 @@ test("repository privatized and deleted events revoke by immutable id", async ()
   assert.deepEqual(await privatized.json(), { ok: true, revoked: true, action: "privatized" });
   assert.equal(records.length, 0);
   assert.equal(repoAccess.get(123)?.revoked, true);
-  assert.equal(deleteAttempts[0].column, "or");
+  assert.equal(deleteAttempts[0].column, "repo_id");
 
   await POST(request(payload()));
   const deleted = await POST(request(repositoryEvent("deleted"), { event: "repository" }));
@@ -226,7 +238,7 @@ test("rename followed by privatization removes the original-name record", async 
     changes: { repository: { name: { from: "bettercallzaal/sparkz" } } },
   }, { event: "repository" }));
   assert.equal(renamed.status, 200);
-  assert.equal(records[0].repo, "bettercallzaal/sparkz-renamed");
+  assert.equal(records[0].repo, "github-repo:123");
   const revoked = await POST(request({ action: "privatized", repository: { id: 123, full_name: "bettercallzaal/sparkz-renamed" } }, { event: "repository" }));
   assert.equal(revoked.status, 200);
   assert.equal(records.length, 0);
@@ -239,6 +251,25 @@ test("a delayed public pull request delivery cannot restore a revoked repository
   assert.equal(delayed.status, 200);
   assert.deepEqual(await delayed.json(), { ok: true, ignored: true, revoked: true });
   assert.equal(records.length, 0);
+});
+
+test("a delivery that finishes after revocation remains hidden by the public read filter", async () => {
+  repoAccess.set(123, { repo_id: 123, repo: "bettercallzaal/sparkz", revoked: false });
+  revokeDuringAgentUpsert = true;
+  const response = await POST(request(payload()));
+  assert.equal(response.status, 200);
+  assert.equal(records.length, 1); // reproduces the in-flight write after cleanup
+  assert.equal(isRepositoryContributionRevoked({ repo_id: records[0].repo_id as number, repo: records[0].repo as string }, [repoAccess.get(123)!]), true);
+});
+
+test("repository name reuse creates distinct contribution identities and revoking one ID preserves the other", async () => {
+  await POST(request(payload()));
+  const reusedName = payload() as { repository: Record<string, unknown> };
+  reusedName.repository.id = 456;
+  await POST(request(reusedName));
+  assert.deepEqual(records.map((record) => record.repo), ["github-repo:123", "github-repo:456"]);
+  await POST(request({ action: "deleted", repository: { id: 123, full_name: "bettercallzaal/sparkz" } }, { event: "repository" }));
+  assert.deepEqual(records.map((record) => record.repo), ["github-repo:456"]);
 });
 
 test("unsigned repository events cannot revoke contribution records", async () => {

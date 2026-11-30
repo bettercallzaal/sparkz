@@ -18,6 +18,15 @@ export interface OperatorContributions {
   nonCodeWork: string[];
 }
 
+export function isRepositoryContributionRevoked(
+  record: { repo: string; repo_id: number | null },
+  revoked: { repo: string; repo_id: number }[],
+): boolean {
+  return revoked.some((repository) => record.repo_id != null
+    ? repository.repo_id === record.repo_id
+    : repository.repo === record.repo);
+}
+
 export function normalizeOperatorFilter(value: string | string[] | undefined): string {
   // Repeated operator parameters use the first value.
   const first = Array.isArray(value) ? value[0] : value;

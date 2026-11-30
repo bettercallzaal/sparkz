@@ -132,6 +132,16 @@ test("upsert updates every non-key column on conflict", () => {
   );
 });
 
+test("upsert ignoreDuplicates generates DO NOTHING without updating existing rows", () => {
+  const { db } = fake();
+  const { text, params } = db
+    .from("repository_contribution_access")
+    .upsert({ repo_id: 123, repo: "owner/repo", revoked: false }, { onConflict: "repo_id", ignoreDuplicates: true })
+    .toSQL();
+  assert.equal(text, `INSERT INTO "repository_contribution_access" ("repo_id", "repo", "revoked") VALUES ($1, $2, $3) ON CONFLICT ("repo_id") DO NOTHING`);
+  assert.deepEqual(params, [123, "owner/repo", false]);
+});
+
 test("single and maybeSingle follow supabase-js on 0, 1 and 2 rows", async () => {
   const rowsFor = (n: number) => fake(() => Array.from({ length: n }, (_, i) => ({ id: i })));
   assert.deepEqual((await rowsFor(1).db.from("hearths").select("id").maybeSingle()).data, { id: 0 });

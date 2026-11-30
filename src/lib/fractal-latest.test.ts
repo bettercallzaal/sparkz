@@ -1,8 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupRecentContributions, normalizeOperatorFilter, type FractalContribution } from "./fractal-latest";
+import { groupRecentContributions, isRepositoryContributionRevoked, normalizeOperatorFilter, type FractalContribution } from "./fractal-latest";
 
 const NOW = new Date("2026-12-07T12:00:00.000Z");
+
+test("revocation hides ID-backed rows and matching legacy name-only rows", () => {
+  const revoked = [{ repo_id: 123, repo: "owner/current-name" }];
+  assert.equal(isRepositoryContributionRevoked({ repo_id: 123, repo: "owner/old-name" }, revoked), true);
+  assert.equal(isRepositoryContributionRevoked({ repo_id: 456, repo: "owner/current-name" }, revoked), false);
+  assert.equal(isRepositoryContributionRevoked({ repo_id: null, repo: "owner/current-name" }, revoked), true);
+  assert.equal(isRepositoryContributionRevoked({ repo_id: null, repo: "owner/other" }, revoked), false);
+});
 const record = (overrides: Partial<FractalContribution> = {}): FractalContribution => ({
   pr_number: 1,
   title: "A contribution",

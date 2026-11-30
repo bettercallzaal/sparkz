@@ -3,13 +3,15 @@ import { getServiceClient } from "@/lib/supabase/server";
 import { ok, badRequest, serverError } from "@/lib/http";
 import { publicHearth } from "@/lib/sanitize";
 import type { Hearth } from "@/lib/supabase/types";
+import { sessionClaims } from "@/lib/session";
+import { canViewHearth } from "@/lib/hearth-visibility";
 
 export const dynamic = "force-dynamic";
 
 // GET /api/capsules/by-fid?fid=123 - Hearths owned by a Farcaster fid, for the
-// creator hub's "your sparks" list. Returns the owner's own sparks (including any
-// still pending review) but with PII stripped. Read-only; nothing sensitive beyond
-// name/slug/status/type is exposed.
+// creator hub's "your sparks" list. Approved Hearths are public; pending Hearths
+// are returned only when the caller's verified session belongs to that fid. PII
+// is stripped from every result.
 export async function GET(req: NextRequest) {
   try {
     const fidParam = req.nextUrl.searchParams.get("fid");
@@ -24,7 +26,10 @@ export async function GET(req: NextRequest) {
       .order("created_at", { ascending: false });
     if (error) throw error;
 
-    const hearths = (data as Hearth[]) ?? [];
+    const viewer = sessionClaims(req);
+    const hearths = ((data as Hearth[]) ?? []).filter((hearth) =>
+      canViewHearth(hearth.metadata, hearth.owner_fid, viewer, false),
+    );
 
     // Per-Hearth counts for the "Mine" home cards: boosts, and distinct backers of any
     // kind. Counts only, no backer identities leave the server.

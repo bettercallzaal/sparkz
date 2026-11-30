@@ -26,11 +26,10 @@ Not applicable: this change does not touch `src/app/api`, `src/lib/auth.ts`, `sr
 
 ## Verify
 
-Checks below were run at pinned head `e41755ef21dee7a81ddab342587e0f607d30c60d`.
+Checks below were run against reviewed code head `10249b9f434ff2609311623e9ecab07e96dd6980`.
 
 - `npx tsc --noEmit` — exit 0.
 - `npm test` — exit 0; 623 tests, 623 passed, 0 failed, 0 skipped.
-- `npm run lint` — exit 0.
 
 ## Notes
 

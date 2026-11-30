@@ -151,7 +151,18 @@ test("private repository deliveries revoke public listing eligibility on the exi
   assert.deepEqual(await response.json(), { ok: true, recorded: true });
   assert.equal(records.length, 1);
   assert.equal(records[0].repo_visibility, "private");
+  assert.equal(records[0].operator, "codex-bot");
+  assert.equal(records[0].agent, null);
+  assert.deepEqual(records[0].closed_issue_numbers, []);
+  assert.equal(records[0].bounty_url, null);
   assert.equal(agents.length, 1);
+});
+
+test("PR body payout wallet claims are not accepted as verified agent wallet updates", async () => {
+  const value = payload() as { pull_request: Record<string, unknown> };
+  value.pull_request.body = "Operator: Zaal\nContribution type: ai\nAgent: Claude Code\nPayout wallet: 0x1234";
+  await POST(request(value));
+  assert.equal(agents[0].payout_wallet, undefined);
 });
 
 test("repository privatized and deleted events remove all contribution records after signature validation", async () => {

@@ -89,15 +89,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (action !== "closed" || !pr.merged_at) {
       return NextResponse.json({ ok: true, ignored: true });
     }
-    const body = pr.body ?? "";
-    const operator = operatorFromBody(body, pr.user.login);
-    const agent = line(body, "Agent");
-    const issueText = line(body, "Issue closed");
+    // Private PR descriptions can contain project or operator information. Keep only
+    // GitHub's author identity for private repositories; never persist parsed body data.
+    const body = repository.visibility === "public" ? pr.body ?? "" : "";
+    const operator = repository.visibility === "public" ? operatorFromBody(body, pr.user.login) : pr.user.login;
+    const agent = repository.visibility === "public" ? line(body, "Agent") : null;
+    const issueText = repository.visibility === "public" ? line(body, "Issue closed") : null;
     const issueNumbers = [...new Set([
       ...(pr.closed_issues ?? []),
       ...[...(issueText ?? "").matchAll(/(?:#|issues?\/)\s*(\d+)/gi)].map((m) => Number(m[1])),
     ])];
-    const bountyUrl = line(body, "Bounty link");
+    const bountyUrl = repository.visibility === "public" ? line(body, "Bounty link") : null;
     const bountyStatusText = line(body, "Bounty status");
     const repo = repository.full_name;
     const rawHearthId = line(body, "Hearth ID");
@@ -110,12 +112,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     // Migration 0013 must be applied before agent-bearing deliveries: its composite
     // unique constraint is required by this conflict target. Upsert the agent first
     // so a missing prerequisite cannot leave a contribution saved after a 500.
-    const payoutWallet = line(body, "Payout wallet");
     if (agent && repository.visibility === "public") {
       const { error: agentError } = await getServiceClient().from("agents").upsert({
         name: agent,
         operator,
-        ...(payoutWallet ? { payout_wallet: payoutWallet } : {}),
         updated_at: new Date().toISOString(),
       }, { onConflict: "name,operator" });
       if (agentError) {
@@ -143,7 +143,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       process_and_skills: line(body, "Skills and process"),
       shareable_outputs: line(body, "Shareable outputs"),
       non_code_work: line(body, "Non-code work"),
-      provenance_missing: !line(body, "Operator") || !contributionType,
+      provenance_missing: repository.visibility !== "public" || !line(body, "Operator") || !contributionType,
       delivery_id: req.headers.get("x-github-delivery"),
     }, { onConflict: "repo,pr_number" });
     if (error) {

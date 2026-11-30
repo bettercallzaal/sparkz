@@ -20,7 +20,7 @@ const pullRequestSchema = z.object({
 const payloadSchema = z.object({
   action: z.string(),
   pull_request: pullRequestSchema,
-  repository: z.object({ full_name: z.string().min(1).max(255) }).optional(),
+  repository: z.object({ full_name: z.string().min(1).max(255), private: z.boolean() }),
 }).passthrough();
 
 function validSignature(raw: string, signature: string | null, secret: string): boolean {
@@ -31,12 +31,13 @@ function validSignature(raw: string, signature: string | null, secret: string): 
 }
 
 export function operatorFromBody(body: string | null | undefined, author: string): string {
-  const match = body?.match(/^\s*Operator\s*:\s*(.*?)\s*$/im);
-  return match?.[1] ? match[1].slice(0, 200) : author;
+  // [\t ] not \s: an empty "Operator:" line must stay empty, not swallow the next field.
+  const value = body?.match(/^[\t ]*Operator[\t ]*:[\t ]*([^\r\n]*)/im)?.[1]?.trim();
+  return value ? value.slice(0, 200) : author;
 }
 
 function line(body: string | null | undefined, label: string): string | null {
-  const match = body?.match(new RegExp(`^\\s*${label}\\s*:\\s*(.*?)\\s*$`, "im"));
+  const match = body?.match(new RegExp(`^[\\t ]*${label}[\\t ]*:[\\t ]*([^\\r\\n]*)`, "im"));
   const value = match?.[1]?.trim();
   return value && !/^none$/i.test(value) ? value.slice(0, 2000) : null;
 }
@@ -56,6 +57,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const parsed = payloadSchema.safeParse(JSON.parse(raw));
     if (!parsed.success) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
     const { action, pull_request: pr, repository } = parsed.data;
+    // Only public GitHub data is recorded: a PR in a private repo is dropped, never stored.
+    if (repository.private) return NextResponse.json({ ok: true, ignored: true });
     if (action !== "closed" || !pr.merged_at) {
       return NextResponse.json({ ok: true, ignored: true });
     }
@@ -105,12 +108,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
     const payoutWallet = line(body, "Payout wallet");
     if (agent) {
+      // Keyed per operator (migration 0013): one operator's PR cannot overwrite another's agent row or payout link.
       const { error: agentError } = await getServiceClient().from("agents").upsert({
         name: agent,
         operator,
         ...(payoutWallet ? { payout_wallet: payoutWallet } : {}),
         updated_at: new Date().toISOString(),
-      }, { onConflict: "name" });
+      }, { onConflict: "operator,name" });
       if (agentError) {
         console.error("[sparkz:github.webhook] agent upsert failed");
         return NextResponse.json({ error: "Internal error" }, { status: 500 });

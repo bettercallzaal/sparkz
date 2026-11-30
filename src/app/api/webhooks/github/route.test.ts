@@ -22,8 +22,8 @@ function installDb() {
         else records[index] = { ...records[index], ...row };
       } else {
         assert.equal(table, "agents");
-        assert.equal(options.onConflict, "name");
-        const index = agents.findIndex((r) => r.name === row.name);
+        assert.equal(options.onConflict, "operator,name");
+        const index = agents.findIndex((r) => r.name === row.name && r.operator === row.operator);
         if (index < 0) agents.push(row);
         else agents[index] = { ...agents[index], ...row };
       }
@@ -36,7 +36,7 @@ function installDb() {
 function payload(overrides: Record<string, unknown> = {}) {
   return {
     action: "closed",
-    repository: { full_name: "bettercallzaal/sparkz" },
+    repository: { full_name: "bettercallzaal/sparkz", private: false },
     pull_request: {
       number: 12,
       title: "Add a thing",
@@ -92,6 +92,42 @@ test("non-merged closed pull request is ignored", async () => {
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ok: true, ignored: true });
   assert.equal(records.length, 0);
+});
+
+test("private repository delivery is ignored while public delivery is recorded", async () => {
+  const privateResponse = await POST(request(payload({ repository: { full_name: "private/repo", private: true } })));
+  assert.deepEqual(await privateResponse.json(), { ok: true, ignored: true });
+  assert.equal(records.length, 0);
+  const publicResponse = await POST(request(payload()));
+  assert.deepEqual(await publicResponse.json(), { ok: true, recorded: true });
+  assert.equal(records.length, 1);
+});
+
+test("empty provenance field does not consume the following line", async () => {
+  const value = payload() as { pull_request: Record<string, unknown> };
+  value.pull_request.body = "Operator: Zaal\nContribution type:\nAgent: Claude Code";
+  await POST(request(value));
+  assert.equal(records.length, 1);
+  assert.equal(records[0].contribution_type, null);
+  assert.equal(records[0].agent, "Claude Code");
+});
+
+test("empty Operator line falls back to the author and does not take the next line", async () => {
+  assert.equal(operatorFromBody("Operator:\nAgent: Claude Code", "codex-bot"), "codex-bot");
+  assert.equal(operatorFromBody("Operator: Zaal\nAgent: x", "codex-bot"), "Zaal");
+});
+
+test("same agent name under two operators stays two rows and keeps each payout wallet", async () => {
+  const a = payload() as { pull_request: Record<string, unknown> };
+  a.pull_request.body = "Operator: Zaal\nAgent: Claude Code\nPayout wallet: 0xAAA";
+  const b = payload() as { pull_request: Record<string, unknown> };
+  b.pull_request.number = 13;
+  b.pull_request.body = "Operator: Other\nAgent: Claude Code\nPayout wallet: 0xBBB";
+  await POST(request(a));
+  await POST(request(b));
+  assert.equal(agents.length, 2);
+  assert.equal(agents.find((r) => r.operator === "Zaal")?.payout_wallet, "0xAAA");
+  assert.equal(agents.find((r) => r.operator === "Other")?.payout_wallet, "0xBBB");
 });
 
 test("merged delivery upserts the contribution record and redelivery remains one record", async () => {

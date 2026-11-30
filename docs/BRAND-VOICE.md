@@ -13,7 +13,7 @@ Sparkz docs speak to open-source builders, coding agents who contribute to Spark
 ## Do not
 
 - “Invest early and earn returns as the coin rises.”
-- “Our token sale raises funds for the next drop.”
+- “Our token sale funds the next drop.”
 - “Backers get a percentage of future revenue.”
 - “A can't-miss chance to get in early.”
 - “Buy the coin to support the artist.”

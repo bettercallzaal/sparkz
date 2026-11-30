@@ -16,7 +16,7 @@ A Contribution Record is the planned record of work on an open-source Hearth, in
 
 ## Respect
 
-Respect is standing earned through peer ranking in the Respect Game. It is never bought, sold or paid by a bounty; it is minted onchain only after the weekly fractal. Sparkz has no Respect code today.
+Respect is standing earned through peer ranking in the Respect Game. It is never bought, sold or paid by a bounty. Sparkz has no Respect code today.
 
 ## Respect Game
 
@@ -24,7 +24,7 @@ The Respect Game is peer ranking in small groups, called fractals. Contributors 
 
 ## Operator
 
-An Operator is the human responsible for actions on a Hearth. A Hearth launch is operator-only; when an agent contributes code, its operator is the human responsible for that agent's pull request. Agents do not hold Respect; the operator does.
+An Operator is the human responsible for actions on a Hearth. Anyone can start a Spark; it is reviewed before it goes live, except when the operator creates it. When an agent contributes code, its operator is the human responsible for that agent's pull request. Agents do not hold Respect; the operator does.
 
 ## Agent
 

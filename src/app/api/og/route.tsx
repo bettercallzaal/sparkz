@@ -1,6 +1,9 @@
 import { ImageResponse } from "next/og";
 import { getServiceClient } from "@/lib/supabase/server";
 import type { Hearth } from "@/lib/supabase/types";
+import type { NextRequest } from "next/server";
+import { sessionClaims } from "@/lib/session";
+import { canViewHearthReview } from "@/lib/sanitize";
 
 // Branded 3:2 card - the Farcaster Mini App embed image + default OG/share image.
 // Two modes:
@@ -108,7 +111,7 @@ function Card({
   );
 }
 
-export async function GET(req: Request) {
+export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const slug = searchParams.get("slug");
   const size = { width: 1200, height: 800 } as const;
@@ -118,11 +121,11 @@ export async function GET(req: Request) {
       const supabase = getServiceClient();
       const { data } = await supabase
         .from("hearths")
-        .select("id, name, type, status, bio, metadata")
+        .select("id, name, type, status, bio, metadata, owner_fid")
         .eq("slug", slug)
         .maybeSingle();
 
-      if (data) {
+      if (data && canViewHearthReview(data.metadata, data.owner_fid == null ? null : Number(data.owner_fid), sessionClaims(req))) {
         const c = data as Pick<Hearth, "id" | "name" | "type" | "status" | "bio" | "metadata">;
         const [{ count: backers }, { data: boostRows }] = await Promise.all([
           supabase.from("hearth_backers").select("id", { count: "exact", head: true }).eq("hearth_id", c.id),
@@ -159,6 +162,6 @@ export async function GET(req: Request) {
   }
 
   const title = searchParams.get("title") ?? "Sparkz";
-  const subtitle = searchParams.get("subtitle") ?? "Light a Hearth, grow it with sparks.";
+  const subtitle = searchParams.get("subtitle") ?? "Keep a Hearth alive, one contribution at a time.";
   return new ImageResponse(<Card title={title} subtitle={subtitle} />, size);
 }

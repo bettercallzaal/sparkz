@@ -4,7 +4,7 @@ import { hearthStatusLabel } from "./hearth-status";
 
 test("the spark status reads lit; others pass through", () => {
   assert.equal(hearthStatusLabel("spark"), "lit");
-  assert.equal(hearthStatusLabel("tokenized"), "tokenized");
+  assert.equal(hearthStatusLabel("tokenized"), "active");
   assert.equal(hearthStatusLabel("dormant"), "dormant");
   assert.equal(hearthStatusLabel("something-new"), "something-new");
   assert.equal(hearthStatusLabel(null), "");

@@ -48,7 +48,7 @@ Projects run on help that nobody tracks fairly. Agents now do more of that work,
 - **Planned, not built yet:** contributors receive Respect through the Respect Game, The ZAO's weekly fractal, where people rank each other's work. Credit comes from peers judging the work, not from counting pull requests. Respect is never sold.
 - **Live today:** a Hearth owner can post a poidh bounty from the Hearth page (Bounties tab), on Base, signed by their own wallet. Sparkz never holds the funds.
 
-Sparkz is not a token launchpad and has no revenue goal. A token is an optional test for a project, never the point. Creator and Culture Hearths keep working; open-source builders are the target.
+Sparkz has no revenue goal. Creator and Culture Hearths keep working; open-source builders are the target.
 
 > **TL;DR** Every section below opens with a one-line TL;DR, so you can skim the whole thing top to bottom in a minute. Read the bold lines; dive into any section that catches you.
 
@@ -379,10 +379,9 @@ Surfaced on each Hearth page (`/c/[slug]`) as an integrations panel - **the Hear
 | Route | What it is |
 | --- | --- |
 | `/` | Landing - the pitch, join form, the ecosystem |
-| `/start` | Ask to open a Hearth. Hearths open by invitation during alpha; Zaal approves each owner |
 | `/c/[slug]` | A Hearth: identity, stats, integrations, boost, bounties, backers |
 | `/explore` | Filterable directory of every Spark (type, status, integrations, sort) - each shows its connected-integration badges |
-| `/empire/[id]` | Live Empire panel - any empire's treasury, reward flow, and boost leaderboard (also embedded on a Spark's `/c/[slug]` page) |
+| `/empire/[id]` | Live Empire panel - any empire's treasury, reward flow, and boost leaderboard |
 | `/blog` | Short pieces on the thesis and the stack |
 | `/demo` | The idea in one page - live-stream explainer |
 | `/admin` | The operator console (operator-gated). Still holds the deprecated Meme Engine tools until the removal PR merges |
@@ -401,13 +400,13 @@ Surfaced on each Hearth page (`/c/[slug]`) as an integrations panel - **the Hear
 
 > **TL;DR** Every endpoint is validated and error-handled; administrative writes and Meme Engine routes need an admin.
 
-Routes validate request data with Zod `safeParse`, wrap handlers in try/catch, log server-side, and return sanitized errors. Public creation, boosting, and waitlist routes are intentionally narrow; administrative writes and the Meme Engine require an admin: a human signed in with Farcaster or Sign-In with Ethereum as an allowlisted identity (`src/lib/admin-identities.ts`), and the background agent sends its token (`SPARKZ_AGENT_TOKEN`, or the older name `SPARKZ_ADMIN_TOKEN`) as the `x-sparkz-admin-token` header. That token is scoped to the routes the agent calls (signals, signal approve and detect, receipts); it is not admin and cannot use the Hearth owner or admin routes.
+Routes validate request data with Zod `safeParse`, wrap handlers in try/catch, log server-side, and return sanitized errors. Hearth creation is administrator-only. Public boosting and waitlist routes are intentionally narrow; administrative writes and the Meme Engine require an admin: a human signed in with Farcaster or Sign-In with Ethereum as an allowlisted identity (`src/lib/admin-identities.ts`), and the background agent sends its token (`SPARKZ_AGENT_TOKEN`, or the older name `SPARKZ_ADMIN_TOKEN`) as the `x-sparkz-admin-token` header. That token is scoped to the routes the agent calls (signals, signal approve and detect, receipts); it is not admin and cannot use the Hearth owner or admin routes.
 
 | Method | Route | Purpose |
 | --- | --- | --- |
 | `GET`  | `/api/directory` | Every Hearth with live counts + integration flags |
-| `GET/POST` | `/api/capsules` | List / create Hearths (GET hides pending self-serve sparks) |
-| `POST` | `/api/capsules/create-spark` | Public self-serve spark creation (rate-limited, held for review) |
+| `GET/POST` | `/api/capsules` | List Hearths / administrator creates a Hearth |
+| `POST` | `/api/capsules/create-spark` | Administrator creates a Hearth (optionally pending review) |
 | `POST` | `/api/capsules/approve` | Operator: approve / reject a pending spark |
 | `POST` | `/api/capsules/import-repo` | Import a GitHub repo as an OSS Hearth |
 | `POST` | `/api/capsules/import-empire` | Import an existing Empire Builder empire AS a Spark |
@@ -531,7 +530,7 @@ Every feature passes all four or it stays in the lab:
 
 **Working end to end (verified):**
 
-- Hearth creation - by invitation: a request through `/start` (rate-limited, held for review) and the operator console.
+- Hearth creation - administrator-only through the operator console.
 - The Meme Engine loop (deprecated; pages removed in #424, do not build on it) - signal -> 3 drafts (OpenRouter, memory-grounded) -> human approve -> Meme Receipt. Idempotent, first-approve-wins.
 - Empire Builder - live reads (leaderboards, boosters) and a working tokenless deploy at `/admin/empire` (wallet-signed, operator-gated).
 - The Audius spoke - real catalog reads from the Audius public API, live demo on `/audius`.

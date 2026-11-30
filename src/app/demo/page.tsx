@@ -5,7 +5,7 @@ export const dynamic = "force-static";
 
 export const metadata = {
   title: "How Sparkz works",
-  description: "Start with a spark, not a token. The idea in one page.",
+  description: "How Sparkz keeps each project's work and contributors together.",
 };
 
 function Step({
@@ -42,14 +42,12 @@ export default function DemoPage() {
           </span>
         </div>
         <h1 className="text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
-          Start with a spark, not a token.
+          Start with the work.
         </h1>
         <p className="mt-4 text-lg text-muted">
-          Most creator-coin tools make you launch a coin on day one - which turns your
-          community into speculators before you&apos;ve built anything. Sparkz flips
-          it: you start with a <span className="spark-text font-semibold">spark</span>,
-          build real backing and momentum first, and a token is optional, later, if
-          ever. Back the album, not buy a coin.
+          Sparkz gives each project a <span className="spark-text font-semibold">Hearth</span>:
+          a home for its identity, supporters, activity and contributors. People can
+          take part without speculation or a wallet. Back the album and credit the people.
         </p>
       </section>
 
@@ -62,11 +60,10 @@ export default function DemoPage() {
           <p className="text-sm leading-relaxed">
             <span className="font-semibold">COC Concertz</span> throws live concerts in
             the metaverse. On Sparkz it&apos;s a <span className="spark-text font-semibold">Hearth</span> -
-            not a coin. It has an identity, a Farcaster home (
+            with an identity, a Farcaster home (
             <span className="font-mono text-accent">/zao</span>), supporters who back
             the work, and free boosts from the community. Every show is a Spark that
-            grows it. No token required - and if the energy&apos;s ever
-            there, it can graduate to a treasury or a coin. That&apos;s a spark.
+            grows it. Supporters and contributors become part of its public record.
           </p>
           <Link
             href="/c/coc-concertz"
@@ -83,9 +80,8 @@ export default function DemoPage() {
           The loop
         </h2>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Step n="1" title="Open a Hearth">
-            Identity, backers, boosts, economic config. No coin, no wallet required
-            to start.
+          <Step n="1" title="An administrator opens a Hearth">
+            Identity, supporters, boosts and project context in one place.
           </Step>
           <Step n="2" title="People back it">
             Supporters boost and collect. The boost engine amplifies the creator and
@@ -96,9 +92,8 @@ export default function DemoPage() {
             game is internet traffic; Farcaster eats first.
           </Step>
           <div className="web-only">
-            <Step n="4" title="Graduate, only if it fits">
-              If the momentum&apos;s real: a tokenless empire (create2 treasury) or a
-              token on the Clanker rail. Some do, some never. Fine either way.
+            <Step n="4" title="Keep building">
+              Every show, update and contribution adds to the Hearth&apos;s history.
             </Step>
           </div>
         </div>
@@ -110,10 +105,9 @@ export default function DemoPage() {
           Why it&apos;s different
         </h2>
         <p className="text-sm leading-relaxed text-muted">
-          The value isn&apos;t the token contract. It&apos;s the accumulating
-          Hearth - identity, backers, boosts and the Sparks that grew them. A price pump with a dead community isn&apos;t healthy; a
-          small project with growing contributors and repeat backers is - even
-          pre-token.
+          The value is the accumulating Hearth: identity, supporters, boosts and
+          the contributions that grew them. The record helps a project recognize
+          the people who keep showing up.
         </p>
       </section>
 

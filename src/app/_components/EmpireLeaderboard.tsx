@@ -99,11 +99,8 @@ export default function EmpireLeaderboard({
             <img src={e.logo_uri} alt="" className="h-10 w-10 rounded-lg object-cover" />
           )}
           <div className="min-w-0">
-            <p className="truncate text-sm font-medium">
-              {e.name}{" "}
-              {e.token_symbol && <span className="text-accent">${e.token_symbol}</span>}
-            </p>
-            <p className="text-xs text-muted">{e.token_type ?? "tokenless"} empire</p>
+            <p className="truncate text-sm font-medium">{e.name}</p>
+            <p className="text-xs text-muted">Empire treasury</p>
           </div>
         </div>
       )}

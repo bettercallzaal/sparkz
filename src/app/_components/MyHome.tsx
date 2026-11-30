@@ -100,12 +100,6 @@ export default function MyHome() {
         <h1 className="text-xl font-semibold tracking-tight">
           {profile?.username ? `Hi @${profile.username}` : "Your Hearths"}
         </h1>
-        <Link
-          href="/start"
-          className="btn-spark inline-flex min-h-11 items-center rounded-lg px-4 text-sm"
-        >
-          New Hearth
-        </Link>
       </div>
 
       {/* Explore is not a tab (bottom bar: Home, My Hearths, My Sparkz, Me), so Home
@@ -139,13 +133,7 @@ export default function MyHome() {
         <p className="text-sm text-muted">Loading your Hearths...</p>
       ) : rows.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border p-5 text-sm">
-          <p className="mb-3 text-muted">You have not lit a Hearth yet. Hearths open by invitation during the alpha; ask for one here.</p>
-          <Link
-            href="/start"
-            className="btn-spark inline-flex min-h-11 items-center rounded-lg px-4 text-sm"
-          >
-            Light your first Hearth
-          </Link>
+          <p className="text-muted">You have not lit a Hearth yet. Hearths are created by administrators.</p>
         </div>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">

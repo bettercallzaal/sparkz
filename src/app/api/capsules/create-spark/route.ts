@@ -1,49 +1,31 @@
 import type { NextRequest } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
 import { createSparkSchema } from "@/lib/validation/schemas";
-import { ok, badRequest, serverError, zodError, tooManyRequests, forbidCrossSite } from "@/lib/http";
-import {
-  clientIpHash,
-  selfServeCountInWindow,
-  SELF_SERVE_LIMIT,
-  SELF_SERVE_WINDOW_MS,
-} from "@/lib/rate-limit";
+import { ok, badRequest, serverError, zodError, forbidCrossSite } from "@/lib/http";
 import { isAdmin } from "@/lib/auth";
-import { sessionClaims, sessionFid } from "@/lib/session";
-import { canCreateHearth, HEARTH_CREATE_CLOSED_MESSAGE } from "@/lib/alpha-access";
+import { sessionFid } from "@/lib/session";
 import { NextResponse } from "next/server";
 import type { Hearth } from "@/lib/supabase/types";
 
-// POST /api/capsules/create-spark - PUBLIC, self-serve spark creation for /start.
-// Deliberately narrow and constrained: a visitor may only set name/bio/type/email.
-// The server owns the slug, forces status='spark', and marks the row self_serve so
-// operator surfaces can tell community-made sparks apart. No operator token, no
+// POST /api/capsules/create-spark - administrator-only Hearth creation.
+// Deliberately narrow and constrained: an administrator may set name/bio/type/email.
+// The server owns the slug, forces status='spark', and marks the row non-self-serve. No
 // economic_config, no arbitrary metadata.
 //
-// Abuse defense, in order: a honeypot absorbs simple bots; a DB-backed per-IP rate
-// limit (SELF_SERVE_LIMIT/hour, see lib/rate-limit.ts) stops floods; tight Zod
-// validation bounds everything else. IP rotation can still get past the limit, so a
-// human-review gate on self-serve sparks is the next layer.
+// The public self-serve creation path is closed.
 export async function POST(req: NextRequest) {
   try {
     const crossSite = forbidCrossSite(req);
     if (crossSite) return crossSite;
 
+    if (!isAdmin(req)) {
+      return NextResponse.json({ ok: false, error: "Only administrators can create Hearths" }, { status: 403 });
+    }
+
     const body = await req.json().catch(() => null);
     const parsed = createSparkSchema.safeParse(body);
     if (!parsed.success) return zodError(parsed.error);
     const input = parsed.data;
-
-    // Honeypot tripped: pretend success, create nothing.
-    if (input.website && input.website.trim().length > 0) {
-      return ok({ slug: null, ignored: true }, 200);
-    }
-
-    // Allowlist-only for now (lib/alpha-access.ts HEARTH_CREATE_LOCK). Checked against the
-    // verified session, never the body; the operator token still passes.
-    if (!isAdmin(req) && !canCreateHearth(sessionClaims(req))) {
-      return NextResponse.json({ ok: false, error: HEARTH_CREATE_CLOSED_MESSAGE }, { status: 403 });
-    }
 
     // Ownership comes ONLY from the verified session (lib/session.ts). A body
     // owner_fid is a hint from the client: it must match the session, or the request
@@ -57,20 +39,6 @@ export async function POST(req: NextRequest) {
     }
     const ownerFid = verifiedFid ?? null;
 
-    // The operator is exempt from the rate limit, and their sparks skip review.
-    const admin = isAdmin(req);
-
-    // IP rate limit: a handful of sparks per hour per address (operator exempt).
-    const ipHash = clientIpHash(req);
-    if (!admin) {
-      const recent = await selfServeCountInWindow(ipHash, SELF_SERVE_WINDOW_MS);
-      if (recent >= SELF_SERVE_LIMIT) {
-        return tooManyRequests(
-          "You have lit a few sparks recently. Give it an hour and try again.",
-        );
-      }
-    }
-
     const supabase = getServiceClient();
 
     const base = slugify(input.name);
@@ -78,8 +46,7 @@ export async function POST(req: NextRequest) {
     const slug = await uniqueSlug(supabase, base);
 
 
-    // Farcaster identity of the signed-in creator. Ownership does NOT by itself grant
-    // approval - only the operator (admin) skips the review gate.
+    // Farcaster identity of the owner, when the administrator creates on their behalf.
     const fc =
       ownerFid || input.fc_username || input.fc_channel
         ? {
@@ -98,13 +65,10 @@ export async function POST(req: NextRequest) {
         bio: input.bio?.trim() || null,
         status: "spark",
         owner_fid: ownerFid,
-        // Operator-made sparks are approved on the spot; public self-serve sparks are
-        // held for review (see loadPublicHearths, /api/directory, /api/capsules GET).
         metadata: {
-          self_serve: !admin,
+          self_serve: false,
           owner_email: input.email ?? null,
-          ip_hash: ipHash,
-          review: admin ? "approved" : "pending",
+          review: input.review ?? "approved",
           ...(fc ? { farcaster: fc } : {}),
         },
       })

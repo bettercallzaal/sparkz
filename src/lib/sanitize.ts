@@ -1,4 +1,6 @@
 import type { Hearth } from "@/lib/supabase/types";
+import type { SessionClaims } from "@/lib/session";
+import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
 
 // Metadata keys that must never reach a public response (PII / abuse-tracking).
 const SENSITIVE_META_KEYS = ["owner_email", "ip_hash"] as const;
@@ -31,4 +33,19 @@ export const PUBLIC_REVIEW_FILTER =
 export function isPublicReview(metadata: unknown): boolean {
   const review = (metadata as { review?: unknown } | null | undefined)?.review;
   return review === undefined || review === null || review === "approved";
+}
+
+// A reviewed Hearth remains public. Otherwise only its owner or an administrator may
+// open the direct page; public list endpoints continue to use PUBLIC_REVIEW_FILTER.
+export function canViewHearthReview(
+  metadata: unknown,
+  ownerFid: number | null,
+  claims: SessionClaims | null,
+): boolean {
+  if (isPublicReview(metadata)) return true;
+  return (
+    (ownerFid !== null && claims?.fid === ownerFid) ||
+    isAdminFid(claims?.fid) ||
+    isAdminAddress(claims?.address)
+  );
 }

@@ -14,7 +14,6 @@ const TYPES = ["creator", "culture", "oss", "meme"];
 const STATUSES = ["spark", "tokenized", "dormant"];
 const FLAGS = [
   { key: "empire", label: "Treasury" },
-  { key: "token", label: "Token" },
   { key: "farcaster", label: "Farcaster" },
   { key: "agent", label: "Agent" },
   { key: "boosts", label: "Has boosts" },
@@ -83,7 +82,6 @@ export default function ExplorePage() {
       if (!statuses.size && c.status === "dormant") return false;
       for (const f of flags) {
         if (f === "empire" && !c.empire) return false;
-        if (f === "token" && !c.token) return false;
         if (f === "farcaster" && !c.farcaster) return false;
         if (f === "agent" && !c.agent) return false;
         if (f === "boosts" && c.boosts === 0) return false;
@@ -269,7 +267,6 @@ export default function ExplorePage() {
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   {c.empire && <Dot title="Treasury" />}
-                  {c.token && <Dot title="Token" />}
                   {c.agent && <Dot title="Agent" />}
                 </div>
               </div>

@@ -10,13 +10,12 @@ import Avatar from "@/app/_components/Avatar";
 import HypersnapProfile from "@/app/_components/HypersnapProfile";
 import CopyButton from "@/app/_components/CopyButton";
 import OwnerBadge from "@/app/_components/OwnerBadge";
-import { maskBacker } from "@/lib/sanitize";
+import { canViewHearthReview, maskBacker } from "@/lib/sanitize";
 import HearthActions from "@/app/_components/HearthActions";
 import PendingApprove from "@/app/_components/PendingApprove";
 import Flame from "@/app/_components/Flame";
 import SparkLit from "@/app/_components/SparkLit";
 import HearthViewEvent from "@/app/_components/HearthViewEvent";
-import EmpireLeaderboard from "@/app/_components/EmpireLeaderboard";
 import HearthTabs from "@/app/_components/HearthTabs";
 import HearthBountiesTab from "@/app/_components/HearthBountiesTab";
 import { canonicalOrigin } from "@/lib/origin";
@@ -28,8 +27,6 @@ import BoostrPanel from "@/app/_components/BoostrPanel";
 import { BOOSTR_HEARTHS, fetchBoostrStats } from "@/lib/boostr";
 import { readContext } from "@/lib/hearth-context";
 import SparksPanel from "@/app/_components/SparksPanel";
-import TokenSparkPanel from "@/app/_components/TokenSparkPanel";
-import { readTokenSpark } from "@/lib/token-spark";
 import { hearthStatusLabel } from "@/lib/hearth-status";
 import ReportMenu from "@/app/_components/ReportMenu";
 import UnblockButton from "@/app/_components/UnblockButton";
@@ -51,10 +48,12 @@ export async function generateMetadata({
     const supabase = getServiceClient();
     const { data } = await supabase
       .from("hearths")
-      .select("name, bio")
+      .select("name, bio, metadata, owner_fid")
       .eq("slug", slug)
       .maybeSingle();
-    if (data) {
+    const jar = await cookies();
+    const claims = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
+    if (data && canViewHearthReview(data.metadata, data.owner_fid == null ? null : Number(data.owner_fid), claims)) {
       const c = data as Pick<Hearth, "name" | "bio">;
       const desc = c.bio ?? "A Sparkz Hearth - back the work, show up.";
       const origin = canonicalOrigin();
@@ -179,9 +178,11 @@ export default async function HearthPage({
   if (!view) notFound();
 
   const { hearth, backers, boostCount } = view;
-  const ownerIdentity = hearthOwnerIdentity(hearth);
   const jar = await cookies();
-  const alreadyBoosted = viewerBoosted(backers, readSessionClaims(jar.get(SESSION_COOKIE)?.value));
+  const claims = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
+  if (!canViewHearthReview(hearth.metadata, hearth.owner_fid, claims)) notFound();
+  const ownerIdentity = hearthOwnerIdentity(hearth);
+  const alreadyBoosted = viewerBoosted(backers, claims);
   // The viewer blocked this Hearth's owner (migration 0009): show nothing of theirs, only
   // a way to unblock.
   const blockedOwner = blockedOwnerOf(hearth, await viewerBlockedOwners());
@@ -205,12 +206,6 @@ export default async function HearthPage({
   }
   const oss = hearth.type === "oss" ? (hearth.metadata as OssHearthMetadata) : null;
   const fc = (hearth.metadata as { farcaster?: { fid?: number | null; username?: string | null; channel?: string | null } }).farcaster;
-  const econ = (hearth.economic_config ?? {}) as {
-    empire_address?: string | null;
-    empire_id?: string | null;
-    token_address?: string | null;
-    agent?: string | null;
-  };
   const emailCount = new Set(
     backers.filter((b) => b.backer_id.includes("@")).map((b) => b.backer_id),
   ).size;
@@ -233,7 +228,6 @@ export default async function HearthPage({
   };
   const image = hearthLogo(hearth);
   const pending = meta.review === "pending";
-  const tokenSpark = readTokenSpark(hearth.slug, hearth.metadata);
   const isCreator = hearth.type === "creator";
   const tags = Array.isArray(meta.tags) ? meta.tags : [];
   const links = meta.links ?? {};
@@ -408,23 +402,6 @@ export default async function HearthPage({
             label: "About",
             content: (
               <>
-                {tokenSpark && (
-                  <div className="web-only">
-                    <TokenSparkPanel meta={tokenSpark} />
-                  </div>
-                )}
-
-                {econ.empire_id && (
-                  <div className="web-only">
-                    <section className="mb-8">
-                      <h2 className="mb-3 text-sm font-medium">Empire leaderboard</h2>
-                      <div className="card-solid p-4">
-                        <EmpireLeaderboard empireId={econ.empire_id} showHeader={false} />
-                      </div>
-                    </section>
-                  </div>
-                )}
-
                 {meta.about && (
                   <section className="mb-8">
                     <h2 className="mb-3 text-sm font-medium">About</h2>

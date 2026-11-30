@@ -5,7 +5,7 @@ import { Capacitor } from "@capacitor/core";
 
 // Marks <html data-shell="ios"> when Sparkz runs inside the iPhone app (the Capacitor
 // shell that loads trysparkz.com). CSS in shell.css then hides the web-only chrome
-// (marketing footer, hamburger menu, "Try Sparkz" button) and shows the bottom tab bar.
+// (marketing footer and hamburger menu) and shows the bottom tab bar.
 //
 // Three signals, any one is enough:
 // 1. Capacitor's native bridge reports a native platform.

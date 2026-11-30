@@ -10,7 +10,7 @@ type Counts = { backers: number; boosts: number };
 
 const KIND_LABEL: Record<Spark["kind"], string> = {
   moment: "Moment",
-  token: "Token",
+  token: "Project update",
   nft: "NFT drop",
   bounty: "Bounty",
   event: "Event",
@@ -81,8 +81,8 @@ export default function SparksPanel({
       {list === null && !error && <p className="text-sm text-muted">Loading...</p>}
       {list !== null && list.length === 0 && (
         <p className="rounded-lg border border-dashed border-border p-5 text-sm text-muted">
-          No Sparks yet. A Spark is an event on this Hearth: a launch moment, a drop, a bounty,
-          a show.
+          No Sparks yet. A Spark is an event on this Hearth: a project update, a drop, a bounty,
+          or a show.
         </p>
       )}
       <ul className="space-y-2">

@@ -22,10 +22,9 @@ const zoostr = {
   slug: "zoostr",
   type: "creator",
   name: "Zoostr",
-  bio: "The first Sparkz Creator Capsule. Back the work, collect what it makes - a token only if and when it makes sense.",
+  bio: "The first Sparkz Hearth. Back the work and recognize the people who make it.",
   status: "spark",
-  // 1/1/98 creator-first economics + 0xSplits distribution wallet, only if/when a
-  // token launches on the Clanker rail. Held in config, not on-chain yet.
+  // Legacy distribution configuration retained as structured seed data.
   economic_config: {
     model: "1/1/98",
     split_contract: null,

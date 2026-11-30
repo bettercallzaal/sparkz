@@ -30,12 +30,9 @@ export const metadata: Metadata = {
     "fc:miniapp": "true",
     "fc:frame": "vNext",
     "fc:frame:image": OG,
-    "fc:frame:button:1": "Start a Spark",
+    "fc:frame:button:1": "thezao.xyz",
     "fc:frame:button:1:action": "link",
-    "fc:frame:button:1:target": `${BASE}/start`,
-    "fc:frame:button:2": "thezao.xyz",
-    "fc:frame:button:2:action": "link",
-    "fc:frame:button:2:target": "https://www.thezao.xyz",
+    "fc:frame:button:1:target": "https://www.thezao.xyz",
   },
 };
 
@@ -207,12 +204,6 @@ export default function ZaoPage() {
 
       {/* CTAs */}
       <section className="flex flex-wrap gap-3">
-        <Link
-          href="/start"
-          className="btn-spark px-5 py-2.5 text-sm font-semibold rounded-lg"
-        >
-          Start a Spark
-        </Link>
         <a
           href="https://www.thezao.xyz"
           target="_blank"

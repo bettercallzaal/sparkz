@@ -22,7 +22,7 @@ export const ONBOARDING_SCREENS: readonly OnboardingScreen[] = [
     title: "What Sparkz is",
     body: [
       "Sparkz is The ZAO's home for ZAO projects.",
-      "Every backer, helper and show is part of the record, and it stays in the open. No coin to buy, no wallet to start.",
+      "Every backer, helper and show is part of the record, and it stays in the open. No wallet is needed to start.",
     ],
   },
   {

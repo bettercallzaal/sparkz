@@ -40,8 +40,8 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     // src/app/page.tsx (GOALS); src/app/demo/page.tsx
-    q: "Do I need a coin or a wallet?",
-    a: "No. There is no coin to buy and no wallet to start. A token is optional, later, if ever.",
+    q: "Do I need a wallet?",
+    a: "No. You can explore and support projects without connecting a wallet.",
   },
   {
     // src/app/_components/BoostForm.tsx (signed-out state)
@@ -49,9 +49,9 @@ const FAQ: { q: string; a: string }[] = [
     a: "No. Anyone can look around without signing in. You sign in on the Me page to boost.",
   },
   {
-    // src/app/start/page.tsx
+    // src/app/api/capsules/create-spark/route.ts
     q: "How do I open a Hearth for my project?",
-    a: "Hearths open by invitation: join The ZAO, then propose your project, and Zaal approves who opens it. If you are not on the list yet, join the waitlist and we will reach out.",
+    a: "Hearths are created by administrators. Share your project with The ZAO team to request consideration.",
   },
   {
     // src/app/start/page.tsx; src/app/page.tsx (GOALS, "Owned by its people")

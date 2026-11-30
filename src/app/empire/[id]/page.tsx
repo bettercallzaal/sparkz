@@ -27,7 +27,7 @@ export default function EmpirePage({ params }: { params: Promise<{ id: string }>
         <input
           value={query}
           onChange={(ev) => setQuery(ev.target.value)}
-          placeholder="empire id (base_token 0x..., fid..., or slug)"
+          placeholder="Empire ID or slug"
           className="flex-1 rounded-md border border-border bg-background px-3 py-2 font-mono text-xs"
         />
         <button type="submit" className="btn-spark rounded-md px-4 py-2 text-sm font-medium">

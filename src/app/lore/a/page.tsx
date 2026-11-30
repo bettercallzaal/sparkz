@@ -13,7 +13,7 @@ export default async function LoreA() {
     <main className="mx-auto max-w-5xl px-4 pt-10 pb-16 sm:pt-14">
       <p className="text-xs uppercase tracking-wide text-muted">Preview, not linked</p>
       <h1 className="mt-3 max-w-2xl text-[clamp(2rem,6.5vw,3.4rem)] font-bold leading-[1.02] tracking-tight">
-        Light a Hearth. <span className="spark-text">Keep it burning.</span>
+        Every Hearth has a story. <span className="spark-text">Keep it burning.</span>
       </h1>
       <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted">
         A Hearth is a project&apos;s home: its story, its people, and a record of everyone who

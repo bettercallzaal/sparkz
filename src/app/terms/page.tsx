@@ -70,16 +70,16 @@ const SECTIONS: { heading: string; body: string[] }[] = [
     ],
   },
   {
-    heading: "Other services (poidh, Clanker, Empire Builder)",
+    heading: "Other services",
     body: [
-      "Bounties run on poidh, on the Base network. Tokens are launched with Clanker and Empire Builder. These are separate services run by other people, with their own terms. Sparkz links to them and shows what they publish.",
-      "Sparkz does not hold, send or look after anyone's funds. Anything you fund, claim or launch happens through those services and your own wallet, and on-chain actions cannot be undone.",
+      "Some project links lead to services run by other people, with their own terms. Sparkz links to them and shows the information they publish.",
+      "Sparkz does not hold, send or look after anyone's funds. Actions taken through linked services use your own account and may not be reversible.",
     ],
   },
   {
     heading: "No promises",
     body: [
-      "Nothing on Sparkz is financial, legal or tax advice. Sparkz makes no promise about what any project, bounty or token will be worth, or that it will do anything at all.",
+      "Nothing on Sparkz is financial, legal or tax advice. Sparkz makes no promise about any project's results or that it will do anything at all.",
     ],
   },
   {

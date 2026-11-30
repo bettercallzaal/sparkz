@@ -27,19 +27,16 @@ export const metadata: Metadata = {
     "fc:miniapp": "true",
     "fc:frame": "vNext",
     "fc:frame:image": OG,
-    "fc:frame:button:1": "Start a Hearth",
+    "fc:frame:button:1": "Read the manifesto",
     "fc:frame:button:1:action": "link",
-    "fc:frame:button:1:target": `${BASE}/start`,
-    "fc:frame:button:2": "Read the manifesto",
-    "fc:frame:button:2:action": "link",
-    "fc:frame:button:2:target": `${BASE}/manifesto`,
+    "fc:frame:button:1:target": `${BASE}/manifesto`,
   },
 };
 
 const PRINCIPLES = [
   {
     n: "I",
-    headline: "Light a Hearth, grow it with sparks.",
+    headline: "Keep a Hearth alive, one contribution at a time.",
     body: "Every community starts as culture. A creator, a groove, a thing people want more of. The Hearth is its home. Every show, drop and launch is a Spark that grows it. There is no finish line, only the next Spark.",
   },
   {
@@ -80,8 +77,8 @@ const PRINCIPLES = [
 ];
 
 const WHAT_WE_ARE_NOT = [
-  "A launchpad - the work is the point, not a launch",
-  "A permissionless minting farm - ZAO-curated, self-serve goes through review",
+  "A shortcut to recognition - the work and its contributors are the point",
+  "A permissionless directory - Hearths are created by administrators",
   "An investment platform - a culture-backing tool, not a security",
   "A yield product - fee share, not passive income",
   "An autonomous system - ZOL advises; humans decide",
@@ -143,7 +140,7 @@ export default function ManifestoPage() {
             <div className="text-xs font-semibold text-accent mb-3">Say this</div>
             <ul className="space-y-1.5 text-xs">
               {[
-                "Light a Hearth, grow it with sparks",
+                "Keep a Hearth alive, one contribution at a time",
                 "Back the album, back the show",
                 "Back the work",
                 "Access, not speculation",
@@ -196,12 +193,6 @@ export default function ManifestoPage() {
 
       {/* CTAs */}
       <section className="flex flex-wrap gap-3">
-        <Link
-          href="/start"
-          className="btn-spark px-5 py-2.5 text-sm font-semibold rounded-lg"
-        >
-          Start a Hearth
-        </Link>
         <Link
           href="/zao"
           className="px-5 py-2.5 text-sm border border-border rounded-lg text-muted hover:text-foreground hover:border-border/80 transition-colors"

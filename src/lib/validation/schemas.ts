@@ -25,6 +25,7 @@ export const createSparkSchema = z.object({
   owner_fid: z.number().int().positive().optional(),
   fc_username: z.string().max(64).optional(),
   fc_channel: z.string().max(64).optional(),
+  review: z.literal("pending").optional(),
 }).refine((v) => v.email || v.owner_fid, {
   message: "Provide an email or sign in with Farcaster",
   path: ["email"],

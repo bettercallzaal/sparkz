@@ -197,10 +197,10 @@ export default function ManifestoPage() {
       {/* CTAs */}
       <section className="flex flex-wrap gap-3">
         <Link
-          href="/start"
+          href="/explore"
           className="btn-spark px-5 py-2.5 text-sm font-semibold rounded-lg"
         >
-          Start a Hearth
+          Explore Hearths
         </Link>
         <Link
           href="/zao"

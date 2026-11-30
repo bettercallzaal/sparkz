@@ -43,7 +43,7 @@ test("My Sparkz: each Spark comes with the Hearth it lives in, newest first", ()
       // on-chain id 42 is poidh.xyz bounty #1028 (42 + 986): the label uses the poidh URL id.
       ["bounty", "posted", "poidh bounty #1028", "Alpha", "/c/alpha"],
       ["event", "started", "Launch night", "Alpha", "/c/alpha"],
-      ["token", "launched", "ZABAL token", "ZABAL", "/c/zabal"],
+      ["token", "launched", "ZABAL collectible", "ZABAL", "/c/zabal"],
     ],
   );
 });

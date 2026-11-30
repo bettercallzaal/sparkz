@@ -16,12 +16,9 @@ function wrappedBy(src: string, marker: string, wrapperRe: RegExp, label: string
   assert.match(before, wrapperRe, `${label} is not inside a web-only wrapper`);
 }
 
-test("token panel is wrapped in web-only so the iOS shell hides it", () => {
+test("token panel is not rendered on public Hearth pages", () => {
   const src = read(...PAGE);
-  const at = src.indexOf("<TokenSparkPanel meta={tokenSpark} />");
-  assert.ok(at > 0, "TokenSparkPanel usage not found");
-  const before = src.slice(Math.max(0, at - 120), at);
-  assert.match(before, /<div className="web-only">\s*$/, "TokenSparkPanel is not inside a web-only wrapper");
+  assert.doesNotMatch(src, /TokenSparkPanel|readTokenSpark/);
 });
 
 test("Empire leaderboard (token symbol, treasury, empirebuilder link) is wrapped in web-only", () => {

@@ -5,7 +5,7 @@ export const dynamic = "force-static";
 
 export const metadata = {
   title: "How Sparkz works",
-  description: "Start with a spark, not a token. The idea in one page.",
+  description: "How Hearths, backing, and Sparks work together.",
 };
 
 function Step({
@@ -42,14 +42,11 @@ export default function DemoPage() {
           </span>
         </div>
         <h1 className="text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
-          Start with a spark, not a token.
+          Start with a spark.
         </h1>
         <p className="mt-4 text-lg text-muted">
-          Most creator-coin tools make you launch a coin on day one - which turns your
-          community into speculators before you&apos;ve built anything. Sparkz flips
-          it: you start with a <span className="spark-text font-semibold">spark</span>,
-          build real backing and momentum first, and a token is optional, later, if
-          ever. Back the album, not buy a coin.
+          Sparkz starts with a <span className="spark-text font-semibold">spark</span>:
+          a real project, its people, and the support and momentum they build together.
         </p>
       </section>
 
@@ -62,11 +59,10 @@ export default function DemoPage() {
           <p className="text-sm leading-relaxed">
             <span className="font-semibold">COC Concertz</span> throws live concerts in
             the metaverse. On Sparkz it&apos;s a <span className="spark-text font-semibold">Hearth</span> -
-            not a coin. It has an identity, a Farcaster home (
+            instead of a speculative product. It has an identity, a Farcaster home (
             <span className="font-mono text-accent">/zao</span>), supporters who back
             the work, and free boosts from the community. Every show is a Spark that
-            grows it. No token required - and if the energy&apos;s ever
-            there, it can graduate to a treasury or a coin. That&apos;s a spark.
+            grows it.
           </p>
           <Link
             href="/c/coc-concertz"
@@ -84,7 +80,7 @@ export default function DemoPage() {
         </h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <Step n="1" title="Open a Hearth">
-            Identity, backers, boosts, economic config. No coin, no wallet required
+            Identity, backers, boosts, and project activity. No wallet required
             to start.
           </Step>
           <Step n="2" title="People back it">
@@ -96,9 +92,8 @@ export default function DemoPage() {
             game is internet traffic; Farcaster eats first.
           </Step>
           <div className="web-only">
-            <Step n="4" title="Graduate, only if it fits">
-              If the momentum&apos;s real: a tokenless empire (create2 treasury) or a
-              token on the Clanker rail. Some do, some never. Fine either way.
+            <Step n="4" title="Grow together">
+              The people around a Hearth help it reach more supporters and build a lasting record.
             </Step>
           </div>
         </div>
@@ -110,10 +105,9 @@ export default function DemoPage() {
           Why it&apos;s different
         </h2>
         <p className="text-sm leading-relaxed text-muted">
-          The value isn&apos;t the token contract. It&apos;s the accumulating
-          Hearth - identity, backers, boosts and the Sparks that grew them. A price pump with a dead community isn&apos;t healthy; a
+          The value is the accumulating Hearth - identity, backers, boosts and the Sparks that grew them. A quiet community isn&apos;t healthy; a
           small project with growing contributors and repeat backers is - even
-          pre-token.
+          at any stage.
         </p>
       </section>
 

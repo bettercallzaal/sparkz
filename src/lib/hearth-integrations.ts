@@ -66,10 +66,10 @@ export function hearthIntegrations(
     },
     {
       id: "token",
-      label: "Token",
+      label: "Linked account",
       sub: "Clanker",
       connected: Boolean(econ.token_address),
-      value: econ.token_address ? short(econ.token_address) : "spark (no coin)",
+      value: econ.token_address ? short(econ.token_address) : "spark",
     },
     {
       id: "agent",

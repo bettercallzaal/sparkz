@@ -26,7 +26,7 @@ test("a bare Hearth shows every card as not connected, with the default wording"
   assert.equal(g.empire.href, undefined);
   assert.equal(g.farcaster.value, "not linked");
   assert.equal(g.email.value, "0 on list");
-  assert.equal(g.token.value, "spark (no coin)");
+  assert.equal(g.token.value, "spark");
   assert.equal(g.agent.value, "scaffold");
   assert.equal(g.bounties.value, "none yet");
 });

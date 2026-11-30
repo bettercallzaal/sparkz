@@ -9,12 +9,11 @@ import {
   SELF_SERVE_WINDOW_MS,
 } from "@/lib/rate-limit";
 import { isAdmin } from "@/lib/auth";
-import { sessionClaims, sessionFid } from "@/lib/session";
-import { canCreateHearth, HEARTH_CREATE_CLOSED_MESSAGE } from "@/lib/alpha-access";
+import { sessionFid } from "@/lib/session";
 import { NextResponse } from "next/server";
 import type { Hearth } from "@/lib/supabase/types";
 
-// POST /api/capsules/create-spark - PUBLIC, self-serve spark creation for /start.
+// POST /api/capsules/create-spark - admin-only Hearth creation.
 // Deliberately narrow and constrained: a visitor may only set name/bio/type/email.
 // The server owns the slug, forces status='spark', and marks the row self_serve so
 // operator surfaces can tell community-made sparks apart. No operator token, no
@@ -29,6 +28,11 @@ export async function POST(req: NextRequest) {
     const crossSite = forbidCrossSite(req);
     if (crossSite) return crossSite;
 
+    const admin = isAdmin(req);
+    if (!admin) {
+      return NextResponse.json({ ok: false, error: "Only admins can create Hearths" }, { status: 403 });
+    }
+
     const body = await req.json().catch(() => null);
     const parsed = createSparkSchema.safeParse(body);
     if (!parsed.success) return zodError(parsed.error);
@@ -37,12 +41,6 @@ export async function POST(req: NextRequest) {
     // Honeypot tripped: pretend success, create nothing.
     if (input.website && input.website.trim().length > 0) {
       return ok({ slug: null, ignored: true }, 200);
-    }
-
-    // Allowlist-only for now (lib/alpha-access.ts HEARTH_CREATE_LOCK). Checked against the
-    // verified session, never the body; the operator token still passes.
-    if (!isAdmin(req) && !canCreateHearth(sessionClaims(req))) {
-      return NextResponse.json({ ok: false, error: HEARTH_CREATE_CLOSED_MESSAGE }, { status: 403 });
     }
 
     // Ownership comes ONLY from the verified session (lib/session.ts). A body
@@ -58,8 +56,6 @@ export async function POST(req: NextRequest) {
     const ownerFid = verifiedFid ?? null;
 
     // The operator is exempt from the rate limit, and their sparks skip review.
-    const admin = isAdmin(req);
-
     // IP rate limit: a handful of sparks per hour per address (operator exempt).
     const ipHash = clientIpHash(req);
     if (!admin) {
@@ -104,7 +100,7 @@ export async function POST(req: NextRequest) {
           self_serve: !admin,
           owner_email: input.email ?? null,
           ip_hash: ipHash,
-          review: admin ? "approved" : "pending",
+          review: input.review === "pending" ? "pending" : "approved",
           ...(fc ? { farcaster: fc } : {}),
         },
       })

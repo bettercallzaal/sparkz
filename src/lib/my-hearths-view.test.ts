@@ -189,7 +189,7 @@ test("empty states: one per chip, and a search that found nothing offers to clea
   const texts = (["all", "owner", "backer", "team"] as const).map((role) => emptyStateFor(q({ role })).text);
   assert.equal(new Set(texts).size, 4, "each chip has its own empty text");
   assert.equal(emptyStateFor(q()).cta.href, "/explore");
-  assert.equal(emptyStateFor(q({ role: "owner" })).cta.href, "/start");
+  assert.equal(emptyStateFor(q({ role: "owner" })).cta.href, "/explore");
   const s = emptyStateFor(q({ role: "team", q: "zzz" }));
   assert.match(s.text, /zzz/);
   assert.deepEqual(s.cta, { label: "Clear search", href: "/my-hearths?role=team" });

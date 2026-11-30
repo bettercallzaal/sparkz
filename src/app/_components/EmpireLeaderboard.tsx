@@ -100,10 +100,9 @@ export default function EmpireLeaderboard({
           )}
           <div className="min-w-0">
             <p className="truncate text-sm font-medium">
-              {e.name}{" "}
-              {e.token_symbol && <span className="text-accent">${e.token_symbol}</span>}
+              {e.name}
             </p>
-            <p className="text-xs text-muted">{e.token_type ?? "tokenless"} empire</p>
+            <p className="text-xs text-muted">Treasury activity</p>
           </div>
         </div>
       )}

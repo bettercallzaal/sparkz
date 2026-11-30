@@ -14,7 +14,7 @@ const TYPES = ["creator", "culture", "oss", "meme"];
 const STATUSES = ["spark", "tokenized", "dormant"];
 const FLAGS = [
   { key: "empire", label: "Treasury" },
-  { key: "token", label: "Token" },
+  { key: "token", label: "Connected" },
   { key: "farcaster", label: "Farcaster" },
   { key: "agent", label: "Agent" },
   { key: "boosts", label: "Has boosts" },
@@ -269,7 +269,7 @@ export default function ExplorePage() {
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
                   {c.empire && <Dot title="Treasury" />}
-                  {c.token && <Dot title="Token" />}
+                  {c.token && <Dot title="Connected" />}
                   {c.agent && <Dot title="Agent" />}
                 </div>
               </div>

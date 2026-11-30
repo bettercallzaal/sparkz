@@ -1,3 +1,5 @@
+# Admin hub consolidates selected admin destinations and tools
+
 ## What
 
 Replace the Profile admin dropdown with one Admin link to the consolidated admin hub. The hub consolidates the prior profile and hub menus: its shared destination list preserves their destinations except `/admin`, which is omitted because it would link to the hub itself, and adds `/audit`. This describes the prior menu destinations; it does not claim the hub contains every admin and debug tool.
@@ -24,10 +26,11 @@ Not applicable: this change does not touch `src/app/api`, `src/lib/auth.ts`, `sr
 
 ## Verify
 
-- Graded head: `b06defb9bdfda758aa0bc1cd7fd02944205fee46`.
-- `npx tsc --noEmit` — exit 0 (run at the graded head).
-- `npm test` — exit 0; 623 passed, 0 failed (run at the graded head).
-- `npx eslint src/lib/admin-links.ts src/lib/admin-links.test.ts src/app/admin/page.tsx src/app/_components/AdminTools.tsx src/app/profile/page.tsx` — exit 0 (run at the graded head).
+The review was against commit `7832567af7dbb2384af933b21c876820c2c32413`. Fresh checks below were run in the checkout based on that commit; the only worktree edit for this response is this PR description (`body.md`), which does not affect the code checks.
+
+- `npx tsc --noEmit` — exit 0.
+- `npm test` — exit 0; 623 passed, 0 failed.
+- `npm run lint` — exit 0.
 
 ## Notes
 

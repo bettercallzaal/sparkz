@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --experimental-strip-types --no-warnings=ExperimentalWarning --import ./scripts/test/register.mjs --test \"src/**/*.test.ts\"",
+    "export:wireframes": "node scripts/export-wireframes.mjs",
     "seed:zoostr": "node --env-file=.env.local scripts/seed-zoostr.mjs",
     "seed:zao": "node --env-file=.env.local scripts/seed-zao-projects.mjs",
     "cap:sync": "cap sync ios",

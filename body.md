@@ -1,8 +1,8 @@
-# Admin hub links selected destinations and provides admin tools
+# Consolidate selected admin destinations and tools
 
 ## What
 
-Replace the Profile admin dropdown with one Admin link to the admin hub. Its shared destination list preserves the prior profile and hub menu destinations except `/admin`, which is omitted because it would link to the hub itself, and adds `/audit`. The Empire link opens the Empire page; deploy actions remain on that page. This describes selected menu destinations and tools, not every admin or debug tool. The Tools section renders nothing until viewer lookup is ready, then shows tools to real admins and `Admins only.` to non-admin viewers.
+Replace the Profile admin dropdown with one Admin link to the admin hub. Its shared destination list preserves the prior profile and hub menu destinations except `/admin`, which is omitted because it would link to the hub itself, and adds `/audit`. The Empire link opens the Empire page; deploy actions remain on that page. The hub consolidates these selected destinations and tools; it does not include every admin or debug tool. In the Tools section, pending viewer lookup renders nothing, real admins see the tools, and resolved non-admin viewers see `Admins only.`
 
 ## Added, changed, removed
 
@@ -26,12 +26,12 @@ Not applicable: this change does not touch `src/app/api`, `src/lib/auth.ts`, `sr
 
 ## Verify
 
-Checks below were run against code head `db556d072b9f353f1138cba6a7f1808dfd425bff`. The current worktree change is limited to this PR description.
+Checks below were run against code head `b2e492ef78437ac73fe8e1e20e7a9fee439856d5`; the only worktree edit is this PR description.
 
-- `npx tsc --noEmit` — exit 0 at code head `db556d072b9f353f1138cba6a7f1808dfd425bff`.
-- `npm test` — exit 0 at code head `db556d072b9f353f1138cba6a7f1808dfd425bff`; 623 passed, 0 failed, 0 skipped.
+- `npx tsc --noEmit` — exit 0 (run in this checkout at the code head above).
+- `npm test` — exit 1: 622 passed, 1 failed, 0 skipped. `src/lib/account-session.test.ts:38` failed: “a tampered account session is refused” expected `null`, but received the account with id `33333333-3333-4333-8333-333333333333` (run in this checkout at the code head above).
 
-The test's extensionless relative import is resolved by `scripts/test/resolve-ts.mjs`, which retries local imports with `.ts`, `.tsx`, and `/index.ts`; the project typecheck also accepts the extensionless import.
+The focused destination test checks the exact destinations, duplicate hrefs, labels, descriptions, and page paths. `scripts/test/resolve-ts.mjs` retries local extensionless imports with `.ts`, `.tsx`, and `/index.ts` during `npm test`.
 
 ## Notes
 

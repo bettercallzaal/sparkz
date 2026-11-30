@@ -23,7 +23,8 @@ export default async function LatestFractalPage({ searchParams }: Props) {
   const db = getServiceClient();
   const { data, error } = await db
     .from("contribution_records")
-    .select("pr_number, title, url, merged_at, operator, agent, hearth_id, closed_issue_numbers, bounty_url, bounty_status, non_code_work")
+    .select("pr_number, title, url, merged_at, operator, agent, hearth_id, closed_issue_numbers, bounty_url, bounty_status")
+    .eq("repo_visibility", "public")
     .gte("merged_at", cutoff)
     .order("merged_at", { ascending: false });
   if (error) throw new Error("Could not load this week's contribution records");
@@ -49,16 +50,16 @@ export default async function LatestFractalPage({ searchParams }: Props) {
   return (
     <main className="mx-auto max-w-3xl space-y-8 px-4 py-8 sm:py-12">
       <header className="space-y-2">
-        <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted">ZAO Fractal · Dec 7</p>
+        <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted">ZAO Fractal</p>
         <h1 className="text-2xl font-semibold sm:text-3xl">Weekly Operator Card</h1>
         <p className="text-sm leading-relaxed text-muted">Merged work from the last seven days.</p>
       </header>
 
       {visible.length === 0 ? (
         <section className="glass rounded-2xl p-5 sm:p-6">
-          <h2 className="font-medium">No contribution records yet</h2>
+          <h2 className="font-medium">{filter ? `No public contribution records for ${filter}` : "No public contribution records yet"}</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
-            The GitHub App webhook is not live until Zaal sets it up. This card will fill in after merged pull requests are recorded.
+            {filter ? "Try another operator or clear the filter to see this week's public records." : "This card fills in as merged pull requests from verified public repositories are recorded."}
           </p>
         </section>
       ) : (
@@ -91,10 +92,6 @@ export default async function LatestFractalPage({ searchParams }: Props) {
                   );
                 })}
               </ul>
-              <p className="mt-4 border-t border-white/10 pt-3 text-sm leading-relaxed">
-                <span className="font-medium">Non-code work this week:</span>{" "}
-                {group.nonCodeWork.length ? group.nonCodeWork.join(" · ") : <span className="text-muted">none listed</span>}
-              </p>
             </article>
           ))}
         </div>

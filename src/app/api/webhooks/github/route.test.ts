@@ -36,7 +36,7 @@ function installDb() {
 function payload(overrides: Record<string, unknown> = {}) {
   return {
     action: "closed",
-    repository: { full_name: "bettercallzaal/sparkz" },
+    repository: { full_name: "bettercallzaal/sparkz", visibility: "public" },
     pull_request: {
       number: 12,
       title: "Add a thing",
@@ -103,6 +103,7 @@ test("merged delivery upserts the contribution record and redelivery remains one
   assert.equal(records.length, 1);
   assert.equal(upsertAttempts, 4); // record and agent each upsert on both deliveries
   assert.equal(records[0].repo, "bettercallzaal/sparkz");
+  assert.equal(records[0].repo_visibility, "public");
   assert.equal(records[0].pr_number, 12);
   assert.equal(records[0].operator, "Zaal");
   assert.deepEqual(records[0].closed_issue_numbers, [45]);
@@ -114,4 +115,22 @@ test("merged delivery upserts the contribution record and redelivery remains one
 test("operator is read from the PR body and falls back to the GitHub author", () => {
   assert.equal(operatorFromBody("Operator: Human operator\nOther: value", "github-author"), "Human operator");
   assert.equal(operatorFromBody("Contribution type: ai", "github-author"), "github-author");
+});
+
+test("private repository merges are ignored before recording or agent upsert", async () => {
+  const value = payload() as { repository: Record<string, unknown> };
+  value.repository.visibility = "private";
+  const response = await POST(request(value));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, ignored: true });
+  assert.equal(records.length, 0);
+  assert.equal(agents.length, 0);
+});
+
+test("blank webhook fields do not consume the following field", async () => {
+  const value = payload() as { pull_request: Record<string, unknown> };
+  value.pull_request.body = "Operator: Zaal\nContribution type: ai\nNon-code work:\nAgent: Claude Code";
+  await POST(request(value));
+  assert.equal(records[0].non_code_work, null);
+  assert.equal(records[0].agent, "Claude Code");
 });

@@ -20,7 +20,10 @@ const pullRequestSchema = z.object({
 const payloadSchema = z.object({
   action: z.string(),
   pull_request: pullRequestSchema,
-  repository: z.object({ full_name: z.string().min(1).max(255) }).optional(),
+  repository: z.object({
+    full_name: z.string().min(1).max(255),
+    visibility: z.enum(["public", "private", "internal"]),
+  }),
 }).passthrough();
 
 function validSignature(raw: string, signature: string | null, secret: string): boolean {
@@ -31,12 +34,13 @@ function validSignature(raw: string, signature: string | null, secret: string): 
 }
 
 export function operatorFromBody(body: string | null | undefined, author: string): string {
-  const match = body?.match(/^\s*Operator\s*:\s*(.*?)\s*$/im);
+  const match = body?.match(/^[\t ]*Operator[\t ]*:[\t ]*(.*?)[\t ]*$/im);
   return match?.[1] ? match[1].slice(0, 200) : author;
 }
 
 function line(body: string | null | undefined, label: string): string | null {
-  const match = body?.match(new RegExp(`^\\s*${label}\\s*:\\s*(.*?)\\s*$`, "im"));
+  // Horizontal whitespace only: \s can cross a newline and consume the next field.
+  const match = body?.match(new RegExp(`^[\\t ]*${label}[\\t ]*:[\\t ]*(.*?)[\\t ]*$`, "im"));
   const value = match?.[1]?.trim();
   return value && !/^none$/i.test(value) ? value.slice(0, 2000) : null;
 }
@@ -59,6 +63,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (action !== "closed" || !pr.merged_at) {
       return NextResponse.json({ ok: true, ignored: true });
     }
+    if (repository.visibility !== "public") {
+      return NextResponse.json({ ok: true, ignored: true });
+    }
 
     const body = pr.body ?? "";
     const operator = operatorFromBody(body, pr.user.login);
@@ -70,8 +77,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     ])];
     const bountyUrl = line(body, "Bounty link");
     const bountyStatusText = line(body, "Bounty status");
-    const repo = repository?.full_name ?? pr.head.repo?.full_name;
-    if (!repo) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+    const repo = repository.full_name;
     const rawHearthId = line(body, "Hearth ID");
     const hearthId = rawHearthId && z.string().uuid().safeParse(rawHearthId).success ? rawHearthId : null;
     const rawContributionType = line(body, "Contribution type")?.toLowerCase();
@@ -81,6 +87,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
     const { error } = await getServiceClient().from("contribution_records").upsert({
       repo,
+      repo_visibility: repository.visibility,
       pr_number: pr.number,
       title: pr.title,
       url: pr.html_url,

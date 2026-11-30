@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { isShell } from "@/app/_components/NativeShell";
+import { isNativeAndroid } from "@/lib/native";
 import {
   emailCodeStart,
   emailCodeVerify,
@@ -17,9 +18,9 @@ import {
 // mode "signin": for a signed-out visitor. mode "link": for a signed-in person, listing the
 // ways they can sign in and offering the rest.
 //
-// In the iPhone app only the email code shows. The app is a web view: Google refuses
-// sign-in inside one, and a provider page opened in Safari would sign Safari in, not the
-// app. Apple and GitHub there need a native step, which is a later change.
+// In the iPhone app only the email code shows; Apple and GitHub need the native iOS sign-in
+// work tracked separately. Android keeps Apple and GitHub in its WebView so the callback
+// sets the app's session cookie. Google refuses sign-in inside a WebView.
 
 const NAMES: Record<string, string> = {
   apple: "Apple",
@@ -41,6 +42,7 @@ interface OtherSignInProps {
 export default function OtherSignIn({ mode, onSignedIn }: OtherSignInProps) {
   const [options, setOptions] = useState<SignInOptions | null>(null);
   const inShell = useSyncExternalStore(noSubscribe, isShell, () => false);
+  const android = useSyncExternalStore(noSubscribe, isNativeAndroid, () => false);
 
   useEffect(() => {
     signInOptions().then(setOptions);
@@ -48,8 +50,10 @@ export default function OtherSignIn({ mode, onSignedIn }: OtherSignInProps) {
 
   if (!options) return null;
   const linkedProviders = new Set(options.linked.map((l) => l.provider));
-  const oauth = inShell
+  const oauth = inShell && !android
     ? []
+    : android
+      ? OAUTH.filter((p) => p !== "google" && options.providers[p] && !(mode === "link" && linkedProviders.has(p)))
     : OAUTH.filter((p) => options.providers[p] && !(mode === "link" && linkedProviders.has(p)));
   const email = options.providers.email && !(mode === "link" && linkedProviders.has("email"));
   const anything = oauth.length > 0 || email || (mode === "link" && options.linked.length > 0);

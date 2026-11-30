@@ -21,14 +21,16 @@ const payloadSchema = z.object({
   action: z.string(),
   pull_request: pullRequestSchema,
   repository: z.object({
+    id: z.number().int().positive(),
     full_name: z.string().min(1).max(255),
     visibility: z.enum(["public", "private", "internal"]),
   }),
 }).passthrough();
 
 const repositoryEventSchema = z.object({
-  action: z.enum(["privatized", "deleted"]),
-  repository: z.object({ full_name: z.string().min(1).max(255) }),
+  action: z.enum(["privatized", "deleted", "renamed"]),
+  repository: z.object({ id: z.number().int().positive(), full_name: z.string().min(1).max(255) }),
+  changes: z.object({ repository: z.object({ name: z.object({ from: z.string().min(1).max(255) }).optional() }).optional() }).optional(),
 }).passthrough();
 
 function validSignature(raw: string, signature: string | null, secret: string): boolean {
@@ -60,14 +62,32 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (event === "repository") {
     try {
       const body: unknown = JSON.parse(raw);
-      // Other repository actions (created, renamed, publicized, ...) are not revocations: ack, do nothing.
+      // Repository rename deliveries backfill the immutable ID and current name; unrelated actions are ignored.
       const act = (body as { action?: unknown } | null)?.action;
-      if (act !== "privatized" && act !== "deleted") return NextResponse.json({ ok: true, ignored: true });
+      if (act !== "privatized" && act !== "deleted" && act !== "renamed") return NextResponse.json({ ok: true, ignored: true });
       const parsed = repositoryEventSchema.safeParse(body);
       if (!parsed.success) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
       const { action, repository } = parsed.data;
-      const { error } = await getServiceClient().from("contribution_records")
-        .delete().eq("repo", repository.full_name);
+      const db = getServiceClient();
+      if (action === "renamed") {
+        const previousName = parsed.data.changes?.repository?.name?.from;
+        if (previousName) {
+          const { error } = await db.from("contribution_records").update({ repo: repository.full_name, repo_id: repository.id })
+            .eq("repo", previousName).is("repo_id", null);
+          if (error) return NextResponse.json({ error: "Internal error" }, { status: 500 });
+          const { error: idUpdateError } = await db.from("contribution_records").update({ repo: repository.full_name })
+            .eq("repo_id", repository.id);
+          if (idUpdateError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
+        }
+        const { error } = await db.from("repository_contribution_access").upsert({ repo_id: repository.id, repo: repository.full_name }, { onConflict: "repo_id", ignoreDuplicates: true });
+        if (error) return NextResponse.json({ error: "Internal error" }, { status: 500 });
+        return NextResponse.json({ ok: true, renamed: true });
+      }
+      const { error: stateError } = await db.from("repository_contribution_access")
+        .upsert({ repo_id: repository.id, repo: repository.full_name, revoked: true }, { onConflict: "repo_id" });
+      if (stateError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
+      const { error } = await db.from("contribution_records").delete()
+        .or(`repo_id.eq.${repository.id},repo.eq.${repository.full_name}`);
       if (error) {
         console.error("[sparkz:github.webhook] repository contribution revocation failed");
         return NextResponse.json({ error: "Internal error" }, { status: 500 });
@@ -92,15 +112,26 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     // A private delivery can contain project metadata in fields beyond the PR body.
     // Remove any prior public row while the repository is still known by this name,
     // but never persist private PR details.
+    const db = getServiceClient();
     if (repository.visibility !== "public") {
-      const { error } = await getServiceClient().from("contribution_records")
-        .delete().eq("repo", repository.full_name);
+      const { error: stateError } = await db.from("repository_contribution_access")
+        .upsert({ repo_id: repository.id, repo: repository.full_name, revoked: true }, { onConflict: "repo_id" });
+      if (stateError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
+      const { error } = await db.from("contribution_records").delete()
+        .or(`repo_id.eq.${repository.id},repo.eq.${repository.full_name}`);
       if (error) {
         console.error("[sparkz:github.webhook] private repository contribution revocation failed");
         return NextResponse.json({ error: "Internal error" }, { status: 500 });
       }
       return NextResponse.json({ ok: true, ignored: true, revoked: true });
     }
+    const { error: stateInsertError } = await db.from("repository_contribution_access")
+      .upsert({ repo_id: repository.id, repo: repository.full_name }, { onConflict: "repo_id", ignoreDuplicates: true });
+    if (stateInsertError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
+    const { data: access, error: accessError } = await db.from("repository_contribution_access")
+      .select("revoked").eq("repo_id", repository.id).maybeSingle();
+    if (accessError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
+    if (access?.revoked) return NextResponse.json({ ok: true, ignored: true, revoked: true });
     // Private PR descriptions can contain project or operator information. Keep only
     // public PR descriptions; this branch is reached only for public repositories.
     const body = pr.body ?? "";
@@ -138,6 +169,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
     const { error } = await getServiceClient().from("contribution_records").upsert({
       repo,
+      repo_id: repository.id,
       repo_visibility: repository.visibility,
       pr_number: pr.number,
       title: pr.title,

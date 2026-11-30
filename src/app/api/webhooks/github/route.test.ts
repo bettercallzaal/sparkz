@@ -12,6 +12,7 @@ let agents: Record<string, unknown>[];
 let upsertAttempts = 0;
 let agentUpsertError = false;
 let deleteAttempts: { table: string; column: string; value: unknown }[];
+let repoAccess = new Map<number, { repo_id: number; repo: string; revoked: boolean }>();
 
 function installDb() {
   const from = (table: string) => ({
@@ -21,8 +22,40 @@ function installDb() {
         records = records.filter((r) => !(table === "contribution_records" && column === "repo" && r.repo === value));
         return Promise.resolve({ data: null, error: null });
       },
+      or: (filter: string) => {
+        deleteAttempts.push({ table, column: "or", value: filter });
+        const [idPart, namePart] = filter.split(",");
+        const id = Number(idPart.split(".")[2]);
+        const name = namePart.split(".").slice(2).join(".");
+        records = records.filter((r) => !(table === "contribution_records" && (r.repo_id === id || r.repo === name)));
+        return Promise.resolve({ data: null, error: null });
+      },
     }),
-    upsert: (row: Record<string, unknown>, options: { onConflict?: string }) => {
+    update: (values: Record<string, unknown>) => ({
+      eq: (column: string, name: unknown) => ({
+        then: (resolve: (value: { data: null; error: null }) => void) => {
+          records = records.map((r) => column === "repo_id" && r.repo_id === name ? { ...r, ...values } : r);
+          resolve({ data: null, error: null });
+        },
+        is: (_nullColumn: string, _value: null) => {
+          records = records.map((r) => r.repo === name && r.repo_id == null ? { ...r, ...values } : r);
+          return Promise.resolve({ data: null, error: null });
+        },
+      }),
+    }),
+    select: (_columns: string) => ({
+      eq: (_column: string, id: unknown) => ({
+        maybeSingle: () => Promise.resolve({ data: repoAccess.get(Number(id)) ?? null, error: null }),
+      }),
+    }),
+    insert: async () => ({ data: null, error: null }),
+    upsert: (row: Record<string, unknown>, options: { onConflict?: string; ignoreDuplicates?: boolean }) => {
+      if (table === "repository_contribution_access") {
+        const id = Number(row.repo_id);
+        if (options.ignoreDuplicates && repoAccess.has(id)) return Promise.resolve({ data: null, error: null });
+        repoAccess.set(id, { repo_id: id, repo: String(row.repo), revoked: Boolean(row.revoked ?? repoAccess.get(id)?.revoked) });
+        return Promise.resolve({ data: null, error: null });
+      }
       upsertAttempts++;
       if (table === "contribution_records") {
         assert.equal(options.onConflict, "repo,pr_number");
@@ -46,7 +79,7 @@ function installDb() {
 function payload(overrides: Record<string, unknown> = {}) {
   return {
     action: "closed",
-    repository: { full_name: "bettercallzaal/sparkz", visibility: "public" },
+    repository: { id: 123, full_name: "bettercallzaal/sparkz", visibility: "public" },
     pull_request: {
       number: 12,
       title: "Add a thing",
@@ -82,6 +115,7 @@ beforeEach(() => {
   upsertAttempts = 0;
   agentUpsertError = false;
   deleteAttempts = [];
+  repoAccess = new Map();
   installDb();
 });
 
@@ -153,7 +187,7 @@ test("private repository deliveries delete public rows without retaining private
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ok: true, ignored: true, revoked: true });
   assert.equal(records.length, 0);
-  assert.deepEqual(deleteAttempts, [{ table: "contribution_records", column: "repo", value: "bettercallzaal/sparkz" }]);
+  assert.deepEqual(deleteAttempts, [{ table: "contribution_records", column: "or", value: "repo_id.eq.123,repo.eq.bettercallzaal/sparkz" }]);
   assert.equal(agents.length, 1);
 });
 
@@ -164,22 +198,46 @@ test("PR body payout wallet claims are not accepted as verified agent wallet upd
   assert.equal(agents[0].payout_wallet, undefined);
 });
 
-test("repository privatized and deleted events remove all contribution records after signature validation", async () => {
+test("repository privatized and deleted events revoke by immutable id", async () => {
   await POST(request(payload()));
   const repositoryEvent = (action: string) => ({
     action,
-    repository: { full_name: "bettercallzaal/sparkz" },
+    repository: { id: 123, full_name: "bettercallzaal/sparkz" },
   });
 
   const privatized = await POST(request(repositoryEvent("privatized"), { event: "repository" }));
   assert.equal(privatized.status, 200);
   assert.deepEqual(await privatized.json(), { ok: true, revoked: true, action: "privatized" });
   assert.equal(records.length, 0);
-  assert.deepEqual(deleteAttempts, [{ table: "contribution_records", column: "repo", value: "bettercallzaal/sparkz" }]);
+  assert.equal(repoAccess.get(123)?.revoked, true);
+  assert.equal(deleteAttempts[0].column, "or");
 
   await POST(request(payload()));
   const deleted = await POST(request(repositoryEvent("deleted"), { event: "repository" }));
   assert.equal(deleted.status, 200);
+  assert.equal(records.length, 0);
+});
+
+test("rename followed by privatization removes the original-name record", async () => {
+  await POST(request(payload()));
+  const renamed = await POST(request({
+    action: "renamed",
+    repository: { id: 123, full_name: "bettercallzaal/sparkz-renamed" },
+    changes: { repository: { name: { from: "bettercallzaal/sparkz" } } },
+  }, { event: "repository" }));
+  assert.equal(renamed.status, 200);
+  assert.equal(records[0].repo, "bettercallzaal/sparkz-renamed");
+  const revoked = await POST(request({ action: "privatized", repository: { id: 123, full_name: "bettercallzaal/sparkz-renamed" } }, { event: "repository" }));
+  assert.equal(revoked.status, 200);
+  assert.equal(records.length, 0);
+});
+
+test("a delayed public pull request delivery cannot restore a revoked repository", async () => {
+  const revoke = await POST(request({ action: "deleted", repository: { id: 123, full_name: "bettercallzaal/sparkz" } }, { event: "repository" }));
+  assert.equal(revoke.status, 200);
+  const delayed = await POST(request(payload()));
+  assert.equal(delayed.status, 200);
+  assert.deepEqual(await delayed.json(), { ok: true, ignored: true, revoked: true });
   assert.equal(records.length, 0);
 });
 
@@ -218,7 +276,7 @@ test("agent prerequisite failure does not save a contribution before returning 5
 });
 
 test("repository events that are not a revocation are acknowledged and change nothing", async () => {
-  const response = await POST(request({ action: "renamed", repository: { full_name: "bettercallzaal/sparkz" } }, { event: "repository" }));
+  const response = await POST(request({ action: "created", repository: { full_name: "bettercallzaal/sparkz" } }, { event: "repository" }));
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ok: true, ignored: true });
 });

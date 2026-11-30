@@ -41,7 +41,7 @@ If any fields are missing, still record the PR and flag it as `provenance missin
 
 ## 5. PR template change
 
-**Proposed, not applied:** add this block to `.github/pull_request_template.md`:
+**Proposed, not applied:** add this block to `.github/PULL_REQUEST_TEMPLATE.md`:
 
 ```sparkz_record
 Operator:

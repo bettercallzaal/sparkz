@@ -276,13 +276,14 @@ export default function ProfilePage() {
                     : "Not linked"
               }
             />
-            <SettingsRow
-              label={walletSession ? "Signed-in wallet" : "Custody wallet"}
-              value={shortAddr(walletSession ? serverAddress : (custody ?? null)) ?? "None linked"}
-            />
-            {!walletSession && verifications?.[0] && (
-              <SettingsRow label="Verified wallet" value={shortAddr(verifications[0]) ?? "None linked"} />
-            )}
+            {walletSession ? (
+              <SettingsRow label="Signed-in wallet" value={shortAddr(serverAddress) ?? "None linked"} />
+            ) : custody ? (
+              <SettingsRow label="Custody wallet" value={shortAddr(custody) ?? "None linked"} />
+            ) : null}
+            {verifications?.map((address) => (
+              <SettingsRow key={address} label="Linked wallet" value={shortAddr(address) ?? "None linked"} />
+            ))}
             <OtherSignIn mode="link" />
             <div className="px-3 pb-2">
               <SignOutLink

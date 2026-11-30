@@ -39,6 +39,9 @@ jobs:
           java-version: "21"
 
       - uses: android-actions/setup-android@v3
+        with:
+          # The default list still names the removed "tools" package, which fails sdkmanager.
+          packages: platform-tools
 
       - name: Assemble debug APK
         working-directory: android

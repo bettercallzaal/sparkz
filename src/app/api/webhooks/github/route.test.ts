@@ -142,19 +142,18 @@ test("operator is read from the PR body and falls back to the GitHub author", ()
   assert.equal(operatorFromBody("Operator:\nContribution type: ai", "github-author"), "github-author");
 });
 
-test("private repository deliveries revoke public listing eligibility on the existing record", async () => {
+test("private repository deliveries delete public rows without retaining private PR metadata", async () => {
   await POST(request(payload()));
   const value = payload() as { repository: Record<string, unknown> };
   value.repository.visibility = "private";
+  const privatePayload = value as typeof value & { pull_request: Record<string, unknown> };
+  privatePayload.pull_request.title = "Private project detail";
+  privatePayload.pull_request.body = "Operator: Private operator\nAgent: Private agent";
   const response = await POST(request(value));
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { ok: true, recorded: true });
-  assert.equal(records.length, 1);
-  assert.equal(records[0].repo_visibility, "private");
-  assert.equal(records[0].operator, "codex-bot");
-  assert.equal(records[0].agent, null);
-  assert.deepEqual(records[0].closed_issue_numbers, []);
-  assert.equal(records[0].bounty_url, null);
+  assert.deepEqual(await response.json(), { ok: true, ignored: true, revoked: true });
+  assert.equal(records.length, 0);
+  assert.deepEqual(deleteAttempts, [{ table: "contribution_records", column: "repo", value: "bettercallzaal/sparkz" }]);
   assert.equal(agents.length, 1);
 });
 

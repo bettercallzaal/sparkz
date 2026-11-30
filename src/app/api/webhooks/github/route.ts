@@ -89,17 +89,29 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (action !== "closed" || !pr.merged_at) {
       return NextResponse.json({ ok: true, ignored: true });
     }
+    // A private delivery can contain project metadata in fields beyond the PR body.
+    // Remove any prior public row while the repository is still known by this name,
+    // but never persist private PR details.
+    if (repository.visibility !== "public") {
+      const { error } = await getServiceClient().from("contribution_records")
+        .delete().eq("repo", repository.full_name);
+      if (error) {
+        console.error("[sparkz:github.webhook] private repository contribution revocation failed");
+        return NextResponse.json({ error: "Internal error" }, { status: 500 });
+      }
+      return NextResponse.json({ ok: true, ignored: true, revoked: true });
+    }
     // Private PR descriptions can contain project or operator information. Keep only
-    // GitHub's author identity for private repositories; never persist parsed body data.
-    const body = repository.visibility === "public" ? pr.body ?? "" : "";
-    const operator = repository.visibility === "public" ? operatorFromBody(body, pr.user.login) : pr.user.login;
-    const agent = repository.visibility === "public" ? line(body, "Agent") : null;
-    const issueText = repository.visibility === "public" ? line(body, "Issue closed") : null;
+    // public PR descriptions; this branch is reached only for public repositories.
+    const body = pr.body ?? "";
+    const operator = operatorFromBody(body, pr.user.login);
+    const agent = line(body, "Agent");
+    const issueText = line(body, "Issue closed");
     const issueNumbers = [...new Set([
       ...(pr.closed_issues ?? []),
       ...[...(issueText ?? "").matchAll(/(?:#|issues?\/)\s*(\d+)/gi)].map((m) => Number(m[1])),
     ])];
-    const bountyUrl = repository.visibility === "public" ? line(body, "Bounty link") : null;
+    const bountyUrl = line(body, "Bounty link");
     const bountyStatusText = line(body, "Bounty status");
     const repo = repository.full_name;
     const rawHearthId = line(body, "Hearth ID");
@@ -112,7 +124,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     // Migration 0013 must be applied before agent-bearing deliveries: its composite
     // unique constraint is required by this conflict target. Upsert the agent first
     // so a missing prerequisite cannot leave a contribution saved after a 500.
-    if (agent && repository.visibility === "public") {
+    if (agent) {
       const { error: agentError } = await getServiceClient().from("agents").upsert({
         name: agent,
         operator,
@@ -143,7 +155,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       process_and_skills: line(body, "Skills and process"),
       shareable_outputs: line(body, "Shareable outputs"),
       non_code_work: line(body, "Non-code work"),
-      provenance_missing: repository.visibility !== "public" || !line(body, "Operator") || !contributionType,
+      provenance_missing: !line(body, "Operator") || !contributionType,
       delivery_id: req.headers.get("x-github-delivery"),
     }, { onConflict: "repo,pr_number" });
     if (error) {

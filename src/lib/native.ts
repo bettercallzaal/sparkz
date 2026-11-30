@@ -12,6 +12,14 @@ export function isNativeIos(): boolean {
   }
 }
 
+export function isNativeAndroid(): boolean {
+  try {
+    return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
+  } catch {
+    return false;
+  }
+}
+
 // The share plugin rejects when the person closes the sheet without sharing. That is
 // still a handled share: the caller must not open its own menu on top of it.
 export function shareWasCancelled(err: unknown): boolean {

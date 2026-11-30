@@ -19,6 +19,10 @@ const config: CapacitorConfig = {
     allowNavigation: [
       "trysparkz.com",
       "*.trysparkz.com",
+      // Keep Android OAuth provider redirects in the app WebView so the callback sets
+      // the session cookie in the same WebView. Apple/GitHub buttons remain hidden on iOS.
+      "appleid.apple.com",
+      "github.com",
       "sparkz.lol",
       "*.vercel.app",
       "*.supabase.co",

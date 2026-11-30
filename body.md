@@ -26,10 +26,10 @@ Not applicable: this change does not touch `src/app/api`, `src/lib/auth.ts`, `sr
 
 ## Verify
 
-The review was against commit `7832567af7dbb2384af933b21c876820c2c32413`. Fresh checks below were run in the checkout based on that commit; the only worktree edit for this response is this PR description (`body.md`), which does not affect the code checks.
+Checks below were run at pinned head `e41755ef21dee7a81ddab342587e0f607d30c60d`.
 
 - `npx tsc --noEmit` — exit 0.
-- `npm test` — exit 0; 623 passed, 0 failed.
+- `npm test` — exit 0; 623 tests, 623 passed, 0 failed, 0 skipped.
 - `npm run lint` — exit 0.
 
 ## Notes

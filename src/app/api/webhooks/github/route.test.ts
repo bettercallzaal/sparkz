@@ -10,6 +10,7 @@ const savedSecret = process.env.GITHUB_WEBHOOK_SECRET;
 let records: Record<string, unknown>[];
 let agents: Record<string, unknown>[];
 let upsertAttempts = 0;
+let agentUpsertError = false;
 
 function installDb() {
   const from = (table: string) => ({
@@ -23,6 +24,7 @@ function installDb() {
       } else {
         assert.equal(table, "agents");
         assert.equal(options.onConflict, "name,operator");
+        if (agentUpsertError) return Promise.resolve({ data: null, error: new Error("missing composite constraint") });
         const index = agents.findIndex((r) => r.name === row.name && r.operator === row.operator);
         if (index < 0) agents.push(row);
         else agents[index] = { ...agents[index], ...row };
@@ -70,6 +72,7 @@ beforeEach(() => {
   records = [];
   agents = [];
   upsertAttempts = 0;
+  agentUpsertError = false;
   installDb();
 });
 
@@ -127,16 +130,19 @@ test("same agent name under different operators creates separate agent records",
 test("operator is read from the PR body and falls back to the GitHub author", () => {
   assert.equal(operatorFromBody("Operator: Human operator\nOther: value", "github-author"), "Human operator");
   assert.equal(operatorFromBody("Contribution type: ai", "github-author"), "github-author");
+  assert.equal(operatorFromBody("Operator:\nContribution type: ai", "github-author"), "github-author");
 });
 
-test("private repository merges are ignored before recording or agent upsert", async () => {
+test("private repository deliveries revoke public listing eligibility on the existing record", async () => {
+  await POST(request(payload()));
   const value = payload() as { repository: Record<string, unknown> };
   value.repository.visibility = "private";
   const response = await POST(request(value));
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { ok: true, ignored: true });
-  assert.equal(records.length, 0);
-  assert.equal(agents.length, 0);
+  assert.deepEqual(await response.json(), { ok: true, recorded: true });
+  assert.equal(records.length, 1);
+  assert.equal(records[0].repo_visibility, "private");
+  assert.equal(agents.length, 1);
 });
 
 test("blank webhook fields do not consume the following field", async () => {
@@ -145,4 +151,19 @@ test("blank webhook fields do not consume the following field", async () => {
   await POST(request(value));
   assert.equal(records[0].non_code_work, null);
   assert.equal(records[0].agent, "Claude Code");
+});
+
+test("blank Operator provenance is marked missing even when the next field has a value", async () => {
+  const value = payload() as { pull_request: Record<string, unknown> };
+  value.pull_request.body = "Operator:\nContribution type: ai\nAgent: Claude Code";
+  await POST(request(value));
+  assert.equal(records[0].operator, "codex-bot");
+  assert.equal(records[0].provenance_missing, true);
+});
+
+test("agent prerequisite failure does not save a contribution before returning 500", async () => {
+  agentUpsertError = true;
+  const response = await POST(request(payload()));
+  assert.equal(response.status, 500);
+  assert.equal(records.length, 0);
 });

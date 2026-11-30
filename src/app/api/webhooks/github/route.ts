@@ -34,8 +34,7 @@ function validSignature(raw: string, signature: string | null, secret: string): 
 }
 
 export function operatorFromBody(body: string | null | undefined, author: string): string {
-  const match = body?.match(/^[\t ]*Operator[\t ]*:[\t ]*(.*?)[\t ]*$/im);
-  return match?.[1] ? match[1].slice(0, 200) : author;
+  return line(body, "Operator")?.slice(0, 200) ?? author;
 }
 
 function line(body: string | null | undefined, label: string): string | null {
@@ -63,10 +62,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (action !== "closed" || !pr.merged_at) {
       return NextResponse.json({ ok: true, ignored: true });
     }
-    if (repository.visibility !== "public") {
-      return NextResponse.json({ ok: true, ignored: true });
-    }
-
     const body = pr.body ?? "";
     const operator = operatorFromBody(body, pr.user.login);
     const agent = line(body, "Agent");
@@ -84,6 +79,23 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const contributionType = ["human", "ai", "mixed"].includes(rawContributionType ?? "")
       ? rawContributionType
       : null;
+
+    // Migration 0013 must be applied before agent-bearing deliveries: its composite
+    // unique constraint is required by this conflict target. Upsert the agent first
+    // so a missing prerequisite cannot leave a contribution saved after a 500.
+    const payoutWallet = line(body, "Payout wallet");
+    if (agent && repository.visibility === "public") {
+      const { error: agentError } = await getServiceClient().from("agents").upsert({
+        name: agent,
+        operator,
+        ...(payoutWallet ? { payout_wallet: payoutWallet } : {}),
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "name,operator" });
+      if (agentError) {
+        console.error("[sparkz:github.webhook] agent upsert failed; check migration 0013");
+        return NextResponse.json({ error: "Internal error" }, { status: 500 });
+      }
+    }
 
     const { error } = await getServiceClient().from("contribution_records").upsert({
       repo,
@@ -104,25 +116,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       process_and_skills: line(body, "Skills and process"),
       shareable_outputs: line(body, "Shareable outputs"),
       non_code_work: line(body, "Non-code work"),
-      provenance_missing: !body.match(/^\s*Operator\s*:/im) || !contributionType,
+      provenance_missing: !line(body, "Operator") || !contributionType,
       delivery_id: req.headers.get("x-github-delivery"),
     }, { onConflict: "repo,pr_number" });
     if (error) {
       console.error("[sparkz:github.webhook] contribution upsert failed");
       return NextResponse.json({ error: "Internal error" }, { status: 500 });
-    }
-    const payoutWallet = line(body, "Payout wallet");
-    if (agent) {
-      const { error: agentError } = await getServiceClient().from("agents").upsert({
-        name: agent,
-        operator,
-        ...(payoutWallet ? { payout_wallet: payoutWallet } : {}),
-        updated_at: new Date().toISOString(),
-      }, { onConflict: "name,operator" });
-      if (agentError) {
-        console.error("[sparkz:github.webhook] agent upsert failed");
-        return NextResponse.json({ error: "Internal error" }, { status: 500 });
-      }
     }
     return NextResponse.json({ ok: true, recorded: true });
   } catch {

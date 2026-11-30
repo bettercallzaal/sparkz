@@ -1,0 +1,124 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { getServiceClient } from "@/lib/supabase/server";
+
+export const dynamic = "force-dynamic";
+
+const userSchema = z.object({ login: z.string().min(1).max(100) });
+const pullRequestSchema = z.object({
+  number: z.number().int().positive(),
+  title: z.string().max(500),
+  html_url: z.string().url(),
+  merged_at: z.string().datetime({ offset: true }).nullable(),
+  body: z.string().max(100_000).nullable().optional(),
+  user: userSchema,
+  head: z.object({ repo: z.object({ full_name: z.string().min(1).max(255) }).nullable() }),
+  closed_issues: z.array(z.number().int().positive()).optional(),
+}).passthrough();
+
+const payloadSchema = z.object({
+  action: z.string(),
+  pull_request: pullRequestSchema,
+  repository: z.object({ full_name: z.string().min(1).max(255) }).optional(),
+}).passthrough();
+
+function validSignature(raw: string, signature: string | null, secret: string): boolean {
+  if (!signature || !/^sha256=[0-9a-f]{64}$/i.test(signature)) return false;
+  const expected = createHmac("sha256", secret).update(raw).digest();
+  const supplied = Buffer.from(signature.slice(7), "hex");
+  return expected.length === supplied.length && timingSafeEqual(expected, supplied);
+}
+
+export function operatorFromBody(body: string | null | undefined, author: string): string {
+  const match = body?.match(/^\s*Operator\s*:\s*(.*?)\s*$/im);
+  return match?.[1] ? match[1].slice(0, 200) : author;
+}
+
+function line(body: string | null | undefined, label: string): string | null {
+  const match = body?.match(new RegExp(`^\\s*${label}\\s*:\\s*(.*?)\\s*$`, "im"));
+  const value = match?.[1]?.trim();
+  return value && !/^none$/i.test(value) ? value.slice(0, 2000) : null;
+}
+
+export async function POST(req: NextRequest): Promise<NextResponse> {
+  const secret = process.env.GITHUB_WEBHOOK_SECRET;
+  const raw = await req.text();
+  if (!secret || !validSignature(raw, req.headers.get("x-hub-signature-256"), secret)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (req.headers.get("x-github-event") !== "pull_request") {
+    return NextResponse.json({ ok: true, ignored: true });
+  }
+
+  try {
+    const parsed = payloadSchema.safeParse(JSON.parse(raw));
+    if (!parsed.success) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+    const { action, pull_request: pr, repository } = parsed.data;
+    if (action !== "closed" || !pr.merged_at) {
+      return NextResponse.json({ ok: true, ignored: true });
+    }
+
+    const body = pr.body ?? "";
+    const operator = operatorFromBody(body, pr.user.login);
+    const agent = line(body, "Agent");
+    const issueText = line(body, "Issue closed");
+    const issueNumbers = [...new Set([
+      ...(pr.closed_issues ?? []),
+      ...[...(issueText ?? "").matchAll(/(?:#|issues?\/)\s*(\d+)/gi)].map((m) => Number(m[1])),
+    ])];
+    const bountyUrl = line(body, "Bounty link");
+    const bountyStatusText = line(body, "Bounty status");
+    const repo = repository?.full_name ?? pr.head.repo?.full_name;
+    if (!repo) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+    const rawHearthId = line(body, "Hearth ID");
+    const hearthId = rawHearthId && z.string().uuid().safeParse(rawHearthId).success ? rawHearthId : null;
+    const rawContributionType = line(body, "Contribution type")?.toLowerCase();
+    const contributionType = ["human", "ai", "mixed"].includes(rawContributionType ?? "")
+      ? rawContributionType
+      : null;
+
+    const { error } = await getServiceClient().from("contribution_records").upsert({
+      repo,
+      pr_number: pr.number,
+      title: pr.title,
+      url: pr.html_url,
+      merged_at: pr.merged_at,
+      operator,
+      author: pr.user.login,
+      contribution_type: contributionType,
+      agent,
+      hearth_id: hearthId,
+      closed_issue_numbers: issueNumbers,
+      bounty_url: bountyUrl,
+      bounty_status: bountyUrl ? (/^paid$/i.test(bountyStatusText ?? "") ? "paid" : "unfunded") : null,
+      models: line(body, "Models"),
+      process_and_skills: line(body, "Skills and process"),
+      shareable_outputs: line(body, "Shareable outputs"),
+      provenance_missing: !body.match(/^\s*Operator\s*:/im) || !contributionType,
+      delivery_id: req.headers.get("x-github-delivery"),
+    }, { onConflict: "repo,pr_number" });
+    if (error) {
+      console.error("[sparkz:github.webhook] contribution upsert failed");
+      return NextResponse.json({ error: "Internal error" }, { status: 500 });
+    }
+    const payoutWallet = line(body, "Payout wallet");
+    if (agent) {
+      const { error: agentError } = await getServiceClient().from("agents").upsert({
+        name: agent,
+        operator,
+        ...(payoutWallet ? { payout_wallet: payoutWallet } : {}),
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "name" });
+      if (agentError) {
+        console.error("[sparkz:github.webhook] agent upsert failed");
+        return NextResponse.json({ error: "Internal error" }, { status: 500 });
+      }
+    }
+    return NextResponse.json({ ok: true, recorded: true });
+  } catch {
+    console.error("[sparkz:github.webhook] request failed");
+    return NextResponse.json({ error: "Internal error" }, { status: 500 });
+  }
+}

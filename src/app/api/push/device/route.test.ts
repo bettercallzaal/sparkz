@@ -9,10 +9,9 @@ const KEY = "test-only-session-secret-0123456789abcdef";
 let tables: FakeTables;
 beforeEach(() => {
   process.env.SPARKZ_SESSION_SECRET = KEY;
-  process.env.SPARKZ_APNS_KEY_ID = "test-key-id";
-  process.env.SPARKZ_APNS_TEAM_ID = "test-team-id";
-  process.env.SPARKZ_APNS_PRIVATE_KEY = "test-private-key";
-  process.env.SPARKZ_APNS_BUNDLE_ID = "com.trysparkz.app";
+  delete process.env.FIREBASE_PROJECT_ID;
+  delete process.env.FIREBASE_CLIENT_EMAIL;
+  delete process.env.FIREBASE_PRIVATE_KEY;
   tables = { push_device_tokens: [] };
   setServiceClientForTests(fakeClient(tables));
 });
@@ -32,6 +31,9 @@ test("token registration is 400 on invalid input", async () => {
   assert.equal(tables.push_device_tokens.length, 0);
 });
 test("token registration stores the signed-in user's device", async () => {
+  process.env.FIREBASE_PROJECT_ID = "test-project";
+  process.env.FIREBASE_CLIENT_EMAIL = "test@example.invalid";
+  process.env.FIREBASE_PRIVATE_KEY = "test-key";
   const { POST } = await import("./route");
   const response = await POST(req({ token: "device-token", platform: "ios" }, true));
   assert.equal(response.status, 200);

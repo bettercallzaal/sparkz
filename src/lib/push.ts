@@ -1,17 +1,20 @@
 import { createSign } from "node:crypto";
-import { connect } from "node:http2";
 import { getServiceClient } from "@/lib/supabase/server";
 
 export const PUSH_ENV = {
-  apns: ["SPARKZ_APNS_KEY_ID", "SPARKZ_APNS_TEAM_ID", "SPARKZ_APNS_PRIVATE_KEY", "SPARKZ_APNS_BUNDLE_ID"],
-  fcm: ["SPARKZ_FCM_PROJECT_ID", "SPARKZ_FCM_CLIENT_EMAIL", "SPARKZ_FCM_PRIVATE_KEY"],
+  firebase: ["FIREBASE_PROJECT_ID", "FIREBASE_CLIENT_EMAIL", "FIREBASE_PRIVATE_KEY"],
 } as const;
 
 function configured(names: readonly string[]) { return names.every((name) => Boolean(process.env[name]?.trim())); }
+let disabledLogged = false;
 export function pushConfigured(platform?: "ios" | "android"): boolean {
-  if (platform === "ios") return configured(PUSH_ENV.apns);
-  if (platform === "android") return configured(PUSH_ENV.fcm);
-  return configured(PUSH_ENV.apns) || configured(PUSH_ENV.fcm);
+  void platform;
+  const enabled = configured(PUSH_ENV.firebase);
+  if (!enabled && !disabledLogged) {
+    console.info("[sparkz:push] disabled because Firebase credentials are unset");
+    disabledLogged = true;
+  }
+  return enabled;
 }
 
 function b64url(value: string) { return Buffer.from(value).toString("base64url"); }
@@ -23,47 +26,17 @@ function jwt(header: Record<string, string>, payload: Record<string, unknown>, k
   return `${input}.${signature}`;
 }
 
-async function apnsToken() {
-  return jwt({ alg: "ES256", kid: process.env.SPARKZ_APNS_KEY_ID! }, { iss: process.env.SPARKZ_APNS_TEAM_ID!, iat: Math.floor(Date.now() / 1000) }, process.env.SPARKZ_APNS_PRIVATE_KEY!, "ES256");
-}
-
 async function fcmAccessToken() {
   const now = Math.floor(Date.now() / 1000);
   const assertion = jwt({ alg: "RS256", typ: "JWT" }, {
-    iss: process.env.SPARKZ_FCM_CLIENT_EMAIL!, scope: "https://www.googleapis.com/auth/firebase.messaging",
+    iss: process.env.FIREBASE_CLIENT_EMAIL!, scope: "https://www.googleapis.com/auth/firebase.messaging",
     aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600,
-  }, process.env.SPARKZ_FCM_PRIVATE_KEY!, "RS256");
+  }, process.env.FIREBASE_PRIVATE_KEY!, "RS256");
   const response = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }) });
   if (!response.ok) throw new Error("FCM auth failed");
   const body = await response.json() as { access_token?: string };
   if (!body.access_token) throw new Error("FCM auth response invalid");
   return body.access_token;
-}
-
-async function postApns(token: string, deviceToken: string, topic: string, payload: string): Promise<void> {
-  await new Promise<void>((resolve, reject) => {
-    const client = connect("https://api.push.apple.com");
-    client.once("error", reject);
-    const request = client.request({
-      ":method": "POST",
-      ":path": `/3/device/${encodeURIComponent(deviceToken)}`,
-      authorization: `bearer ${token}`,
-      "apns-topic": topic,
-      "apns-push-type": "alert",
-      "apns-priority": "10",
-      "content-type": "application/json",
-    });
-    let status = 0;
-    request.on("response", (headers) => { status = Number(headers[":status"] ?? 0); });
-    request.once("error", (error) => { client.close(); reject(error); });
-    request.once("end", () => {
-      client.close();
-      if (status >= 200 && status < 300) resolve();
-      else reject(new Error("APNs send failed"));
-    });
-    request.resume();
-    request.end(payload);
-  });
 }
 
 export type PushEvent = "spark_claimed" | "bounty_update";
@@ -74,18 +47,12 @@ export function pushMessage(event: PushEvent, hearth: string) {
 }
 
 async function sendOne(row: { token: string; platform: "ios" | "android" }, message: { title: string; body: string; url: string }) {
-  if (row.platform === "ios" && pushConfigured("ios")) {
-    const token = await apnsToken();
-    await postApns(token, row.token, process.env.SPARKZ_APNS_BUNDLE_ID!, JSON.stringify({ aps: { alert: { title: message.title, body: message.body }, sound: "default" }, url: message.url }));
-  }
-  if (row.platform === "android" && pushConfigured("android")) {
-    const accessToken = await fcmAccessToken();
-    const response = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(process.env.SPARKZ_FCM_PROJECT_ID!)}/messages:send`, {
-      method: "POST", headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
-      body: JSON.stringify({ message: { token: row.token, notification: { title: message.title, body: message.body }, data: { url: message.url } } }),
-    });
-    if (!response.ok) throw new Error("FCM send failed");
-  }
+  const accessToken = await fcmAccessToken();
+  const response = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(process.env.FIREBASE_PROJECT_ID!)}/messages:send`, {
+    method: "POST", headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
+    body: JSON.stringify({ message: { token: row.token, notification: { title: message.title, body: message.body }, data: { url: message.url } } }),
+  });
+  if (!response.ok) throw new Error("FCM send failed");
 }
 
 export async function sendPushToUsers(userIds: string[], event: PushEvent, hearthName: string, url: string): Promise<void> {

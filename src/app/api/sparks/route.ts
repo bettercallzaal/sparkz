@@ -7,6 +7,7 @@ import { sessionClaims, sessionFid } from "@/lib/session";
 import { blockedOwners } from "@/lib/blocks-server";
 import { isBlockedHearth } from "@/lib/moderation";
 import type { Spark } from "@/lib/supabase/types";
+import { notifySparkClaimed } from "@/lib/push";
 
 // Sparks: an event on a Hearth (migration 0008; plan in vault
 // notes/sparkz-sparks-table-plan-2026-11-19.md).
@@ -86,6 +87,7 @@ export async function POST(req: NextRequest) {
       .select("*")
       .single();
     if (error) throw error;
+    await notifySparkClaimed(input.hearth_id, input.title);
     return ok(data as Spark, 201);
   } catch (err) {
     return serverError(err, "sparks.POST");

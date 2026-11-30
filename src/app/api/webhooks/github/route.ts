@@ -96,6 +96,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       models: line(body, "Models"),
       process_and_skills: line(body, "Skills and process"),
       shareable_outputs: line(body, "Shareable outputs"),
+      non_code_work: line(body, "Non-code work"),
       provenance_missing: !body.match(/^\s*Operator\s*:/im) || !contributionType,
       delivery_id: req.headers.get("x-github-delivery"),
     }, { onConflict: "repo,pr_number" });

@@ -62,7 +62,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const parsed = payloadSchema.safeParse(JSON.parse(raw));
     if (!parsed.success) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
     const { action, pull_request: pr, repository } = parsed.data;
-    // Only public GitHub data is recorded: a PR in a private repo is dropped, never stored.
+    // New deliveries from private repositories are dropped before any database write.
     if (repository.private) return NextResponse.json({ ok: true, ignored: true });
     if (action !== "closed" || !pr.merged_at) {
       return NextResponse.json({ ok: true, ignored: true });
@@ -119,6 +119,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (agent) {
       // A wallet in a public PR body is not proof that the named operator owns it.
       // Do not write payout_wallet until ownership can be verified against a linked account.
+      // The operator value is a label from the PR body (or author fallback), not verified identity.
       const { error: agentError } = await getServiceClient().from("agents").upsert({
         name: agent,
         operator,

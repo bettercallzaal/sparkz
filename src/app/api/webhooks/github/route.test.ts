@@ -155,7 +155,7 @@ test("same agent name is stored separately for two operators", async () => {
   ]);
 });
 
-test("payout wallet test fails if the agent upsert fails", async () => {
+test("returns 500 when agent upsert fails", async () => {
   agentUpsertError = true;
   const value = payload() as { pull_request: Record<string, unknown> };
   value.pull_request.body = "Operator: Zaal\nAgent: Claude Code\nPayout wallet: 0xAAA";

@@ -2,13 +2,14 @@
 
 ## What
 
-Adds `/fractal/latest`, a seven-day view of merged public repository work grouped by operator. The GitHub webhook records merged PRs against immutable repository IDs, removes contribution records when a repository becomes private or is deleted, backfills legacy rows on rename, and resumes recording only merges made after a verified publicized event.
+Adds `/fractal/latest`, a seven-day view of merged public repository work grouped by operator. The GitHub webhook records merged PRs against immutable repository IDs, removes contribution records when a repository becomes private or is deleted, backfills legacy rows on rename, and uses the verified `publicized` event time as a cutoff so older contributions do not return after republication.
 
 ## Added, changed, removed
 
-- Add `/fractal/latest` and its helper/tests for grouping and rendering recent contribution records.
-- Update the GitHub webhook and tests for repository identity, rename backfill, revocation, republication, and stale deliveries.
-- Add migrations 0013–0015: per-operator agent identity, contribution metadata columns, and repository contribution access state. Migration 0014 adds nullable columns; migration 0015 adds nullable `repo_id`, its index, and the RLS-enabled access table.
+- Add `/fractal/latest` and grouping/filter helpers for recent public contributions.
+- The helper tests cover grouping and filter behavior; page rendering is not directly tested.
+- Update the GitHub webhook and regression tests for repository identity, rename backfill, revocation, republication, delayed deliveries, and signature validation.
+- Extend blocked-owner lookup so this page surfaces lookup failures instead of rendering blocked owners' contributions.
 
 ## Which gate(s) does it serve
 
@@ -20,19 +21,18 @@ Adds `/fractal/latest`, a seven-day view of merged public repository work groupe
 
 ## Security
 
-- GitHub webhook requests require a valid `x-hub-signature-256` (`src/app/api/webhooks/github/route.ts:35-40, 54-59`); tests cover bad signatures and unsigned repository events (`src/app/api/webhooks/github/route.test.ts`, “bad signature is rejected with 401” and “unsigned repository events cannot revoke contribution records”).
-- Webhook and repository payloads are parsed with Zod (`route.ts:10-34, 68-69, 115-117`). Contribution writes use the server-only service client; private PR details are not stored (`route.ts:122-137, 156-158`).
-- Repository visibility and revocation state are checked before recording (`route.ts:95-105, 126-155`). Private, deleted, and stale pre-republication deliveries do not create public contribution rows; verified publicized events reopen recording (`route.ts:85-93, 148-155`).
-- The latest page excludes contributions from blocked owners, unresolved or nonpublic Hearths, and revoked repositories; database read failures surface as errors (`src/app/fractal/latest/page.tsx:25-63`).
-- Bounty links require HTTPS when rendered (`src/lib/safe-href.ts:5-11`, `src/app/fractal/latest/page.tsx:95-99`).
+- GitHub webhook requests require a valid `x-hub-signature-256`; tests cover bad signatures for pull request and repository deliveries.
+- Webhook and repository payloads are parsed with Zod. Private PR details are not stored, and contribution writes use the server-only service client.
+- Repository revocation is enforced both during webhook processing and on the public read. The public read also enforces the republication cutoff, including for a contribution write that finishes after cleanup.
+- `/fractal/latest` excludes revoked or pre-republication repository contributions, unresolved or nonpublic Hearths, and blocked owners. A block-list read failure surfaces as an error.
+- Bounty links render only when they use HTTPS.
 
 ## Verify
 
 - `npx tsc --noEmit` (exit 0).
-- `npm test` (exit 0; 640 passed, 0 failed).
+- `npm test` (exit 0; 643 passed, 0 failed).
 
 ## Notes
 
-- Applying migrations 0013–0015 to Production is gated on Zaal's approval. The database workflow applies pending migrations when a migration-bearing change reaches `main`.
-- After approval and rollout, enable the **Repository** event on the GitHub webhook so `renamed`, `privatized`, `publicized`, and `deleted` deliveries reach this route. Until then, the repository lifecycle handling is not active.
-- No new dependency or environment variable is introduced.
+- No migration, dependency, or environment-variable change is included in this branch.
+- Enable the **Repository** event on the GitHub webhook so `renamed`, `privatized`, `publicized`, and `deleted` deliveries reach this route.

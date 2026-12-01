@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getServiceClient } from "@/lib/supabase/server";
-import { groupRecentContributions, isRepositoryContributionRevoked, normalizeOperatorFilter, type FractalContribution } from "@/lib/fractal-latest";
+import { groupRecentContributions, isContributionAfterRepublication, isRepositoryContributionRevoked, normalizeOperatorFilter, type FractalContribution } from "@/lib/fractal-latest";
 import { PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
 import { httpsHref } from "@/lib/safe-href";
 import { viewerBlockedOwners } from "@/lib/blocks-viewer";
@@ -33,14 +33,14 @@ export default async function LatestFractalPage({ searchParams }: Props) {
 
   const { data: revokedRepositories, error: revokedError } = await db
     .from("repository_contribution_access")
-    .select("repo_id, repo")
-    .eq("revoked", true);
+    .select("repo_id, repo, revoked, updated_at");
   if (revokedError) throw new Error("Could not load repository contribution access");
-  const revoked = (revokedRepositories ?? []) as { repo_id: number; repo: string }[];
+  const repositoryAccess = (revokedRepositories ?? []) as { repo_id: number; repo: string; revoked: boolean; updated_at: string }[];
+  const revoked = repositoryAccess.filter((repository) => repository.revoked);
   // Enforce revocation at read time too: cleanup can fail, and a delivery already
   // in flight can finish after the revocation handler deletes existing rows.
   const records = ((data ?? []) as (FractalContribution & { repo: string; repo_id: number | null })[])
-    .filter((record) => !isRepositoryContributionRevoked(record, revoked))
+    .filter((record) => !isRepositoryContributionRevoked(record, revoked) && isContributionAfterRepublication(record, repositoryAccess))
     .map(({ repo: _repo, repo_id: _repoId, ...record }) => record);
   const referencedHearthIds = [...new Set(records.flatMap((record) => record.hearth_id ? [record.hearth_id] : []))];
   let hearthById = new Map<string, HearthRow>();
@@ -54,7 +54,7 @@ export default async function LatestFractalPage({ searchParams }: Props) {
     hearthById = new Map(((hearths ?? []) as HearthRow[]).map((hearth) => [hearth.id, hearth]));
   }
   // Keep Hearth-less records, and discard records whose Hearth is absent or not public.
-  const blocked = await viewerBlockedOwners();
+  const blocked = await viewerBlockedOwners({ throwOnError: true });
   const publicRecords = records.filter((record) => {
     if (!record.hearth_id) return true;
     const hearth = hearthById.get(record.hearth_id);

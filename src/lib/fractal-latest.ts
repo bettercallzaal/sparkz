@@ -27,6 +27,16 @@ export function isRepositoryContributionRevoked(
     : repository.repo === record.repo);
 }
 
+export function isContributionAfterRepublication(
+  record: { repo_id: number | null; repo: string; merged_at: string },
+  repositories: readonly { repo_id: number; repo: string; revoked?: boolean; updated_at?: string }[],
+): boolean {
+  const access = repositories.find((repository) => record.repo_id != null
+    ? repository.repo_id === record.repo_id
+    : repository.repo === record.repo);
+  return !access?.updated_at || Date.parse(record.merged_at) > Date.parse(access.updated_at);
+}
+
 export function normalizeOperatorFilter(value: string | string[] | undefined): string {
   // Repeated operator parameters use the first value.
   const first = Array.isArray(value) ? value[0] : value;

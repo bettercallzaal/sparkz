@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { NextRequest } from "next/server";
 import { setServiceClientForTests } from "@/lib/supabase/server";
-import { isRepositoryContributionRevoked } from "@/lib/fractal-latest";
+import { isContributionAfterRepublication, isRepositoryContributionRevoked } from "@/lib/fractal-latest";
 import { POST, operatorFromBody } from "./route";
 
 const SECRET = "test-webhook-secret";
@@ -172,6 +172,18 @@ test("merged delivery upserts the contribution record and redelivery remains one
   assert.deepEqual(agents, [{ name: "Claude Code", operator: "Zaal", updated_at: agents[0].updated_at }]);
 });
 
+test("an older merge delivered after the first public delivery is recorded", async () => {
+  const newer = payload() as { pull_request: Record<string, unknown> };
+  const older = payload() as { pull_request: Record<string, unknown> };
+  newer.pull_request.merged_at = "2026-11-30T18:00:00Z";
+  older.pull_request.number = 11;
+  older.pull_request.merged_at = "2026-11-30T17:00:00Z";
+  await POST(request(newer));
+  const response = await POST(request(older));
+  assert.equal(response.status, 200);
+  assert.equal(records.length, 2);
+});
+
 test("same agent name under different operators creates separate agent records", async () => {
   const first = payload();
   const second = payload() as { pull_request: Record<string, unknown> };
@@ -285,6 +297,16 @@ test("a delivery that finishes after revocation remains hidden by the public rea
   assert.equal(isRepositoryContributionRevoked({ repo_id: records[0].repo_id as number, repo: records[0].repo as string }, [repoAccess.get(123)!]), true);
 });
 
+test("a surviving pre-republication row stays hidden after the repository is public again", async () => {
+  repoAccess.set(123, { repo_id: 123, repo: "bettercallzaal/sparkz", revoked: true, updated_at: "2026-11-30T17:30:00Z" });
+  records.push({ repo: "github-repo:123", repo_id: 123, merged_at: "2026-11-30T17:00:00Z", pr_number: 12 });
+  const publicized = await POST(request({ action: "publicized", repository: { id: 123, full_name: "bettercallzaal/sparkz" } }, { event: "repository" }));
+  assert.equal(publicized.status, 200);
+  const access = repoAccess.get(123)!;
+  assert.equal(isRepositoryContributionRevoked(records[0] as { repo_id: number; repo: string }, access.revoked ? [access] : []), false);
+  assert.equal(isContributionAfterRepublication(records[0] as { repo_id: number; repo: string; merged_at: string }, [access]), false);
+});
+
 test("repository name reuse creates distinct contribution identities and revoking one ID preserves the other", async () => {
   await POST(request(payload()));
   const reusedName = payload() as { repository: Record<string, unknown> };
@@ -295,7 +317,7 @@ test("repository name reuse creates distinct contribution identities and revokin
   assert.deepEqual(records.map((record) => record.repo), ["github-repo:456"]);
 });
 
-test("unsigned repository events cannot revoke contribution records", async () => {
+test("repository events with a bad signature cannot revoke contribution records", async () => {
   await POST(request(payload()));
   const response = await POST(request({ action: "deleted", repository: { full_name: "bettercallzaal/sparkz" } }, {
     event: "repository",

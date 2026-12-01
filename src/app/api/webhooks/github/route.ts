@@ -140,9 +140,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       .upsert({
         repo_id: repository.id,
         repo: repository.full_name,
-        // 0015 creates this table; for its first public contribution, make the
-        // initial state precede that merge. A later publicized event advances it.
-        updated_at: new Date(Date.parse(pr.merged_at) - 1).toISOString(),
+        // Initial state is not a republication cutoff. Only a publicized event
+        // advances updated_at, so delayed first-public deliveries remain eligible.
+        updated_at: new Date(0).toISOString(),
       }, { onConflict: "repo_id", ignoreDuplicates: true });
     if (stateInsertError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
     const { data: access, error: accessError } = await db.from("repository_contribution_access")

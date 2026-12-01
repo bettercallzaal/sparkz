@@ -1,0 +1,39 @@
+# Admin hub links selected destinations and two tools (ORD-1125)
+
+## What
+
+Replace the Profile admin dropdown with one Admin link to the admin hub. Its shared destination list preserves the prior profile and hub menu destinations except `/admin`, which is omitted because it would link to the hub itself, and adds `/audit`. The hub links seven selected destinations and shows two tools; it does not expose every admin or debug tool. In the Tools section, pending viewer lookup renders nothing, real admins see the tools, and resolved non-admin viewers see `Admins only.` The Empire link opens the tokenless Empire treasury flow; deployment endpoints authorize the Hearth owner or an operator, rather than requiring admin status for every caller.
+
+## Added, changed, removed
+
+- Added `src/lib/admin-links.ts` for the shared destination list and `src/lib/admin-links.test.ts` for destination and page checks.
+- Added `src/app/_components/AdminTools.tsx` to move the view-as switcher and one-time setup into the hub's Tools section.
+- Updated `src/app/admin/page.tsx` to render the shared destination links and Tools section.
+- Updated `src/app/profile/page.tsx` to show one Admin link instead of the profile dropdown.
+- No files removed.
+
+## Which gate(s) does it serve
+
+- [ ] Helps someone earn, participate, or distribute
+- [ ] We can measure whether it worked
+- [ ] Strengthens the Hearth's proprietary data
+- [ ] Testable with a real project within 30 days
+- [x] Internal (docs, refactor, infra) - no gate needed
+
+## Security
+
+Not applicable: this change does not touch `src/app/api`, `src/lib/auth.ts`, `src/lib/session.ts`, or a migration. The admin links remain navigable from the hub for non-admin viewers. Once viewer state is ready, non-admin sessions see `Admins only.` in place of the Tools section; while viewer state is not ready, the component renders nothing. Server routes retain their own authorization checks. Empire deployment uses Hearth-owner authorization (or operator authorization), not a blanket admin-only check (`src/app/api/empire/deploy/route.ts:22-34`, `src/app/api/empire/deploy/code/route.ts:24`).
+
+## Verify
+
+The code checked out for this review is head `2ac7f0ea481a1cfc6959e295c0a18b0aabd9ed0a`. The following checks were run against that code head; this body documents the results, and its title and claims were checked against the implementation at that head.
+
+- `npx tsc --noEmit` — exit 0.
+- `npm test` — exit 0: 623 passed, 0 failed, 0 skipped.
+
+The Profile change removes 35 lines and adds 2, for a net reduction of 33 lines. The focused destination test checks the exact destinations, duplicate hrefs, labels, descriptions, and page paths. `scripts/test/resolve-ts.mjs` retries local extensionless imports with `.ts`, `.tsx`, and `/index.ts` during `npm test`.
+
+## Notes
+
+- No new dependencies, migrations, environment variables, repository settings, or hooks.
+- Browser and Android verification were not performed.

@@ -1,0 +1,131 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { canonicalOrigin } from "@/lib/origin";
+
+const BASE = canonicalOrigin();
+
+export const metadata: Metadata = {
+  title: "Permissionless colabs - Sparkz",
+  description: "Open protocols Sparkz builds on, what each one does on a Hearth today, and where to start building with them.",
+  alternates: { canonical: `${BASE}/colabs` },
+};
+
+type Res = { label: string; href: string; note: string };
+type Colab = { id: string; name: string; what: string; onSparkz: string[]; build: Res[] };
+
+// Permissionless colabs (Zaal, 1 Dec 2026): open protocols anyone can build on without asking.
+// "On Sparkz today" restates only what the code does; the comment on each line names the file.
+const COLABS: Colab[] = [
+  {
+    id: "poidh",
+    name: "poidh",
+    what: "Pics or it didn't happen: open bounties on Base. Anyone can post a bounty with a reward, anyone can claim it with proof, and the funders vote on the winner. The reward sits in poidh's contract, not with a person.",
+    onSparkz: [
+      // src/app/_components/HearthBountiesTab.tsx
+      "Every Hearth has a Bounties tab. A poidh bounty is a Spark opportunity on the Hearth.",
+      // src/app/_components/CreateBountyForm.tsx
+      "A Hearth owner opens a bounty from the Hearth page. Their own wallet signs it on Base, and Sparkz never holds the reward or a key.",
+      // src/app/_components/CreateBountyForm.tsx ("Check first")
+      "Check first runs the bounty as a dry run, so nothing is sent or spent until you sign.",
+      // src/app/_components/BountyView.tsx
+      "Each linked bounty is read straight from Base: its text, funding, funders, claims and vote state.",
+      // src/app/_components/EditHearthForm.tsx; src/lib/hearth-integrations.ts
+      "Any existing poidh bounty can be linked to a Hearth from its settings.",
+      // src/app/my-sparkz/MySparkzList.tsx
+      "My Sparkz shows the bounties you are part of and links you to their claims.",
+    ],
+    build: [
+      { label: "poidh.xyz", href: "https://poidh.xyz", note: "Post, fund, claim and vote on bounties" },
+      { label: "poidh docs", href: "https://docs.poidh.xyz", note: "How bounties, claims and votes work" },
+      { label: "Contract deployments", href: "https://docs.poidh.xyz/contracts/deployment.html", note: "Addresses on Base and other chains" },
+      { label: "poidh app source", href: "https://github.com/picsoritdidnthappen/poidh-app", note: "The open-source app, with a SKILL.md for agents" },
+      { label: "poidh v2 contracts", href: "https://github.com/picsoritdidnthappen/poidh-v2-contracts", note: "The bounty contracts" },
+      { label: "Bounty best practices", href: "https://bettercallzaal.com/poidh-bounty-best-practices.html", note: "How The ZAO writes bounties that get real claims" },
+      { label: "poidhz", href: "https://github.com/bettercallzaal/poidhz", note: "The ZAO's bounty rounds, judging pages and leaderboard" },
+    ],
+  },
+  {
+    id: "empire-builder",
+    name: "Empire Builder",
+    what: "Open tooling on Base for a project's community treasury: an Empire with a SmartVault treasury, leaderboards, boosters and reward distributions.",
+    onSparkz: [
+      // src/app/_components/LinkEmpireForm.tsx
+      "A Hearth can be linked to an existing Empire, by its Empire ID, address or slug.",
+      // src/app/_components/EmpireLeaderboard.tsx
+      "A linked Hearth shows the Empire's live leaderboard, treasury and reward flow on its own page.",
+      // src/app/empire/[id]
+      "Any Empire has its own leaderboard page on Sparkz.",
+      // src/app/admin/empire/coin/page.tsx
+      "A Hearth can launch its coin through Empire Builder. The page shows every fee recipient and the exact call, and runs it as a dry run first. The owner's own wallet signs.",
+    ],
+    build: [
+      { label: "Empire Builder", href: "https://www.empirebuilder.world/landing", note: "Create and run an Empire" },
+      { label: "Empire Builder docs", href: "https://empire-builder.gitbook.io/empire-builder-docs", note: "Empires, leaderboards, boosters, treasury, integration patterns" },
+      { label: "Docs for agents (llms-full.txt)", href: "https://empire-builder.gitbook.io/empire-builder-docs/llms-full.txt", note: "The whole doc set as one file for AI agents" },
+      { label: "Empire Builder API", href: "https://www.empirebuilder.world/api", note: "Public reads: empires, leaderboards, boosters, rewards" },
+    ],
+  },
+];
+
+export default function ColabsPage() {
+  return (
+    <main className="mx-auto max-w-2xl space-y-10 px-4 py-10">
+      <header className="space-y-2">
+        <h1 className="text-2xl font-medium">Permissionless colabs</h1>
+        <p className="text-muted leading-relaxed">
+          Sparkz builds on open protocols that anyone can use without asking. Here is what each one does on a Hearth
+          today, and where to start if you want to build with it, on Sparkz or on your own.
+        </p>
+        <nav className="flex gap-4 text-sm">
+          {COLABS.map((c) => (
+            <a key={c.id} href={`#${c.id}`} className="text-accent-3 hover:underline">
+              {c.name}
+            </a>
+          ))}
+        </nav>
+      </header>
+
+      {COLABS.map((c) => (
+        <section key={c.id} id={c.id} className="space-y-4">
+          <h2 className="text-xl font-medium">{c.name}</h2>
+          <p className="text-muted leading-relaxed">{c.what}</p>
+
+          <div className="space-y-2">
+            <h3 className="text-base font-medium">On Sparkz today</h3>
+            <ul className="list-disc space-y-1 pl-5 text-muted leading-relaxed">
+              {c.onSparkz.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="space-y-2">
+            <h3 className="text-base font-medium">Build with {c.name}</h3>
+            <ul className="space-y-2">
+              {c.build.map((r) => (
+                <li key={r.href}>
+                  <a href={r.href} target="_blank" rel="noopener noreferrer" className="text-accent-3 hover:underline">
+                    {r.label}
+                  </a>
+                  <span className="text-muted">: {r.note}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ))}
+
+      <section className="text-sm text-muted">
+        Want your project on Sparkz?{" "}
+        <Link href="/start" className="text-accent-3 hover:underline">
+          Start here
+        </Link>
+        . Questions? See{" "}
+        <Link href="/help" className="text-accent-3 hover:underline">
+          Help
+        </Link>
+        .
+      </section>
+    </main>
+  );
+}

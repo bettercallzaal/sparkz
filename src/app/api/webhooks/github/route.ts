@@ -28,7 +28,7 @@ const payloadSchema = z.object({
 }).passthrough();
 
 const repositoryEventSchema = z.object({
-  action: z.enum(["privatized", "deleted", "renamed"]),
+  action: z.enum(["publicized", "privatized", "deleted", "renamed"]),
   repository: z.object({ id: z.number().int().positive(), full_name: z.string().min(1).max(255) }),
   changes: z.object({ repository: z.object({ name: z.object({ from: z.string().min(1).max(255) }).optional() }).optional() }).optional(),
 }).passthrough();
@@ -64,7 +64,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       const body: unknown = JSON.parse(raw);
       // Repository rename deliveries backfill the immutable ID and current name; unrelated actions are ignored.
       const act = (body as { action?: unknown } | null)?.action;
-      if (act !== "privatized" && act !== "deleted" && act !== "renamed") return NextResponse.json({ ok: true, ignored: true });
+      if (act !== "publicized" && act !== "privatized" && act !== "deleted" && act !== "renamed") return NextResponse.json({ ok: true, ignored: true });
       const parsed = repositoryEventSchema.safeParse(body);
       if (!parsed.success) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
       const { action, repository } = parsed.data;
@@ -72,13 +72,25 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       if (action === "renamed") {
         const previousName = parsed.data.changes?.repository?.name?.from;
         if (previousName) {
+          // GitHub sends only the old bare name; legacy rows store owner/repo.
+          const previousRepo = `${repository.full_name.split("/")[0]}/${previousName}`;
           const { error } = await db.from("contribution_records").update({ repo: repository.full_name, repo_id: repository.id })
-            .eq("repo", previousName).is("repo_id", null);
+            .eq("repo", previousRepo).is("repo_id", null);
           if (error) return NextResponse.json({ error: "Internal error" }, { status: 500 });
         }
         const { error } = await db.from("repository_contribution_access").upsert({ repo_id: repository.id, repo: repository.full_name }, { onConflict: "repo_id", ignoreDuplicates: true });
         if (error) return NextResponse.json({ error: "Internal error" }, { status: 500 });
         return NextResponse.json({ ok: true, renamed: true });
+      }
+      if (action === "publicized") {
+        const { error } = await db.from("repository_contribution_access").upsert({
+          repo_id: repository.id,
+          repo: repository.full_name,
+          revoked: false,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: "repo_id" });
+        if (error) return NextResponse.json({ error: "Internal error" }, { status: 500 });
+        return NextResponse.json({ ok: true, publicized: true });
       }
       const { error: stateError } = await db.from("repository_contribution_access")
         .upsert({ repo_id: repository.id, repo: repository.full_name, revoked: true }, { onConflict: "repo_id" });
@@ -125,12 +137,22 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ ok: true, ignored: true, revoked: true });
     }
     const { error: stateInsertError } = await db.from("repository_contribution_access")
-      .upsert({ repo_id: repository.id, repo: repository.full_name }, { onConflict: "repo_id", ignoreDuplicates: true });
+      .upsert({
+        repo_id: repository.id,
+        repo: repository.full_name,
+        // 0015 creates this table; for its first public contribution, make the
+        // initial state precede that merge. A later publicized event advances it.
+        updated_at: new Date(Date.parse(pr.merged_at) - 1).toISOString(),
+      }, { onConflict: "repo_id", ignoreDuplicates: true });
     if (stateInsertError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
     const { data: access, error: accessError } = await db.from("repository_contribution_access")
-      .select("revoked").eq("repo_id", repository.id).maybeSingle();
+      .select("revoked,updated_at").eq("repo_id", repository.id).maybeSingle();
     if (accessError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
     if (access?.revoked) return NextResponse.json({ ok: true, ignored: true, revoked: true });
+    // A publicized event opens the gate only to merges made after republication.
+    if (access?.updated_at && Date.parse(pr.merged_at) <= Date.parse(String(access.updated_at))) {
+      return NextResponse.json({ ok: true, ignored: true, stale: true });
+    }
     // Private PR descriptions can contain project or operator information. Keep only
     // public PR descriptions; this branch is reached only for public repositories.
     const body = pr.body ?? "";

@@ -14,7 +14,7 @@ let upsertAttempts = 0;
 let agentUpsertError = false;
 let revokeDuringAgentUpsert = false;
 let deleteAttempts: { table: string; column: string; value: unknown }[];
-let repoAccess = new Map<number, { repo_id: number; repo: string; revoked: boolean }>();
+let repoAccess = new Map<number, { repo_id: number; repo: string; revoked: boolean; updated_at?: string }>();
 
 function installDb() {
   const from = (table: string) => ({
@@ -58,7 +58,12 @@ function installDb() {
       if (table === "repository_contribution_access") {
         const id = Number(row.repo_id);
         if (options.ignoreDuplicates && repoAccess.has(id)) return Promise.resolve({ data: null, error: null });
-        repoAccess.set(id, { repo_id: id, repo: String(row.repo), revoked: Boolean(row.revoked ?? repoAccess.get(id)?.revoked) });
+        repoAccess.set(id, {
+          repo_id: id,
+          repo: String(row.repo),
+          revoked: Boolean(row.revoked ?? repoAccess.get(id)?.revoked),
+          updated_at: String(row.updated_at ?? repoAccess.get(id)?.updated_at ?? ""),
+        });
         return Promise.resolve({ data: null, error: null });
       }
       upsertAttempts++;
@@ -230,18 +235,36 @@ test("repository privatized and deleted events revoke by immutable id", async ()
   assert.equal(records.length, 0);
 });
 
-test("rename followed by privatization removes the original-name record", async () => {
-  await POST(request(payload()));
+test("rename backfills owner-qualified legacy rows so later privatization removes them", async () => {
+  records.push({ repo: "bettercallzaal/sparkz", repo_id: null, pr_number: 7, title: "Legacy" });
   const renamed = await POST(request({
     action: "renamed",
     repository: { id: 123, full_name: "bettercallzaal/sparkz-renamed" },
-    changes: { repository: { name: { from: "bettercallzaal/sparkz" } } },
+    changes: { repository: { name: { from: "sparkz" } } },
   }, { event: "repository" }));
   assert.equal(renamed.status, 200);
-  assert.equal(records[0].repo, "github-repo:123");
+  assert.deepEqual(records, [{ repo: "bettercallzaal/sparkz-renamed", repo_id: 123, pr_number: 7, title: "Legacy" }]);
   const revoked = await POST(request({ action: "privatized", repository: { id: 123, full_name: "bettercallzaal/sparkz-renamed" } }, { event: "repository" }));
   assert.equal(revoked.status, 200);
   assert.equal(records.length, 0);
+});
+
+test("republication records new public merges but rejects stale deliveries", async () => {
+  await POST(request({ action: "privatized", repository: { id: 123, full_name: "bettercallzaal/sparkz" } }, { event: "repository" }));
+  const publicized = await POST(request({ action: "publicized", repository: { id: 123, full_name: "bettercallzaal/sparkz" } }, { event: "repository" }));
+  assert.equal(publicized.status, 200);
+  assert.equal(repoAccess.get(123)?.revoked, false);
+
+  const stale = await POST(request(payload()));
+  assert.equal(stale.status, 200);
+  assert.deepEqual(await stale.json(), { ok: true, ignored: true, stale: true });
+  assert.equal(records.length, 0);
+
+  const recent = payload() as { pull_request: Record<string, unknown> };
+  recent.pull_request.merged_at = new Date(Date.parse(repoAccess.get(123)!.updated_at!) + 60_000).toISOString();
+  const recorded = await POST(request(recent));
+  assert.equal(recorded.status, 200);
+  assert.equal(records.length, 1);
 });
 
 test("a delayed public pull request delivery cannot restore a revoked repository", async () => {

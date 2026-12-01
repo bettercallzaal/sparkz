@@ -1,7 +1,7 @@
 **HOLD — do not merge until migration 0013 has been run on a scratch Neon branch and the result is cited here. Confirm the `hold` label before merge.**
 
 ## What
-Records merged public-repository pull requests and their declared operator/agent provenance. The webhook ignores new deliveries whose target repository is marked private.
+Records merged public-repository pull requests and their declared operator/agent provenance. The privacy filter applies to new deliveries when the target GitHub repository is marked private.
 
 ## Added, changed, removed
 - `src/app/api/webhooks/github/route.ts`: validate and record merged pull request deliveries; agent rows are keyed by operator and name.
@@ -16,8 +16,8 @@ Records merged public-repository pull requests and their declared operator/agent
 - User-supplied URLs are parsed from the PR body; they are stored as metadata and are not rendered by this route.
 
 ## Verify
-- At reviewed HEAD `942e07b5e8fa91a780f8539078119b56b3534fbe`, the route test file contains 11 test cases (seven added by the diff, as counted in review). The webhook agent upsert supplies only `name`, `operator`, and `updated_at`; it does not write `payout_wallet`. The payout-wallet regression test confirms the existing `0xVERIFIED` value is preserved.
-- On the corrected working tree: `npx tsc --noEmit` exited 0; `npm test` exited 0 (629 passed, 0 failed).
+- At HEAD `815fdfbf580a773ff5e056f032a483c76ed38d85`, the PR diff contains four files: this body, the webhook route, its test file, and migration 0013. The route test file contains 11 test cases. The webhook agent upsert supplies only `name`, `operator`, and `updated_at`; it does not write `payout_wallet`. The payout-wallet regression test confirms the existing `0xVERIFIED` value is preserved.
+- At this head, `npx tsc --noEmit` exited 0 and `npm test` exited 0 (629 passed, 0 failed).
 - Scratch Neon migration run and `hold` label: pending confirmation outside this checkout.
 
 ## Notes

@@ -62,7 +62,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const parsed = payloadSchema.safeParse(JSON.parse(raw));
     if (!parsed.success) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
     const { action, pull_request: pr, repository } = parsed.data;
-    // New deliveries from private repositories are dropped before any database write.
+    // New deliveries whose target repository is marked private are dropped before any database write.
     if (repository.private) return NextResponse.json({ ok: true, ignored: true });
     if (action !== "closed" || !pr.merged_at) {
       return NextResponse.json({ ok: true, ignored: true });

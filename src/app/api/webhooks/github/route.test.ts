@@ -10,6 +10,7 @@ const savedSecret = process.env.GITHUB_WEBHOOK_SECRET;
 let records: Record<string, unknown>[];
 let agents: Record<string, unknown>[];
 let upsertAttempts = 0;
+let agentUpsertError = false;
 
 function installDb() {
   const from = (table: string) => ({
@@ -22,8 +23,9 @@ function installDb() {
         else records[index] = { ...records[index], ...row };
       } else {
         assert.equal(table, "agents");
-        assert.equal(options.onConflict, "name");
-        const index = agents.findIndex((r) => r.name === row.name);
+        assert.equal(options.onConflict, "operator,name");
+        if (agentUpsertError) return Promise.resolve({ data: null, error: new Error("failed") });
+        const index = agents.findIndex((r) => r.name === row.name && r.operator === row.operator);
         if (index < 0) agents.push(row);
         else agents[index] = { ...agents[index], ...row };
       }
@@ -36,7 +38,7 @@ function installDb() {
 function payload(overrides: Record<string, unknown> = {}) {
   return {
     action: "closed",
-    repository: { full_name: "bettercallzaal/sparkz" },
+    repository: { full_name: "bettercallzaal/sparkz", private: false },
     pull_request: {
       number: 12,
       title: "Add a thing",
@@ -70,6 +72,7 @@ beforeEach(() => {
   records = [];
   agents = [];
   upsertAttempts = 0;
+  agentUpsertError = false;
   installDb();
 });
 
@@ -92,6 +95,73 @@ test("non-merged closed pull request is ignored", async () => {
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ok: true, ignored: true });
   assert.equal(records.length, 0);
+});
+
+test("private repository delivery is ignored while public delivery is recorded", async () => {
+  const privateResponse = await POST(request(payload({ repository: { full_name: "private/repo", private: true } })));
+  assert.deepEqual(await privateResponse.json(), { ok: true, ignored: true });
+  assert.equal(records.length, 0);
+  const publicResponse = await POST(request(payload()));
+  assert.deepEqual(await publicResponse.json(), { ok: true, recorded: true });
+  assert.equal(records.length, 1);
+});
+
+test("empty provenance field does not consume the following line", async () => {
+  const value = payload() as { pull_request: Record<string, unknown> };
+  value.pull_request.body = "Operator: Zaal\nModels:\nAgent: Claude Code";
+  const response = await POST(request(value));
+  assert.equal(response.status, 200);
+  assert.equal(records.length, 1);
+  assert.equal(records[0].models, null);
+  assert.equal(records[0].agent, "Claude Code");
+});
+
+test("empty Operator line falls back to the author and does not take the next line", async () => {
+  assert.equal(operatorFromBody("Operator:\nAgent: Claude Code", "codex-bot"), "codex-bot");
+  assert.equal(operatorFromBody("Operator: Zaal\nAgent: x", "codex-bot"), "Zaal");
+});
+
+test("blank Operator is missing provenance even when author fallback and contribution type exist", async () => {
+  const value = payload() as { pull_request: Record<string, unknown> };
+  value.pull_request.body = "Operator:   \nContribution type: ai\nAgent: Claude Code";
+  await POST(request(value));
+  assert.equal(records[0].operator, "codex-bot");
+  assert.equal(records[0].contribution_type, "ai");
+  assert.equal(records[0].provenance_missing, true);
+});
+
+test("public PR payout wallet is ignored and cannot overwrite an agent payout wallet", async () => {
+  agents = [{ name: "Claude Code", operator: "Zaal", payout_wallet: "0xVERIFIED" }];
+  const a = payload() as { pull_request: Record<string, unknown> };
+  a.pull_request.body = "Operator: Zaal\nAgent: Claude Code\nPayout wallet: 0xAAA";
+  const response = await POST(request(a));
+  assert.equal(response.status, 200);
+  assert.equal(upsertAttempts, 2);
+  assert.deepEqual(agents.map(({ name, operator }) => ({ name, operator })), [{ name: "Claude Code", operator: "Zaal" }]);
+  assert.equal(agents.length, 1);
+  assert.equal(agents[0].payout_wallet, "0xVERIFIED");
+});
+
+test("same agent name is stored separately for two operators", async () => {
+  const first = payload() as { pull_request: Record<string, unknown> };
+  first.pull_request.body = "Operator: Zaal\nAgent: Claude Code";
+  const second = payload() as { pull_request: Record<string, unknown> };
+  second.pull_request.body = "Operator: Another operator\nAgent: Claude Code";
+  assert.equal((await POST(request(first))).status, 200);
+  assert.equal((await POST(request(second))).status, 200);
+  assert.deepEqual(agents.map(({ name, operator }) => ({ name, operator })), [
+    { name: "Claude Code", operator: "Zaal" },
+    { name: "Claude Code", operator: "Another operator" },
+  ]);
+});
+
+test("returns 500 when agent upsert fails", async () => {
+  agentUpsertError = true;
+  const value = payload() as { pull_request: Record<string, unknown> };
+  value.pull_request.body = "Operator: Zaal\nAgent: Claude Code\nPayout wallet: 0xAAA";
+  const response = await POST(request(value));
+  assert.equal(response.status, 500);
+  assert.equal(upsertAttempts, 2);
 });
 
 test("merged delivery upserts the contribution record and redelivery remains one record", async () => {

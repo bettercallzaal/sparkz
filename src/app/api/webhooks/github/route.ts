@@ -20,7 +20,7 @@ const pullRequestSchema = z.object({
 const payloadSchema = z.object({
   action: z.string(),
   pull_request: pullRequestSchema,
-  repository: z.object({ full_name: z.string().min(1).max(255) }).optional(),
+  repository: z.object({ full_name: z.string().min(1).max(255), private: z.boolean() }),
 }).passthrough();
 
 function validSignature(raw: string, signature: string | null, secret: string): boolean {
@@ -31,12 +31,18 @@ function validSignature(raw: string, signature: string | null, secret: string): 
 }
 
 export function operatorFromBody(body: string | null | undefined, author: string): string {
-  const match = body?.match(/^\s*Operator\s*:\s*(.*?)\s*$/im);
-  return match?.[1] ? match[1].slice(0, 200) : author;
+  // [\t ] not \s: an empty "Operator:" line must stay empty, not swallow the next field.
+  const value = body?.match(/^[\t ]*Operator[\t ]*:[\t ]*([^\r\n]*)/im)?.[1]?.trim();
+  return value ? value.slice(0, 200) : author;
+}
+
+function hasOperatorProvenance(body: string): boolean {
+  const value = body.match(/^[\t ]*Operator[\t ]*:[\t ]*([^\r\n]*)/im)?.[1]?.trim();
+  return Boolean(value);
 }
 
 function line(body: string | null | undefined, label: string): string | null {
-  const match = body?.match(new RegExp(`^\\s*${label}\\s*:\\s*(.*?)\\s*$`, "im"));
+  const match = body?.match(new RegExp(`^[\\t ]*${label}[\\t ]*:[\\t ]*([^\\r\\n]*)`, "im"));
   const value = match?.[1]?.trim();
   return value && !/^none$/i.test(value) ? value.slice(0, 2000) : null;
 }
@@ -56,11 +62,16 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const parsed = payloadSchema.safeParse(JSON.parse(raw));
     if (!parsed.success) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
     const { action, pull_request: pr, repository } = parsed.data;
+    // New deliveries whose target repository is marked private are dropped before any database write.
+    if (repository.private) return NextResponse.json({ ok: true, ignored: true });
     if (action !== "closed" || !pr.merged_at) {
       return NextResponse.json({ ok: true, ignored: true });
     }
 
     const body = pr.body ?? "";
+    // Operator and agent names come from the public PR body; only operator falls
+    // back to the GitHub author. Neither value is verified identity. This privacy
+    // guard applies to new webhook deliveries only and does not remove older records.
     const operator = operatorFromBody(body, pr.user.login);
     const agent = line(body, "Agent");
     const issueText = line(body, "Issue closed");
@@ -96,21 +107,24 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       models: line(body, "Models"),
       process_and_skills: line(body, "Skills and process"),
       shareable_outputs: line(body, "Shareable outputs"),
-      provenance_missing: !body.match(/^\s*Operator\s*:/im) || !contributionType,
+      // Falling back to the GitHub author gives us a usable operator value, but does not
+      // turn a blank PR field into verified provenance.
+      provenance_missing: !hasOperatorProvenance(body) || !contributionType,
       delivery_id: req.headers.get("x-github-delivery"),
     }, { onConflict: "repo,pr_number" });
     if (error) {
       console.error("[sparkz:github.webhook] contribution upsert failed");
       return NextResponse.json({ error: "Internal error" }, { status: 500 });
     }
-    const payoutWallet = line(body, "Payout wallet");
     if (agent) {
+      // A wallet in a public PR body is not proof that the named operator owns it.
+      // Do not write payout_wallet until ownership can be verified against a linked account.
+      // The operator value is a label from the PR body (or author fallback), not verified identity.
       const { error: agentError } = await getServiceClient().from("agents").upsert({
         name: agent,
         operator,
-        ...(payoutWallet ? { payout_wallet: payoutWallet } : {}),
         updated_at: new Date().toISOString(),
-      }, { onConflict: "name" });
+      }, { onConflict: "operator,name" });
       if (agentError) {
         console.error("[sparkz:github.webhook] agent upsert failed");
         return NextResponse.json({ error: "Internal error" }, { status: 500 });

@@ -46,7 +46,7 @@ export default function Footer() {
           </Link>
         </div>
         <p className="mt-6 text-xs">
-          Back the album. Part of{" "}
+          Back the work. Part of{" "}
           <a
             href="https://zaoos.com"
             target="_blank"

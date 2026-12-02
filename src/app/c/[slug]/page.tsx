@@ -11,7 +11,7 @@ import HypersnapProfile from "@/app/_components/HypersnapProfile";
 import CopyButton from "@/app/_components/CopyButton";
 import OwnerBadge from "@/app/_components/OwnerBadge";
 import FollowButton from "@/app/_components/FollowButton";
-import { maskBacker } from "@/lib/sanitize";
+import { publicBackerLabels } from "@/lib/activity";
 import HearthActions from "@/app/_components/HearthActions";
 import PendingApprove from "@/app/_components/PendingApprove";
 import Flame from "@/app/_components/Flame";
@@ -218,6 +218,9 @@ export default async function HearthPage({
   const emailCount = new Set(
     backers.filter((b) => b.backer_id.includes("@")).map((b) => b.backer_id),
   ).size;
+  // Backers tab names: verified Farcaster FIDs resolve to @username; everything else, and any
+  // lookup failure, stays "a supporter".
+  const backerLabels = await publicBackerLabels(backers.map((b) => b.backer_id));
   // Live connector spokes this Hearth has switched on (fail-soft; [] on any error).
   const connectorCards = await connectorIntegrations(hearth.id);
   const meta = hearth.metadata as {
@@ -523,7 +526,7 @@ export default async function HearthPage({
                       >
                         <span className="flex items-center gap-2">
                           <span className="h-1.5 w-1.5 rounded-full bg-accent-3" />
-                          {maskBacker(b.backer_id)}
+                          {backerLabels.get(b.backer_id) ?? "a supporter"}
                         </span>
                         <span className="text-xs uppercase tracking-wide text-muted">{b.kind}</span>
                       </li>

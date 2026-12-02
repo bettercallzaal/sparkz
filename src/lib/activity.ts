@@ -42,3 +42,34 @@ export async function activityLabels(backerIds: string[]): Promise<Map<string, s
   );
   return new Map(backerIds.map((id) => [id, labelWithNames(id, names)]));
 }
+
+// Public labels for a Hearth's Backers tab. A signed-in Farcaster backer ("fid:<n>", from the
+// verified session) shows as @username read from the Farcaster record for that FID, never
+// from client metadata. Any lookup failure, a wallet, an account id or an email shows as
+// "a supporter" (never a raw FID or address). Lookups are batched per distinct FID, capped,
+// and each is bounded by the Hypersnap node timeout and 5 minute cache.
+export const PUBLIC_NAME_LOOKUP_CAP = 100;
+
+export async function publicBackerLabels(
+  backerIds: string[],
+  lookup: (fid: number) => Promise<{ username?: string | null } | null> = getProfile,
+): Promise<Map<string, string>> {
+  const fids = [...new Set(backerIds.map(backerFid).filter((f): f is number => f !== null))].slice(
+    0,
+    PUBLIC_NAME_LOOKUP_CAP,
+  );
+  const names = new Map<number, string>();
+  await Promise.all(
+    fids.map(async (fid) => {
+      const p = await lookup(fid).catch(() => null);
+      if (p?.username) names.set(fid, p.username);
+    }),
+  );
+  return new Map(
+    backerIds.map((id) => {
+      const fid = backerFid(id);
+      const name = fid !== null ? names.get(fid) : undefined;
+      return [id, name ? `@${name}` : maskBacker(id)] as const;
+    }),
+  );
+}

@@ -50,7 +50,7 @@ test("wallet lookup accepts only one valid linked wallet and never returns an am
   assert.equal(uniqueLinkedWallet([{ subject: "not-a-wallet" }]), null);
   assert.equal(uniqueLinkedWallet([{ subject: wallet }, { subject: `0x${"cd".repeat(20)}` }]), null);
   let queried = false;
-  const sql = async (strings: TemplateStringsArray, ...values: string[]) => {
+  const sql = async (strings: TemplateStringsArray, ...values: unknown[]) => {
     queried = true;
     assert.match(strings.join("?"), /account_identities/);
     assert.deepEqual(values, ["1234"]);
@@ -62,8 +62,8 @@ test("wallet lookup accepts only one valid linked wallet and never returns an am
 });
 
 test("Hearth lookup uses the repository metadata and refuses ambiguous records", async () => {
-  let queryValues: string[] = [];
-  const sql = async (strings: TemplateStringsArray, ...values: string[]) => {
+  let queryValues: unknown[] = [];
+  const sql = async (strings: TemplateStringsArray, ...values: unknown[]) => {
     assert.match(strings.join("?"), /repo_owner/);
     queryValues = values;
     return [{ id: "hearth-1" }];

@@ -26,7 +26,7 @@ export type ContributionRecord = {
   shareable_outputs: string | null;
   provenance_missing: boolean;
 };
-type Sql = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<Array<Record<string, unknown>>>;
+type Sql = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<Array<{ id?: unknown; subject?: unknown }>>;
 export function field(body: string | null | undefined, label: string): string | null;
 export function parseRepo(repo: string): { owner: string; name: string } | null;
 export function toRecord(repo: string, pr: PullRequest): ContributionRecord;

@@ -38,9 +38,13 @@ interface OtherSignInProps {
   mode: "signin" | "link";
   /** Called after an email code signs the person in (the OAuth buttons reload the page). */
   onSignedIn?: () => void;
+  /** A same-site path to land on after an Apple, Google or GitHub sign-in (lib/return-path.ts). */
+  next?: string;
+  /** Replaces the "No Farcaster account?" line in signin mode. */
+  heading?: string;
 }
 
-export default function OtherSignIn({ mode, onSignedIn }: OtherSignInProps) {
+export default function OtherSignIn({ mode, onSignedIn, next, heading }: OtherSignInProps) {
   const [options, setOptions] = useState<SignInOptions | null>(null);
   const inShell = useSyncExternalStore(noSubscribe, isShell, () => false);
   const android = useSyncExternalStore(noSubscribe, isNativeAndroid, () => false);
@@ -62,12 +66,12 @@ export default function OtherSignIn({ mode, onSignedIn }: OtherSignInProps) {
   const anything = appleInApp || oauth.length > 0 || email || (mode === "link" && options.linked.length > 0);
   if (!anything) return null;
 
-  const suffix = mode === "link" ? "?link=1" : "";
+  const suffix = mode === "link" ? "?link=1" : next ? `?next=${encodeURIComponent(next)}` : "";
 
   return (
     <div className={mode === "signin" ? "mt-5 border-t border-border pt-4" : "px-3 pb-2"}>
       {mode === "signin" ? (
-        <p className="text-sm font-medium">No Farcaster account? Sign in another way.</p>
+        <p className="text-sm font-medium">{heading ?? "No Farcaster account? Sign in another way."}</p>
       ) : (
         <>
           <p className="pt-2 text-sm">Ways you sign in</p>

@@ -9,6 +9,8 @@ import ActivityStrip from "./_components/ActivityStrip";
 import MyHome from "./_components/MyHome";
 import Showcase from "./_components/Showcase";
 import { publicTestflightUrl } from "@/lib/admin-settings";
+import { enabledProviders } from "@/lib/sign-in-providers";
+import { signInWaysSentence } from "@/lib/sign-in-copy";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +31,27 @@ const GOALS = [
   },
 ];
 
+// What the app does today, each one checked against the code on main (ORD-1244): Boost and
+// Follow on a Hearth page, Sparks tab, Explore and Search.
+const THINGS_TO_DO = [
+  {
+    h: "Boost a Hearth",
+    p: "A free boost on a Hearth page says you back the work. Sign in once and it is one tap.",
+  },
+  {
+    h: "Follow people",
+    p: "Follow the Farcaster accounts behind a Hearth and keep up with what they do.",
+  },
+  {
+    h: "See what a Hearth is doing",
+    p: "Each Hearth page lists its backers, its links and its Sparks: events, moments and bounties.",
+  },
+  {
+    h: "Find a Hearth",
+    p: "Browse Explore or Search to find Hearths by name, type and status.",
+  },
+];
+
 // Design pass, Zaal 14 Nov 2026: simple, the goals visible, and the live ZAO Hearths up
 // front. The showcase list is in lib/showcase.ts.
 export default async function Home() {
@@ -36,6 +59,7 @@ export default async function Home() {
   const [hearths, blocked] = await Promise.all([loadPublicHearths(), viewerBlockedOwners()]);
   const { featured, others } = pickShowcase(withoutBlocked(hearths, blocked));
   const betaUrl = await publicTestflightUrl();
+  const firstStep = signInWaysSentence(enabledProviders());
 
   return (
     <main className="w-full min-w-0 flex-1 overflow-x-hidden">
@@ -70,8 +94,11 @@ export default async function Home() {
               Back the album.
             </h1>
             <p className="mt-4 max-w-xl text-lg leading-relaxed text-muted">
-              Sparkz is The ZAO&apos;s home for ZAO projects. Every project gets a Hearth: one home
-              for the people who back it, help it and show up for it.
+              Sparkz is The ZAO&apos;s home for ZAO projects. {firstStep}
+            </p>
+            <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
+              Every project gets a Hearth: one home for the people who back it, help it and show
+              up for it.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <a href="#showcase" className="btn-spark rounded-lg px-5 py-2.5 text-sm">
@@ -104,6 +131,22 @@ export default async function Home() {
           </h2>
           <Showcase featured={featured} others={others} />
           <ActivityStrip />
+        </section>
+
+        <section className="border-t border-border">
+          <div className="mx-auto max-w-5xl px-4 py-10">
+            <h2 className="mb-4 text-sm font-medium uppercase tracking-wide text-muted">
+              What you can do on Sparkz
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {THINGS_TO_DO.map((t) => (
+                <div key={t.h}>
+                  <div className="mb-1 font-semibold">{t.h}</div>
+                  <p className="text-sm text-muted">{t.p}</p>
+                </div>
+              ))}
+            </div>
+          </div>
         </section>
 
         <section className="border-t border-border">

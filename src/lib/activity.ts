@@ -1,5 +1,5 @@
 import { maskBacker } from "./sanitize";
-import { getProfile } from "./hypersnap";
+import { personLabels } from "./profile-privacy-server";
 
 // How a backer shows in the owner's activity list. Same as the public Hearth page
 // (sanitize.ts maskBacker: @handles as given, wallets and other private ids as "a
@@ -28,17 +28,11 @@ export function labelWithNames(backerId: string, names: ReadonlyMap<number, stri
   return name ? `@${name}` : activityLabel(backerId);
 }
 
-// Zaal, 29 Nov 2026 ("Need this to be usernames asap"): look up each distinct FID's
-// username once (Hypersnap node, cached 5 minutes), then label every row. A node that is
-// down only means the FID shows instead.
-export async function activityLabels(backerIds: string[]): Promise<Map<string, string>> {
-  const fids = [...new Set(backerIds.map(backerFid).filter((f): f is number => f !== null))];
-  const names = new Map<number, string>();
-  await Promise.all(
-    fids.map(async (fid) => {
-      const p = await getProfile(fid).catch(() => null);
-      if (p?.username) names.set(fid, p.username);
-    }),
-  );
-  return new Map(backerIds.map((id) => [id, labelWithNames(id, names)]));
+// Zaal, 29 Nov 2026 ("Need this to be usernames asap"): a Farcaster backer shows as its
+// @username (Hypersnap node, cached 5 minutes). ORD-1176: a person's nickname comes first
+// when this viewer may see it, and a wallet shows only when its owner made it visible to
+// this viewer (lib/profile-privacy-server.ts personLabels). A node that is down only means
+// the FID shows instead.
+export async function activityLabels(backerIds: string[], viewer: string | null): Promise<Map<string, string>> {
+  return personLabels(viewer, backerIds);
 }

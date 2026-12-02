@@ -37,3 +37,9 @@ Three frames, proposed, revised after Zaal's answers on 2 Dec. There are no frie
 Three frames. The signed-out iPhone screen with Sign in with Apple in Apple's own style, then Farcaster, GitHub and email, and wallet behind More ways. Today the iPhone app shows only the email code (`OtherSignIn.tsx` line 21); native Apple sign-in is on branch `ws/ord1113-native-signin`, and Zaal said yes on 2 Dec to shipping it after build 7. The email frame keeps the built copy and proposes six code boxes with autofill. The last frame is a proposed first-run screen to pick a nickname and a privacy level, with Private preselected.
 
 These three were generated as Excalidraw JSON and exported with `scripts/export-wireframes.mjs`. In the PNGs, sips drops the line offsets inside a multi-line text element, so each line is its own element here. The black box in the top-left corner of every PNG, including the older two, comes from the same renderer.
+
+## hat-claim.excalidraw
+
+![Sparkz Alpha hat: design draft, claim states, claim with and without a wallet](hat-claim.svg)
+
+Three frames, a plan for ORD-1189 (not built). The first is the Sparkz Alpha hat: a layout draft of the badge (a gold spark on a dark round badge; the real art is still to be made), its on-chain description, and how it shows on your Me tab with no wallet address. The second shows the claim card on the Sparkz Hearth in each state, from "Hats open soon" (the 4pm fallback, which FirstHat.tsx already has) to Worn. The third is the claim itself: from your own wallet on Base; sent with no fee in Zaal's batch if the hat is ClaimableFor; and the no-wallet path, which saves your spot and links a wallet through the existing sign-in link flow. Sparkz never makes or holds a wallet. No GitHub star or follow is part of the hat. The full plan is in the lane's handoff, `sparkz-hat-plan-dec2.md`.

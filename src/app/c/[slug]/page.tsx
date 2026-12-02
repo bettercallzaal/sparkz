@@ -10,6 +10,7 @@ import Avatar from "@/app/_components/Avatar";
 import HypersnapProfile from "@/app/_components/HypersnapProfile";
 import CopyButton from "@/app/_components/CopyButton";
 import OwnerBadge from "@/app/_components/OwnerBadge";
+import FollowButton from "@/app/_components/FollowButton";
 import { maskBacker } from "@/lib/sanitize";
 import HearthActions from "@/app/_components/HearthActions";
 import PendingApprove from "@/app/_components/PendingApprove";
@@ -287,6 +288,7 @@ export default async function HearthPage({
                 {hearthStatusLabel(hearth.status)}
               </span>
               <OwnerBadge ownerFid={hearth.owner_fid} />
+              <FollowButton fid={hearth.owner_fid} />
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">

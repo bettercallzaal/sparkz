@@ -10,6 +10,7 @@ export interface FractalContribution {
   bounty_url: string | null;
   bounty_status: "paid" | "unfunded" | null;
   non_code_work: string | null;
+  provenance_missing: boolean;
 }
 
 export interface OperatorContributions {
@@ -70,6 +71,9 @@ export function groupRecentContributions<T extends FractalContribution>(
   for (const record of records) {
     const mergedAt = Date.parse(record.merged_at);
     if (!Number.isFinite(mergedAt) || mergedAt < cutoff || mergedAt > now.getTime()) continue;
+    // Missing provenance means the operator may be an automatic GitHub-login
+    // fallback rather than a supplied nickname or Farcaster display name.
+    if (record.provenance_missing) continue;
     const operator = displayOperatorName(record.operator);
     if (!operator) continue;
     const key = operator.toLocaleLowerCase();

@@ -25,7 +25,7 @@ export default async function LatestFractalPage({ searchParams }: Props) {
   const db = getServiceClient();
   const { data, error } = await db
     .from("contribution_records")
-    .select("repo, repo_id, pr_number, title, url, merged_at, operator, agent, hearth_id, closed_issue_numbers, bounty_url, bounty_status, non_code_work")
+    .select("repo, repo_id, pr_number, title, url, merged_at, operator, agent, hearth_id, closed_issue_numbers, bounty_url, bounty_status, non_code_work, provenance_missing")
     .eq("repo_visibility", "public")
     .gte("merged_at", cutoff)
     .order("merged_at", { ascending: false });

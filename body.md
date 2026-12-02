@@ -47,7 +47,7 @@ The Profile change removes 35 lines and adds 2, for a net reduction of 33 lines.
 
 Extends PR #484 for ORD-1182 job 3: `/fractal/latest` is a seven-day view of merged public repository work grouped by operator. The GitHub webhook records merged PRs against immutable repository IDs, removes contribution records when a repository becomes private or is deleted, backfills legacy rows on rename, and uses the GitHub `public` event time as a cutoff so older contributions do not return after republication.
 
-Interim display rule, pending Zaal's answer: `/fractal/latest` and every contribution-record view/output show nicknames or Farcaster names only; address-only identities are suppressed, and wallet strings are removed from displayed record fields. Payout wallets are populated only through an unambiguous wallet identity linked to the GitHub account during backfill, never from a PR body claim.
+Interim display rule, pending Zaal's answer: `/fractal/latest` and every contribution-record view/output show nicknames or Farcaster names only; records without an explicit display name are suppressed, address-only identities are suppressed, and wallet strings are removed from displayed record fields. Payout wallets are populated only through an unambiguous wallet identity linked to the GitHub account during backfill, never from a PR body claim.
 
 ## Added, changed, removed
 

@@ -23,6 +23,7 @@ const record = (overrides: Partial<FractalContribution> = {}): FractalContributi
   bounty_url: null,
   bounty_status: null,
   non_code_work: null,
+  provenance_missing: false,
   ...overrides,
 });
 
@@ -39,6 +40,15 @@ test("groups the last seven days by operator and collects distinct non-code work
     ["Mina", 1, []],
     ["Zaal", 2, ["Social media"]],
   ]);
+});
+
+test("hides records without an explicit display name instead of showing the GitHub-login fallback", () => {
+  const grouped = groupRecentContributions([
+    record({ operator: "github-login", provenance_missing: true }),
+    record({ pr_number: 2, operator: "Mina", provenance_missing: false }),
+  ], NOW);
+  assert.deepEqual(grouped.map((group) => group.operator), ["Mina"]);
+  assert.deepEqual(grouped[0].pullRequests.map((pr) => pr.pr_number), [2]);
 });
 
 test("operator filter accepts a single value or repeated values using the first", () => {

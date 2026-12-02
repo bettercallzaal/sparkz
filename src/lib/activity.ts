@@ -2,8 +2,8 @@ import { maskBacker } from "./sanitize";
 import { getProfile } from "./hypersnap";
 
 // How a backer shows in the owner's activity list. Same as the public Hearth page
-// (sanitize.ts maskBacker: @handles as given, wallets shortened, anything else "a
-// supporter", so emails never show), except a signed-in Farcaster backer, stored as
+// (sanitize.ts maskBacker: @handles as given, wallets and other private ids as "a
+// supporter", so email and wallet identifiers never show), except a signed-in Farcaster backer, stored as
 // "fid:<n>" from the verified session, shows as that FID. The username the client sent
 // with a boost is an unverified hint, so it is not used here.
 export function activityLabel(backerId: string): string {

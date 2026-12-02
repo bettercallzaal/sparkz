@@ -8,7 +8,7 @@ import {
   SELF_SERVE_LIMIT,
   SELF_SERVE_WINDOW_MS,
 } from "@/lib/rate-limit";
-import { isAdmin } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { sessionFid } from "@/lib/session";
 import { NextResponse } from "next/server";
 import type { Hearth } from "@/lib/supabase/types";
@@ -28,10 +28,9 @@ export async function POST(req: NextRequest) {
     const crossSite = forbidCrossSite(req);
     if (crossSite) return crossSite;
 
-    const admin = isAdmin(req);
-    if (!admin) {
-      return NextResponse.json({ ok: false, error: "Only admins can create Hearths" }, { status: 403 });
-    }
+    const denied = requireAdmin(req);
+    if (denied) return denied;
+    const admin = true;
 
     const body = await req.json().catch(() => null);
     const parsed = createSparkSchema.safeParse(body);

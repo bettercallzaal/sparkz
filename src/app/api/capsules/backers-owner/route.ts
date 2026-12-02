@@ -13,7 +13,7 @@ const LIMIT = 200;
 // Manage page: totals plus the newest backers, for the owner or an admin
 // (requireHearthOwner, which refuses a missing or cross-site session before reading the
 // Hearth). Backers show as on the public page (lib/activity.ts): a signed-in backer as
-// their FID, an email as "a supporter", a wallet shortened. Emails and IP hashes never
+// their FID, email and wallet ids as "a supporter". Emails and IP hashes never
 // leave the server.
 export async function GET(req: NextRequest) {
   try {

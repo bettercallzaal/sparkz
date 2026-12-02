@@ -40,8 +40,8 @@ export default async function Home() {
   return (
     <main className="w-full min-w-0 flex-1 overflow-x-hidden">
       <MyHome />
-      {/* Public home. In the iPhone app, hidden once you are signed in (MyHome sets
-          html[data-mine]); on the website it always shows. */}
+      {/* Public home. In the iPhone app, hidden only when MyHome has signed-in work
+          to show; guests can browse the same Hearth showcase as web visitors. */}
       <div className="[html[data-shell=ios][data-mine]_&]:hidden">
         <section className="relative overflow-hidden">
           <div

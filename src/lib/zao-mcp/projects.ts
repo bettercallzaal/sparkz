@@ -17,7 +17,9 @@ function oneLine(bio: string | null | undefined): string | null {
   return first.length > 200 ? `${first.slice(0, 197)}...` : first;
 }
 
-export async function listZaoProjects(load: () => Promise<Hearth[]> = loadPublicHearths): Promise<ToolResult> {
+export async function listZaoProjects(
+  load: () => Promise<Omit<Hearth, "owner_wallet">[]> = loadPublicHearths,
+): Promise<ToolResult> {
   const origin = canonicalOrigin();
   const projects: ZaoProject[] = (await load())
     .filter((h) => typeof h.slug === "string" && /^[a-z0-9][a-z0-9-]*$/.test(h.slug))

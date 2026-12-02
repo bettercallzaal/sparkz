@@ -26,6 +26,21 @@ function likeMatch(pattern: string, value: unknown): boolean {
 function installDb() {
   const from = (table: string) => ({
     select: (columns: string) => {
+      if (table === "contribution_records") {
+        assert.equal(columns, "agent, operator, author");
+        const filters: Array<[string, unknown]> = [];
+        const chain = {
+          eq: (col: string, value: unknown) => {
+            filters.push([col, value]);
+            return chain;
+          },
+          maybeSingle: () => Promise.resolve({
+            data: records.find((r) => filters.every(([col, value]) => r[col] === value)) ?? null,
+            error: null,
+          }),
+        };
+        return chain;
+      }
       if (table === "github_webhook_deliveries") {
         assert.equal(columns, "delivery_id");
         return {
@@ -173,7 +188,31 @@ test("a later delivery for the same pull request keeps the first record", async 
   assert.equal(records[0].contribution_type, "ai");
   assert.equal(records[0].agent, "Claude Code");
   assert.equal(records[0].delivery_id, "delivery-test-001");
+  assert.deepEqual(agents, [{ name: "Claude Code", operator: "zaal-dev" }]);
   assert.equal(deliveries.length, 2);
+});
+
+test("a later delivery cannot add an agent the first record did not name", async () => {
+  const first = payload() as { pull_request: Record<string, unknown> };
+  first.pull_request.body = "Operator: zaal-dev\nContribution type: human";
+  await POST(request(first));
+  const later = payload() as { pull_request: Record<string, unknown> };
+  later.pull_request.body = "Operator: zaal-dev\nAgent: New Agent";
+  const response = await POST(request(later, { deliveryId: "delivery-test-002" }));
+  assert.equal(response.status, 200);
+  assert.equal(records[0].agent, null);
+  assert.equal(agents.length, 0);
+});
+
+test("a retry after a failed agent write completes it from the stored record, not the new body", async () => {
+  agentInsertError = true;
+  assert.equal((await POST(request(payload()))).status, 500);
+  agentInsertError = false;
+  const edited = payload() as { pull_request: Record<string, unknown> };
+  edited.pull_request.body = "Operator: zaal-dev\nAgent: Other Agent";
+  const response = await POST(request(edited, { deliveryId: "delivery-test-002" }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(agents, [{ name: "Claude Code", operator: "zaal-dev" }]);
 });
 
 test("a delivery that failed part way is retried in full and stays one record", async () => {

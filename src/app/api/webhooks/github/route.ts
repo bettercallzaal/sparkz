@@ -196,6 +196,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     // public PR descriptions; this branch is reached only for public repositories.
     const body = pr.body ?? "";
     const operator = operatorFromBody(body, pr.user.login);
+    const operatorProvided = Boolean(line(body, "Operator"));
     const agent = line(body, "Agent");
     const issueText = line(body, "Issue closed");
     const issueNumbers = [...new Set([
@@ -212,6 +213,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       ? rawContributionType
       : null;
 
+    const payoutWallet = line(body, "Payout wallet");
+
     // Migration 0013 must be applied before agent-bearing deliveries: its composite
     // unique constraint is required by this conflict target. Upsert the agent first
     // so a missing prerequisite cannot leave a contribution saved after a 500.
@@ -219,6 +222,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       const { error: agentError } = await getServiceClient().from("agents").upsert({
         name: agent,
         operator,
+        ...(payoutWallet ? { payout_wallet: payoutWallet } : {}),
         updated_at: new Date().toISOString(),
       }, { onConflict: "name,operator" });
       if (agentError) {
@@ -249,7 +253,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       process_and_skills: line(body, "Skills and process"),
       shareable_outputs: line(body, "Shareable outputs"),
       non_code_work: line(body, "Non-code work"),
-      provenance_missing: !line(body, "Operator") || !contributionType,
+      provenance_missing: !operatorProvided || !contributionType,
       delivery_id: req.headers.get("x-github-delivery"),
     }, { onConflict: "repo,pr_number" });
     if (error) {

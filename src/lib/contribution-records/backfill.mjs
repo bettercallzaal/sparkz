@@ -9,7 +9,8 @@ export function parseRepo(repo) {
   return match ? { owner: match[1], name: match[2] } : null;
 }
 
-export function toRecord(repo, pr) {
+export function toRecord(repo, pr, repoId) {
+  if (!Number.isSafeInteger(repoId) || repoId <= 0) throw new Error("A confirmed GitHub repository ID is required.");
   const body = pr.body ?? "";
   const type = field(body, "Contribution type")?.toLowerCase();
   const contributionType = ["human", "ai", "mixed"].includes(type) ? type : null;
@@ -23,6 +24,8 @@ export function toRecord(repo, pr) {
   const walletLookupGithubId = !operatorField || operatorField.toLowerCase() === pr.user.login.toLowerCase() ? githubUserId : null;
   return {
     repo,
+    repo_id: repoId,
+    repo_visibility: "public",
     pr_number: pr.number,
     title: pr.title,
     url: pr.html_url,
@@ -41,6 +44,58 @@ export function toRecord(repo, pr) {
     shareable_outputs: field(body, "Shareable outputs"),
     provenance_missing: !operatorField || !contributionType,
   };
+}
+
+export function canonicalRepoKey(repoId) {
+  if (!Number.isSafeInteger(repoId) || repoId <= 0) throw new Error("A confirmed GitHub repository ID is required.");
+  return `github-repo:${repoId}`;
+}
+
+export async function upsertContribution(sql, row, hearthId) {
+  const repoKey = canonicalRepoKey(row.repo_id);
+
+  // Re-key the older name-based row in place where there is no ID-backed row yet.
+  // This prevents the public backfill from duplicating work already recorded by #489.
+  await sql`UPDATE contribution_records AS legacy
+    SET repo = ${repoKey}, repo_id = ${row.repo_id}, repo_visibility = 'public',
+        hearth_id = COALESCE(legacy.hearth_id, ${hearthId})
+    WHERE legacy.repo = ${row.repo} AND legacy.pr_number = ${row.pr_number}
+      AND NOT EXISTS (
+        SELECT 1 FROM contribution_records AS current
+        WHERE current.repo = ${repoKey} AND current.pr_number = ${row.pr_number}
+      )`;
+
+  await sql`INSERT INTO contribution_records
+    (repo, repo_id, repo_visibility, pr_number, title, url, merged_at, operator, author,
+     contribution_type, agent, hearth_id, closed_issue_numbers, bounty_url, bounty_status,
+     models, process_and_skills, shareable_outputs, provenance_missing)
+    VALUES (${repoKey}, ${row.repo_id}, 'public', ${row.pr_number}, ${row.title}, ${row.url},
+     ${row.merged_at}, ${row.operator}, ${row.author}, ${row.contribution_type}, ${row.agent},
+     ${hearthId}, ${row.closed_issue_numbers}, ${row.bounty_url}, ${row.bounty_status},
+     ${row.models}, ${row.process_and_skills}, ${row.shareable_outputs}, ${row.provenance_missing})
+    ON CONFLICT (repo, pr_number) DO UPDATE
+      SET repo_id = EXCLUDED.repo_id,
+          repo_visibility = 'public',
+          hearth_id = COALESCE(contribution_records.hearth_id, EXCLUDED.hearth_id)`;
+
+  // If an ID-backed row already existed, keep the older row stored but out of the
+  // public read. Its data is not deleted or exposed as a second card entry.
+  await sql`UPDATE contribution_records AS legacy
+    SET repo_visibility = NULL
+    WHERE legacy.repo = ${row.repo} AND legacy.pr_number = ${row.pr_number}
+      AND legacy.repo_id IS NULL
+      AND EXISTS (
+        SELECT 1 FROM contribution_records AS current
+        WHERE current.repo = ${repoKey} AND current.pr_number = ${row.pr_number}
+      )`;
+}
+
+export async function upsertAgent(sql, row, payoutWallet) {
+  await sql`INSERT INTO agents (name, operator, payout_wallet)
+    VALUES (${row.agent}, ${row.operator}, ${payoutWallet})
+    ON CONFLICT (operator, name) DO UPDATE
+      SET payout_wallet = COALESCE(agents.payout_wallet, EXCLUDED.payout_wallet)
+      WHERE agents.payout_wallet IS NULL AND EXCLUDED.payout_wallet IS NOT NULL`;
 }
 
 export function uniqueHearthId(rows) {

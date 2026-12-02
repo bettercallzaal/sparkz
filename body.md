@@ -56,6 +56,7 @@ Interim display rule, pending Zaal's answer: `/fractal/latest` and every contrib
 - Update the GitHub webhook and regression tests for repository identity, rename backfill, revocation, republication, delayed deliveries, and signature validation.
 - Extend blocked-owner lookup so this page surfaces lookup failures instead of rendering blocked owners' contributions, with stable pagination beyond 500 rows.
 - Migration 0014 adds non-code work and 0015 tracks repository contribution access; PR #482 owns 0013.
+- The explicit PR backfill now writes the same immutable GitHub repository ID and public visibility consumed by the card, re-keys legacy rows without duplicate cards, and targets the `(operator, name)` agent key from 0013. Run it only after migrations 0013–0015 are present on the target Neon branch.
 
 ## Which gate(s) does it serve
 

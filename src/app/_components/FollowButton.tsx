@@ -8,11 +8,11 @@ export default function FollowButton({ fid }: { fid: number | null | undefined }
   const [following, setFollowing] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!!viewer.fid || !fid || viewer.fid === fid) return;
+    if (!viewer.fid || !fid || viewer.fid === fid) return;
     fetch(`/api/follows?fid=${fid}`, { cache: "no-store" }).then((r) => r.json()).then((j) => {
       if (j?.ok) setFollowing(Boolean(j.data.following));
     }).catch(() => {});
-  }, [fid, viewer.fid, viewer.isAuthenticated]);
+  }, [fid, viewer.fid]);
   if (!fid || !viewer.fid || viewer.fid === fid) return null;
   async function toggle() {
     if (busy) return;

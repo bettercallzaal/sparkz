@@ -24,9 +24,6 @@ export default function Header() {
           <Link href="/demo" className="hover:text-foreground">
             How it works
           </Link>
-          <Link href="/features" className="hover:text-foreground">
-            Features
-          </Link>
         </nav>
 
         <div className="ml-auto flex items-center gap-3">

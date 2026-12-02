@@ -8,7 +8,17 @@ import type { NextConfig } from "next";
 // project root (Turbopack resolves it there).
 const x402Stub = "./src/lib/x402-stub.ts";
 
+// ORD-1226: the hat claim link, hardcoded for now. Follow-up: read it from the admin
+// settings panel once #493 merges. Temporary (307) so the target can change later
+// without browsers caching the old one.
+export const HAT_CLAIM_URL =
+  "https://zao-hats.vercel.app/?claim=0x000000e200010001001000010001000000000000000000000000000000000000&hatter=0xF1Ad833601Fc47dF4A741ca0CE0E0F98582629Ff";
+export const HAT_PATHS = ["/hat", "/alpha-hat", "/c/sparkz/hat"];
+
 const nextConfig: NextConfig = {
+  async redirects() {
+    return HAT_PATHS.map((source) => ({ source, destination: HAT_CLAIM_URL, permanent: false }));
+  },
   turbopack: {
     resolveAlias: {
       "@x402/core/client": x402Stub,

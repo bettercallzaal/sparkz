@@ -77,7 +77,7 @@ Interim display rule, pending Zaal's answer: `/fractal/latest` and every contrib
 
 - Verified on code head `f39a93f`: `npm test` — 693 passed, 0 failed, 0 skipped; `npm run build` — exit 0, including TypeScript and static route generation; `npm run lint` — exit 0 with 7 warnings and 0 errors.
 - The full test suite includes redaction checks for EVM, Solana and Bitcoin address formats, and a webhook test proving PR-body payout-wallet claims do not update a verified agent wallet.
-- CI on the pushed final head is pending.
+- GitHub Actions and Vercel passed on pushed head `724c7f2`: build 2m33s, tests 1m20s, migrations 21s, and deployment completed.
 
 ## Notes
 

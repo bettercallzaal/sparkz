@@ -78,7 +78,7 @@ const hearthByRepo = new Map(hearthEntries);
 const walletByGithubId = new Map(walletEntries);
 
 for (const row of records) {
-  const { githubUserId, walletLookupGithubId, ...contribution } = row;
+  const { githubUserId, walletLookupGithubId, operatorIsAuthor, ...contribution } = row;
   const hearthId = hearthByRepo.get(row.repo) ?? null;
   await sql`INSERT INTO contribution_records
     (repo, pr_number, title, url, merged_at, operator, author, contribution_type, agent,
@@ -93,7 +93,7 @@ for (const row of records) {
     ON CONFLICT (repo, pr_number) DO UPDATE
       SET hearth_id = EXCLUDED.hearth_id
       WHERE contribution_records.hearth_id IS NULL AND EXCLUDED.hearth_id IS NOT NULL`;
-  if (row.agent) {
+  if (row.agent && operatorIsAuthor) {
     const payoutWallet = row.walletLookupGithubId ? walletByGithubId.get(row.walletLookupGithubId) ?? null : null;
     await sql`INSERT INTO agents (name, operator, payout_wallet)
       VALUES (${row.agent}, ${row.operator}, ${payoutWallet})

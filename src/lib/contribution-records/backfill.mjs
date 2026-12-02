@@ -20,7 +20,10 @@ export function toRecord(repo, pr) {
   const agent = field(body, "Agent");
   const bountyUrl = field(body, "Bounty link");
   const githubUserId = Number.isSafeInteger(pr.user.id) && pr.user.id > 0 ? String(pr.user.id) : null;
-  const walletLookupGithubId = !operatorField || operatorField.toLowerCase() === pr.user.login.toLowerCase() ? githubUserId : null;
+  // The Operator line is free text in a public PR body. It only binds an agent to an operator,
+  // or allows a linked-wallet lookup, when it names the GitHub account that opened the PR.
+  const operatorIsAuthor = !operatorField || operatorField.toLowerCase() === pr.user.login.toLowerCase();
+  const walletLookupGithubId = operatorIsAuthor ? githubUserId : null;
   return {
     repo,
     pr_number: pr.number,
@@ -31,11 +34,13 @@ export function toRecord(repo, pr) {
     author: pr.user.login,
     githubUserId,
     walletLookupGithubId,
+    operatorIsAuthor,
     contribution_type: contributionType,
     agent,
     closed_issue_numbers: issueNumbers,
     bounty_url: bountyUrl,
-    bounty_status: bountyUrl ? (/^paid$/i.test(field(body, "Bounty status") ?? "") ? "paid" : "unfunded") : null,
+    // A PR body cannot mark its own bounty as paid; payment status is set by a trusted path only.
+    bounty_status: bountyUrl ? "unfunded" : null,
     models: field(body, "Models"),
     process_and_skills: field(body, "Skills and process"),
     shareable_outputs: field(body, "Shareable outputs"),

@@ -72,3 +72,12 @@ test("Hearth lookup uses the repository metadata and refuses ambiguous records",
   assert.deepEqual(queryValues, ["Org", "Repo"]);
   assert.equal(await hearthForRepo(async () => [{ id: "one" }, { id: "two" }], "Org/Repo"), null);
 });
+
+test("operator binds an agent only when it names the PR author, and bounty status is never read from the body", () => {
+  assert.equal(toRecord("org/repo", pr).operatorIsAuthor, false);
+  assert.equal(toRecord("org/repo", { ...pr, body: "Operator: BetterCallZaal" }).operatorIsAuthor, true);
+  assert.equal(toRecord("org/repo", { ...pr, body: "Agent: x" }).operatorIsAuthor, true);
+  const paid = toRecord("org/repo", { ...pr, body: "Bounty link: https://poidh.xyz/bounty/1\nBounty status: paid" });
+  assert.equal(paid.bounty_status, "unfunded");
+  assert.equal(toRecord("org/repo", { ...pr, body: "Bounty status: paid" }).bounty_status, null);
+});

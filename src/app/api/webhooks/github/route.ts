@@ -205,7 +205,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     ])];
     const bountyUrl = line(body, "Bounty link");
     const bountyStatusText = line(body, "Bounty status");
-    const repo = repository.full_name;
     const rawHearthId = line(body, "Hearth ID");
     const hearthId = rawHearthId && z.string().uuid().safeParse(rawHearthId).success ? rawHearthId : null;
     const rawContributionType = line(body, "Contribution type")?.toLowerCase();

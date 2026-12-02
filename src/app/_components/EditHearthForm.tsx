@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useViewer } from "@/lib/view-as";
+import { canManageHearth } from "@/lib/can-manage";
 import { useToast } from "./toast";
 import {
   STAGES,
@@ -53,15 +54,17 @@ export interface HearthDetails {
 export default function EditHearthForm({
   hearthId,
   ownerFid,
+  ownerWallet = null,
   current,
 }: {
   hearthId: string;
   ownerFid: number | null;
+  ownerWallet?: string | null;
   current: HearthDetails;
 }) {
   const router = useRouter();
   const toast = useToast();
-  const { admin, fid } = useViewer();
+  const viewer = useViewer();
   const [name, setName] = useState(current.name);
   const [bio, setBio] = useState(current.bio ?? "");
   const [about, setAbout] = useState(current.about ?? "");
@@ -108,7 +111,7 @@ export default function EditHearthForm({
   };
 
   const canEdit =
-    admin || (fid !== null && ownerFid !== null && fid === ownerFid);
+    canManageHearth(viewer, ownerFid, ownerWallet);
   if (!canEdit) return null;
 
   const httpsOk = (u: string) =>

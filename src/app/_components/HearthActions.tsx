@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useViewer, useViewerProfile } from "@/lib/view-as";
+import { useViewer } from "@/lib/view-as";
+import { canManageHearth } from "@/lib/can-manage";
 import ShareButton from "./ShareButton";
 import { ClaimHearthButton } from "./AdminSetup";
 
@@ -12,18 +13,20 @@ export default function HearthActions({
   slug,
   name,
   ownerFid,
+  ownerWallet = null,
   channel,
 }: {
   slug: string;
   name: string;
   ownerFid: number | null;
+  ownerWallet?: string | null;
   channel?: string;
 }) {
-  const { isAuthenticated, profile } = useViewerProfile();
-  // An admin may edit any Hearth: requireHearthOwner (lib/auth.ts) already lets an
-  // admin session through on the server, so this only shows the button it allows.
-  const { admin } = useViewer();
-  const isOwner = admin || (!!ownerFid && isAuthenticated && profile?.fid === ownerFid);
+  // The owner (by FID or wallet) or an admin: requireHearthOwner (lib/auth.ts) lets the
+  // same people through on the server, so this only shows the button it allows.
+  const viewer = useViewer();
+  const { admin } = viewer;
+  const isOwner = viewer.ready && canManageHearth(viewer, ownerFid, ownerWallet);
   const btn =
     "inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-medium active:bg-white/10 sm:flex-none";
 
@@ -40,7 +43,7 @@ export default function HearthActions({
           Edit
         </Link>
       )}
-      {admin && ownerFid === null && (
+      {admin && ownerFid === null && !ownerWallet && (
         <ClaimHearthButton slug={slug} className={btn} />
       )}
     </div>

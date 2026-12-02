@@ -10,10 +10,12 @@ export default async function HearthBountiesTab({
   hearthId,
   hearthName,
   ownerFid,
+  ownerWallet = null,
 }: {
   hearthId: string;
   hearthName: string;
   ownerFid: number | null;
+  ownerWallet?: string | null;
 }) {
   const { enabled, items } = await loadBountiesTab(hearthId);
   return (
@@ -23,7 +25,7 @@ export default async function HearthBountiesTab({
         Open a bounty for work {hearthName} needs done. The reward is held by poidh&apos;s contract on Base, not by
         Sparkz. Other bounties live on <PoidhLink />.
       </p>
-      {enabled && <CreateBountyForm hearthId={hearthId} ownerFid={ownerFid} />}
+      {enabled && <CreateBountyForm hearthId={hearthId} ownerFid={ownerFid} ownerWallet={ownerWallet} />}
       {!enabled ? (
         <p className="rounded-lg border border-dashed border-border p-5 text-sm text-muted">
           Bounties open soon.

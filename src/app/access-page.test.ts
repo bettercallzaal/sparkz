@@ -32,10 +32,12 @@ test("Hearth creation is admin-only", () => {
   assert.match(src, /note: "Admins create Hearths"/);
 });
 
-test("running a Hearth is Farcaster only, matching the fid-only owner check", () => {
-  assert.equal(row("Run your Hearth: Sparks, bounties, settings").trim(), '"farcaster"');
-  // A wallet-only session has no FID, so it can never manage a Hearth.
-  assert.equal(canManageHearth({ admin: false, fid: null }, 123), false);
+test("a Hearth is run by the wallet or the Farcaster account that owns it, matching the owner check", () => {
+  assert.equal(row("Run your Hearth: Sparks, bounties, settings").trim(), '"wallet", "farcaster"');
+  const wallet = "0xabcdef0123456789abcdef0123456789abcdef01";
+  // A wallet-only session (no FID) runs a Hearth whose owner_wallet is that wallet.
+  assert.equal(canManageHearth({ admin: false, fid: null, address: wallet }, null, wallet), true);
+  assert.equal(canManageHearth({ admin: false, fid: null, address: wallet }, 123), false);
   assert.equal(canManageHearth({ admin: false, fid: 123 }, 123), true);
 });
 

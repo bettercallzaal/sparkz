@@ -35,3 +35,11 @@ test("rejects missing, non-string and oversized values", () => {
   assert.equal(safeReturnPath(""), null);
   assert.equal(safeReturnPath("/" + "a".repeat(400)), null);
 });
+
+test("rejects paths whose dot segments collapse into a protocol-relative URL", () => {
+  for (const bad of ["/.//evil.com", "/a/..//evil.com", "/%2e//evil.com", "/%2e%2e//evil.com"]) {
+    assert.equal(safeReturnPath(bad), null, bad);
+  }
+  assert.equal(safeReturnPath("/c/sparkz#boost"), "/c/sparkz#boost");
+  assert.equal(safeReturnPath("/c/x?x=1"), "/c/x?x=1");
+});

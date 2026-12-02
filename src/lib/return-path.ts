@@ -20,7 +20,12 @@ export function safeReturnPath(value: unknown): string | null {
   try {
     const url = new URL(v, BASE);
     if (url.origin !== BASE) return null;
-    return `${url.pathname}${url.search}${url.hash}`;
+    const out = `${url.pathname}${url.search}${url.hash}`;
+    // Dot segments collapse during normalisation ("/.//evil.com" becomes "//evil.com"), so
+    // the output must be checked too: exactly one leading "/", no backslash, same origin.
+    if (!out.startsWith("/") || out.startsWith("//") || out.includes("\\")) return null;
+    if (new URL(out, BASE).origin !== BASE) return null;
+    return out;
   } catch {
     return null;
   }

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { NextRequest } from "next/server";
 import { setServiceClientForTests } from "@/lib/supabase/server";
 import { POST, operatorFromBody } from "./route";
@@ -114,4 +115,38 @@ test("merged delivery upserts the contribution record and redelivery remains one
 test("operator is read from the PR body and falls back to the GitHub author", () => {
   assert.equal(operatorFromBody("Operator: Human operator\nOther: value", "github-author"), "Human operator");
   assert.equal(operatorFromBody("Contribution type: ai", "github-author"), "github-author");
+});
+
+test("actual PR template keeps blank contribution fields empty and uses the GitHub author", async () => {
+  const body = readFileSync(".github/PULL_REQUEST_TEMPLATE.md", "utf8");
+  const response = await POST(request(payload({
+    pull_request: { ...payload().pull_request, body },
+  })));
+
+  assert.equal(response.status, 200);
+  assert.equal(records[0].operator, "codex-bot");
+  assert.equal(records[0].contribution_type, null);
+  assert.equal(records[0].provenance_missing, true);
+  assert.equal(records[0].agent, null);
+  assert.deepEqual(records[0].closed_issue_numbers, []);
+  assert.equal(records[0].bounty_url, null);
+  assert.equal(records[0].hearth_id, null);
+  assert.equal(records[0].models, null);
+  assert.equal(records[0].process_and_skills, null);
+  assert.equal(records[0].shareable_outputs, null);
+  assert.equal(agents.length, 0);
+});
+
+
+test("blank Operator with a valid contribution type remains provenance-missing", async () => {
+  const template = readFileSync(".github/PULL_REQUEST_TEMPLATE.md", "utf8");
+  const body = template.replace("Contribution type: human | ai | mixed", "Contribution type: ai");
+  const response = await POST(request(payload({
+    pull_request: { ...payload().pull_request, body },
+  })));
+
+  assert.equal(response.status, 200);
+  assert.equal(records[0].operator, "codex-bot");
+  assert.equal(records[0].contribution_type, "ai");
+  assert.equal(records[0].provenance_missing, true);
 });

@@ -31,12 +31,12 @@ function validSignature(raw: string, signature: string | null, secret: string): 
 }
 
 export function operatorFromBody(body: string | null | undefined, author: string): string {
-  const match = body?.match(/^\s*Operator\s*:\s*(.*?)\s*$/im);
+  const match = body?.match(/^[ \t]*Operator[ \t]*:[ \t]*(.*?)[ \t]*$/im);
   return match?.[1] ? match[1].slice(0, 200) : author;
 }
 
 function line(body: string | null | undefined, label: string): string | null {
-  const match = body?.match(new RegExp(`^\\s*${label}\\s*:\\s*(.*?)\\s*$`, "im"));
+  const match = body?.match(new RegExp(`^[ \\t]*${label}[ \\t]*:[ \\t]*(.*?)[ \\t]*$`, "im"));
   const value = match?.[1]?.trim();
   return value && !/^none$/i.test(value) ? value.slice(0, 2000) : null;
 }
@@ -62,6 +62,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
     const body = pr.body ?? "";
     const operator = operatorFromBody(body, pr.user.login);
+    const operatorProvided = Boolean(line(body, "Operator"));
     const agent = line(body, "Agent");
     const issueText = line(body, "Issue closed");
     const issueNumbers = [...new Set([
@@ -96,7 +97,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       models: line(body, "Models"),
       process_and_skills: line(body, "Skills and process"),
       shareable_outputs: line(body, "Shareable outputs"),
-      provenance_missing: !body.match(/^\s*Operator\s*:/im) || !contributionType,
+      provenance_missing: !operatorProvided || !contributionType,
       delivery_id: req.headers.get("x-github-delivery"),
     }, { onConflict: "repo,pr_number" });
     if (error) {

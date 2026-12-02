@@ -23,6 +23,21 @@
 - [ ] No secret or service key reaches the browser or a response
 - [ ] Links and URLs from users are https-only at write and at render
 
+## Contribution record
+<!-- Required fields: complete these so merged work can be credited. -->
+Operator:
+Contribution type: human | ai | mixed
+Agent: none
+Issue closed:
+
+<!-- Optional fields: leave blank when they do not apply. -->
+Models:
+Skills and process:
+Shareable outputs:
+Bounty link:
+Hearth ID:
+<!-- If a separate approved payout applies, it goes to the wallet linked to your Sparkz account. Never post a wallet address in this public PR. -->
+
 ## Verify
 <!-- How you checked it: tsc, lint, npm test (count), build, a screenshot, a live route. -->
 

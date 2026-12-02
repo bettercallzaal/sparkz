@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { isShell } from "@/app/_components/NativeShell";
-import { isNativeAndroid } from "@/lib/native";
+import { isNativeAndroid, nativeAppleAvailable, nativeAppleSignIn } from "@/lib/native";
 import {
   emailCodeStart,
   emailCodeVerify,
@@ -18,8 +18,9 @@ import {
 // mode "signin": for a signed-out visitor. mode "link": for a signed-in person, listing the
 // ways they can sign in and offering the rest.
 //
-// In the iPhone app only the email code shows; Apple and GitHub need the native iOS sign-in
-// work tracked separately. Android keeps Apple and GitHub in its WebView so the callback
+// In the iPhone app the web OAuth buttons stay hidden. Apple shows there as a native
+// button (Apple's own sheet, ORD-1178) once the app build carries the plugin; Google and
+// GitHub follow in later builds. Android keeps Apple and GitHub in its WebView so the callback
 // sets the app's session cookie. Google refuses sign-in inside a WebView.
 
 const NAMES: Record<string, string> = {
@@ -43,6 +44,7 @@ export default function OtherSignIn({ mode, onSignedIn }: OtherSignInProps) {
   const [options, setOptions] = useState<SignInOptions | null>(null);
   const inShell = useSyncExternalStore(noSubscribe, isShell, () => false);
   const android = useSyncExternalStore(noSubscribe, isNativeAndroid, () => false);
+  const nativeApple = useSyncExternalStore(noSubscribe, nativeAppleAvailable, () => false);
 
   useEffect(() => {
     signInOptions().then(setOptions);
@@ -56,7 +58,8 @@ export default function OtherSignIn({ mode, onSignedIn }: OtherSignInProps) {
       ? OAUTH.filter((p) => p !== "google" && options.providers[p] && !(mode === "link" && linkedProviders.has(p)))
     : OAUTH.filter((p) => options.providers[p] && !(mode === "link" && linkedProviders.has(p)));
   const email = options.providers.email && !(mode === "link" && linkedProviders.has("email"));
-  const anything = oauth.length > 0 || email || (mode === "link" && options.linked.length > 0);
+  const appleInApp = inShell && !android && nativeApple && !(mode === "link" && linkedProviders.has("apple"));
+  const anything = appleInApp || oauth.length > 0 || email || (mode === "link" && options.linked.length > 0);
   if (!anything) return null;
 
   const suffix = mode === "link" ? "?link=1" : "";
@@ -81,6 +84,8 @@ export default function OtherSignIn({ mode, onSignedIn }: OtherSignInProps) {
         </>
       )}
 
+      {appleInApp && <NativeAppleButton link={mode === "link"} onDone={onSignedIn} />}
+
       {oauth.length > 0 && (
         <div className="mt-3 flex flex-col gap-2">
           {oauth.map((p) => (
@@ -103,6 +108,41 @@ export default function OtherSignIn({ mode, onSignedIn }: OtherSignInProps) {
 // Whether this is the iPhone app does not change while the page is open.
 function noSubscribe(): () => void {
   return () => {};
+}
+
+// Sign in with Apple in the iPhone app: Apple's own sheet, then a fresh load so every part
+// of the page reads the new session. Closing the sheet is not an error.
+function NativeAppleButton({ link, onDone }: { link: boolean; onDone?: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function go() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const result = await nativeAppleSignIn(link);
+    setBusy(false);
+    if (result.ok) {
+      onDone?.();
+      window.location.reload();
+      return;
+    }
+    if (!result.cancelled) setError(result.error);
+  }
+
+  return (
+    <div className="mt-3">
+      <button
+        type="button"
+        onClick={go}
+        disabled={busy}
+        className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-white px-4 text-sm font-medium text-black disabled:opacity-50"
+      >
+        {busy ? "Signing in..." : link ? "Add Apple" : "Continue with Apple"}
+      </button>
+      {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
+    </div>
+  );
 }
 
 function EmailCodeForm({ link, onDone }: { link: boolean; onDone?: () => void }) {

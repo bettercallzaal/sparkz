@@ -24,16 +24,18 @@
 - [ ] Links and URLs from users are https-only at write and at render
 
 ## Contribution record
-<!-- Complete this block so merged work can be credited. Use one line per field. -->
+<!-- Required fields: complete these so merged work can be credited. -->
 Operator:
 Contribution type: human | ai | mixed
 Agent: none
 Issue closed:
+
+<!-- Optional fields: leave blank when they do not apply. -->
 Models:
 Skills and process:
 Shareable outputs:
 Bounty link:
-Payout wallet:
+<!-- Any payout goes to the wallet linked to your Sparkz account. Do not post a wallet address in this public PR. -->
 
 ## Verify
 <!-- How you checked it: tsc, lint, npm test (count), build, a screenshot, a live route. -->

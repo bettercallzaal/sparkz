@@ -31,12 +31,12 @@ function validSignature(raw: string, signature: string | null, secret: string): 
 }
 
 export function operatorFromBody(body: string | null | undefined, author: string): string {
-  const match = body?.match(/^\s*Operator\s*:\s*(.*?)\s*$/im);
+  const match = body?.match(/^[ \t]*Operator[ \t]*:[ \t]*(.*?)[ \t]*$/im);
   return match?.[1] ? match[1].slice(0, 200) : author;
 }
 
 function line(body: string | null | undefined, label: string): string | null {
-  const match = body?.match(new RegExp(`^\\s*${label}\\s*:\\s*(.*?)\\s*$`, "im"));
+  const match = body?.match(new RegExp(`^[ \\t]*${label}[ \\t]*:[ \\t]*(.*?)[ \\t]*$`, "im"));
   const value = match?.[1]?.trim();
   return value && !/^none$/i.test(value) ? value.slice(0, 2000) : null;
 }

@@ -15,11 +15,14 @@ beforeEach(() => {
     hearths: [
       { id: "public", created_at: "2026-02-03T00:00:00Z", metadata: {} },
       { id: "pending", created_at: "2026-02-04T00:00:00Z", metadata: { review: "pending" } },
+      { id: "older-public", created_at: "2025-11-01T00:00:00Z", metadata: { review: "approved" } },
     ],
     hearth_backers: [
       { id: "b1", hearth_id: "public", backer_id: `fid:${ME}`, kind: "boost", created_at: "2026-02-03T00:00:00Z" },
       { id: "b2", hearth_id: "public", backer_id: `fid:${ME}`, kind: "boost", created_at: "2026-02-03T00:00:00Z" },
       { id: "b3", hearth_id: "other", backer_id: "fid:777", kind: "boost", created_at: "2026-02-04T00:00:00Z" },
+      { id: "b4", hearth_id: "pending", backer_id: "fid:777", kind: "boost", created_at: "2026-02-05T00:00:00Z" },
+      { id: "b5", hearth_id: "older-public", backer_id: "fid:777", kind: "boost", created_at: "2026-02-06T00:00:00Z" },
     ],
     contribution_records: [
       { id: "pr1", merged_at: "2026-02-04T00:00:00Z" },
@@ -44,7 +47,9 @@ test("guest community recap contains only public aggregate data", async () => {
   const { GET } = await import("./route");
   const res = await GET(req("/api/rewindz?period=2026-02"));
   assert.equal(res.status, 200);
-  assert.deepEqual((await res.json()).community, { hearths: 1, boosts: 2, mergedPullRequests: 1 });
+  // b1, b2 (public, this period) and b5 (public Hearth from an earlier period) count;
+  // b3 (missing Hearth) and b4 (pending Hearth) do not.
+  assert.deepEqual((await res.json()).community, { hearths: 1, boosts: 3, mergedPullRequests: 1 });
 });
 
 test("personal endpoint returns 401 before attempting any private database read", async () => {

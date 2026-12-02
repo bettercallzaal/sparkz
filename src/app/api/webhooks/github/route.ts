@@ -2,10 +2,11 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getServiceClient } from "@/lib/supabase/server";
+import { field, parseRepo, toRecord, uniqueHearthId } from "@/lib/contribution-records/backfill.mjs";
 
 export const dynamic = "force-dynamic";
 
-const userSchema = z.object({ login: z.string().min(1).max(100) });
+const userSchema = z.object({ id: z.number().int().positive().optional(), login: z.string().min(1).max(100) });
 const pullRequestSchema = z.object({
   number: z.number().int().positive(),
   title: z.string().max(500),
@@ -13,14 +14,15 @@ const pullRequestSchema = z.object({
   merged_at: z.string().datetime({ offset: true }).nullable(),
   body: z.string().max(100_000).nullable().optional(),
   user: userSchema,
-  head: z.object({ repo: z.object({ full_name: z.string().min(1).max(255) }).nullable() }),
   closed_issues: z.array(z.number().int().positive()).optional(),
 }).passthrough();
 
 const payloadSchema = z.object({
   action: z.string(),
   pull_request: pullRequestSchema,
-  repository: z.object({ full_name: z.string().min(1).max(255) }).optional(),
+  // The base repository from the signed delivery. The head repository can be a fork,
+  // so it is never used to name where the work was merged.
+  repository: z.object({ full_name: z.string().min(1).max(255) }),
 }).passthrough();
 
 function validSignature(raw: string, signature: string | null, secret: string): boolean {
@@ -31,14 +33,26 @@ function validSignature(raw: string, signature: string | null, secret: string): 
 }
 
 export function operatorFromBody(body: string | null | undefined, author: string): string {
-  const match = body?.match(/^[ \t]*Operator[ \t]*:[ \t]*(.*?)[ \t]*$/im);
-  return match?.[1] ? match[1].slice(0, 200) : author;
+  return field(body, "Operator")?.slice(0, 200) ?? author;
 }
 
-function line(body: string | null | undefined, label: string): string | null {
-  const match = body?.match(new RegExp(`^[ \\t]*${label}[ \\t]*:[ \\t]*(.*?)[ \\t]*$`, "im"));
-  const value = match?.[1]?.trim();
-  return value && !/^none$/i.test(value) ? value.slice(0, 2000) : null;
+const likeLiteral = (value: string) => value.replace(/[\\%_]/g, "\\$&");
+
+type Db = ReturnType<typeof getServiceClient>;
+
+// The Hearth comes from the repository the PR merged into, matched against Hearth repo
+// metadata. Zero or several matches link no Hearth.
+async function hearthIdForRepo(db: Db, repo: string): Promise<{ id: string | null; failed: boolean }> {
+  const parts = parseRepo(repo);
+  if (!parts) return { id: null, failed: false };
+  const { data, error } = await db
+    .from("hearths")
+    .select("id")
+    .ilike("metadata->>repo_owner", likeLiteral(parts.owner))
+    .ilike("metadata->>repo_name", likeLiteral(parts.name))
+    .limit(2);
+  if (error) return { id: null, failed: true };
+  return { id: uniqueHearthId((data ?? []) as Array<{ id?: unknown }>), failed: false };
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
@@ -60,60 +74,47 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ ok: true, ignored: true });
     }
 
-    const body = pr.body ?? "";
-    const operator = operatorFromBody(body, pr.user.login);
-    const operatorProvided = Boolean(line(body, "Operator"));
-    const agent = line(body, "Agent");
-    const issueText = line(body, "Issue closed");
-    const issueNumbers = [...new Set([
-      ...(pr.closed_issues ?? []),
-      ...[...(issueText ?? "").matchAll(/(?:#|issues?\/)\s*(\d+)/gi)].map((m) => Number(m[1])),
-    ])];
-    const bountyUrl = line(body, "Bounty link");
-    const bountyStatusText = line(body, "Bounty status");
-    const repo = repository?.full_name ?? pr.head.repo?.full_name;
-    if (!repo) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
-    const rawHearthId = line(body, "Hearth ID");
-    const hearthId = rawHearthId && z.string().uuid().safeParse(rawHearthId).success ? rawHearthId : null;
-    const rawContributionType = line(body, "Contribution type")?.toLowerCase();
-    const contributionType = ["human", "ai", "mixed"].includes(rawContributionType ?? "")
-      ? rawContributionType
-      : null;
+    const repo = repository.full_name;
+    const record = toRecord(repo, { ...pr, merged_at: pr.merged_at, body: pr.body ?? "" });
+    const issueNumbers = [...new Set([...(pr.closed_issues ?? []), ...record.closed_issue_numbers])];
+    const db = getServiceClient();
+    const hearth = await hearthIdForRepo(db, repo);
+    if (hearth.failed) {
+      console.error("[sparkz:github.webhook] hearth lookup failed");
+      return NextResponse.json({ error: "Internal error" }, { status: 500 });
+    }
 
-    const { error } = await getServiceClient().from("contribution_records").upsert({
+    const { error } = await db.from("contribution_records").upsert({
       repo,
-      pr_number: pr.number,
-      title: pr.title,
-      url: pr.html_url,
-      merged_at: pr.merged_at,
-      operator,
-      author: pr.user.login,
-      contribution_type: contributionType,
-      agent,
-      hearth_id: hearthId,
+      pr_number: record.pr_number,
+      title: record.title,
+      url: record.url,
+      merged_at: record.merged_at,
+      operator: record.operator,
+      author: record.author,
+      contribution_type: record.contribution_type,
+      agent: record.agent,
+      hearth_id: hearth.id,
       closed_issue_numbers: issueNumbers,
-      bounty_url: bountyUrl,
-      bounty_status: bountyUrl ? (/^paid$/i.test(bountyStatusText ?? "") ? "paid" : "unfunded") : null,
-      models: line(body, "Models"),
-      process_and_skills: line(body, "Skills and process"),
-      shareable_outputs: line(body, "Shareable outputs"),
-      provenance_missing: !operatorProvided || !contributionType,
+      bounty_url: record.bounty_url,
+      bounty_status: record.bounty_status,
+      models: record.models,
+      process_and_skills: record.process_and_skills,
+      shareable_outputs: record.shareable_outputs,
+      provenance_missing: record.provenance_missing,
       delivery_id: req.headers.get("x-github-delivery"),
     }, { onConflict: "repo,pr_number" });
     if (error) {
       console.error("[sparkz:github.webhook] contribution upsert failed");
       return NextResponse.json({ error: "Internal error" }, { status: 500 });
     }
-    const payoutWallet = line(body, "Payout wallet");
-    if (agent) {
-      const { error: agentError } = await getServiceClient().from("agents").upsert({
-        name: agent,
-        operator,
-        ...(payoutWallet ? { payout_wallet: payoutWallet } : {}),
-        updated_at: new Date().toISOString(),
-      }, { onConflict: "name" });
-      if (agentError) {
-        console.error("[sparkz:github.webhook] agent upsert failed");
+    // An agent row is created only when the operator is the PR author, and an existing
+    // agent row is never changed here: no operator, no payout wallet. Wallets come only
+    // from a linked Sparkz account.
+    if (record.agent && record.operatorIsAuthor) {
+      const { error: agentError } = await db.from("agents").insert({ name: record.agent, operator: record.operator });
+      if (agentError && agentError.code !== "23505") {
+        console.error("[sparkz:github.webhook] agent insert failed");
         return NextResponse.json({ error: "Internal error" }, { status: 500 });
       }
     }

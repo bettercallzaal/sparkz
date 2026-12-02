@@ -10,23 +10,25 @@ import { canManageHearth } from "@/lib/can-manage";
 // the same identity the save routes check. The routes stay the real gate.
 export default function OwnerOnly({
   ownerFid,
+  ownerWallet = null,
   slug,
   name,
   children,
 }: {
   ownerFid: number | null;
+  ownerWallet?: string | null;
   slug: string;
   name: string;
   children: ReactNode;
 }) {
   const viewer = useViewer();
   if (!viewer.ready) return <p className="mt-6 text-sm text-muted">Checking who you are...</p>;
-  if (canManageHearth(viewer, ownerFid)) return <>{children}</>;
+  if (canManageHearth(viewer, ownerFid, ownerWallet)) return <>{children}</>;
   return (
     <div className="glass mt-6 p-4 text-sm">
       <p>Only {name}&apos;s owner can manage it.</p>
       <p className="mt-2 text-muted">
-        {viewer.fid === null ? (
+        {!viewer.hasSession ? (
           <>
             If this is your Hearth,{" "}
             <Link href="/profile" className="underline">

@@ -135,6 +135,15 @@ test("requireHearthOwner refuses a missing or cross-site session with 401 before
   });
 });
 
+test("requireHearthOwner lets a wallet session with no FID through to the owner lookup", async () => {
+  await env({ ...NO_DB, SPARKZ_SESSION_SECRET: KEY, SPARKZ_ADMIN_TOKEN: AGENT }, async () => {
+    // No Farcaster: a Sign-In with Ethereum session is not refused as signed out. It reaches
+    // the owner_fid / owner_wallet lookup, which throws here only because there is no database.
+    const wallet = mintAddressSession("0xabcdef0123456789abcdef0123456789abcdef01");
+    await assert.rejects(requireHearthOwner(req({}, wallet), "any-id"));
+  });
+});
+
 test("restores the environment it changed", async () => {
   assert.equal(process.env.SPARKZ_SESSION_SECRET, saved.secret);
   assert.equal(process.env.SPARKZ_ADMIN_TOKEN, saved.token);

@@ -27,7 +27,7 @@ export default async function HearthSettingsPage({
   const supabase = getServiceClient();
   const { data } = await supabase
     .from("hearths")
-    .select("id, slug, name, bio, status, owner_fid, metadata, economic_config")
+    .select("id, slug, name, bio, status, owner_fid, owner_wallet, metadata, economic_config")
     .eq("slug", slug)
     .maybeSingle();
   if (!data) notFound();
@@ -43,7 +43,7 @@ export default async function HearthSettingsPage({
         &lt;- {data.name}
       </Link>
       <h1 className="mt-4 text-2xl font-bold tracking-tight">Manage {data.name}</h1>
-      <OwnerOnly ownerFid={data.owner_fid ?? null} slug={data.slug} name={data.name}>
+      <OwnerOnly ownerFid={data.owner_fid ?? null} ownerWallet={data.owner_wallet ?? null} slug={data.slug} name={data.name}>
       <p className="mt-2 text-sm text-muted">
         Choose which integrations show on {data.name}&apos;s public page. Toggle one to
         Hidden and it disappears from the Hearth; toggle it Visible to bring it back.
@@ -53,7 +53,7 @@ export default async function HearthSettingsPage({
       </div>
       <EditHearthForm
         hearthId={data.id}
-        ownerFid={data.owner_fid ?? null}
+        ownerFid={data.owner_fid ?? null} ownerWallet={data.owner_wallet ?? null}
         current={{ name: data.name, bio: data.bio ?? null, ...pickDetails(data.metadata) }}
       />
       <div className="mt-6">
@@ -70,11 +70,11 @@ export default async function HearthSettingsPage({
       <SharePreview
         slug={data.slug}
         name={data.name}
-        ownerFid={data.owner_fid ?? null}
+        ownerFid={data.owner_fid ?? null} ownerWallet={data.owner_wallet ?? null}
         channel={((data.metadata ?? {}) as { farcaster?: { channel?: string | null } }).farcaster?.channel ?? null}
       />
-      <OwnerBackers hearthId={data.id} ownerFid={data.owner_fid ?? null} />
-      <SleepHearthButton hearthId={data.id} ownerFid={data.owner_fid ?? null} status={data.status} />
+      <OwnerBackers hearthId={data.id} ownerFid={data.owner_fid ?? null} ownerWallet={data.owner_wallet ?? null} />
+      <SleepHearthButton hearthId={data.id} ownerFid={data.owner_fid ?? null} ownerWallet={data.owner_wallet ?? null} status={data.status} />
       </OwnerOnly>
     </main>
   );

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useViewerProfile } from "@/lib/view-as";
+import { useViewer } from "@/lib/view-as";
+import { ownsHearth } from "@/lib/can-manage";
 
 // The "..." menu on a Hearth and on each Spark (App Store guideline 1.2; Zaal D2 and D4):
 // report the content, or block the person who owns the Hearth. Reports go to the admins
@@ -23,15 +24,17 @@ export default function ReportMenu({
   targetId,
   hearthId,
   ownerFid,
+  ownerWallet = null,
   hasOwner,
 }: {
   targetType: "hearth" | "spark";
   targetId: string;
   hearthId: string;
   ownerFid: number | null;
+  ownerWallet?: string | null;
   hasOwner: boolean;
 }) {
-  const { profile } = useViewerProfile();
+  const viewer = useViewer();
   const [mode, setMode] = useState<Mode>("closed");
   const [reason, setReason] = useState<(typeof REASONS)[number]["value"]>("spam");
   const [note, setNote] = useState("");
@@ -40,7 +43,7 @@ export default function ReportMenu({
   const [needsSignIn, setNeedsSignIn] = useState(false);
 
   // Blocking yourself is refused by the API too; this only hides the option.
-  const canBlock = hasOwner && !(ownerFid !== null && profile?.fid === ownerFid);
+  const canBlock = hasOwner && !ownsHearth(viewer, ownerFid, ownerWallet);
   const thing = targetType === "hearth" ? "Hearth" : "Spark";
 
   async function send(url: string, body: unknown): Promise<boolean> {

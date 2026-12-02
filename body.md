@@ -45,7 +45,9 @@ The Profile change removes 35 lines and adds 2, for a net reduction of 33 lines.
 
 ## What
 
-Adds `/fractal/latest`, a seven-day view of merged public repository work grouped by operator. The GitHub webhook records merged PRs against immutable repository IDs, removes contribution records when a repository becomes private or is deleted, backfills legacy rows on rename, and uses the GitHub `public` event time as a cutoff so older contributions do not return after republication. Operators and agents display nicknames or Farcaster names; wallet addresses are removed from records output.
+Extends PR #484 for ORD-1182 job 3: `/fractal/latest` is a seven-day view of merged public repository work grouped by operator. The GitHub webhook records merged PRs against immutable repository IDs, removes contribution records when a repository becomes private or is deleted, backfills legacy rows on rename, and uses the GitHub `public` event time as a cutoff so older contributions do not return after republication.
+
+Interim display rule, pending Zaal's answer: `/fractal/latest` and every contribution-record view/output show nicknames or Farcaster names only; address-only identities are suppressed, and wallet strings are removed from displayed record fields. Payout wallets are populated only through an unambiguous wallet identity linked to the GitHub account during backfill, never from a PR body claim.
 
 ## Added, changed, removed
 
@@ -73,10 +75,11 @@ Adds `/fractal/latest`, a seven-day view of merged public repository work groupe
 
 ## Verify
 
-- CI on the current head is the verification source. Prior head `c0ddc325e3ff21862455882fa2df72d3084e1734` failed lint and seven existing block-filter tests because the shared fake Supabase client lacked `.range()` support; the fake now implements inclusive ranges and has a direct regression test. Current head CI results are pending.
-- Local test execution is unavailable in this checkout (Node v20.14.0; dependencies absent).
+- Verified on code head `f39a93f`: `npm test` — 693 passed, 0 failed, 0 skipped; `npm run build` — exit 0, including TypeScript and static route generation; `npm run lint` — exit 0 with 7 warnings and 0 errors.
+- The full test suite includes redaction checks for EVM, Solana and Bitcoin address formats, and a webhook test proving PR-body payout-wallet claims do not update a verified agent wallet.
+- CI on the pushed final head is pending.
 
 ## Notes
 
-- Migration numbering re-checked 2026-12-02: main through 0012, PR #482 owns 0013, this PR owns 0014-0015, and 0016 is next free. No migration was applied; a scratch Neon run is required before merge.
+- Migration numbering re-checked 2026-12-02: main contains 0001–0012; open PR #482 owns 0013; this PR #484 owns 0014–0015; 0016 is next free. Re-check on the day any migration is created or applied. No migration was applied; scratch Neon verification remains required before merge, so this PR stays HOLD.
 - Configure the GitHub webhook for both **Repository** and **Public** events so rename/private/delete and private-to-public deliveries reach this route.

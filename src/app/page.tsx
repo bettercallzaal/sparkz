@@ -8,7 +8,7 @@ import JoinTeamForm from "./_components/JoinTeamForm";
 import ActivityStrip from "./_components/ActivityStrip";
 import MyHome from "./_components/MyHome";
 import Showcase from "./_components/Showcase";
-import { iosBetaUrl } from "@/lib/ios-beta";
+import { publicTestflightUrl } from "@/lib/admin-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +35,7 @@ export default async function Home() {
   // Hearths owned by someone the viewer blocked are left out (migration 0009).
   const [hearths, blocked] = await Promise.all([loadPublicHearths(), viewerBlockedOwners()]);
   const { featured, others } = pickShowcase(withoutBlocked(hearths, blocked));
-  const betaUrl = iosBetaUrl();
+  const betaUrl = await publicTestflightUrl();
 
   return (
     <main className="w-full min-w-0 flex-1 overflow-x-hidden">
@@ -83,8 +83,7 @@ export default async function Home() {
               >
                 How it works
               </Link>
-              {/* The iOS beta, website only: hidden inside the iPhone app, and absent until
-                  SPARKZ_TESTFLIGHT_URL holds the public TestFlight link (lib/ios-beta.ts). */}
+              {/* The iOS beta is website-only and appears only when its public link is configured. */}
               {betaUrl && (
                 <a
                   href={betaUrl}

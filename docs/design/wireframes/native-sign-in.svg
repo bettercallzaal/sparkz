@@ -54,10 +54,10 @@
 <text x="1402" y="279" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1402" dy="0">Who sees your profile</tspan></text>
 <rect x="1402" y="288" width="65.2" height="28" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
 <text x="1413" y="308" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1413" dy="0">Public</tspan></text>
-<rect x="1475.2" y="288" width="72.4" height="28" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
-<text x="1486.2" y="308" fill="#E8C66A" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1486.2" dy="0">Friends</tspan></text>
-<rect x="1555.6000000000001" y="288" width="72.4" height="28" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
-<text x="1566.6000000000001" y="308" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1566.6000000000001" dy="0">Private</tspan></text>
+<rect x="1475.2" y="288" width="72.4" height="28" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="1486.2" y="308" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1486.2" dy="0">Friends</tspan></text>
+<rect x="1555.6000000000001" y="288" width="72.4" height="28" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="1566.6000000000001" y="308" fill="#E8C66A" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1566.6000000000001" dy="0">Private</tspan></text>
 <text x="1402" y="342" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1402" dy="0">Wallets stay hidden. Change any of this</tspan></text>
 <text x="1402" y="357" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1402" dy="0">in Me &gt; Privacy.</tspan></text>
 <rect x="1402" y="780" width="358" height="44" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
@@ -67,8 +67,8 @@
 <text x="1800" y="174" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">their username prefilled. Others</tspan></text>
 <text x="1800" y="189" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">get a blank field (Q2: required</tspan></text>
 <text x="1800" y="204" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">or skippable).</tspan></text>
-<text x="1800" y="300" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">Preselected level = the default</tspan></text>
-<text x="1800" y="315" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">chosen in Q1.</tspan></text>
+<text x="1800" y="300" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">Preselected: Private. New profiles</tspan></text>
+<text x="1800" y="315" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">start Private (Zaal, 2 Dec).</tspan></text>
 <text x="440" y="372" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Apple button uses Apple's own style</tspan></text>
 <text x="440" y="387" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">(white or black). App Review rule 4.8:</tspan></text>
 <text x="440" y="402" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">when GitHub or another third-party</tspan></text>
@@ -77,8 +77,8 @@
 <text x="440" y="447" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">is a choice, not the rule.</tspan></text>
 <text x="440" y="492" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Native Apple sheet via</tspan></text>
 <text x="440" y="507" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">AuthenticationServices: branch</tspan></text>
-<text x="440" y="522" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">ws/ord1113-native-signin, no PR,</tspan></text>
-<text x="440" y="537" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">waits on a new-dependency yes.</tspan></text>
+<text x="440" y="522" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">ws/ord1113-native-signin. Zaal</tspan></text>
+<text x="440" y="537" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">said yes 2 Dec: after build 7.</tspan></text>
 <text x="440" y="612" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">BUILT TODAY on iPhone: only the</tspan></text>
 <text x="440" y="627" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">email code shows (OtherSignIn.tsx</tspan></text>
 <text x="440" y="642" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">line 21). GitHub drawn as an</tspan></text>

@@ -20,20 +20,20 @@ One frame based on main after #466 (`src/app/my-sparkz/MySparkzList.tsx` and `sr
 
 ## profile-privacy.excalidraw
 
-![Profile privacy: own profile, Privacy settings, and what a viewer sees](profile-privacy.svg)
+![Profile privacy: own profile and the Privacy settings](profile-privacy.svg)
 
-Three frames, all proposed (Dec 2). Your own Me tab shows a nickname, never a wallet, with one line saying who can see the profile; Settings folds today's Custody wallet and Linked wallet rows (`src/app/profile/page.tsx` lines 278-285) into one Wallets row that is hidden from others by default. The Privacy screen has three levels, Public, Friends and Private, plus a "Show my wallets" switch that is off by default, and a box saying what always stays public (the nickname and credit on a Hearth's record). The third frame shows someone else's profile at each level. No page for other people's profiles exists today: `/profile` is only your own Me tab.
+Two frames, proposed, revised after Zaal's answers on 2 Dec. Your own Me tab shows a nickname, never a wallet. New profiles start Private, and one line under the name says who can see the profile. The pinned row holds up to 5 Friends, and counts for Following, Followers and Friends sit under it. Settings folds today's Custody wallet and Linked wallet rows (`src/app/profile/page.tsx` lines 278-285) into one Wallets row that is hidden by default. The Privacy screen has three levels: Public, Friends (mutual follows) and Private (selected, the starting level). It also has a "Show my wallets" switch that is off by default, because following someone must never expose their wallet unless its owner set it Public, and a box saying what always stays public.
 
 ## friends.excalidraw
 
-![Friends: full list with pin, and the add-friend request flow](friends.svg)
+![People: Friends list, the two not-followed-back lists, and Follow buttons in place](friends.svg)
 
-Two frames, proposed. The full list opened from the pinned row on a profile, with chips for Friends (people you added), Connected (people you share a Hearth, a backing or a PR with, taken from the record) and Requests, and a Pin control (up to 5 pinned). The second frame is the add-friend flow, drawn as a request the other person accepts, because Friends decides who can see a Friends-only profile.
+Three frames, proposed, revised after Zaal's answers on 2 Dec. There are no friend requests. Follow is one-way, and two people who follow each other are Friends. The first frame is the People screen, with chips for Friends, Following and Followers and a Pin control. The second shows the two lists: people you follow who have not followed back, and people who follow you whom you have not followed back (with Follow back). The third shows a Follow button wherever a person already appears in the alpha: a Hearth's team, the activity strip and project cards. The button reads Follow, Following, Follow back or Friends. A public profile page is the next build after the alpha, so tapping a name opens nothing yet.
 
 ## native-sign-in.excalidraw
 
 ![Native sign-in: signed-out screen, email code, first-run nickname and privacy](native-sign-in.svg)
 
-Three frames. The signed-out iPhone screen with Sign in with Apple in Apple's own style, then Farcaster, GitHub and email, and wallet behind More ways. Today the iPhone app shows only the email code (`OtherSignIn.tsx` line 21); native Apple sign-in is on branch `ws/ord1113-native-signin`, which has no PR and waits on a yes for new dependencies. The email frame keeps the built copy and proposes six code boxes with autofill. The last frame is a proposed first-run screen to pick a nickname and a privacy level.
+Three frames. The signed-out iPhone screen with Sign in with Apple in Apple's own style, then Farcaster, GitHub and email, and wallet behind More ways. Today the iPhone app shows only the email code (`OtherSignIn.tsx` line 21); native Apple sign-in is on branch `ws/ord1113-native-signin`, and Zaal said yes on 2 Dec to shipping it after build 7. The email frame keeps the built copy and proposes six code boxes with autofill. The last frame is a proposed first-run screen to pick a nickname and a privacy level, with Private preselected.
 
 These three were generated as Excalidraw JSON and exported with `scripts/export-wireframes.mjs`. In the PNGs, sips drops the line offsets inside a multi-line text element, so each line is its own element here. The black box in the top-left corner of every PNG, including the older two, comes from the same renderer.

@@ -1,4 +1,4 @@
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
 import { lightSparkSchema, editSparkSchema } from "@/lib/validation/schemas";
 import { badRequest, ok, serverError, zodError, forbidCrossSite } from "@/lib/http";
@@ -100,6 +100,12 @@ export async function PATCH(req: NextRequest) {
     const parsed = editSparkSchema.safeParse(body);
     if (!parsed.success) return zodError(parsed.error);
     const { id, ...changes } = parsed.data;
+
+    // Refuse guests before looking up whether a Spark id exists. Ownership still gets
+    // checked against its Hearth below for every signed-in caller.
+    if (!sessionClaims(req)) {
+      return NextResponse.json({ ok: false, error: "Sign in to manage this Hearth" }, { status: 401 });
+    }
 
     const supabase = getServiceClient();
     const { data: existing, error: readError } = await supabase

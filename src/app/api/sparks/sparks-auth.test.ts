@@ -98,6 +98,12 @@ test("PATCH: signed out 401, stranger 403, agent 401, owner 200", async () => {
   const { PATCH } = await import("./route");
   const body = { id: SPARK, status: "ended" };
   assert.equal((await PATCH(req("PATCH", { body }))).status, 401);
+  // A guest gets the same result for a nonexistent id; the route does not disclose
+  // whether a Spark exists before checking the session.
+  assert.equal(
+    (await PATCH(req("PATCH", { body: { id: "44444444-4444-4444-8444-444444444444", status: "ended" } }))).status,
+    401,
+  );
   assert.equal((await PATCH(req("PATCH", { fid: STRANGER, body }))).status, 403);
   assert.equal((await PATCH(req("PATCH", { agent: true, body }))).status, 401);
   assert.equal(tables.sparks.find((s) => s.id === SPARK)?.status, "live");

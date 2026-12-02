@@ -3,20 +3,20 @@ import type { Hearth } from "@/lib/supabase/types";
 // Metadata keys that must never reach a public response (PII / abuse-tracking).
 const SENSITIVE_META_KEYS = ["owner_email", "ip_hash"] as const;
 
-// Strip sensitive metadata from a hearth before it leaves a public surface.
-// Keeps the legit public metadata (farcaster, image, stars, ...).
-export function publicHearth<T extends { metadata: Hearth["metadata"] }>(c: T): T {
+// Remove private owner data and sensitive metadata before a Hearth reaches a public
+// surface. Keeps the legitimate public metadata (farcaster, image, stars, ...).
+export function publicHearth<T extends { metadata: Hearth["metadata"] }>(c: T): Omit<T, "owner_wallet"> {
+  const publicRow = { ...c } as T & { owner_wallet?: unknown };
+  delete publicRow.owner_wallet;
   const meta = { ...((c.metadata ?? {}) as Record<string, unknown>) };
   for (const k of SENSITIVE_META_KEYS) delete meta[k];
-  return { ...c, metadata: meta };
+  return { ...publicRow, metadata: meta } as Omit<T, "owner_wallet">;
 }
 
-// A backer's public-safe label. Shows a public @handle or a shortened wallet;
-// everything else (emails, fids, raw ids) becomes "a supporter" so no PII or raw
-// identifier is ever rendered publicly.
+// A backer's public-safe label. Shows a public @handle; wallets, emails, fids, and
+// raw ids become "a supporter" so private or raw identifiers are never rendered publicly.
 export function maskBacker(id: string): string {
   if (id.startsWith("@")) return id;
-  if (id.startsWith("0x") && id.length >= 10) return `${id.slice(0, 6)}...${id.slice(-4)}`;
   return "a supporter";
 }
 

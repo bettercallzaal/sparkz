@@ -23,6 +23,18 @@
 - [ ] No secret or service key reaches the browser or a response
 - [ ] Links and URLs from users are https-only at write and at render
 
+## Contribution record
+<!-- Complete this block so merged work can be credited. Use one line per field. -->
+Operator:
+Contribution type: human | ai | mixed
+Agent: none
+Issue closed:
+Models:
+Skills and process:
+Shareable outputs:
+Bounty link:
+Payout wallet:
+
 ## Verify
 <!-- How you checked it: tsc, lint, npm test (count), build, a screenshot, a live route. -->
 

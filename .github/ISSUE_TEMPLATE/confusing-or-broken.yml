@@ -1,0 +1,31 @@
+name: Something is confusing or broken
+description: Anything in Sparkz that did not make sense or did not work. No fix needed, just tell us.
+title: "confusing: "
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for telling us. You do not need to know why it happened or how to fix it. A plain description is enough.
+  - type: input
+    id: where
+    attributes:
+      label: Where were you
+      description: The page or link, if you know it.
+      placeholder: https://trysparkz.com/explore
+  - type: textarea
+    id: what
+    attributes:
+      label: What was confusing or broken
+      description: What you were trying to do, and what got in the way.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: Optional. What you thought would happen instead.
+  - type: input
+    id: device
+    attributes:
+      label: Device
+      description: Optional. Phone or computer, and which app or browser.
+      placeholder: iPhone, Sparkz app

@@ -5,7 +5,6 @@ import { forbidCrossSite, ok, serverError, tooManyRequests, zodError } from "@/l
 import { memoryLimitHit, SIGN_IN_LIMIT, SIGN_IN_WINDOW_MS } from "@/lib/memory-limit";
 import { clientIpHash } from "@/lib/rate-limit";
 import {
-  consumeNonce,
   crossSiteCookie,
   mintSignedValue,
   readSignedValue,
@@ -18,8 +17,10 @@ import { accountSessionValue } from "@/lib/account-sign-in";
 import {
   APPLE_NONCE_COOKIE,
   APPLE_NONCE_MAX_AGE,
+  consumeStoredNonce,
   newNonce,
   nonceHash,
+  storeNonce,
   verifyAppleIdentityToken,
 } from "@/lib/apple-native";
 
@@ -27,11 +28,12 @@ export const dynamic = "force-dynamic";
 
 // Native Sign in with Apple for the iPhone app (ORD-1178 step 1). Two steps:
 //
-// GET  /api/auth/apple/native - a fresh nonce, also kept in a signed 10-minute cookie.
+// GET  /api/auth/apple/native - a fresh nonce, stored server-side for 10 minutes and also
+//      kept in a signed 10-minute cookie.
 //      The app gives Apple's sheet the SHA-256 of it (SparkzAppleSignIn.swift).
 // POST /api/auth/apple/native { identityToken, link? } - check the token Apple's sheet
 //      returned (lib/apple-native.ts: Apple's signature, issuer, audience, age, and the
-//      nonce from the cookie, once only), then sign in to that Apple user's account, or
+//      nonce from the cookie, used once across all instances), then sign in to that Apple user's account, or
 //      with link: true add Apple to the signed-in person's account. The same Apple user
 //      gets the same account as the web flow (provider "apple", same subject).
 //
@@ -67,7 +69,7 @@ export async function GET(req: NextRequest) {
     }
     const nonce = newNonce();
     const cookie = mintSignedValue({ n: nonce }, APPLE_NONCE_MAX_AGE);
-    if (!cookie) return notFound();
+    if (!cookie || !(await storeNonce(nonce))) return notFound();
     const res = ok({ nonce });
     res.cookies.set(APPLE_NONCE_COOKIE, cookie, crossSiteCookie(APPLE_NONCE_MAX_AGE));
     return res;
@@ -94,7 +96,7 @@ export async function POST(req: NextRequest) {
 
     const saved = readSignedValue(req.cookies.get(APPLE_NONCE_COOKIE)?.value);
     const nonce = typeof saved?.n === "string" ? saved.n : null;
-    if (!nonce || !consumeNonce(`apple:${nonce}`)) {
+    if (!nonce || !(await consumeStoredNonce(nonce))) {
       return refused("Sign-in timed out. Try again.", 401);
     }
 

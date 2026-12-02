@@ -2,7 +2,7 @@ import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign as cryptoSign, type KeyObject } from "node:crypto";
 import { NextRequest } from "next/server";
-import { SESSION_COOKIE, mintSession, readSessionClaims } from "@/lib/session";
+import { SESSION_COOKIE, mintSession, mintSignedValue, readSessionClaims } from "@/lib/session";
 import { setServiceClientForTests } from "@/lib/supabase/server";
 import { fakeClient, type FakeTables } from "@/lib/db/fake-client";
 import { resetMemoryLimits } from "@/lib/memory-limit";
@@ -76,7 +76,7 @@ async function startNonce(): Promise<{ nonce: string; cookie: string }> {
 
 beforeEach(() => {
   process.env.SPARKZ_SESSION_SECRET = KEY;
-  tables = { accounts: [], account_identities: [] };
+  tables = { accounts: [], account_identities: [], email_sign_in_codes: [] };
   setServiceClientForTests(fakeClient(tables));
   resetMemoryLimits();
   makeKeys();
@@ -208,4 +208,55 @@ test("refuses cross-site calls, bad input, and answers 404 when sessions are not
   delete process.env.SPARKZ_SESSION_SECRET;
   assert.equal((await GET(req("GET"))).status, 404);
   assert.equal((await POST(req("POST", { identityToken: "x".repeat(40) }))).status, 404);
+});
+
+// The nonce is single use across server instances (Codex grade on 18036afe): it lives in
+// the database, not in one process's memory.
+test("a replay on another server instance is refused: the nonce lives in the shared store", async () => {
+  const { nonce, cookie } = await startNonce();
+  assert.equal(tables.email_sign_in_codes.length, 1);
+  const good = token({ nonce: nonceHash(nonce) });
+  // Instance A takes it.
+  setServiceClientForTests(fakeClient(tables));
+  assert.equal((await POST(req("POST", { identityToken: good }, { [APPLE_NONCE_COOKIE]: cookie }))).status, 200);
+  assert.equal(tables.email_sign_in_codes.length, 0);
+  // Instance B: a fresh client and fresh process state over the same database.
+  setServiceClientForTests(fakeClient(tables));
+  resetMemoryLimits();
+  const replay = await POST(req("POST", { identityToken: good }, { [APPLE_NONCE_COOKIE]: cookie }));
+  assert.equal(replay.status, 401);
+  assert.equal(cookieValue(replay, SESSION_COOKIE), undefined);
+});
+
+test("two requests with the same nonce at once: exactly one signs in", async () => {
+  const { nonce, cookie } = await startNonce();
+  const good = token({ nonce: nonceHash(nonce) });
+  const results = await Promise.all([
+    POST(req("POST", { identityToken: good }, { [APPLE_NONCE_COOKIE]: cookie })),
+    POST(req("POST", { identityToken: good }, { [APPLE_NONCE_COOKIE]: cookie })),
+  ]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 401]);
+});
+
+test("a validly signed cookie whose nonce was never stored, or has expired, is refused", async () => {
+  const forged = mintSignedValue({ n: "never-issued-nonce" }, 600) as string;
+  const res = await POST(req("POST", { identityToken: token({ nonce: nonceHash("never-issued-nonce") }) }, { [APPLE_NONCE_COOKIE]: forged }));
+  assert.equal(res.status, 401);
+
+  const { nonce, cookie } = await startNonce();
+  tables.email_sign_in_codes[0].expires_at = new Date(Date.now() - 1000).toISOString();
+  const late = await POST(req("POST", { identityToken: token({ nonce: nonceHash(nonce) }) }, { [APPLE_NONCE_COOKIE]: cookie }));
+  assert.equal(late.status, 401);
+});
+
+test("issuing a nonce clears expired rows and leaves live email codes alone", async () => {
+  tables.email_sign_in_codes.push(
+    { email_hash: "a".repeat(64), code_hash: "b".repeat(64), attempts: 0, expires_at: new Date(Date.now() - 1000).toISOString() },
+    { email_hash: "c".repeat(64), code_hash: "d".repeat(64), attempts: 0, expires_at: new Date(Date.now() + 60_000).toISOString() },
+  );
+  await startNonce();
+  const keys = tables.email_sign_in_codes.map((r) => String(r.email_hash).slice(0, 1));
+  assert.ok(!keys.includes("a"));
+  assert.ok(keys.includes("c"));
+  assert.equal(tables.email_sign_in_codes.length, 2);
 });

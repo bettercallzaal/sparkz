@@ -1,4 +1,5 @@
-import { createHash, createPublicKey, randomBytes, verify as cryptoVerify, type JsonWebKey } from "node:crypto";
+import { createHash, createHmac, createPublicKey, randomBytes, verify as cryptoVerify, type JsonWebKey } from "node:crypto";
+import { getServiceClient } from "@/lib/supabase/server";
 
 // Native Sign in with Apple for the iPhone app (ORD-1178 step 1).
 //
@@ -34,6 +35,57 @@ export function newNonce(): string {
 // carries that hash back.
 export function nonceHash(nonce: string): string {
   return createHash("sha256").update(nonce).digest("hex");
+}
+
+// Single use across every server instance. A nonce is stored when issued and consumed by
+// one atomic DELETE ... RETURNING when a token arrives: of any number of requests carrying
+// the same nonce, on any instance, exactly one removes the row and goes on. The signed
+// cookie only says which nonce this browser was given; the row is what makes it usable.
+//
+// Storage reuses email_sign_in_codes (migration 0011): the same shape (an HMAC key, an
+// HMAC value, an expiry), RLS on, no anon access, so no new migration. The key is an
+// HMAC with its own label ("apple-nonce"), so it can never equal an email's key there.
+const MIN_SECRET_LENGTH = 32;
+const NONCE_TABLE = "email_sign_in_codes";
+
+function nonceKey(nonce: string): string | null {
+  const s = process.env.SPARKZ_SESSION_SECRET;
+  if (!s || s.length < MIN_SECRET_LENGTH) return null;
+  return createHmac("sha256", s).update(`apple-nonce:${nonce}`).digest("hex");
+}
+
+// Store a fresh nonce. Expired rows (nonces never used, codes never typed) are cleared
+// first so the table does not grow. False when the session secret is missing.
+export async function storeNonce(nonce: string): Promise<boolean> {
+  const k = nonceKey(nonce);
+  if (!k) return false;
+  const supabase = getServiceClient();
+  const now = new Date();
+  const { error: sweepErr } = await supabase.from(NONCE_TABLE).delete().lt("expires_at", now.toISOString());
+  if (sweepErr) throw sweepErr;
+  const { error } = await supabase.from(NONCE_TABLE).insert({
+    email_hash: k,
+    code_hash: k,
+    attempts: 0,
+    expires_at: new Date(now.getTime() + APPLE_NONCE_MAX_AGE * 1000).toISOString(),
+  });
+  if (error) throw error;
+  return true;
+}
+
+// Use a nonce up. True for exactly one caller per stored, unexpired nonce.
+export async function consumeStoredNonce(nonce: string): Promise<boolean> {
+  const k = nonceKey(nonce);
+  if (!k) return false;
+  const { data, error } = await getServiceClient()
+    .from(NONCE_TABLE)
+    .delete()
+    .eq("email_hash", k)
+    .eq("code_hash", k)
+    .gt("expires_at", new Date().toISOString())
+    .select("email_hash");
+  if (error) throw error;
+  return Array.isArray(data) && data.length === 1;
 }
 
 export function appleAudiences(): string[] {

@@ -18,13 +18,14 @@ export interface OperatorContributions {
   nonCodeWork: string[];
 }
 
-const EVM_WALLET_ADDRESS = /0x[a-f\d]{40}/gi;
-const hasEvmWalletAddress = (value: string): boolean => /0x[a-f\d]{40}/i.test(value);
+const WALLET_ADDRESS = /(?:0x[a-f\d]{40}|\b[1-9A-HJ-NP-Za-km-z]{32,44}\b|\b(?:bc1|tb1)[ac-hj-np-z02-9]{11,71}\b|\b[13][a-km-zA-HJ-NP-Z1-9]{25,34}\b)/i;
+const WALLET_ADDRESSES = new RegExp(WALLET_ADDRESS.source, "gi");
+export const containsWalletAddress = (value: string): boolean => WALLET_ADDRESS.test(value);
 
 /** Remove wallet identifiers before a record is used in any public-card output. */
 export function redactWalletAddresses(value: string | null | undefined): string | null {
   if (!value) return null;
-  const safe = value.replace(EVM_WALLET_ADDRESS, "").replace(/\s{2,}/g, " ").trim();
+  const safe = value.replace(WALLET_ADDRESSES, "").replace(/\s{2,}/g, " ").trim();
   return safe || null;
 }
 
@@ -82,9 +83,9 @@ export function groupRecentContributions<T extends FractalContribution>(
       ...record,
       operator,
       title: redactWalletAddresses(record.title) ?? "Contribution",
-      url: hasEvmWalletAddress(record.url) ? "" : record.url,
+      url: containsWalletAddress(record.url) ? "" : record.url,
       agent: redactWalletAddresses(record.agent),
-      bounty_url: record.bounty_url && hasEvmWalletAddress(record.bounty_url) ? null : record.bounty_url,
+      bounty_url: record.bounty_url && containsWalletAddress(record.bounty_url) ? null : record.bounty_url,
       non_code_work: redactWalletAddresses(record.non_code_work),
     };
     group.pullRequests.push(safeRecord);

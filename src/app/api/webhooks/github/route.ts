@@ -64,9 +64,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   const event = req.headers.get("x-github-event");
-  if (event === "repository") {
+  if (event === "repository" || event === "public") {
     try {
-      const body: unknown = JSON.parse(raw);
+      const received: unknown = JSON.parse(raw);
+      // GitHub sends republication as its own `public` event, without an action.
+      const body = event === "public" && received && typeof received === "object"
+        ? { ...received, action: "publicized" }
+        : received;
       // Repository rename deliveries backfill the immutable ID and current name; unrelated actions are ignored.
       const act = (body as { action?: unknown } | null)?.action;
       if (act !== "publicized" && act !== "privatized" && act !== "deleted" && act !== "renamed") return NextResponse.json({ ok: true, ignored: true });

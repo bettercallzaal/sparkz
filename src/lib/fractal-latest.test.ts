@@ -74,3 +74,26 @@ test("public records use display names and never render EVM wallet addresses as 
   assert.equal(grouped[0].pullRequests[0].url, "");
   assert.equal(grouped[0].pullRequests[0].bounty_url, null);
 });
+
+test("public records redact Solana and Bitcoin wallet address formats too", () => {
+  const solana = "So11111111111111111111111111111111111111112";
+  const bitcoin = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
+  assert.equal(displayOperatorName(solana), null);
+  assert.equal(displayOperatorName(bitcoin), null);
+  const grouped = groupRecentContributions([
+    record({
+      operator: `Mina ${solana}`,
+      agent: bitcoin,
+      title: `Work ${solana}`,
+      url: `https://github.com/zao/sparkz/pull/1?owner=${solana}`,
+      bounty_url: `https://poidh.xyz/bounty/${bitcoin}`,
+      non_code_work: `Helped ${bitcoin}`,
+    }),
+  ], NOW);
+  const output = JSON.stringify(grouped);
+  assert.equal(output.includes(solana), false);
+  assert.equal(output.includes(bitcoin), false);
+  assert.equal(grouped[0].operator, "Mina");
+  assert.equal(grouped[0].pullRequests[0].url, "");
+  assert.equal(grouped[0].pullRequests[0].bounty_url, null);
+});

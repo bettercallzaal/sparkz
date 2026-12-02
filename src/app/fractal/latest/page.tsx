@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getServiceClient } from "@/lib/supabase/server";
-import { groupRecentContributions, isContributionAfterRepublication, isRepositoryContributionRevoked, normalizeOperatorFilter, redactWalletAddresses, type FractalContribution } from "@/lib/fractal-latest";
+import { containsWalletAddress, groupRecentContributions, isContributionAfterRepublication, isRepositoryContributionRevoked, normalizeOperatorFilter, redactWalletAddresses, type FractalContribution } from "@/lib/fractal-latest";
 import { PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
 import { httpsHref } from "@/lib/safe-href";
 import { viewerBlockedOwners } from "@/lib/blocks-viewer";
@@ -104,7 +104,7 @@ export default async function LatestFractalPage({ searchParams }: Props) {
                         </Link>
                       ) : <p className="mt-1 font-medium">{pr.title}</p>}
                       <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-                        {hearth && !/0x[a-f\d]{40}/i.test(hearth.slug) && (
+                        {hearth && !containsWalletAddress(hearth.slug) && (
                           <Link href={`/c/${hearth.slug}`} className="hover:text-foreground">
                             Hearth: {redactWalletAddresses(hearth.name) ?? "Community"}
                           </Link>

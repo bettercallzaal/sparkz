@@ -45,14 +45,15 @@ The Profile change removes 35 lines and adds 2, for a net reduction of 33 lines.
 
 ## What
 
-Adds `/fractal/latest`, a seven-day view of merged public repository work grouped by operator. The GitHub webhook records merged PRs against immutable repository IDs, removes contribution records when a repository becomes private or is deleted, backfills legacy rows on rename, and uses the verified `publicized` event time as a cutoff so older contributions do not return after republication.
+Adds `/fractal/latest`, a seven-day view of merged public repository work grouped by operator. The GitHub webhook records merged PRs against immutable repository IDs, removes contribution records when a repository becomes private or is deleted, backfills legacy rows on rename, and uses the GitHub `public` event time as a cutoff so older contributions do not return after republication. Operators and agents display nicknames or Farcaster names; wallet addresses are removed from records output.
 
 ## Added, changed, removed
 
 - Add `/fractal/latest` and grouping/filter helpers for recent public contributions.
 - The helper tests cover grouping and filter behavior; page rendering is not directly tested.
 - Update the GitHub webhook and regression tests for repository identity, rename backfill, revocation, republication, delayed deliveries, and signature validation.
-- Extend blocked-owner lookup so this page surfaces lookup failures instead of rendering blocked owners' contributions.
+- Extend blocked-owner lookup so this page surfaces lookup failures instead of rendering blocked owners' contributions, with stable pagination beyond 500 rows.
+- Migration 0014 adds non-code work and 0015 tracks repository contribution access; PR #482 owns 0013.
 
 ## Which gate(s) does it serve
 
@@ -64,7 +65,7 @@ Adds `/fractal/latest`, a seven-day view of merged public repository work groupe
 
 ## Security
 
-- GitHub webhook requests require a valid `x-hub-signature-256`; tests cover bad signatures for pull request and repository deliveries.
+- GitHub webhook requests require a valid `x-hub-signature-256`; tests cover bad signatures for pull request, repository and public-event deliveries.
 - Webhook and repository payloads are parsed with Zod. Private PR details are not stored, and contribution writes use the server-only service client.
 - Repository revocation is enforced both during webhook processing and on the public read. The public read also enforces the republication cutoff, including for a contribution write that finishes after cleanup.
 - `/fractal/latest` excludes revoked or pre-republication repository contributions, unresolved or nonpublic Hearths, and blocked owners. A block-list read failure surfaces as an error.
@@ -77,5 +78,5 @@ Adds `/fractal/latest`, a seven-day view of merged public repository work groupe
 
 ## Notes
 
-- No migration, dependency, or environment-variable change is included in this branch.
-- Enable the **Repository** event on the GitHub webhook so `renamed`, `privatized`, `publicized`, and `deleted` deliveries reach this route.
+- Migration numbering re-checked 2026-12-02: main through 0012, PR #482 owns 0013, this PR owns 0014-0015, and 0016 is next free. No migration was applied; a scratch Neon run is required before merge.
+- Configure the GitHub webhook for both **Repository** and **Public** events so rename/private/delete and private-to-public deliveries reach this route.

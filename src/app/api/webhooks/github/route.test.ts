@@ -300,6 +300,15 @@ test("republication records new public merges but rejects stale deliveries", asy
   assert.equal(records.length, 1);
 });
 
+test("GitHub public event opens repository contributions after private-to-public change", async () => {
+  await POST(request({ action: "privatized", repository: { id: 123, full_name: "bettercallzaal/sparkz", updated_at: "2026-11-30T18:00:00Z" } }, { event: "repository" }));
+  const response = await POST(request({ repository: { id: 123, full_name: "bettercallzaal/sparkz", updated_at: "2026-12-01T10:00:00Z" }, sender: { login: "owner" } }, { event: "public" }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ok: true, publicized: true });
+  assert.equal(repoAccess.get(123)?.revoked, false);
+  assert.equal(repoAccess.get(123)?.updated_at, "2026-12-01T10:00:00.000Z");
+});
+
 test("repository lifecycle events are idempotent and an older privatization cannot undo republication", async () => {
   await POST(request({ action: "privatized", repository: { id: 123, full_name: "bettercallzaal/sparkz" } }, { event: "repository" }));
   const openedAt = "2026-12-01T10:00:00.000Z";

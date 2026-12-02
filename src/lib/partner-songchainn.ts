@@ -1,0 +1,88 @@
+import type { NextRequest } from "next/server";
+import { timingSafeEqual } from "node:crypto";
+import { z } from "zod";
+
+// SONGCHAINN as a Sparkz partner (Zaal, 2 Dec 2026: "Making hearths also available as
+// sparkz is great", "Very modular"). songchainn.xyz's server sends SPARKZ_SONGCHAINN_TOKEN
+// in the x-sparkz-partner-token header to:
+//   - open a creator Hearth for an artist it has verified (one per artist, idempotent), and
+//   - light Sparks on the songchainn Hearth ("<artist> joined SONGCHAINN") and on the
+//     Hearths it opened (each released song).
+//
+// SCOPED ON PURPOSE. This is NOT admin and never goes through isAdmin(): isAdmin passes
+// requireHearthOwner and the token-launch gate, so a partner token there could launch
+// coins on any Hearth. It opens only the two /api/partners/songchainn routes, and only for
+// the songchainn Hearth and Hearths whose metadata.partner is "songchainn". It cannot
+// approve a Hearth (they open as review: "pending", Zaal approves), cannot launch a token
+// or deploy an Empire, cannot edit a Hearth's owner once set, and cannot touch any other
+// Hearth. SONGCHAINN's own keys stay in SONGCHAINN; this token is the only shared secret.
+
+export const PARTNER_TOKEN_HEADER = "x-sparkz-partner-token";
+export const SONGCHAINN_PARTNER = "songchainn";
+
+function safeEqual(a: string, b: string): boolean {
+  const ab = Buffer.from(a);
+  const bb = Buffer.from(b);
+  if (ab.length !== bb.length) return false;
+  return timingSafeEqual(ab, bb);
+}
+
+/** True only when SPARKZ_SONGCHAINN_TOKEN is set and the header matches it exactly. */
+export function hasSongchainnToken(req: NextRequest): boolean {
+  const expected = process.env.SPARKZ_SONGCHAINN_TOKEN;
+  if (typeof expected !== "string" || expected.length < 32) return false;
+  const sent = req.headers.get(PARTNER_TOKEN_HEADER) ?? "";
+  return sent.length > 0 && safeEqual(sent, expected);
+}
+
+/** The slug of SONGCHAINN's own Hearth, opened by an admin by hand. */
+export function songchainnHearthSlug(): string {
+  return process.env.SPARKZ_SONGCHAINN_HEARTH_SLUG || "songchainn";
+}
+
+/** May the partner token light Sparks on this Hearth? The songchainn Hearth or one it opened. */
+export function isSongchainnScoped(h: { slug: string; metadata?: unknown }): boolean {
+  if (h.slug === songchainnHearthSlug()) return true;
+  return (h.metadata as { partner?: unknown } | null | undefined)?.partner === SONGCHAINN_PARTNER;
+}
+
+// Links on these Hearths and Sparks point back at songchainn.xyz: SONGCHAINN stays the
+// product, Sparkz mirrors it (research doc 2756).
+const songchainnLink = z
+  .string()
+  .url()
+  .max(500)
+  .refine((u) => /^https:\/\/(www\.)?songchainn\.xyz(\/|$)/i.test(u), "Links must be https://songchainn.xyz pages.");
+
+const httpsUrl = z.string().url().max(500).refine((u) => u.startsWith("https://"), "Must be https.");
+
+export const partnerHearthSchema = z
+  .object({
+    /** SONGCHAINN's artist id: the key that keeps this idempotent. */
+    artist_id: z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/),
+    name: z.string().trim().min(1).max(80),
+    bio: z.string().trim().max(500).optional(),
+    image: httpsUrl.optional(),
+    link: songchainnLink,
+    /** The artist's own wallet: owns and runs the Hearth, no Farcaster needed. */
+    owner_wallet: z
+      .string()
+      .regex(/^0x[0-9a-fA-F]{40}$/)
+      .transform((v) => v.toLowerCase())
+      .optional(),
+  })
+  .strict();
+
+export const partnerSparkSchema = z
+  .object({
+    hearth_slug: z.string().trim().min(1).max(64).regex(/^[a-z0-9-]+$/),
+    /** SONGCHAINN's id for what this Spark mirrors (artist join, song): keeps it idempotent. */
+    external_id: z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9:_-]+$/),
+    // No nft or bounty: those carry money flows SONGCHAINN does not run through Sparkz.
+    // A token Spark only links to a coin that already exists; nothing launches here.
+    kind: z.enum(["moment", "event", "token"]),
+    title: z.string().trim().min(1).max(120),
+    body: z.string().trim().max(2000).optional(),
+    link: songchainnLink,
+  })
+  .strict();

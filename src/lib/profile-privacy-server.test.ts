@@ -1,0 +1,71 @@
+import { test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { setServiceClientForTests } from "@/lib/supabase/server";
+import { fakeClient, type FakeTables } from "@/lib/db/fake-client";
+import { personLabels } from "./profile-privacy-server";
+
+// Wallet-keyed people only, so no Farcaster read leaves the test.
+const OWNER = "0x1111111111111111111111111111111111111111";
+const FRIEND = "0x2222222222222222222222222222222222222222";
+const STRANGER = "0x3333333333333333333333333333333333333333";
+let tables: FakeTables;
+
+beforeEach(() => {
+  tables = {
+    follows: [
+      { follower_id: OWNER, followee_id: FRIEND },
+      { follower_id: FRIEND, followee_id: OWNER },
+      // A one-way follow is not a friend.
+      { follower_id: STRANGER, followee_id: OWNER },
+    ],
+    user_blocks: [],
+    profiles: [],
+    wallet_visibility: [],
+  };
+  setServiceClientForTests(fakeClient(tables));
+});
+
+test("with no saved settings a wallet is hidden from everyone but its owner", async () => {
+  for (const viewer of [null, FRIEND, STRANGER]) {
+    const labels = await personLabels(viewer, [OWNER]);
+    assert.equal(labels.get(OWNER), "a Sparkz member");
+    assert.equal(JSON.stringify([...labels.values()]).includes(OWNER.slice(2, 6)), false);
+  }
+  assert.equal((await personLabels(OWNER, [OWNER])).get(OWNER), "0x1111...1111");
+});
+
+test("a friends-only wallet is absent for a stranger and shown to a mutual follow", async () => {
+  tables.profiles.push({ person_id: OWNER, nickname: null, visibility: "friends" });
+  tables.wallet_visibility.push({ person_id: OWNER, address: OWNER, visibility: "friends" });
+  const stranger = JSON.stringify([...(await personLabels(STRANGER, [OWNER])).values()]);
+  assert.equal(stranger.includes("0x1111"), false);
+  assert.equal(stranger.includes("a Sparkz member"), true);
+  const guest = JSON.stringify([...(await personLabels(null, [OWNER])).values()]);
+  assert.equal(guest.includes("0x1111"), false);
+  assert.equal((await personLabels(FRIEND, [OWNER])).get(OWNER), "0x1111...1111");
+});
+
+test("a public wallet on a private profile stays hidden", async () => {
+  tables.profiles.push({ person_id: OWNER, nickname: null, visibility: "private" });
+  tables.wallet_visibility.push({ person_id: OWNER, address: OWNER, visibility: "public" });
+  assert.equal((await personLabels(FRIEND, [OWNER])).get(OWNER), "a Sparkz member");
+});
+
+test("the nickname shows instead of the wallet when the profile is visible", async () => {
+  tables.profiles.push({ person_id: OWNER, nickname: "Zed", visibility: "public" });
+  tables.wallet_visibility.push({ person_id: OWNER, address: OWNER, visibility: "public" });
+  assert.equal((await personLabels(STRANGER, [OWNER])).get(OWNER), "Zed");
+  assert.equal((await personLabels(null, [OWNER])).get(OWNER), "Zed");
+});
+
+test("a block either way hides even a public profile", async () => {
+  tables.profiles.push({ person_id: OWNER, nickname: "Zed", visibility: "public" });
+  tables.user_blocks.push({ id: "b1", blocker_id: OWNER, blocked_id: STRANGER });
+  assert.equal((await personLabels(STRANGER, [OWNER])).get(OWNER), "a Sparkz member");
+});
+
+test("handles and emails keep the old public mask", async () => {
+  const labels = await personLabels(null, ["@zaal", "someone@example.com"]);
+  assert.equal(labels.get("@zaal"), "@zaal");
+  assert.equal(labels.get("someone@example.com"), "a supporter");
+});

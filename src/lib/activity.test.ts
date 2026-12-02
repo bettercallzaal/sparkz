@@ -10,8 +10,8 @@ test("an email backer never shows", () => {
   assert.equal(activityLabel("someone@example.com"), "a supporter");
 });
 
-test("a wallet is shortened like the public page", () => {
-  assert.equal(activityLabel("0x7234c36a71ec237c2ae7698e8916e0735001e9af"), "0x7234...e9af");
+test("a wallet is hidden by default, like the public page", () => {
+  assert.equal(activityLabel("0x7234c36a71ec237c2ae7698e8916e0735001e9af"), "a Sparkz member");
 });
 
 test("a handle shows as given", () => {

@@ -11,12 +11,14 @@ export function publicHearth<T extends { metadata: Hearth["metadata"] }>(c: T): 
   return { ...c, metadata: meta };
 }
 
-// A backer's public-safe label. Shows a public @handle or a shortened wallet;
-// everything else (emails, fids, raw ids) becomes "a supporter" so no PII or raw
-// identifier is ever rendered publicly.
+// A backer's public-safe label when nothing is known about the viewer. Shows a public
+// @handle; a wallet is hidden by default (ORD-1176: its owner opens it up in Privacy,
+// and lib/profile-privacy-server.ts personLabels applies that); everything else
+// (emails, fids, raw ids) becomes "a supporter" so no PII or raw identifier is ever
+// rendered publicly.
 export function maskBacker(id: string): string {
   if (id.startsWith("@")) return id;
-  if (id.startsWith("0x") && id.length >= 10) return `${id.slice(0, 6)}...${id.slice(-4)}`;
+  if (id.startsWith("0x")) return "a Sparkz member";
   return "a supporter";
 }
 

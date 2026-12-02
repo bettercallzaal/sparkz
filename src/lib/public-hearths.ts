@@ -4,7 +4,7 @@ import type { Hearth } from "@/lib/supabase/types";
 
 // Shared public read of Hearths for the landing surfaces. Server-side, never
 // throws (a missing/unreachable DB just renders an empty ecosystem).
-export async function loadPublicHearths(): Promise<Hearth[]> {
+export async function loadPublicHearths(): Promise<Omit<Hearth, "owner_wallet">[]> {
   try {
     const supabase = getServiceClient();
     const { data, error } = await supabase

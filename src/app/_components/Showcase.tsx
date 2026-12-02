@@ -18,7 +18,7 @@ export default function Showcase({
   featured,
   others,
 }: {
-  featured: Hearth[];
+  featured: Omit<Hearth, "owner_wallet">[];
   others: number;
 }) {
   if (featured.length === 0) {

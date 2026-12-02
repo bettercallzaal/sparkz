@@ -1,0 +1,36 @@
+export type PullRequest = {
+  number: number;
+  title: string;
+  html_url: string;
+  merged_at: string;
+  body?: string | null;
+  user: { id?: number; login: string };
+};
+export type ContributionRecord = {
+  repo: string;
+  pr_number: number;
+  title: string;
+  url: string;
+  merged_at: string;
+  operator: string;
+  author: string;
+  githubUserId: string | null;
+  walletLookupGithubId: string | null;
+  contribution_type: "human" | "ai" | "mixed" | null;
+  agent: string | null;
+  closed_issue_numbers: number[];
+  bounty_url: string | null;
+  bounty_status: "paid" | "unfunded" | null;
+  models: string | null;
+  process_and_skills: string | null;
+  shareable_outputs: string | null;
+  provenance_missing: boolean;
+};
+type Sql = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<Array<Record<string, unknown>>>;
+export function field(body: string | null | undefined, label: string): string | null;
+export function parseRepo(repo: string): { owner: string; name: string } | null;
+export function toRecord(repo: string, pr: PullRequest): ContributionRecord;
+export function uniqueHearthId(rows: Array<{ id?: unknown }>): string | null;
+export function uniqueLinkedWallet(rows: Array<{ subject?: unknown }>): string | null;
+export function hearthForRepo(sql: Sql, repo: string): Promise<string | null>;
+export function linkedWalletForGithubUser(sql: Sql, githubUserId: string | null): Promise<string | null>;

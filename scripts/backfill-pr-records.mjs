@@ -1,6 +1,7 @@
 // Backfill merged pull-request contribution records from explicitly listed public GitHub repos.
-// Dry-run by default. `--apply` requires SPARKZ_DATABASE_URL and inserts only missing rows.
-// This script does not run migrations or update existing webhook records.
+// Dry-run by default. `--apply` requires SPARKZ_DATABASE_URL and writes missing rows plus
+// fills only missing Hearth links and agent payout wallets resolved from linked Sparkz accounts.
+import { hearthForRepo, linkedWalletForGithubUser, toRecord } from "../src/lib/contribution-records/backfill.mjs";
 
 const args = process.argv.slice(2);
 const apply = args.includes("--apply");
@@ -9,7 +10,7 @@ const repos = (reposArg ?? "").split(",").map((repo) => repo.trim()).filter(Bool
 
 if (args.includes("--help") || repos.length === 0) {
   console.log("Usage: node --env-file=.env.local scripts/backfill-pr-records.mjs --repos=owner/repo[,owner/repo...] [--apply]");
-  console.log("Default mode only counts eligible merged PRs. --apply inserts missing rows into Neon.");
+  console.log("Default mode only counts eligible merged PRs. --apply writes missing rows and fills missing Hearth links and linked agent wallets in Neon.");
   process.exit(repos.length === 0 && !args.includes("--help") ? 2 : 0);
 }
 
@@ -29,42 +30,6 @@ async function github(path) {
   const response = await fetch(`https://api.github.com${path}`, { headers });
   if (!response.ok) throw new Error(`GitHub API returned HTTP ${response.status}`);
   return response.json();
-}
-
-function field(body, label) {
-  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const value = body?.match(new RegExp(`^[\\t ]*${escaped}[\\t ]*:[\\t ]*([^\\r\\n]*)$`, "im"))?.[1]?.trim();
-  return value && !/^none$/i.test(value) ? value.slice(0, 2000) : null;
-}
-
-function toRecord(repo, pr) {
-  const body = pr.body ?? "";
-  const type = field(body, "Contribution type")?.toLowerCase();
-  const contributionType = ["human", "ai", "mixed"].includes(type) ? type : null;
-  const issueText = field(body, "Issue closed") ?? "";
-  const issueNumbers = [...new Set([...issueText.matchAll(/(?:#|issues?\/)(\d+)/gi)].map((match) => Number(match[1])))];
-  const operatorField = field(body, "Operator");
-  const operator = operatorField ?? pr.user.login;
-  const agent = field(body, "Agent");
-  const bountyUrl = field(body, "Bounty link");
-  return {
-    repo,
-    pr_number: pr.number,
-    title: pr.title,
-    url: pr.html_url,
-    merged_at: pr.merged_at,
-    operator,
-    author: pr.user.login,
-    contribution_type: contributionType,
-    agent,
-    closed_issue_numbers: issueNumbers,
-    bounty_url: bountyUrl,
-    bounty_status: bountyUrl ? (/^paid$/i.test(field(body, "Bounty status") ?? "") ? "paid" : "unfunded") : null,
-    models: field(body, "Models"),
-    process_and_skills: field(body, "Skills and process"),
-    shareable_outputs: field(body, "Shareable outputs"),
-    provenance_missing: !operatorField || !contributionType,
-  };
 }
 
 async function mergedPulls(repo) {
@@ -103,18 +68,40 @@ if (!databaseHost.endsWith(".neon.tech")) {
 
 const { neon } = await import("@neondatabase/serverless");
 const sql = neon(databaseUrl);
+const repoNames = [...new Set(records.map((row) => row.repo))];
+const githubIds = [...new Set(records.filter((row) => row.agent && row.walletLookupGithubId).map((row) => row.walletLookupGithubId))];
+const [hearthEntries, walletEntries] = await Promise.all([
+  Promise.all(repoNames.map(async (repo) => [repo, await hearthForRepo(sql, repo)])),
+  Promise.all(githubIds.map(async (id) => [id, await linkedWalletForGithubUser(sql, id)])),
+]);
+const hearthByRepo = new Map(hearthEntries);
+const walletByGithubId = new Map(walletEntries);
+
 for (const row of records) {
+  const { githubUserId, walletLookupGithubId, ...contribution } = row;
+  const hearthId = hearthByRepo.get(row.repo) ?? null;
   await sql`INSERT INTO contribution_records
     (repo, pr_number, title, url, merged_at, operator, author, contribution_type, agent,
-     closed_issue_numbers, bounty_url, bounty_status, models, process_and_skills,
+     hearth_id, closed_issue_numbers, bounty_url, bounty_status, models, process_and_skills,
      shareable_outputs, provenance_missing)
-    VALUES (${row.repo}, ${row.pr_number}, ${row.title}, ${row.url}, ${row.merged_at},
-     ${row.operator}, ${row.author}, ${row.contribution_type}, ${row.agent},
-     ${row.closed_issue_numbers}, ${row.bounty_url}, ${row.bounty_status}, ${row.models},
-     ${row.process_and_skills}, ${row.shareable_outputs}, ${row.provenance_missing})
-    ON CONFLICT (repo, pr_number) DO NOTHING`;
+    VALUES (${contribution.repo}, ${contribution.pr_number}, ${contribution.title}, ${contribution.url},
+     ${contribution.merged_at}, ${contribution.operator}, ${contribution.author},
+     ${contribution.contribution_type}, ${contribution.agent}, ${hearthId},
+     ${contribution.closed_issue_numbers}, ${contribution.bounty_url}, ${contribution.bounty_status},
+     ${contribution.models}, ${contribution.process_and_skills}, ${contribution.shareable_outputs},
+     ${contribution.provenance_missing})
+    ON CONFLICT (repo, pr_number) DO UPDATE
+      SET hearth_id = EXCLUDED.hearth_id
+      WHERE contribution_records.hearth_id IS NULL AND EXCLUDED.hearth_id IS NOT NULL`;
   if (row.agent) {
-    await sql`INSERT INTO agents (name, operator) VALUES (${row.agent}, ${row.operator}) ON CONFLICT DO NOTHING`;
+    const payoutWallet = row.walletLookupGithubId ? walletByGithubId.get(row.walletLookupGithubId) ?? null : null;
+    await sql`INSERT INTO agents (name, operator, payout_wallet)
+      VALUES (${row.agent}, ${row.operator}, ${payoutWallet})
+      ON CONFLICT (name) DO UPDATE
+        SET payout_wallet = COALESCE(agents.payout_wallet, EXCLUDED.payout_wallet)
+        WHERE agents.payout_wallet IS NULL AND EXCLUDED.payout_wallet IS NOT NULL`;
   }
 }
-console.log("Backfill complete. Existing records were preserved by ON CONFLICT DO NOTHING.");
+const linkedHearths = [...hearthByRepo.values()].filter(Boolean).length;
+const linkedAgentWallets = [...walletByGithubId.values()].filter(Boolean).length;
+console.log(`Backfill complete. Existing records were preserved; missing Hearth links were filled. Confirmed Hearth mappings: ${linkedHearths}/${repoNames.length}; linked account wallets available for agents: ${linkedAgentWallets}/${githubIds.length}.`);

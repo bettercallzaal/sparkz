@@ -117,10 +117,13 @@ export class Query<T = unknown> implements PromiseLike<DbResult<T>> {
     return this;
   }
 
-  upsert(rows: Row | Row[], opts?: { onConflict?: string }): this {
+  private ignoreDuplicates = false;
+
+  upsert(rows: Row | Row[], opts?: { onConflict?: string; ignoreDuplicates?: boolean }): this {
     this.mode = "upsert";
     this.values = Array.isArray(rows) ? rows : [rows];
     if (opts?.onConflict) this.onConflict = opts.onConflict;
+    this.ignoreDuplicates = opts?.ignoreDuplicates ?? false;
     return this;
   }
 
@@ -275,7 +278,7 @@ export class Query<T = unknown> implements PromiseLike<DbResult<T>> {
       conflict.forEach(quoteIdent);
       const updates = keys.filter((k) => !conflict.includes(k));
       const target = conflict.map(quoteIdent).join(", ");
-      text += updates.length
+      text += updates.length && !this.ignoreDuplicates
         ? ` ON CONFLICT (${target}) DO UPDATE SET ${updates.map((k) => `${quoteIdent(k)} = EXCLUDED.${quoteIdent(k)}`).join(", ")}`
         : ` ON CONFLICT (${target}) DO NOTHING`;
     }

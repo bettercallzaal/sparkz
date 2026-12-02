@@ -8,6 +8,8 @@ export type PullRequest = {
 };
 export type ContributionRecord = {
   repo: string;
+  repo_id: number;
+  repo_visibility: "public";
   pr_number: number;
   title: string;
   url: string;
@@ -29,7 +31,10 @@ export type ContributionRecord = {
 type Sql = (strings: TemplateStringsArray, ...values: unknown[]) => Promise<Array<{ id?: unknown; subject?: unknown }>>;
 export function field(body: string | null | undefined, label: string): string | null;
 export function parseRepo(repo: string): { owner: string; name: string } | null;
-export function toRecord(repo: string, pr: PullRequest): ContributionRecord;
+export function toRecord(repo: string, pr: PullRequest, repoId: number): ContributionRecord;
+export function canonicalRepoKey(repoId: number): string;
+export function upsertContribution(sql: Sql, row: ContributionRecord, hearthId: string | null): Promise<void>;
+export function upsertAgent(sql: Sql, row: { agent: string; operator: string }, payoutWallet: string | null): Promise<void>;
 export function uniqueHearthId(rows: Array<{ id?: unknown }>): string | null;
 export function uniqueLinkedWallet(rows: Array<{ subject?: unknown }>): string | null;
 export function hearthForRepo(sql: Sql, repo: string): Promise<string | null>;

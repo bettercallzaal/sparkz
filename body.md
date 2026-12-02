@@ -37,3 +37,50 @@ The Profile change removes 35 lines and adds 2, for a net reduction of 33 lines.
 
 - No new dependencies, migrations, environment variables, repository settings, or hooks.
 - Browser and Android verification were not performed.
+
+
+---
+
+# Record and display recent public repository contributions
+
+## What
+
+Extends PR #484 for ORD-1182 job 3: `/fractal/latest` is a seven-day view of merged public repository work grouped by operator. The GitHub webhook records merged PRs against immutable repository IDs, removes contribution records when a repository becomes private or is deleted, backfills legacy rows on rename, and uses the GitHub `public` event time as a cutoff so older contributions do not return after republication.
+
+Interim display rule, pending Zaal's answer: `/fractal/latest` and every contribution-record view/output show nicknames or Farcaster names only; records without an explicit display name are suppressed, address-only identities are suppressed, and wallet strings are removed from displayed record fields. Payout wallets are populated only through an unambiguous wallet identity linked to the GitHub account during backfill, never from a PR body claim.
+
+## Added, changed, removed
+
+- Add `/fractal/latest` and grouping/filter helpers for recent public contributions.
+- The helper tests cover grouping and filter behavior; page rendering is not directly tested.
+- Update the GitHub webhook and regression tests for repository identity, rename backfill, revocation, republication, delayed deliveries, and signature validation.
+- Extend blocked-owner lookup so this page surfaces lookup failures instead of rendering blocked owners' contributions, with stable pagination beyond 500 rows.
+- Migration 0014 adds non-code work and 0015 tracks repository contribution access; PR #482 owns 0013.
+- The explicit PR backfill now writes the same immutable GitHub repository ID and public visibility consumed by the card, re-keys legacy rows without duplicate cards, and targets the `(operator, name)` agent key from 0013. Run it only after migrations 0013–0015 are present on the target Neon branch.
+
+## Which gate(s) does it serve
+
+- [x] Helps someone earn, participate, or distribute
+- [x] We can measure whether it worked
+- [x] Strengthens the Hearth's proprietary data
+- [x] Testable with a real project within 30 days
+- [ ] Internal (docs, refactor, infra) - no gate needed
+
+## Security
+
+- GitHub webhook requests require a valid `x-hub-signature-256`; tests cover bad signatures for pull request, repository and public-event deliveries.
+- Webhook and repository payloads are parsed with Zod. Private PR details are not stored, and contribution writes use the server-only service client.
+- Repository revocation is enforced both during webhook processing and on the public read. The public read also enforces the republication cutoff, including for a contribution write that finishes after cleanup.
+- `/fractal/latest` excludes revoked or pre-republication repository contributions, unresolved or nonpublic Hearths, and blocked owners. A block-list read failure surfaces as an error.
+- Bounty links render only when they use HTTPS.
+
+## Verify
+
+- Verified on code head `f39a93f`: `npm test` — 693 passed, 0 failed, 0 skipped; `npm run build` — exit 0, including TypeScript and static route generation; `npm run lint` — exit 0 with 7 warnings and 0 errors.
+- The full test suite includes redaction checks for EVM, Solana and Bitcoin address formats, and a webhook test proving PR-body payout-wallet claims do not update a verified agent wallet.
+- GitHub Actions and Vercel passed on pushed head `724c7f2`: build 2m33s, tests 1m20s, migrations 21s, and deployment completed.
+
+## Notes
+
+- Migration numbering re-checked 2026-12-02: main contains 0001–0012; open PR #482 owns 0013; this PR #484 owns 0014–0015; 0016 is next free. Re-check on the day any migration is created or applied. No migration was applied; scratch Neon verification remains required before merge, so this PR stays HOLD.
+- Configure the GitHub webhook for both **Repository** and **Public** events so rename/private/delete and private-to-public deliveries reach this route.

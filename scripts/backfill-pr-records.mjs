@@ -1,7 +1,8 @@
 // Backfill merged pull-request contribution records from explicitly listed public GitHub repos.
 // Dry-run by default. `--apply` requires SPARKZ_DATABASE_URL and writes missing rows plus
 // fills only missing Hearth links and agent payout wallets resolved from linked Sparkz accounts.
-import { hearthForRepo, linkedWalletForGithubUser, toRecord } from "../src/lib/contribution-records/backfill.mjs";
+// Apply only after migrations 0013, 0014, and 0015 are present in the target Neon branch.
+import { hearthForRepo, linkedWalletForGithubUser, toRecord, upsertAgent, upsertContribution } from "../src/lib/contribution-records/backfill.mjs";
 
 const args = process.argv.slice(2);
 const apply = args.includes("--apply");
@@ -11,6 +12,7 @@ const repos = (reposArg ?? "").split(",").map((repo) => repo.trim()).filter(Bool
 if (args.includes("--help") || repos.length === 0) {
   console.log("Usage: node --env-file=.env.local scripts/backfill-pr-records.mjs --repos=owner/repo[,owner/repo...] [--apply]");
   console.log("Default mode only counts eligible merged PRs. --apply writes missing rows and fills missing Hearth links and linked agent wallets in Neon.");
+  console.log("Before --apply, run migrations 0013-0015 on the target Neon branch; this script requires their agent key and contribution columns.");
   process.exit(repos.length === 0 && !args.includes("--help") ? 2 : 0);
 }
 
@@ -35,12 +37,13 @@ async function github(path) {
 async function mergedPulls(repo) {
   const metadata = await github(`/repos/${repo}`);
   if (metadata.private !== false) throw new Error(`Refusing ${repo}: repository visibility is not confirmed public.`);
+  if (!Number.isSafeInteger(metadata.id) || metadata.id <= 0) throw new Error(`Refusing ${repo}: GitHub repository ID is invalid.`);
   const rows = [];
   for (let page = 1; page <= 100; page++) {
     const pulls = await github(`/repos/${repo}/pulls?state=closed&per_page=100&page=${page}`);
     if (!Array.isArray(pulls)) throw new Error(`GitHub returned an invalid PR list for ${repo}.`);
     if (pulls.length === 0) break;
-    rows.push(...pulls.filter((pr) => pr.merged_at).map((pr) => toRecord(repo, pr)));
+    rows.push(...pulls.filter((pr) => pr.merged_at).map((pr) => toRecord(repo, pr, metadata.id)));
     if (pulls.length < 100) break;
     if (page === 100) throw new Error(`Stopped at the 100-page safety limit for ${repo}.`);
   }
@@ -78,28 +81,11 @@ const hearthByRepo = new Map(hearthEntries);
 const walletByGithubId = new Map(walletEntries);
 
 for (const row of records) {
-  const { githubUserId, walletLookupGithubId, ...contribution } = row;
   const hearthId = hearthByRepo.get(row.repo) ?? null;
-  await sql`INSERT INTO contribution_records
-    (repo, pr_number, title, url, merged_at, operator, author, contribution_type, agent,
-     hearth_id, closed_issue_numbers, bounty_url, bounty_status, models, process_and_skills,
-     shareable_outputs, provenance_missing)
-    VALUES (${contribution.repo}, ${contribution.pr_number}, ${contribution.title}, ${contribution.url},
-     ${contribution.merged_at}, ${contribution.operator}, ${contribution.author},
-     ${contribution.contribution_type}, ${contribution.agent}, ${hearthId},
-     ${contribution.closed_issue_numbers}, ${contribution.bounty_url}, ${contribution.bounty_status},
-     ${contribution.models}, ${contribution.process_and_skills}, ${contribution.shareable_outputs},
-     ${contribution.provenance_missing})
-    ON CONFLICT (repo, pr_number) DO UPDATE
-      SET hearth_id = EXCLUDED.hearth_id
-      WHERE contribution_records.hearth_id IS NULL AND EXCLUDED.hearth_id IS NOT NULL`;
+  await upsertContribution(sql, row, hearthId);
   if (row.agent) {
     const payoutWallet = row.walletLookupGithubId ? walletByGithubId.get(row.walletLookupGithubId) ?? null : null;
-    await sql`INSERT INTO agents (name, operator, payout_wallet)
-      VALUES (${row.agent}, ${row.operator}, ${payoutWallet})
-      ON CONFLICT (name) DO UPDATE
-        SET payout_wallet = COALESCE(agents.payout_wallet, EXCLUDED.payout_wallet)
-        WHERE agents.payout_wallet IS NULL AND EXCLUDED.payout_wallet IS NOT NULL`;
+    await upsertAgent(sql, row, payoutWallet);
   }
 }
 const linkedHearths = [...hearthByRepo.values()].filter(Boolean).length;

@@ -213,8 +213,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       ? rawContributionType
       : null;
 
-    const payoutWallet = line(body, "Payout wallet");
-
     // Migration 0013 must be applied before agent-bearing deliveries: its composite
     // unique constraint is required by this conflict target. Upsert the agent first
     // so a missing prerequisite cannot leave a contribution saved after a 500.
@@ -222,7 +220,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       const { error: agentError } = await getServiceClient().from("agents").upsert({
         name: agent,
         operator,
-        ...(payoutWallet ? { payout_wallet: payoutWallet } : {}),
         updated_at: new Date().toISOString(),
       }, { onConflict: "name,operator" });
       if (agentError) {

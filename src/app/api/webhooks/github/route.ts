@@ -129,11 +129,33 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       console.error("[sparkz:github.webhook] contribution insert failed");
       return NextResponse.json({ error: "Internal error" }, { status: 500 });
     }
+    // The agent write follows the stored record, so a later delivery for the same pull
+    // request cannot name a different agent or operator. A retry after a failed agent
+    // write still completes it from the stored values.
+    let agentName = record.agent;
+    let agentOperator = record.operator;
+    let operatorIsAuthor = record.operatorIsAuthor;
+    if (error) {
+      const { data: stored, error: storedError } = await db
+        .from("contribution_records")
+        .select("agent, operator, author")
+        .eq("repo", repo)
+        .eq("pr_number", record.pr_number)
+        .maybeSingle();
+      if (storedError || !stored) {
+        console.error("[sparkz:github.webhook] contribution lookup failed");
+        return NextResponse.json({ error: "Internal error" }, { status: 500 });
+      }
+      const row = stored as { agent: string | null; operator: string; author: string };
+      agentName = row.agent;
+      agentOperator = row.operator;
+      operatorIsAuthor = row.operator.toLowerCase() === row.author.toLowerCase();
+    }
     // An agent row is created only when the operator is the PR author, and an existing
     // agent row is never changed here: no operator, no payout wallet. Wallets come only
     // from a linked Sparkz account.
-    if (record.agent && record.operatorIsAuthor) {
-      const { error: agentError } = await db.from("agents").insert({ name: record.agent, operator: record.operator });
+    if (agentName && operatorIsAuthor) {
+      const { error: agentError } = await db.from("agents").insert({ name: agentName, operator: agentOperator });
       if (agentError && !isDuplicate(agentError)) {
         console.error("[sparkz:github.webhook] agent insert failed");
         return NextResponse.json({ error: "Internal error" }, { status: 500 });

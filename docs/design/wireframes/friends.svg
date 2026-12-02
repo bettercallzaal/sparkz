@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1341" height="930" viewBox="0 0 1341 930">
+<defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="context-stroke"/></marker><marker id="arrowhead-start" markerWidth="8" markerHeight="8" refX="1" refY="4" orient="auto"><path d="M8,0 L0,4 L8,8 z" fill="context-stroke"/></marker></defs>
+<rect width="100%" height="100%" fill="#121110"/>
+<rect x="16" y="50" width="410" height="864" rx="8" stroke="#5A5040" stroke-width="1" fill="#1F1B15" opacity="1"/>
+<rect x="26" y="60" width="390" height="844" rx="0" stroke="#2B2418" stroke-width="1" fill="#0A0908" opacity="1"/>
+<text x="26" y="32" fill="#A29A88" font-family="Arial, sans-serif" font-size="16" text-anchor="start" opacity="1"><tspan x="26" dy="0">Friends - the full list from the pinned row</tspan></text>
+<text x="42" y="106" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="22" text-anchor="start" opacity="1"><tspan x="42" dy="0">&lt;  Friends and connected</tspan></text>
+<rect x="42" y="130" width="65.2" height="28" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="53" y="150" fill="#E8C66A" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="53" dy="0">All 14</tspan></text>
+<rect x="115.2" y="130" width="86.8" height="28" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="126.2" y="150" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="126.2" dy="0">Friends 9</tspan></text>
+<rect x="210" y="130" width="101.2" height="28" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="221" y="150" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="221" dy="0">Connected 5</tspan></text>
+<rect x="319.2" y="130" width="94" height="28" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="330.2" y="150" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="330.2" dy="0">Requests 2</tspan></text>
+<rect x="42" y="172" width="358" height="36" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="54" y="195" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="54" dy="0">Search people</tspan></text>
+<rect x="42" y="224" width="358" height="56" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="70" cy="252" rx="18" ry="18" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="98" y="249" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="98" dy="0">Ava</tspan></text>
+<text x="98" y="268" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="98" dy="0">Friend</tspan></text>
+<text x="344" y="255" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="344" dy="0">Pinned</tspan></text>
+<rect x="42" y="288" width="358" height="56" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="70" cy="316" rx="18" ry="18" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="98" y="313" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="98" dy="0">Kito</tspan></text>
+<text x="98" y="332" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="98" dy="0">Friend</tspan></text>
+<text x="344" y="319" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="344" dy="0">Pinned</tspan></text>
+<rect x="42" y="352" width="358" height="56" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="70" cy="380" rx="18" ry="18" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="98" y="377" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="98" dy="0">Rue</tspan></text>
+<text x="98" y="396" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="98" dy="0">Friend</tspan></text>
+<text x="344" y="383" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="344" dy="0">Pinned</tspan></text>
+<rect x="42" y="416" width="358" height="56" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="70" cy="444" rx="18" ry="18" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="98" y="441" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="98" dy="0">Jun</tspan></text>
+<text x="98" y="460" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="98" dy="0">Same Hearth: Sparkz</tspan></text>
+<text x="344" y="447" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="344" dy="0">Pin</tspan></text>
+<rect x="42" y="480" width="358" height="56" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="70" cy="508" rx="18" ry="18" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="98" y="505" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="98" dy="0">Sol</tspan></text>
+<text x="98" y="524" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="98" dy="0">Backed your Hearth</tspan></text>
+<text x="344" y="511" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="344" dy="0">Pin</tspan></text>
+<rect x="42" y="544" width="358" height="56" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="70" cy="572" rx="18" ry="18" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="98" y="569" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="98" dy="0">Mara</tspan></text>
+<text x="98" y="588" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="98" dy="0">Friend</tspan></text>
+<text x="344" y="575" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="344" dy="0">Pin</tspan></text>
+<polyline points="26,844 416,844" fill="none" stroke="#2B2418" stroke-width="1" opacity="1"/>
+<text x="74.75" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="74.75" dy="0">Home</tspan></text>
+<text x="172.25" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="172.25" dy="0">My Hearths</tspan></text>
+<text x="269.75" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="269.75" dy="0">My Sparkz</tspan></text>
+<text x="367.25" y="878" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="367.25" dy="0">Me</tspan></text>
+<text x="440" y="142" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Friends: people you added.</tspan></text>
+<text x="440" y="157" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Connected: people you share a</tspan></text>
+<text x="440" y="172" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Hearth, a backing or a PR with,</tspan></text>
+<text x="440" y="187" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">derived from the record, not added.</tspan></text>
+<text x="440" y="202" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">(Connected is Q6: keep or cut.)</tspan></text>
+<text x="440" y="236" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Pin puts someone in the row on</tspan></text>
+<text x="440" y="251" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">your profile. Up to 5 (Q7).</tspan></text>
+<text x="440" y="492" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Only you see this list on your</tspan></text>
+<text x="440" y="507" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">own profile. Others see your</tspan></text>
+<text x="440" y="522" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">pinned row if your level lets them.</tspan></text>
+<rect x="696" y="50" width="410" height="864" rx="8" stroke="#5A5040" stroke-width="1" fill="#1F1B15" opacity="1"/>
+<rect x="706" y="60" width="390" height="844" rx="0" stroke="#2B2418" stroke-width="1" fill="#0A0908" opacity="1"/>
+<text x="706" y="32" fill="#A29A88" font-family="Arial, sans-serif" font-size="16" text-anchor="start" opacity="1"><tspan x="706" dy="0">Add a friend - from someone's profile</tspan></text>
+<text x="722" y="106" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="22" text-anchor="start" opacity="1"><tspan x="722" dy="0">&lt;  Profile</tspan></text>
+<ellipse cx="754" cy="164" rx="32" ry="32" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="802" y="166" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="22" text-anchor="start" opacity="1"><tspan x="802" dy="0">Kito</tspan></text>
+<text x="802" y="187" fill="#E8C66A" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="802" dy="0">@kito</tspan></text>
+<rect x="722" y="220" width="358" height="44" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="901" y="247.5" fill="#E8C66A" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" opacity="1"><tspan x="901" dy="0">Add friend</tspan></text>
+<polyline points="901,274 901,314" fill="none" stroke="#E8C66A" stroke-width="1" opacity="1" marker-end="url(#arrowhead)"/>
+<rect x="722" y="324" width="358" height="120" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="734" y="352" fill="#E8C66A" font-family="Arial, sans-serif" font-size="16" text-anchor="start" opacity="1"><tspan x="734" dy="0">Request sent</tspan></text>
+<text x="734" y="375" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="734" dy="0">Kito becomes your friend when they</tspan></text>
+<text x="734" y="391.25" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="734" dy="0">accept. You can cancel any time.</tspan></text>
+<rect x="734" y="400" width="160" height="34" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="814" y="422.5" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" opacity="1"><tspan x="814" dy="0">Cancel request</tspan></text>
+<text x="722" y="483" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="722" dy="0">Kito sees, in Friends &gt; Requests:</tspan></text>
+<rect x="722" y="492" width="358" height="64" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="750" cy="524" rx="18" ry="18" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="778" y="522" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="14" text-anchor="start" opacity="1"><tspan x="778" dy="0">Nova wants to add you</tspan></text>
+<rect x="916" y="530" width="76" height="22" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="954" y="546.5" fill="#E8C66A" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" opacity="1"><tspan x="954" dy="0">Accept</tspan></text>
+<rect x="998" y="530" width="70" height="22" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="1033" y="546.5" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" opacity="1"><tspan x="1033" dy="0">Ignore</tspan></text>
+<polyline points="706,844 1096,844" fill="none" stroke="#2B2418" stroke-width="1" opacity="1"/>
+<text x="754.75" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="754.75" dy="0">Home</tspan></text>
+<text x="852.25" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="852.25" dy="0">My Hearths</tspan></text>
+<text x="949.75" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="949.75" dy="0">My Sparkz</tspan></text>
+<text x="1047.25" y="878" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1047.25" dy="0">Me</tspan></text>
+<text x="1120" y="232" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">Drawn as MUTUAL (request and</tspan></text>
+<text x="1120" y="247" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">accept), because Friends gates</tspan></text>
+<text x="1120" y="262" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">who sees a private profile.</tspan></text>
+<text x="1120" y="277" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">One-way follow would let anyone</tspan></text>
+<text x="1120" y="292" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">unlock a Friends profile. Q3.</tspan></text>
+<text x="1120" y="504" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">No notification push in v1:</tspan></text>
+<text x="1120" y="519" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">requests wait in the Requests</tspan></text>
+<text x="1120" y="534" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">chip. Ignore is silent.</tspan></text>
+</svg>

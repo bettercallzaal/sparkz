@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2041" height="930" viewBox="0 0 2041 930">
+<defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="context-stroke"/></marker><marker id="arrowhead-start" markerWidth="8" markerHeight="8" refX="1" refY="4" orient="auto"><path d="M8,0 L0,4 L8,8 z" fill="context-stroke"/></marker></defs>
+<rect width="100%" height="100%" fill="#121110"/>
+<rect x="16" y="50" width="410" height="864" rx="8" stroke="#5A5040" stroke-width="1" fill="#1F1B15" opacity="1"/>
+<rect x="26" y="60" width="390" height="844" rx="0" stroke="#2B2418" stroke-width="1" fill="#0A0908" opacity="1"/>
+<text x="26" y="32" fill="#A29A88" font-family="Arial, sans-serif" font-size="16" text-anchor="start" opacity="1"><tspan x="26" dy="0">iPhone app - signed out (native buttons)</tspan></text>
+<text x="221" y="214" fill="#E8C66A" font-family="Arial, sans-serif" font-size="34" text-anchor="middle" opacity="1"><tspan x="221" dy="0">Sparkz</tspan></text>
+<text x="221" y="243" fill="#A29A88" font-family="Arial, sans-serif" font-size="15" text-anchor="middle" opacity="1"><tspan x="221" dy="0">Credit for what you build.</tspan></text>
+<rect x="42" y="480" width="358" height="48" rx="8" stroke="#F6F3EC" stroke-width="1" fill="#F6F3EC" opacity="1"/>
+<text x="221" y="510" fill="#0A0908" font-family="Arial, sans-serif" font-size="15" text-anchor="middle" opacity="1"><tspan x="221" dy="0">Sign in with Apple</tspan></text>
+<rect x="42" y="540" width="358" height="48" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="221" y="569.5" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" opacity="1"><tspan x="221" dy="0">Continue with Farcaster</tspan></text>
+<rect x="42" y="600" width="358" height="48" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="221" y="629.5" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" opacity="1"><tspan x="221" dy="0">Continue with GitHub</tspan></text>
+<rect x="42" y="660" width="358" height="48" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="221" y="689.5" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" opacity="1"><tspan x="221" dy="0">Continue with email</tspan></text>
+<text x="221" y="740" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="221" dy="0">More ways (wallet)  &gt;</tspan></text>
+<text x="221" y="772" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="221" dy="0">Terms  -  Privacy</tspan></text>
+<rect x="696" y="50" width="410" height="864" rx="8" stroke="#5A5040" stroke-width="1" fill="#1F1B15" opacity="1"/>
+<rect x="706" y="60" width="390" height="844" rx="0" stroke="#2B2418" stroke-width="1" fill="#0A0908" opacity="1"/>
+<text x="706" y="32" fill="#A29A88" font-family="Arial, sans-serif" font-size="16" text-anchor="start" opacity="1"><tspan x="706" dy="0">Email code - two steps</tspan></text>
+<text x="722" y="106" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="22" text-anchor="start" opacity="1"><tspan x="722" dy="0">&lt;  Continue with email</tspan></text>
+<text x="722" y="161" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="722" dy="0">Email</tspan></text>
+<rect x="722" y="170" width="358" height="48" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="734" y="200" fill="#A29A88" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="734" dy="0">you@example.com</tspan></text>
+<rect x="722" y="236" width="358" height="44" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="901" y="263.5" fill="#E8C66A" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" opacity="1"><tspan x="901" dy="0">Send code</tspan></text>
+<polyline points="901,292 901,340" fill="none" stroke="#E8C66A" stroke-width="1" opacity="1" marker-end="url(#arrowhead)"/>
+<text x="722" y="373" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="722" dy="0">Enter the six-digit code we sent to</tspan></text>
+<text x="722" y="389.25" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="722" dy="0">you@example.com</tspan></text>
+<rect x="722" y="408" width="50" height="58" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<rect x="782" y="408" width="50" height="58" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<rect x="842" y="408" width="50" height="58" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<rect x="902" y="408" width="50" height="58" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<rect x="962" y="408" width="50" height="58" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<rect x="1022" y="408" width="50" height="58" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<rect x="722" y="488" width="358" height="44" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="1120" y="160" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">BUILT: copy matches</tspan></text>
+<text x="1120" y="175" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">EmailCodeForm in</tspan></text>
+<text x="1120" y="190" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">OtherSignIn.tsx.</tspan></text>
+<text x="1120" y="420" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">PROPOSED: six boxes with</tspan></text>
+<text x="1120" y="435" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">one-time-code autofill</tspan></text>
+<text x="1120" y="450" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">(today it is one input).</tspan></text>
+<rect x="1376" y="50" width="410" height="864" rx="8" stroke="#5A5040" stroke-width="1" fill="#1F1B15" opacity="1"/>
+<rect x="1386" y="60" width="390" height="844" rx="0" stroke="#2B2418" stroke-width="1" fill="#0A0908" opacity="1"/>
+<text x="1386" y="32" fill="#A29A88" font-family="Arial, sans-serif" font-size="16" text-anchor="start" opacity="1"><tspan x="1386" dy="0">First sign-in - pick a nickname and privacy</tspan></text>
+<text x="1402" y="106" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="22" text-anchor="start" opacity="1"><tspan x="1402" dy="0">Welcome to Sparkz</tspan></text>
+<text x="1402" y="145" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1402" dy="0">Nickname</tspan></text>
+<rect x="1402" y="154" width="358" height="48" rx="8" stroke="#E8C66A" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="1414" y="184" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="1414" dy="0">nova</tspan></text>
+<text x="1402" y="222" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1402" dy="0">Shown on your profile and on credit lines.</tspan></text>
+<text x="1402" y="237" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1402" dy="0">You can change it later.</tspan></text>
+<text x="1402" y="279" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1402" dy="0">Who sees your profile</tspan></text>
+<rect x="1402" y="288" width="65.2" height="28" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="1413" y="308" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1413" dy="0">Public</tspan></text>
+<rect x="1475.2" y="288" width="72.4" height="28" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="1486.2" y="308" fill="#E8C66A" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1486.2" dy="0">Friends</tspan></text>
+<rect x="1555.6000000000001" y="288" width="72.4" height="28" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="1566.6000000000001" y="308" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1566.6000000000001" dy="0">Private</tspan></text>
+<text x="1402" y="342" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1402" dy="0">Wallets stay hidden. Change any of this</tspan></text>
+<text x="1402" y="357" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1402" dy="0">in Me &gt; Privacy.</tspan></text>
+<rect x="1402" y="780" width="358" height="44" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="1581" y="807.5" fill="#E8C66A" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" opacity="1"><tspan x="1581" dy="0">Done</tspan></text>
+<text x="1800" y="144" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">PROPOSED: one screen after the</tspan></text>
+<text x="1800" y="159" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">first sign-in. Farcaster users get</tspan></text>
+<text x="1800" y="174" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">their username prefilled. Others</tspan></text>
+<text x="1800" y="189" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">get a blank field (Q2: required</tspan></text>
+<text x="1800" y="204" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">or skippable).</tspan></text>
+<text x="1800" y="300" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">Preselected level = the default</tspan></text>
+<text x="1800" y="315" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">chosen in Q1.</tspan></text>
+<text x="440" y="372" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Apple button uses Apple's own style</tspan></text>
+<text x="440" y="387" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">(white or black). App Review rule 4.8:</tspan></text>
+<text x="440" y="402" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">when GitHub or another third-party</tspan></text>
+<text x="440" y="417" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">sign-in shows, Sign in with Apple</tspan></text>
+<text x="440" y="432" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">must be offered too. Placement first</tspan></text>
+<text x="440" y="447" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">is a choice, not the rule.</tspan></text>
+<text x="440" y="492" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Native Apple sheet via</tspan></text>
+<text x="440" y="507" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">AuthenticationServices: branch</tspan></text>
+<text x="440" y="522" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">ws/ord1113-native-signin, no PR,</tspan></text>
+<text x="440" y="537" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">waits on a new-dependency yes.</tspan></text>
+<text x="440" y="612" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">BUILT TODAY on iPhone: only the</tspan></text>
+<text x="440" y="627" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">email code shows (OtherSignIn.tsx</tspan></text>
+<text x="440" y="642" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">line 21). GitHub drawn as an</tspan></text>
+<text x="440" y="657" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">in-app browser sheet.</tspan></text>
+<text x="440" y="712" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Google left off: it refuses</tspan></text>
+<text x="440" y="727" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">WebView sign-in. Q9.</tspan></text>
+<text x="440" y="792" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Wallet sign-in moves behind</tspan></text>
+<text x="440" y="807" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">More ways (proposed). Q8.</tspan></text>
+<text x="901" y="515.5" fill="#E8C66A" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" opacity="1"><tspan x="901" dy="0">Sign in</tspan></text>
+<text x="901" y="561" fill="#E8C66A" font-family="Arial, sans-serif" font-size="13" text-anchor="middle" opacity="1"><tspan x="901" dy="0">Use a different email</tspan></text>
+<text x="901" y="588" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="901" dy="0">Code expires in 10 minutes.</tspan></text>
+</svg>

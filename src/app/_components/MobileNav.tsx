@@ -6,6 +6,7 @@ import Link from "next/link";
 const LINKS = [
   { href: "/explore", label: "Explore" },
   { href: "/demo", label: "How it works" },
+  { href: "/features", label: "Features" },
   { href: "/profile", label: "Sign in with Farcaster" },
 ];
 

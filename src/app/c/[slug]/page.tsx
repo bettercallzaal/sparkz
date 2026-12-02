@@ -49,7 +49,7 @@ import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
 import { canViewHearth } from "@/lib/hearth-visibility";
 import { canManageHearth } from "@/lib/can-manage";
 import { viewerBoosted } from "@/lib/boost-state";
-import { blockedOwnerOf, hearthOwnerIdentity } from "@/lib/moderation";
+import { blockedOwnerOf, hearthOwnerIdentity, viewerIdentity } from "@/lib/moderation";
 import { loadChildren, loadParent } from "@/lib/hearth-family";
 import { isTorch, litBySlug, loadTorch } from "@/lib/torches";
 import { unionSets } from "@/lib/blocked-by-owner";
@@ -57,6 +57,7 @@ import { hearthPageGate } from "@/lib/hearth-page-gate";
 import HearthVotePanel from "@/app/_components/HearthVotePanel";
 import { publicRecord } from "@/lib/hearth-vote-store";
 import { canVeto } from "@/lib/hearth-proposals";
+import { activityLabels } from "@/lib/activity";
 
 export const dynamic = "force-dynamic";
 
@@ -223,6 +224,18 @@ export default async function HearthPage({
   // a way to unblock.
   const blocked = await viewerBlockedOwners();
   const blockedOwner = blockedOwnerOf(hearth, blocked);
+  // ORD-1176: each backer shows as what this viewer may see (nickname, @username, or a
+  // wallet only when its owner made it visible). A backer with a linked Farcaster sign-in
+  // shows as that @username only when their privacy settings let this viewer see them.
+  // If the privacy read fails, fall back to maskBacker, which hides every wallet, so a
+  // failure never shows more. The newest 100 are labelled (one cached Farcaster read per
+  // FID); older rows keep maskBacker.
+  const backerLabels = blockedOwner
+    ? new Map<string, string>()
+    : await activityLabels(backers.slice(0, 100).map((b) => b.backer_id), viewerIdentity(viewer)).catch((err) => {
+        console.error("[sparkz:hearth.backerLabels]", err);
+        return new Map<string, string>();
+      });
   if (blockedOwner !== null) {
     return (
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
@@ -684,7 +697,7 @@ export default async function HearthPage({
                       >
                         <span className="flex items-center gap-2">
                           <span className="h-1.5 w-1.5 rounded-full bg-accent-3" />
-                          {maskBacker(b.backer_id)}
+                          {backerLabels.get(b.backer_id) ?? maskBacker(b.backer_id)}
                         </span>
                         <span className="text-xs uppercase tracking-wide text-muted">{b.kind}</span>
                       </li>

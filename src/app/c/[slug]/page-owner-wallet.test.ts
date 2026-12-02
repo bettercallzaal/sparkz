@@ -53,6 +53,7 @@ const LIB_DEFAULTS: Record<string, string> = {
   readMedia: "() => []",
   hearthPath: "() => '/c/sparkz'",
   maskBacker: "(b) => b",
+  activityLabels: "async () => new Map()",
   canonicalOrigin: "() => 'https://example.test'",
   canVeto: "() => false",
   publicRecord: "async () => []",

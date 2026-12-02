@@ -46,8 +46,9 @@ test("wallet-only session can read activity scoped to its own Hearths", async ()
   const rows = (await res.json()).data as { id: string; hearth: { slug: string } }[];
   assert.deepEqual(rows.map((row) => [row.id, row.hearth.slug]), [["wallet-row", "wallet"]]);
   // hearths, hearth_backers, then account_identities: a wallet backer may have a linked
-  // Farcaster sign-in, which names them for the owner (lib/activity.ts linkedFids).
-  assert.equal(reads, 3);
+  // Farcaster sign-in, which names them for the owner (lib/activity.ts linkedFids). ORD-1176
+  // adds the privacy reads for that backer: follows x2, user_blocks x2, profiles, wallet_visibility.
+  assert.equal(reads, 9);
 });
 
 test("FID session still reads activity scoped to its own Hearths", async () => {

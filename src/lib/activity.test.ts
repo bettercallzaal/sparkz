@@ -87,3 +87,67 @@ test("no account or wallet backers means no database read", async () => {
     setServiceClientForTests(null);
   }
 });
+
+// ORD-1176 x PR #568: a linked Farcaster name must never leak a backer whose privacy
+// settings hide them from the viewer. Wallet backer + linked Farcaster sign-in + private
+// profile and wallet: a stranger reads "a supporter"; the backer themselves (and anyone the
+// backer opened up to) read the name.
+test("a wallet backer with a linked Farcaster sign-in but a private wallet reads a supporter to a stranger", async () => {
+  const { setServiceClientForTests } = await import("@/lib/supabase/server");
+  const { fakeClient } = await import("@/lib/db/fake-client");
+  const { activityLabels } = await import("./activity");
+  const W = "0x" + "ab".repeat(20);
+  const STRANGER = "fid:4242";
+  const FRIEND = "fid:5151";
+  const ACCT = "44444444-4444-4444-8444-444444444444";
+  const tables = {
+    account_identities: [
+      { account_id: ACCT, provider: "wallet", subject: W },
+      { account_id: ACCT, provider: "farcaster", subject: "777" },
+    ],
+    follows: [
+      { follower_id: W, followee_id: FRIEND },
+      { follower_id: FRIEND, followee_id: W },
+    ],
+    user_blocks: [] as Record<string, unknown>[],
+    profiles: [] as Record<string, unknown>[],
+    wallet_visibility: [] as Record<string, unknown>[],
+  };
+  setServiceClientForTests(fakeClient(tables));
+  process.env.HYPERSNAP_NODE_URL = "http://node.test";
+  process.env.HYPERSNAP_FALLBACK_URL = "off";
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify({
+        messages: [{ data: { userDataBody: { type: "USER_DATA_TYPE_USERNAME", value: "linkedname" } } }],
+      }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    )) as typeof fetch;
+  try {
+    // Defaults are Private: no profile or wallet row at all.
+    for (const viewer of [null, STRANGER, FRIEND]) {
+      const label = (await activityLabels([W], viewer)).get(W);
+      assert.equal(label, "a supporter", `viewer ${viewer}`);
+    }
+    // The backer themselves always see their own name.
+    assert.equal((await activityLabels([W], W)).get(W), "@linkedname");
+    // A friends-only profile and wallet: the mutual follow sees the name, a stranger does not.
+    tables.profiles.push({ person_id: W, nickname: null, visibility: "friends" });
+    tables.wallet_visibility.push({ person_id: W, address: W, visibility: "friends" });
+    assert.equal((await activityLabels([W], FRIEND)).get(W), "@linkedname");
+    assert.equal((await activityLabels([W], STRANGER)).get(W), "a supporter");
+    // A public profile with a private wallet is still capped by the wallet: hidden.
+    tables.profiles[0].visibility = "public";
+    tables.wallet_visibility[0].visibility = "private";
+    assert.equal((await activityLabels([W], STRANGER)).get(W), "a supporter");
+    // Both public: anyone sees the linked name.
+    tables.wallet_visibility[0].visibility = "public";
+    assert.equal((await activityLabels([W], STRANGER)).get(W), "@linkedname");
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.HYPERSNAP_NODE_URL;
+    delete process.env.HYPERSNAP_FALLBACK_URL;
+    setServiceClientForTests(null);
+  }
+});

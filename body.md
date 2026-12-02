@@ -73,8 +73,8 @@ Adds `/fractal/latest`, a seven-day view of merged public repository work groupe
 
 ## Verify
 
-- `npx tsc --noEmit` (exit 0).
-- `npm test` (exit 0; 643 passed, 0 failed).
+- CI on the current head is the verification source. Prior head `c0ddc325e3ff21862455882fa2df72d3084e1734` failed lint and seven existing block-filter tests because the shared fake Supabase client lacked `.range()` support; the fake now implements inclusive ranges and has a direct regression test. Current head CI results are pending.
+- Local test execution is unavailable in this checkout (Node v20.14.0; dependencies absent).
 
 ## Notes
 

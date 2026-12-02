@@ -2,6 +2,8 @@ import type { NextRequest } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
 import { ok, badRequest, serverError } from "@/lib/http";
 import { isAdminOrAgent } from "@/lib/auth";
+import { loadVisibleHearth } from "@/lib/visible-hearth";
+import { sessionClaims } from "@/lib/session";
 
 // Public-safe columns of a Meme Receipt. This is a public endpoint, so it must not
 // `select("*")`: MemeReceipt also carries internal fields - `approver` (operator
@@ -21,7 +23,12 @@ export async function GET(req: NextRequest) {
     // The operator console needs the full record (approver, creator, lessons) to
     // audit its own work; the public trail gets the safe subset only. Same endpoint,
     // gated by the admin cookie.
-    const columns = isAdminOrAgent(req) ? "*" : PUBLIC_RECEIPT_COLUMNS;
+    const operator = isAdminOrAgent(req);
+    const columns = operator ? "*" : PUBLIC_RECEIPT_COLUMNS;
+    // A Hearth this viewer may not see answers like an unknown id: no receipts.
+    if (!operator && !(await loadVisibleHearth({ id: hearthId }, "id", sessionClaims(req)))) {
+      return ok([]);
+    }
 
     const supabase = getServiceClient();
     const { data, error } = await supabase

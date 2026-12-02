@@ -7,13 +7,16 @@ import { sessionClaims, sessionFid } from "@/lib/session";
 import { blockedOwners } from "@/lib/blocks-server";
 import { isBlockedHearth } from "@/lib/moderation";
 import type { Spark } from "@/lib/supabase/types";
+import { loadVisibleHearth } from "@/lib/visible-hearth";
 
 // Sparks: an event on a Hearth (migration 0008; plan in vault
 // notes/sparkz-sparks-table-plan-2026-11-19.md).
 //   GET   /api/sparks?slug=<hearth>  public, newest first. Visitors see live and ended
 //                                    Sparks; the owner and admins also see planned and
 //                                    cancelled ones. Empty for a viewer who blocked the
-//                                    Hearth's owner (migration 0009).
+//                                    Hearth's owner (migration 0009). A Hearth the viewer
+//                                    may not see (lib/visible-hearth.ts) is answered like
+//                                    an unknown slug.
 //   POST  /api/sparks                owner or admin: light a Spark on a Hearth.
 //   PATCH /api/sparks                owner or admin: change a Spark (status, goal, link...).
 const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -26,15 +29,15 @@ export async function GET(req: NextRequest) {
     if (!SLUG.test(slug)) return badRequest("slug is required.");
 
     const supabase = getServiceClient();
-    const { data: hearth, error: hearthError } = await supabase
-      .from("hearths")
-      .select("id, owner_fid, owner_wallet")
-      .eq("slug", slug)
-      .maybeSingle();
-    if (hearthError) throw hearthError;
-    if (!hearth) return badRequest("No Hearth with that slug.");
-    const h = hearth as { id: string; owner_fid: number | null; owner_wallet: string | null };
-    if (isBlockedHearth(h, await blockedOwners(sessionClaims(req)))) return ok([] as Spark[]);
+    const viewer = sessionClaims(req);
+    // A Hearth this viewer may not see answers exactly like an unknown slug.
+    const h = await loadVisibleHearth<{ id: string; owner_wallet: string | null }>(
+      { slug },
+      "id, owner_fid, owner_wallet",
+      viewer,
+    );
+    if (!h) return badRequest("No Hearth with that slug.");
+    if (isBlockedHearth(h, await blockedOwners(viewer))) return ok([] as Spark[]);
 
     const fid = sessionFid(req);
     const manager = isAdmin(req) || (fid !== null && h.owner_fid !== null && fid === h.owner_fid);

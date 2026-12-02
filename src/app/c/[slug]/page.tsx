@@ -36,6 +36,7 @@ import { cookies } from "next/headers";
 import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
 import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
 import { canViewHearth } from "@/lib/hearth-visibility";
+import { hearthMetadata } from "@/lib/hearth-share";
 import { viewerBoosted } from "@/lib/boost-state";
 import { blockedOwnerOf, hearthOwnerIdentity } from "@/lib/moderation";
 
@@ -47,49 +48,8 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  try {
-    const supabase = getServiceClient();
-    const { data } = await supabase
-      .from("hearths")
-      .select("name, bio")
-      .eq("slug", slug)
-      .maybeSingle();
-    if (data) {
-      const c = data as Pick<Hearth, "name" | "bio">;
-      const desc = c.bio ?? "A Sparkz Hearth - back the work, show up.";
-      const origin = canonicalOrigin();
-      const image = `${origin}/api/og?slug=${encodeURIComponent(slug)}`;
-      const embed = JSON.stringify({
-        version: "1",
-        imageUrl: image,
-        button: {
-          title: `Open ${c.name}`,
-          action: {
-            type: "launch_miniapp",
-            name: "Sparkz",
-            url: `${origin}/c/${slug}`,
-            splashImageUrl: `${origin}/api/icon`,
-            splashBackgroundColor: "#0a0a0a",
-          },
-        },
-      });
-      return {
-        title: c.name,
-        description: desc,
-        openGraph: {
-          title: `${c.name} - Sparkz`,
-          description: desc,
-          type: "website",
-          images: [{ url: image, width: 1200, height: 800 }],
-        },
-        twitter: { card: "summary_large_image", title: `${c.name} - Sparkz`, description: desc, images: [image] },
-        other: { "fc:miniapp": embed, "fc:frame": embed },
-      };
-    }
-  } catch {
-    // fall through to default
-  }
-  return { title: "Hearth" };
+  const jar = await cookies();
+  return hearthMetadata(slug, readSessionClaims(jar.get(SESSION_COOKIE)?.value));
 }
 
 interface HearthView {

@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getServiceClient } from "@/lib/supabase/server";
+import { cookies } from "next/headers";
+import { loadVisibleHearth } from "@/lib/visible-hearth";
+import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
+import type { Hearth } from "@/lib/supabase/types";
 import VisibilitySettings from "@/app/_components/VisibilitySettings";
 import LinkFarcasterForm, { type FarcasterLink } from "@/app/_components/LinkFarcasterForm";
 import LinkEmpireForm from "@/app/_components/LinkEmpireForm";
@@ -14,6 +17,8 @@ import SparksPanel from "@/app/_components/SparksPanel";
 
 export const dynamic = "force-dynamic";
 
+type SettingsHearth = Pick<Hearth, "id" | "slug" | "name" | "bio" | "status" | "economic_config">;
+
 // Owner settings for a Hearth: control which integrations show on the public page.
 // Gated at the API layer: the Hearth's owner (verified Farcaster session) or the operator.
 // The page itself shows its forms only to the owner or an admin (OwnerOnly); anyone
@@ -24,12 +29,13 @@ export default async function HearthSettingsPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const supabase = getServiceClient();
-  const { data } = await supabase
-    .from("hearths")
-    .select("id, slug, name, bio, status, owner_fid, metadata, economic_config")
-    .eq("slug", slug)
-    .maybeSingle();
+  const jar = await cookies();
+  const data = await loadVisibleHearth<SettingsHearth>(
+    { slug },
+    "id, slug, name, bio, status, owner_fid, metadata, economic_config",
+    readSessionClaims(jar.get(SESSION_COOKIE)?.value),
+  );
+  // A Hearth this viewer may not see is a 404, like an unknown slug.
   if (!data) notFound();
   // Only the two empire fields reach the client form, not the whole economic_config.
   const econ = (data.economic_config ?? {}) as {

@@ -6,12 +6,14 @@ import { recordBountySchema, hearthBountyQuery } from "@/lib/validation/schemas"
 import { baseClient } from "@/lib/poidh/client";
 import { parseCreatedBounty } from "@/lib/poidh/receipt";
 import { listHearthBounties } from "@/lib/poidh/hearth-bounties";
+import { loadVisibleHearth } from "@/lib/visible-hearth";
+import { sessionClaims } from "@/lib/session";
 import { POIDH_CONTRACT_ADDRESS } from "@/lib/poidh/abi";
 import { checkOwnerWallet, WRONG_WALLET_MESSAGE, WALLETS_UNAVAILABLE_MESSAGE } from "@/lib/poidh/owner-wallets";
 import type { Hex } from "viem";
 
 // GET  /api/hearth-bounties?hearth_id=... - a Hearth's poidh bounties with live state read
-//      from Base (public, like the Hearth page).
+//      from Base (public to the same viewers as the Hearth page, lib/visible-hearth.ts).
 // POST /api/hearth-bounties - record a bounty AFTER the owner's own wallet sent
 //      createOpenBounty on Base. Body { hearth_id, tx_hash }. Owner-or-operator only. The
 //      server re-reads the receipt and saves nothing unless it is a successful
@@ -23,6 +25,9 @@ export async function GET(req: NextRequest) {
   try {
     const parsed = hearthBountyQuery.safeParse({ hearth_id: req.nextUrl.searchParams.get("hearth_id") });
     if (!parsed.success) return zodError(parsed.error);
+    // A Hearth this viewer may not see answers like an unknown id: no bounties.
+    const hearth = await loadVisibleHearth({ id: parsed.data.hearth_id }, "id", sessionClaims(req));
+    if (!hearth) return ok({ bounties: [] });
     return ok({ bounties: await listHearthBounties(parsed.data.hearth_id) });
   } catch (err) {
     return serverError(err, "hearth-bounties.GET");

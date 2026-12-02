@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
-import { getServiceClient } from "@/lib/supabase/server";
-import type { Hearth } from "@/lib/supabase/types";
+import type { NextRequest } from "next/server";
+import { sessionClaims } from "@/lib/session";
+import { hearthCard } from "@/lib/hearth-share";
 
 // Branded 3:2 card - the Farcaster Mini App embed image + default OG/share image.
 // Two modes:
@@ -108,30 +109,15 @@ function Card({
   );
 }
 
-export async function GET(req: Request) {
+export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const slug = searchParams.get("slug");
   const size = { width: 1200, height: 800 } as const;
 
   if (slug) {
     try {
-      const supabase = getServiceClient();
-      const { data } = await supabase
-        .from("hearths")
-        .select("id, name, type, status, bio, metadata")
-        .eq("slug", slug)
-        .maybeSingle();
-
-      if (data) {
-        const c = data as Pick<Hearth, "id" | "name" | "type" | "status" | "bio" | "metadata">;
-        const [{ count: backers }, { data: boostRows }] = await Promise.all([
-          supabase.from("hearth_backers").select("id", { count: "exact", head: true }).eq("hearth_id", c.id),
-          supabase.from("hearth_backers").select("id").eq("hearth_id", c.id).eq("kind", "boost"),
-        ]);
-        const meta = (c.metadata ?? {}) as Record<string, unknown>;
-        const fc = meta.farcaster as { channel?: string; username?: string } | undefined;
-        const fcLabel = fc?.channel ? `/${fc.channel}` : fc?.username ? `@${fc.username}` : null;
-
+      const c = await hearthCard(slug, sessionClaims(req));
+      if (c) {
         return new ImageResponse(
           (
             <Card
@@ -141,11 +127,11 @@ export async function GET(req: Request) {
               chips={[
                 { label: c.type, color: V },
                 { label: c.status, color: A },
-                ...(fcLabel ? [{ label: fcLabel, color: "#f472b6" }] : []),
+                ...(c.fcLabel ? [{ label: c.fcLabel, color: "#f472b6" }] : []),
               ]}
               stats={[
-                { n: backers ?? 0, label: "backers" },
-                { n: boostRows?.length ?? 0, label: "boosts" },
+                { n: c.backers, label: "backers" },
+                { n: c.boosts, label: "boosts" },
               ]}
             />
           ),

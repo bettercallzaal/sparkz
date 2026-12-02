@@ -15,6 +15,8 @@ let hearths: Array<{ id: string; metadata: Record<string, string> }>;
 let writeAttempts = 0;
 let agentInsertError = false;
 let hearthLookupError = false;
+let deliveries: Record<string, unknown>[];
+let deliveryLookupError = false;
 
 function likeMatch(pattern: string, value: unknown): boolean {
   const literal = pattern.replace(/\\(.)/g, "$1");
@@ -24,6 +26,17 @@ function likeMatch(pattern: string, value: unknown): boolean {
 function installDb() {
   const from = (table: string) => ({
     select: (columns: string) => {
+      if (table === "github_webhook_deliveries") {
+        assert.equal(columns, "delivery_id");
+        return {
+          eq: (col: string, value: unknown) => ({
+            maybeSingle: () => {
+              if (deliveryLookupError) return Promise.resolve({ data: null, error: { message: "failed" } });
+              return Promise.resolve({ data: deliveries.find((d) => d[col] === value) ?? null, error: null });
+            },
+          }),
+        };
+      }
       assert.equal(table, "hearths");
       assert.equal(columns, "id");
       const filters: Array<[string, string]> = [];
@@ -42,23 +55,21 @@ function installDb() {
       };
       return chain;
     },
-    upsert: (row: Record<string, unknown>, options: { onConflict?: string }) => {
-      writeAttempts++;
-      assert.equal(table, "contribution_records");
-      assert.equal(options.onConflict, "repo,pr_number");
-      const index = records.findIndex((r) => r.repo === row.repo && r.pr_number === row.pr_number);
-      if (index < 0) records.push(row);
-      else records[index] = { ...records[index], ...row };
-      return Promise.resolve({ data: null, error: null });
-    },
     insert: (row: Record<string, unknown>) => {
       writeAttempts++;
-      assert.equal(table, "agents");
-      if (agentInsertError) return Promise.resolve({ data: null, error: { message: "failed", code: "XX000" } });
-      if (agents.some((r) => r.name === row.name)) {
-        return Promise.resolve({ data: null, error: { message: "duplicate", code: "23505" } });
+      const duplicate = Promise.resolve({ data: null, error: { message: "duplicate", code: "23505" } });
+      if (table === "contribution_records") {
+        if (records.some((r) => r.repo === row.repo && r.pr_number === row.pr_number)) return duplicate;
+        records.push(row);
+      } else if (table === "github_webhook_deliveries") {
+        if (deliveries.some((d) => d.delivery_id === row.delivery_id)) return duplicate;
+        deliveries.push(row);
+      } else {
+        assert.equal(table, "agents");
+        if (agentInsertError) return Promise.resolve({ data: null, error: { message: "failed", code: "XX000" } });
+        if (agents.some((r) => r.name === row.name)) return duplicate;
+        agents.push(row);
       }
-      agents.push(row);
       return Promise.resolve({ data: null, error: null });
     },
   });
@@ -82,7 +93,7 @@ function payload(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function request(body: unknown, options: { signature?: string; event?: string } = {}) {
+function request(body: unknown, options: { signature?: string; event?: string; deliveryId?: string | null } = {}) {
   const raw = typeof body === "string" ? body : JSON.stringify(body);
   const signature = options.signature ?? `sha256=${createHmac("sha256", SECRET).update(raw).digest("hex")}`;
   return new NextRequest("https://trysparkz.com/api/webhooks/github", {
@@ -91,7 +102,7 @@ function request(body: unknown, options: { signature?: string; event?: string } 
       "content-type": "application/json",
       "x-hub-signature-256": signature,
       "x-github-event": options.event ?? "pull_request",
-      "x-github-delivery": "delivery-test-001",
+      ...(options.deliveryId === null ? {} : { "x-github-delivery": options.deliveryId ?? "delivery-test-001" }),
     },
     body: raw,
   });
@@ -105,6 +116,8 @@ beforeEach(() => {
   writeAttempts = 0;
   agentInsertError = false;
   hearthLookupError = false;
+  deliveries = [];
+  deliveryLookupError = false;
   installDb();
 });
 
@@ -129,13 +142,16 @@ test("non-merged closed pull request is ignored", async () => {
   assert.equal(records.length, 0);
 });
 
-test("merged delivery records the contribution and redelivery remains one record", async () => {
+test("merged delivery records the contribution once and a redelivery does nothing", async () => {
   const first = await POST(request(payload()));
-  const second = await POST(request(payload()));
   assert.equal(first.status, 200);
+  assert.deepEqual(await first.json(), { ok: true, recorded: true });
+  assert.equal(writeAttempts, 3); // record, agent, delivery log
+  const second = await POST(request(payload()));
   assert.equal(second.status, 200);
+  assert.deepEqual(await second.json(), { ok: true, duplicate: true });
+  assert.equal(writeAttempts, 3);
   assert.equal(records.length, 1);
-  assert.equal(writeAttempts, 4); // record and agent each written on both deliveries
   assert.equal(records[0].repo, "bettercallzaal/sparkz");
   assert.equal(records[0].pr_number, 12);
   assert.equal(records[0].operator, "zaal-dev");
@@ -144,6 +160,47 @@ test("merged delivery records the contribution and redelivery remains one record
   assert.equal(records[0].hearth_id, HEARTH_ID);
   assert.equal(records[0].delivery_id, "delivery-test-001");
   assert.deepEqual(agents, [{ name: "Claude Code", operator: "zaal-dev" }]);
+  assert.deepEqual(deliveries, [{ delivery_id: "delivery-test-001", repo: "bettercallzaal/sparkz", pr_number: 12 }]);
+});
+
+test("a later delivery for the same pull request keeps the first record", async () => {
+  await POST(request(payload()));
+  const edited = payload() as { pull_request: Record<string, unknown> };
+  edited.pull_request.body = "Operator: zaal-dev\nContribution type: human\nAgent: Other Agent";
+  const response = await POST(request(edited, { deliveryId: "delivery-test-002" }));
+  assert.equal(response.status, 200);
+  assert.equal(records.length, 1);
+  assert.equal(records[0].contribution_type, "ai");
+  assert.equal(records[0].agent, "Claude Code");
+  assert.equal(records[0].delivery_id, "delivery-test-001");
+  assert.equal(deliveries.length, 2);
+});
+
+test("a delivery that failed part way is retried in full and stays one record", async () => {
+  agentInsertError = true;
+  const failed = await POST(request(payload()));
+  assert.equal(failed.status, 500);
+  assert.equal(records.length, 1);
+  assert.equal(deliveries.length, 0);
+  agentInsertError = false;
+  const retried = await POST(request(payload()));
+  assert.equal(retried.status, 200);
+  assert.equal(records.length, 1);
+  assert.deepEqual(agents, [{ name: "Claude Code", operator: "zaal-dev" }]);
+  assert.equal(deliveries.length, 1);
+});
+
+test("a delivery without a delivery id is rejected before any write", async () => {
+  const response = await POST(request(payload(), { deliveryId: null }));
+  assert.equal(response.status, 400);
+  assert.equal(writeAttempts, 0);
+});
+
+test("delivery lookup failure returns 500 before any write", async () => {
+  deliveryLookupError = true;
+  const response = await POST(request(payload()));
+  assert.equal(response.status, 500);
+  assert.equal(writeAttempts, 0);
 });
 
 test("Hearth comes from the repository mapping, not from a Hearth ID line in the body", async () => {
@@ -152,24 +209,28 @@ test("Hearth comes from the repository mapping, not from a Hearth ID line in the
   await POST(request(value));
   assert.equal(records[0].hearth_id, HEARTH_ID);
 
-  const unmapped = payload({ repository: { full_name: "other/repo" } }) as { pull_request: Record<string, unknown> };
-  unmapped.pull_request.number = 13;
-  unmapped.pull_request.body = "Hearth ID: 22222222-2222-4222-8222-222222222222";
-  await POST(request(unmapped));
-  assert.equal(records[1].repo, "other/repo");
-  assert.equal(records[1].hearth_id, null);
+});
+
+test("a repository with no mapped Hearth is ignored", async () => {
+  const value = payload({ repository: { full_name: "other/repo" } }) as { pull_request: Record<string, unknown> };
+  value.pull_request.body = "Hearth ID: 22222222-2222-4222-8222-222222222222";
+  const response = await POST(request(value));
+  assert.deepEqual(await response.json(), { ok: true, ignored: true });
+  assert.equal(writeAttempts, 0);
 });
 
 test("repository name with like wildcards matches only itself", async () => {
   hearths = [{ id: HEARTH_ID, metadata: { repo_owner: "org", repo_name: "a_b" } }];
-  await POST(request(payload({ repository: { full_name: "org/axb" } })));
-  assert.equal(records[0].hearth_id, null);
+  const response = await POST(request(payload({ repository: { full_name: "org/axb" } })));
+  assert.deepEqual(await response.json(), { ok: true, ignored: true });
+  assert.equal(records.length, 0);
 });
 
-test("two Hearths mapped to one repository link no Hearth", async () => {
+test("a repository mapped to two Hearths is ignored", async () => {
   hearths.push({ id: "33333333-3333-4333-8333-333333333333", metadata: { repo_owner: "bettercallzaal", repo_name: "sparkz" } });
-  await POST(request(payload()));
-  assert.equal(records[0].hearth_id, null);
+  const response = await POST(request(payload()));
+  assert.deepEqual(await response.json(), { ok: true, ignored: true });
+  assert.equal(records.length, 0);
 });
 
 test("Hearth lookup failure returns 500 before any write", async () => {

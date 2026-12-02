@@ -10,6 +10,7 @@ import Avatar from "@/app/_components/Avatar";
 import HypersnapProfile from "@/app/_components/HypersnapProfile";
 import CopyButton from "@/app/_components/CopyButton";
 import OwnerBadge from "@/app/_components/OwnerBadge";
+import FollowButton from "@/app/_components/FollowButton";
 import { maskBacker } from "@/lib/sanitize";
 import HearthActions from "@/app/_components/HearthActions";
 import PendingApprove from "@/app/_components/PendingApprove";
@@ -37,7 +38,8 @@ import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
 import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
 import { canViewHearth } from "@/lib/hearth-visibility";
 import { viewerBoosted } from "@/lib/boost-state";
-import { blockedOwnerOf, hearthOwnerIdentity } from "@/lib/moderation";
+import { blockedOwnerOf, hearthOwnerIdentity, viewerIdentity } from "@/lib/moderation";
+import { personLabels } from "@/lib/profile-privacy-server";
 
 export const dynamic = "force-dynamic";
 
@@ -188,6 +190,16 @@ export default async function HearthPage({
   // The viewer blocked this Hearth's owner (migration 0009): show nothing of theirs, only
   // a way to unblock.
   const blockedOwner = blockedOwnerOf(hearth, await viewerBlockedOwners());
+  // ORD-1176: each backer shows as what this viewer may see (nickname, @username, or a
+  // wallet only when its owner made it visible). If the privacy read fails, fall back to
+  // maskBacker, which hides every wallet, so a failure never shows more. The newest 100
+  // are labelled (one cached Farcaster read per FID); older rows keep maskBacker.
+  const backerLabels = blockedOwner
+    ? new Map<string, string>()
+    : await personLabels(viewerIdentity(viewer), backers.slice(0, 100).map((b) => b.backer_id)).catch((err) => {
+        console.error("[sparkz:hearth.backerLabels]", err);
+        return new Map<string, string>();
+      });
   if (blockedOwner) {
     return (
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
@@ -287,6 +299,7 @@ export default async function HearthPage({
                 {hearthStatusLabel(hearth.status)}
               </span>
               <OwnerBadge ownerFid={hearth.owner_fid} />
+              <FollowButton fid={hearth.owner_fid} />
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -517,7 +530,7 @@ export default async function HearthPage({
                       >
                         <span className="flex items-center gap-2">
                           <span className="h-1.5 w-1.5 rounded-full bg-accent-3" />
-                          {maskBacker(b.backer_id)}
+                          {backerLabels.get(b.backer_id) ?? maskBacker(b.backer_id)}
                         </span>
                         <span className="text-xs uppercase tracking-wide text-muted">{b.kind}</span>
                       </li>

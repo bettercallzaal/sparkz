@@ -1,0 +1,84 @@
+// ORD-1176 profile privacy (migration 0018). Pure rules, unit-tested as a truth table.
+//
+// Zaal, 2 Dec 2026: new profiles start Private, every wallet is hidden by default, a
+// person sets a nickname that is what others see, and each wallet and the profile itself
+// is Public, Friends only or Private. Friends means mutual follows (migration 0016).
+import { z } from "zod";
+
+export const VISIBILITIES = ["public", "friends", "private"] as const;
+export type Visibility = (typeof VISIBILITIES)[number];
+export const visibilitySchema = z.enum(VISIBILITIES);
+
+// The default for anything a person has not set: their profile and every wallet.
+export const DEFAULT_VISIBILITY: Visibility = "private";
+
+// How the viewer stands to the person whose data it is.
+export interface Relationship {
+  isOwner: boolean;
+  // Mutual follows: each follows the other.
+  isFriend: boolean;
+  // Either one has blocked the other (migration 0009).
+  blocked: boolean;
+}
+
+export const STRANGER: Relationship = { isOwner: false, isFriend: false, blocked: false };
+
+// The most restrictive of the levels given. A wallet is capped by its profile: a Public
+// wallet on a Private profile is Private.
+export function strictest(levels: readonly Visibility[]): Visibility {
+  if (levels.includes("private")) return "private";
+  if (levels.includes("friends")) return "friends";
+  return "public";
+}
+
+// The one decision: may this viewer see a thing guarded by these levels? The owner sees
+// everything; a block either way hides everything; otherwise the strictest level decides.
+export function canSee(rel: Relationship, levels: readonly Visibility[]): boolean {
+  if (rel.isOwner) return true;
+  if (rel.blocked) return false;
+  const level = strictest(levels.length ? levels : [DEFAULT_VISIBILITY]);
+  if (level === "public") return true;
+  if (level === "friends") return rel.isFriend;
+  return false;
+}
+
+// What others see in place of a person they may not see.
+// The same words maskBacker uses (lib/sanitize.ts), so every surface reads alike.
+export const HIDDEN_PERSON = "a supporter";
+
+// 2 to 32 characters, letters, digits, spaces, dot, dash and underscore, starting with a
+// letter or digit. Nothing that reads as a wallet ("0x...") or a handle ("@...").
+export const nicknameSchema = z
+  .string()
+  .trim()
+  .min(2)
+  .max(32)
+  .regex(/^[A-Za-z0-9][A-Za-z0-9 ._-]*$/, "Use letters, numbers, spaces, dots, dashes or underscores.")
+  .refine((s) => !/^0x/i.test(s), "A nickname cannot look like a wallet address.");
+
+// A lowercased 0x address, or null.
+export function normalizeAddress(value: string): string | null {
+  const a = value.trim().toLowerCase();
+  return /^0x[0-9a-f]{40}$/.test(a) ? a : null;
+}
+
+export function shortWallet(address: string): string {
+  return `${address.slice(0, 6)}...${address.slice(-4)}`;
+}
+
+// What others see of one person, given what the viewer may see. Nickname first, then the
+// Farcaster @username (already public on Farcaster), then the FID when the name could not
+// be read, then the person's own wallet only when its owner made it visible to this
+// viewer, else "a supporter". Never falls back to a wallet the owner did not open up.
+export function personLabel(input: {
+  nickname: string | null;
+  username: string | null;
+  fid?: number | null;
+  visibleWallet: string | null;
+}): string {
+  if (input.nickname) return input.nickname;
+  if (input.username) return `@${input.username}`;
+  if (input.fid) return `Farcaster fid ${input.fid}`;
+  if (input.visibleWallet) return shortWallet(input.visibleWallet);
+  return HIDDEN_PERSON;
+}

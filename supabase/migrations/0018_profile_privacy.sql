@@ -1,0 +1,32 @@
+-- ORD-1176 profile privacy. A person (the same text id as follows, user_blocks and
+-- hearth_backers: "fid:<n>", a lowercased 0x address, or "acct:<uuid>") can set a
+-- nickname and choose who sees their profile and each of their wallets: public,
+-- friends (mutual follows, migration 0016) or private.
+--
+-- Defaults are the private ones: a person with no row here shows no nickname and no
+-- wallet to anyone else. Rows are written lazily the first time a person saves.
+-- Only the server reads these tables (service role, through /api/profile/privacy and
+-- lib/profile-privacy-server.ts); RLS is on with no anon or authenticated policies.
+
+create table if not exists profiles (
+  person_id text primary key check (char_length(person_id) between 5 and 64),
+  nickname text check (nickname is null or char_length(nickname) between 2 and 32),
+  visibility text not null default 'private' check (visibility in ('public', 'friends', 'private')),
+  updated_at timestamptz not null default now()
+);
+
+-- Nicknames are unique ignoring case, so one person cannot take another's name.
+create unique index if not exists profiles_nickname_lower_idx
+  on profiles (lower(nickname)) where nickname is not null;
+
+create table if not exists wallet_visibility (
+  person_id text not null check (char_length(person_id) between 5 and 64),
+  address text not null check (address ~ '^0x[0-9a-f]{40}$'),
+  visibility text not null default 'private' check (visibility in ('public', 'friends', 'private')),
+  updated_at timestamptz not null default now(),
+  primary key (person_id, address)
+);
+
+alter table profiles enable row level security;
+alter table wallet_visibility enable row level security;
+notify pgrst, 'reload schema';

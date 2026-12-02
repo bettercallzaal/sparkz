@@ -10,6 +10,8 @@ import YourSparks from "@/app/_components/YourSparks";
 import HypersnapSigner from "@/app/_components/HypersnapSigner";
 import DeleteAccount from "@/app/_components/DeleteAccount";
 import BlockedList from "@/app/_components/BlockedList";
+import FollowLists from "@/app/_components/FollowLists";
+import ProfilePrivacy from "@/app/_components/ProfilePrivacy";
 import TermsNote from "@/app/_components/TermsNote";
 import ReviewCodeBox from "@/app/_components/ReviewCodeBox";
 import OtherSignIn from "@/app/_components/OtherSignIn";
@@ -264,6 +266,7 @@ export default function ProfilePage() {
 
       {signedIn && (
         <>
+          {(fid ?? serverFid) && <FollowLists />}
           <SettingsSection title="Account" compact>
             <SettingsRow
               label="Farcaster"
@@ -296,6 +299,7 @@ export default function ProfilePage() {
           </SettingsSection>
 
           <SettingsSection title="Privacy and data">
+            <ProfilePrivacy farcasterName={shownName} />
             <div className="px-3">
               <BlockedList />
             </div>

@@ -62,6 +62,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
     const body = pr.body ?? "";
     const operator = operatorFromBody(body, pr.user.login);
+    const operatorProvided = Boolean(line(body, "Operator"));
     const agent = line(body, "Agent");
     const issueText = line(body, "Issue closed");
     const issueNumbers = [...new Set([
@@ -96,7 +97,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       models: line(body, "Models"),
       process_and_skills: line(body, "Skills and process"),
       shareable_outputs: line(body, "Shareable outputs"),
-      provenance_missing: !body.match(/^\s*Operator\s*:/im) || !contributionType,
+      provenance_missing: !operatorProvided || !contributionType,
       delivery_id: req.headers.get("x-github-delivery"),
     }, { onConflict: "repo,pr_number" });
     if (error) {

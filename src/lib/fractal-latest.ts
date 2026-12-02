@@ -18,6 +18,21 @@ export interface OperatorContributions {
   nonCodeWork: string[];
 }
 
+const EVM_WALLET_ADDRESS = /0x[a-f\d]{40}/gi;
+const hasEvmWalletAddress = (value: string): boolean => /0x[a-f\d]{40}/i.test(value);
+
+/** Remove wallet identifiers before a record is used in any public-card output. */
+export function redactWalletAddresses(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const safe = value.replace(EVM_WALLET_ADDRESS, "").replace(/\s{2,}/g, " ").trim();
+  return safe || null;
+}
+
+/** Treat the operator field as a display name, never as an identity/address field. */
+export function displayOperatorName(value: string | null | undefined): string | null {
+  return redactWalletAddresses(value);
+}
+
 export function isRepositoryContributionRevoked(
   record: { repo: string; repo_id: number | null },
   revoked: { repo: string; repo_id: number }[],
@@ -40,7 +55,7 @@ export function isContributionAfterRepublication(
 export function normalizeOperatorFilter(value: string | string[] | undefined): string {
   // Repeated operator parameters use the first value.
   const first = Array.isArray(value) ? value[0] : value;
-  return first?.trim().slice(0, 200) ?? "";
+  return displayOperatorName(first?.slice(0, 200)) ?? "";
 }
 
 export function groupRecentContributions<T extends FractalContribution>(
@@ -54,15 +69,26 @@ export function groupRecentContributions<T extends FractalContribution>(
   for (const record of records) {
     const mergedAt = Date.parse(record.merged_at);
     if (!Number.isFinite(mergedAt) || mergedAt < cutoff || mergedAt > now.getTime()) continue;
-    const key = record.operator.trim().toLocaleLowerCase();
+    const operator = displayOperatorName(record.operator);
+    if (!operator) continue;
+    const key = operator.toLocaleLowerCase();
     if (!key) continue;
     let group = groups.get(key);
     if (!group) {
-      group = { operator: record.operator, pullRequests: [], nonCodeWork: [] };
+      group = { operator, pullRequests: [], nonCodeWork: [] };
       groups.set(key, group);
     }
-    group.pullRequests.push(record);
-    const work = record.non_code_work?.trim();
+    const safeRecord = {
+      ...record,
+      operator,
+      title: redactWalletAddresses(record.title) ?? "Contribution",
+      url: hasEvmWalletAddress(record.url) ? "" : record.url,
+      agent: redactWalletAddresses(record.agent),
+      bounty_url: record.bounty_url && hasEvmWalletAddress(record.bounty_url) ? null : record.bounty_url,
+      non_code_work: redactWalletAddresses(record.non_code_work),
+    };
+    group.pullRequests.push(safeRecord);
+    const work = safeRecord.non_code_work;
     if (work && !group.nonCodeWork.includes(work)) group.nonCodeWork.push(work);
   }
 

@@ -37,16 +37,30 @@ function installDb() {
       },
     }),
     update: (values: Record<string, unknown>) => ({
-      eq: (column: string, name: unknown) => ({
-        then: (resolve: (value: { data: null; error: null }) => void) => {
-          records = records.map((r) => column === "repo_id" && r.repo_id === name ? { ...r, ...values } : r);
-          resolve({ data: null, error: null });
-        },
-        is: (_nullColumn: string, _value: null) => {
-          records = records.map((r) => r.repo === name && r.repo_id == null ? { ...r, ...values } : r);
-          return Promise.resolve({ data: null, error: null });
-        },
-      }),
+      eq: (column: string, name: unknown) => {
+        let newerThan: string | null = null;
+        const run = () => {
+          if (table === "repository_contribution_access" && column === "repo_id") {
+            const id = Number(name);
+            const existing = repoAccess.get(id);
+            if (existing && (!newerThan || Date.parse(existing.updated_at ?? "") < Date.parse(newerThan))) {
+              repoAccess.set(id, { ...existing, ...values });
+            }
+          } else {
+            records = records.map((r) => column === "repo_id" && r.repo_id === name ? { ...r, ...values } : r);
+          }
+          return { data: null, error: null };
+        };
+        const query: any = {
+          then: (resolve: (value: { data: null; error: null }) => void) => resolve(run()),
+          is: (_nullColumn: string, _value: null) => {
+            records = records.map((r) => r.repo === name && r.repo_id == null ? { ...r, ...values } : r);
+            return Promise.resolve({ data: null, error: null });
+          },
+          lt: (_timeColumn: string, time: string) => { newerThan = time; return query; },
+        };
+        return query;
+      },
     }),
     select: (_columns: string) => ({
       eq: (_column: string, id: unknown) => ({
@@ -92,7 +106,7 @@ function installDb() {
 function payload(overrides: Record<string, unknown> = {}) {
   return {
     action: "closed",
-    repository: { id: 123, full_name: "bettercallzaal/sparkz", visibility: "public" },
+    repository: { id: 123, full_name: "bettercallzaal/sparkz", visibility: "public", updated_at: "2026-11-30T18:00:00Z" },
     pull_request: {
       number: 12,
       title: "Add a thing",
@@ -107,6 +121,12 @@ function payload(overrides: Record<string, unknown> = {}) {
 }
 
 function request(body: unknown, options: { signature?: string; event?: string } = {}) {
+  if (typeof body !== "string" && options.event === "repository") {
+    const event = body as { action?: string; repository?: Record<string, unknown> };
+    if (event.repository && !event.repository.updated_at) {
+      event.repository.updated_at = event.action === "publicized" ? "2026-12-01T10:00:00Z" : "2026-11-30T18:00:00Z";
+    }
+  }
   const raw = typeof body === "string" ? body : JSON.stringify(body);
   const signature = options.signature ?? `sha256=${createHmac("sha256", SECRET).update(raw).digest("hex")}`;
   return new NextRequest("https://trysparkz.com/api/webhooks/github", {
@@ -256,6 +276,7 @@ test("rename backfills owner-qualified legacy rows so later privatization remove
   }, { event: "repository" }));
   assert.equal(renamed.status, 200);
   assert.deepEqual(records, [{ repo: "bettercallzaal/sparkz-renamed", repo_id: 123, pr_number: 7, title: "Legacy" }]);
+  assert.equal(repoAccess.get(123)?.updated_at, new Date(0).toISOString());
   const revoked = await POST(request({ action: "privatized", repository: { id: 123, full_name: "bettercallzaal/sparkz-renamed" } }, { event: "repository" }));
   assert.equal(revoked.status, 200);
   assert.equal(records.length, 0);
@@ -277,6 +298,19 @@ test("republication records new public merges but rejects stale deliveries", asy
   const recorded = await POST(request(recent));
   assert.equal(recorded.status, 200);
   assert.equal(records.length, 1);
+});
+
+test("repository lifecycle events are idempotent and an older privatization cannot undo republication", async () => {
+  await POST(request({ action: "privatized", repository: { id: 123, full_name: "bettercallzaal/sparkz" } }, { event: "repository" }));
+  const openedAt = "2026-12-01T10:00:00.000Z";
+  await POST(request({ action: "publicized", repository: { id: 123, full_name: "bettercallzaal/sparkz", updated_at: openedAt } }, { event: "repository" }));
+  await POST(request({ action: "publicized", repository: { id: 123, full_name: "bettercallzaal/sparkz", updated_at: "2026-12-01T11:00:00Z" } }, { event: "repository" }));
+  assert.equal(repoAccess.get(123)?.updated_at, openedAt);
+
+  const delayed = await POST(request({ action: "privatized", repository: { id: 123, full_name: "bettercallzaal/sparkz", updated_at: "2026-11-30T19:00:00Z" } }, { event: "repository" }));
+  assert.deepEqual(await delayed.json(), { ok: true, ignored: true, stale: true });
+  assert.equal(repoAccess.get(123)?.revoked, false);
+  assert.equal(repoAccess.get(123)?.updated_at, openedAt);
 });
 
 test("a delayed public pull request delivery cannot restore a revoked repository", async () => {

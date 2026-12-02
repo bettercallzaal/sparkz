@@ -24,12 +24,17 @@ const payloadSchema = z.object({
     id: z.number().int().positive(),
     full_name: z.string().min(1).max(255),
     visibility: z.enum(["public", "private", "internal"]),
+    updated_at: z.string().datetime({ offset: true }),
   }),
 }).passthrough();
 
 const repositoryEventSchema = z.object({
   action: z.enum(["publicized", "privatized", "deleted", "renamed"]),
-  repository: z.object({ id: z.number().int().positive(), full_name: z.string().min(1).max(255) }),
+  repository: z.object({
+    id: z.number().int().positive(),
+    full_name: z.string().min(1).max(255),
+    updated_at: z.string().datetime({ offset: true }),
+  }),
   changes: z.object({ repository: z.object({ name: z.object({ from: z.string().min(1).max(255) }).optional() }).optional() }).optional(),
 }).passthrough();
 
@@ -69,6 +74,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       if (!parsed.success) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
       const { action, repository } = parsed.data;
       const db = getServiceClient();
+      const eventTime = new Date(repository.updated_at).toISOString();
       if (action === "renamed") {
         const previousName = parsed.data.changes?.repository?.name?.from;
         if (previousName) {
@@ -78,22 +84,44 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
             .eq("repo", previousRepo).is("repo_id", null);
           if (error) return NextResponse.json({ error: "Internal error" }, { status: 500 });
         }
-        const { error } = await db.from("repository_contribution_access").upsert({ repo_id: repository.id, repo: repository.full_name }, { onConflict: "repo_id", ignoreDuplicates: true });
-        if (error) return NextResponse.json({ error: "Internal error" }, { status: 500 });
+        const { data: existing, error: readError } = await db.from("repository_contribution_access")
+          .select("revoked,updated_at").eq("repo_id", repository.id).maybeSingle();
+        if (readError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
+        if (existing) {
+          const { error } = await db.from("repository_contribution_access").update({ repo: repository.full_name }).eq("repo_id", repository.id);
+          if (error) return NextResponse.json({ error: "Internal error" }, { status: 500 });
+        } else {
+          const { error } = await db.from("repository_contribution_access").upsert({
+            repo_id: repository.id,
+            repo: repository.full_name,
+            updated_at: new Date(0).toISOString(),
+          }, { onConflict: "repo_id", ignoreDuplicates: true });
+          if (error) return NextResponse.json({ error: "Internal error" }, { status: 500 });
+        }
         return NextResponse.json({ ok: true, renamed: true });
       }
       if (action === "publicized") {
-        const { error } = await db.from("repository_contribution_access").upsert({
-          repo_id: repository.id,
-          repo: repository.full_name,
-          revoked: false,
-          updated_at: new Date().toISOString(),
-        }, { onConflict: "repo_id" });
+        const { data: existing, error: readError } = await db.from("repository_contribution_access")
+          .select("revoked,updated_at").eq("repo_id", repository.id).maybeSingle();
+        if (readError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
+        if (existing && (!existing.revoked || Date.parse(String(existing.updated_at)) >= Date.parse(eventTime))) {
+          return NextResponse.json({ ok: true, ignored: true, stale: true });
+        }
+        const { error } = existing
+          ? await db.from("repository_contribution_access").update({ repo: repository.full_name, revoked: false, updated_at: eventTime }).eq("repo_id", repository.id).lt("updated_at", eventTime)
+          : await db.from("repository_contribution_access").upsert({ repo_id: repository.id, repo: repository.full_name, revoked: false, updated_at: eventTime }, { onConflict: "repo_id", ignoreDuplicates: true });
         if (error) return NextResponse.json({ error: "Internal error" }, { status: 500 });
         return NextResponse.json({ ok: true, publicized: true });
       }
-      const { error: stateError } = await db.from("repository_contribution_access")
-        .upsert({ repo_id: repository.id, repo: repository.full_name, revoked: true }, { onConflict: "repo_id" });
+      const { data: existing, error: readError } = await db.from("repository_contribution_access")
+        .select("revoked,updated_at").eq("repo_id", repository.id).maybeSingle();
+      if (readError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
+      if (existing && Date.parse(String(existing.updated_at)) >= Date.parse(eventTime)) {
+        return NextResponse.json({ ok: true, ignored: true, stale: true });
+      }
+      const { error: stateError } = existing
+        ? await db.from("repository_contribution_access").update({ repo: repository.full_name, revoked: true, updated_at: eventTime }).eq("repo_id", repository.id).lt("updated_at", eventTime)
+        : await db.from("repository_contribution_access").upsert({ repo_id: repository.id, repo: repository.full_name, revoked: true, updated_at: eventTime }, { onConflict: "repo_id", ignoreDuplicates: true });
       if (stateError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
       const { error: idDeleteError } = await db.from("contribution_records").delete().eq("repo_id", repository.id);
       const { error: legacyDeleteError } = await db.from("contribution_records").delete()
@@ -124,8 +152,15 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     // but never persist private PR details.
     const db = getServiceClient();
     if (repository.visibility !== "public") {
-      const { error: stateError } = await db.from("repository_contribution_access")
-        .upsert({ repo_id: repository.id, repo: repository.full_name, revoked: true }, { onConflict: "repo_id" });
+      const { data: existing, error: readError } = await db.from("repository_contribution_access")
+        .select("revoked,updated_at").eq("repo_id", repository.id).maybeSingle();
+      if (readError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
+      if (existing && Date.parse(String(existing.updated_at)) > Date.parse(pr.merged_at)) {
+        return NextResponse.json({ ok: true, ignored: true, stale: true });
+      }
+      const { error: stateError } = existing
+        ? await db.from("repository_contribution_access").update({ repo: repository.full_name, revoked: true, updated_at: pr.merged_at }).eq("repo_id", repository.id).lt("updated_at", pr.merged_at)
+        : await db.from("repository_contribution_access").upsert({ repo_id: repository.id, repo: repository.full_name, revoked: true, updated_at: pr.merged_at }, { onConflict: "repo_id", ignoreDuplicates: true });
       if (stateError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
       const { error: idDeleteError } = await db.from("contribution_records").delete().eq("repo_id", repository.id);
       const { error: legacyDeleteError } = await db.from("contribution_records").delete()

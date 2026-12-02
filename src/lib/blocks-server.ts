@@ -12,17 +12,23 @@ export async function blockedOwners(claims: SessionClaims | null, options: { thr
   const me = viewerIdentity(claims);
   if (!me) return new Set();
   try {
-    const { data, error } = await getServiceClient()
-      .from("user_blocks")
-      .select("blocked_id")
-      .eq("blocker_id", me)
-      .limit(LIMIT);
-    if (error) {
-      console.error("[sparkz:blocks.read]", error);
-      if (options.throwOnError) throw new Error("Could not load blocked owners");
-      return new Set();
+    const db = getServiceClient();
+    const ids = new Set<string>();
+    for (let offset = 0; ; offset += LIMIT) {
+      const { data, error } = await db.from("user_blocks")
+        .select("blocked_id")
+        .eq("blocker_id", me)
+        .order("blocked_id", { ascending: true })
+        .range(offset, offset + LIMIT - 1);
+      if (error) {
+        console.error("[sparkz:blocks.read]", error);
+        if (options.throwOnError) throw new Error("Could not load blocked owners");
+        return new Set();
+      }
+      const page = (data as { blocked_id: string }[]) ?? [];
+      page.forEach((row) => ids.add(row.blocked_id));
+      if (page.length < LIMIT) return ids;
     }
-    return new Set(((data as { blocked_id: string }[]) ?? []).map((r) => r.blocked_id));
   } catch (err) {
     console.error("[sparkz:blocks.read]", err);
     if (options.throwOnError) throw new Error("Could not load blocked owners");

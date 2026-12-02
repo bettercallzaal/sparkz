@@ -145,3 +145,15 @@ npx cap open ios
 Then in Xcode: Product, Archive, Distribute App, TestFlight, as in the steps
 above. After that, site changes keep flowing with normal Vercel deploys. The
 `capacitor.config.ts` change (`contentInset: "never"`) ships in the same build.
+
+## Sign in with Apple in the app (ORD-1178 step 1, 2 Dec 2026)
+
+The app now carries a small in-app Sign in with Apple plugin (`ios/App/App/SparkzAppleSignIn.swift`)
+and the `com.apple.developer.applesignin` entitlement. Before the next archive:
+
+1. developer.apple.com > Certificates, Identifiers & Profiles > Identifiers > `com.trysparkz.app` >
+   tick "Sign in with Apple" (Enable as a primary App ID) > Save. Or in Xcode, Signing &
+   Capabilities shows it from the entitlement; automatic signing registers it.
+2. No key is needed for the app: the server checks Apple's public keys. Nothing to set in Vercel.
+3. The button shows in the app only on a build that has the plugin. Older builds keep the email code.
+4. Test on a real iPhone through TestFlight (the simulator's Apple sheet needs a signed-in Apple ID).

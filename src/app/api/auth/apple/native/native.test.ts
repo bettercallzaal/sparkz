@@ -1,0 +1,262 @@
+import { test, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { generateKeyPairSync, sign as cryptoSign, type KeyObject } from "node:crypto";
+import { NextRequest } from "next/server";
+import { SESSION_COOKIE, mintSession, mintSignedValue, readSessionClaims } from "@/lib/session";
+import { setServiceClientForTests } from "@/lib/supabase/server";
+import { fakeClient, type FakeTables } from "@/lib/db/fake-client";
+import { resetMemoryLimits } from "@/lib/memory-limit";
+import { APPLE_NONCE_COOKIE, APP_BUNDLE_ID, nonceHash, setAppleKeysForTests } from "@/lib/apple-native";
+import { GET, POST } from "./route";
+
+// Native Sign in with Apple (ORD-1178 step 1). Apple's keys are a throwaway RSA pair made
+// here, served through setAppleKeysForTests, so no network and no real key is involved.
+const KEY = "test-only-session-secret-0123456789abcdef";
+const FID = 5150;
+const KID = "test-kid";
+
+let tables: FakeTables;
+let privateKey: KeyObject;
+let otherKey: KeyObject;
+
+function makeKeys() {
+  const a = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const b = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  privateKey = a.privateKey;
+  otherKey = b.privateKey;
+  const jwk = a.publicKey.export({ format: "jwk" });
+  setAppleKeysForTests(async () => [{ ...jwk, kid: KID, alg: "RS256" }]);
+}
+
+function b64(obj: unknown): string {
+  return Buffer.from(JSON.stringify(obj)).toString("base64url");
+}
+
+function token(claims: Record<string, unknown>, opts: { key?: KeyObject; kid?: string; alg?: string } = {}): string {
+  const now = Math.floor(Date.now() / 1000);
+  const header = b64({ alg: opts.alg ?? "RS256", kid: opts.kid ?? KID });
+  const payload = b64({ iss: "https://appleid.apple.com", aud: APP_BUNDLE_ID, sub: "apple-user-1", iat: now, exp: now + 600, ...claims });
+  const sig = cryptoSign("RSA-SHA256", Buffer.from(`${header}.${payload}`), opts.key ?? privateKey).toString("base64url");
+  return `${header}.${payload}.${sig}`;
+}
+
+function cookieValue(res: Response, name: string): string | undefined {
+  const all = res.headers.getSetCookie?.() ?? [res.headers.get("set-cookie") ?? ""];
+  for (const c of all) {
+    const m = new RegExp(`(?:^|\\s|,)${name}=([^;]*)`).exec(c);
+    if (m) return m[1];
+  }
+  return undefined;
+}
+
+function req(method: "GET" | "POST", body?: unknown, cookies: Record<string, string> = {}, crossSite = false) {
+  const h = new Headers({
+    "sec-fetch-site": crossSite ? "cross-site" : "same-origin",
+    "x-forwarded-for": "10.3.0.1",
+    "content-type": "application/json",
+  });
+  const c = Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join("; ");
+  if (c) h.set("cookie", c);
+  return new NextRequest("https://trysparkz.com/api/auth/apple/native", {
+    method,
+    headers: h,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+// One full nonce step: the nonce the app would hash, and the cookie the server set.
+async function startNonce(): Promise<{ nonce: string; cookie: string }> {
+  const res = await GET(req("GET"));
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  const cookie = cookieValue(res, APPLE_NONCE_COOKIE);
+  assert.ok(cookie);
+  return { nonce: body.data.nonce, cookie: cookie as string };
+}
+
+beforeEach(() => {
+  process.env.SPARKZ_SESSION_SECRET = KEY;
+  tables = { accounts: [], account_identities: [], email_sign_in_codes: [] };
+  setServiceClientForTests(fakeClient(tables));
+  resetMemoryLimits();
+  makeKeys();
+});
+afterEach(() => {
+  delete process.env.SPARKZ_APPLE_CLIENT_ID;
+  setAppleKeysForTests(null);
+  setServiceClientForTests(null);
+});
+
+test("signs in to a new account with provider apple, and clears the nonce cookie", async () => {
+  const { nonce, cookie } = await startNonce();
+  const res = await POST(req("POST", { identityToken: token({ nonce: nonceHash(nonce) }) }, { [APPLE_NONCE_COOKIE]: cookie }));
+  assert.equal(res.status, 200);
+  assert.deepEqual((await res.json()).data, { signedIn: true, linked: false });
+  assert.ok(readSessionClaims(cookieValue(res, SESSION_COOKIE))?.accountId);
+  assert.equal(cookieValue(res, APPLE_NONCE_COOKIE), "");
+  assert.deepEqual(tables.account_identities.map((r) => `${r.provider}:${r.subject}`), ["apple:apple-user-1"]);
+});
+
+test("the same Apple user from the web flow lands on the same account", async () => {
+  tables.accounts.push({ id: "66666666-6666-4666-8666-666666666666" });
+  tables.account_identities.push({
+    account_id: "66666666-6666-4666-8666-666666666666",
+    provider: "apple",
+    subject: "apple-user-1",
+    created_at: "1",
+  });
+  const { nonce, cookie } = await startNonce();
+  const res = await POST(req("POST", { identityToken: token({ nonce: nonceHash(nonce) }) }, { [APPLE_NONCE_COOKIE]: cookie }));
+  assert.equal(readSessionClaims(cookieValue(res, SESSION_COOKIE))?.accountId, "66666666-6666-4666-8666-666666666666");
+  assert.equal(tables.accounts.length, 1);
+});
+
+test("accepts the web Services ID as audience too, and refuses any other audience", async () => {
+  process.env.SPARKZ_APPLE_CLIENT_ID = "com.trysparkz.web";
+  let s = await startNonce();
+  let res = await POST(
+    req("POST", { identityToken: token({ nonce: nonceHash(s.nonce), aud: "com.trysparkz.web" }) }, { [APPLE_NONCE_COOKIE]: s.cookie }),
+  );
+  assert.equal(res.status, 200);
+  s = await startNonce();
+  res = await POST(
+    req("POST", { identityToken: token({ nonce: nonceHash(s.nonce), aud: "com.someone.else" }) }, { [APPLE_NONCE_COOKIE]: s.cookie }),
+  );
+  assert.equal(res.status, 401);
+  assert.equal(cookieValue(res, SESSION_COOKIE), undefined);
+});
+
+test("refuses a forged signature, an unknown key, alg none, a wrong issuer, an old or expired token", async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const bad: ((n: string) => string)[] = [
+    (n) => token({ nonce: n }, { key: otherKey }),
+    (n) => token({ nonce: n }, { kid: "unknown" }),
+    (n) => token({ nonce: n }, { alg: "none" }),
+    (n) => token({ nonce: n, iss: "https://evil.example" }),
+    (n) => token({ nonce: n, iat: now - 3600 }),
+    (n) => token({ nonce: n, exp: now - 1 }),
+    (n) => token({ nonce: n, sub: "" }),
+    () => "not.a.token-that-apple-would-ever-sign",
+  ];
+  for (const make of bad) {
+    const { nonce, cookie } = await startNonce();
+    const res = await POST(req("POST", { identityToken: make(nonceHash(nonce)) }, { [APPLE_NONCE_COOKIE]: cookie }));
+    assert.equal(res.status, 401);
+    assert.equal(cookieValue(res, SESSION_COOKIE), undefined);
+  }
+  assert.equal(tables.accounts.length, 0);
+});
+
+test("refuses a missing, forged or wrong nonce, and a replay of the same nonce", async () => {
+  const { nonce, cookie } = await startNonce();
+  const good = token({ nonce: nonceHash(nonce) });
+  assert.equal((await POST(req("POST", { identityToken: good }))).status, 401);
+  assert.equal((await POST(req("POST", { identityToken: good }, { [APPLE_NONCE_COOKIE]: "forged.value" }))).status, 401);
+
+  const other = await startNonce();
+  const wrong = await POST(req("POST", { identityToken: token({ nonce: nonceHash(nonce) }) }, { [APPLE_NONCE_COOKIE]: other.cookie }));
+  assert.equal(wrong.status, 401);
+
+  assert.equal((await POST(req("POST", { identityToken: good }, { [APPLE_NONCE_COOKIE]: cookie }))).status, 200);
+  const replay = await POST(req("POST", { identityToken: good }, { [APPLE_NONCE_COOKIE]: cookie }));
+  assert.equal(replay.status, 401);
+});
+
+test("link: 401 with no session before the nonce or token is read", async () => {
+  const { nonce, cookie } = await startNonce();
+  const res = await POST(
+    req("POST", { identityToken: token({ nonce: nonceHash(nonce) }), link: true }, { [APPLE_NONCE_COOKIE]: cookie }),
+  );
+  assert.equal(res.status, 401);
+  // The nonce was not used up by the refused link, so the same attempt can still sign in.
+  const again = await POST(req("POST", { identityToken: token({ nonce: nonceHash(nonce) }) }, { [APPLE_NONCE_COOKIE]: cookie }));
+  assert.equal(again.status, 200);
+});
+
+test("link: adds Apple to the Farcaster account and keeps the FID; refuses one owned by another account", async () => {
+  let s = await startNonce();
+  let res = await POST(
+    req(
+      "POST",
+      { identityToken: token({ nonce: nonceHash(s.nonce) }), link: true },
+      { [APPLE_NONCE_COOKIE]: s.cookie, [SESSION_COOKIE]: mintSession(FID) as string },
+    ),
+  );
+  assert.equal(res.status, 200);
+  assert.equal(readSessionClaims(cookieValue(res, SESSION_COOKIE))?.fid, FID);
+  assert.deepEqual(
+    tables.account_identities.map((r) => `${r.provider}:${r.subject}`).sort(),
+    ["apple:apple-user-1", `farcaster:${FID}`],
+  );
+
+  s = await startNonce();
+  res = await POST(
+    req(
+      "POST",
+      { identityToken: token({ nonce: nonceHash(s.nonce) }), link: true },
+      { [APPLE_NONCE_COOKIE]: s.cookie, [SESSION_COOKIE]: mintSession(9999) as string },
+    ),
+  );
+  assert.equal(res.status, 409);
+});
+
+test("refuses cross-site calls, bad input, and answers 404 when sessions are not configured", async () => {
+  assert.equal((await GET(req("GET", undefined, {}, true))).status, 403);
+  assert.equal((await POST(req("POST", { identityToken: "x".repeat(40) }, {}, true))).status, 403);
+  assert.equal((await POST(req("POST", { identityToken: "short" }))).status, 400);
+  assert.equal((await POST(req("POST", { identityToken: "x".repeat(40), extra: 1 }))).status, 400);
+  delete process.env.SPARKZ_SESSION_SECRET;
+  assert.equal((await GET(req("GET"))).status, 404);
+  assert.equal((await POST(req("POST", { identityToken: "x".repeat(40) }))).status, 404);
+});
+
+// The nonce is single use across server instances (Codex grade on 18036afe): it lives in
+// the database, not in one process's memory.
+test("a replay on another server instance is refused: the nonce lives in the shared store", async () => {
+  const { nonce, cookie } = await startNonce();
+  assert.equal(tables.email_sign_in_codes.length, 1);
+  const good = token({ nonce: nonceHash(nonce) });
+  // Instance A takes it.
+  setServiceClientForTests(fakeClient(tables));
+  assert.equal((await POST(req("POST", { identityToken: good }, { [APPLE_NONCE_COOKIE]: cookie }))).status, 200);
+  assert.equal(tables.email_sign_in_codes.length, 0);
+  // Instance B: a fresh client and fresh process state over the same database.
+  setServiceClientForTests(fakeClient(tables));
+  resetMemoryLimits();
+  const replay = await POST(req("POST", { identityToken: good }, { [APPLE_NONCE_COOKIE]: cookie }));
+  assert.equal(replay.status, 401);
+  assert.equal(cookieValue(replay, SESSION_COOKIE), undefined);
+});
+
+test("two requests with the same nonce at once: exactly one signs in", async () => {
+  const { nonce, cookie } = await startNonce();
+  const good = token({ nonce: nonceHash(nonce) });
+  const results = await Promise.all([
+    POST(req("POST", { identityToken: good }, { [APPLE_NONCE_COOKIE]: cookie })),
+    POST(req("POST", { identityToken: good }, { [APPLE_NONCE_COOKIE]: cookie })),
+  ]);
+  assert.deepEqual(results.map((r) => r.status).sort(), [200, 401]);
+});
+
+test("a validly signed cookie whose nonce was never stored, or has expired, is refused", async () => {
+  const forged = mintSignedValue({ n: "never-issued-nonce" }, 600) as string;
+  const res = await POST(req("POST", { identityToken: token({ nonce: nonceHash("never-issued-nonce") }) }, { [APPLE_NONCE_COOKIE]: forged }));
+  assert.equal(res.status, 401);
+
+  const { nonce, cookie } = await startNonce();
+  tables.email_sign_in_codes[0].expires_at = new Date(Date.now() - 1000).toISOString();
+  const late = await POST(req("POST", { identityToken: token({ nonce: nonceHash(nonce) }) }, { [APPLE_NONCE_COOKIE]: cookie }));
+  assert.equal(late.status, 401);
+});
+
+test("issuing a nonce clears expired rows and leaves live email codes alone", async () => {
+  tables.email_sign_in_codes.push(
+    { email_hash: "a".repeat(64), code_hash: "b".repeat(64), attempts: 0, expires_at: new Date(Date.now() - 1000).toISOString() },
+    { email_hash: "c".repeat(64), code_hash: "d".repeat(64), attempts: 0, expires_at: new Date(Date.now() + 60_000).toISOString() },
+  );
+  await startNonce();
+  const keys = tables.email_sign_in_codes.map((r) => String(r.email_hash).slice(0, 1));
+  assert.ok(!keys.includes("a"));
+  assert.ok(keys.includes("c"));
+  assert.equal(tables.email_sign_in_codes.length, 2);
+});

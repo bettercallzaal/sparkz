@@ -51,3 +51,50 @@ export async function haptic(kind: "success" | "light" = "light"): Promise<void>
     // Plugin missing in this build: no haptic, nothing else changes.
   }
 }
+
+// Native Sign in with Apple (ORD-1178 step 1): Apple's own sheet, from the in-app plugin
+// in ios/App/App/SparkzAppleSignIn.swift. Builds before it carry no plugin, so the button
+// shows only when the plugin is there.
+interface SparkzAppleSignInPlugin {
+  authorize(options: { nonce: string }): Promise<{ identityToken: string }>;
+}
+
+export function nativeAppleAvailable(): boolean {
+  try {
+    return isNativeIos() && Capacitor.isPluginAvailable("SparkzAppleSignIn");
+  } catch {
+    return false;
+  }
+}
+
+export type NativeAppleResult = { ok: true } | { ok: false; cancelled: boolean; error: string | null };
+
+// Nonce from the server, Apple's sheet, then the token to the server, which sets the
+// session cookie. link: add Apple to the signed-in person's account instead.
+export async function nativeAppleSignIn(link: boolean): Promise<NativeAppleResult> {
+  if (!nativeAppleAvailable()) return { ok: false, cancelled: false, error: "Sign in with Apple is not in this version of the app." };
+  const start = await fetch("/api/auth/apple/native", { credentials: "include" }).catch(() => null);
+  const startBody = (await start?.json().catch(() => null)) as { ok?: boolean; data?: { nonce?: unknown }; error?: string } | null;
+  const nonce = startBody?.ok && typeof startBody.data?.nonce === "string" ? startBody.data.nonce : null;
+  if (!nonce) return { ok: false, cancelled: false, error: startBody?.error ?? "Could not start Sign in with Apple." };
+
+  let identityToken: string;
+  try {
+    const { registerPlugin } = await import("@capacitor/core");
+    const plugin = registerPlugin<SparkzAppleSignInPlugin>("SparkzAppleSignIn");
+    identityToken = (await plugin.authorize({ nonce })).identityToken;
+  } catch (err) {
+    if (shareWasCancelled(err)) return { ok: false, cancelled: true, error: null };
+    return { ok: false, cancelled: false, error: "Sign in with Apple did not finish. Try again." };
+  }
+
+  const res = await fetch("/api/auth/apple/native", {
+    method: "POST",
+    credentials: "include",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(link ? { identityToken, link: true } : { identityToken }),
+  }).catch(() => null);
+  const body = (await res?.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+  if (body?.ok) return { ok: true };
+  return { ok: false, cancelled: false, error: body?.error ?? "Sign-in failed. Try again." };
+}

@@ -7,7 +7,6 @@ import { ADMIN_LINKS } from "./admin-links";
 const EXPECTED_HREFS = [
   "/admin/pending",
   "/admin/settings",
-  "/admin/settings",
   "/admin/team",
   "/admin/hearths",
   "/admin/new",

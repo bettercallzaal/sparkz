@@ -15,4 +15,3 @@ export function parseRewindzPeriod(value: string | null): { start: string; end: 
 }
 
 export type RewindzCard = { title: string; value: number; detail: string };
-

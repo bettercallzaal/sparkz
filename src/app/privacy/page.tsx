@@ -3,7 +3,7 @@ import Link from "next/link";
 import { canonicalOrigin } from "@/lib/origin";
 
 const BASE = canonicalOrigin();
-const UPDATED = "29 November 2026";
+const UPDATED = "2 December 2026";
 
 export const metadata: Metadata = {
   title: "Privacy - Sparkz",
@@ -21,6 +21,8 @@ const SECTIONS: { heading: string; body: string[] }[] = [
       "Email address, if you join the waitlist or start a Hearth with an email.",
       "Your Farcaster ID (FID) and public profile details such as username and avatar, if you sign in with Farcaster.",
       "Your wallet address, if you sign in with a wallet. We never see or store private keys.",
+      "A Sparkz account, if you sign in with Apple, Google, GitHub or an email code, or link one of those to Farcaster or a wallet. It holds an account ID and each way you sign in: Apple, Google or GitHub's user ID for you, your email address for email sign-in, and your FID or wallet address if linked. We keep it so you can sign back in the same way and so your Hearths and boosts stay yours.",
+      "While an email code waits to be typed, we keep a keyed hash of your email and of the code, never the code itself. It expires after 10 minutes and is deleted when used or after 5 wrong tries.",
       "What you put into a Hearth: its name, bio, links, tags, images you upload, and boosts or backing you record. Hearth pages are public, so treat this as public content. Anyone can look around Sparkz without signing in; boosting needs sign-in.",
       "A one-way hash of your IP address, used only to rate-limit actions like boosting. We do not store the IP itself.",
     ],
@@ -45,7 +47,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
     heading: "Who else handles it",
     body: [
       "Vercel hosts the site and stores uploaded images. Neon hosts the database.",
-      "Farcaster and Reown (wallet connection) handle sign-in on their side; their own policies apply there.",
+      "Farcaster, Reown (wallet connection), Apple, Google and GitHub handle sign-in on their side; their own policies apply there. Resend sends the email sign-in code.",
       "Some Hearth pages show public data pulled from Farcaster or Audius.",
     ],
   },
@@ -58,7 +60,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
   {
     heading: "Removing your data",
     body: [
-      "Sparkz keeps no account. To remove what Sparkz stores about you, use Delete your Sparkz data on the Me page. It removes your team sign-ups, the reports you filed, the people you blocked, your name on Sparks you lit, the email and IP hash saved when you opened a Hearth, and anything on Sparkz that links your boosts and backings (amount, provider and transaction) to you. Your on-chain records and your wallet stay as they are. Give any Hearth you own to someone, or put it to sleep, first.",
+      "To remove what Sparkz stores about you, use Delete your Sparkz data on the Me page. It removes your Sparkz account and every way to sign in to it, including a stored email address, your team sign-ups, the reports you filed, the people you blocked, your name on Sparks you lit, the email and IP hash saved when you opened a Hearth, and anything on Sparkz that links your boosts and backings (amount, provider and transaction) to you. Your on-chain records and your wallet stay as they are. Give any Hearth you own to someone, or put it to sleep, first.",
       "Some things are not tied to a sign-in, so the button cannot find them: your waitlist email, and boosts made before Sparkz asked you to sign in, where you typed a name or email instead. Send us a direct message on Farcaster with the email or name you used (and the Hearth, for a boost) and we will delete them. Please do not post your email in a public GitHub issue. The same goes for a Hearth you own: message us and we will remove it.",
     ],
   },

@@ -195,7 +195,7 @@ export function llmsTxt(): string {
   return [
     "# Sparkz",
     "",
-    "> Sparkz is The ZAO's open-source home for ZAO projects. Each project lives on a Hearth, its project page: a home for the people who back it, help it and show up for it.",
+    "> Sparkz is The ZAO's open-source home for ZAO projects. A Hearth is a project page on Sparkz: a home for the people who back a project, help it and show up for it.",
     "",
     `Base URL: ${CANONICAL_URL}/`,
     "",

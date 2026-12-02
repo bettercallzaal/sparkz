@@ -41,9 +41,9 @@ export const FEATURES: readonly Feature[] = [
   {
     id: "hearths",
     title: "Hearths",
-    body: "A Hearth is a project page. Every ZAO project gets one: a home for the people who back it, help it and show up for it.",
+    body: "A Hearth is a project page: a home for the people who back a ZAO project, help it and show up for it.",
     links: [
-      { label: "See every Hearth", href: "/explore" },
+      { label: "See the public Hearths", href: "/explore" },
       { label: "Sparkz's own Hearth", href: "/c/sparkz" },
     ],
   },
@@ -195,7 +195,7 @@ export function llmsTxt(): string {
   return [
     "# Sparkz",
     "",
-    "> Sparkz is The ZAO's open-source home for ZAO projects. Every project gets a Hearth: one home for the people who back it, help it and show up for it.",
+    "> Sparkz is The ZAO's open-source home for ZAO projects. Each project lives on a Hearth, its project page: a home for the people who back it, help it and show up for it.",
     "",
     `Base URL: ${CANONICAL_URL}/`,
     "",
@@ -209,7 +209,7 @@ export function llmsTxt(): string {
     "",
     "## Optional",
     "",
-    "- [Explore Hearths](explore): Every public ZAO project on Sparkz",
+    "- [Explore Hearths](explore): The public Hearths on Sparkz",
     `- [Source code](${REPO_URL}): The full repository`,
     "",
   ].join("\n");

@@ -67,3 +67,7 @@ test("Boost is listed as live, not coming", () => {
   assert.ok(FEATURES.some((f) => f.id === "boost"));
   assert.ok(!COMING.some((c) => /boost/i.test(c.title + c.body)));
 });
+
+test("no promise that every ZAO project already has a Hearth", () => {
+  assert.doesNotMatch(all, /every (zao )?project gets/i);
+});

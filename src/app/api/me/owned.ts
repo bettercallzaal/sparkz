@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
 import { sessionClaims } from "@/lib/session";
 import { PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
+import { isListedHearth } from "@/lib/hearth-lifecycle";
 import type { HearthRow } from "@/lib/my-sparkz";
 
 // Shared by /api/me/hearths and /api/me/sparkz. The identity comes from the verified
@@ -39,11 +40,11 @@ export async function publicHearthsById(ids: string[]): Promise<HearthRow[]> {
   if (unique.length === 0) return [];
   const { data, error } = await getServiceClient()
     .from("hearths")
-    .select(HEARTH_COLS)
+    .select("*")
     .in("id", unique)
     .or(PUBLIC_REVIEW_FILTER);
   if (error) throw error;
-  return (data as HearthRow[]) ?? [];
+  return ((data as HearthRow[]) ?? []).filter(isListedHearth);
 }
 
 export const SIGN_IN_MY_HEARTHS = "Sign in to see your Hearths";

@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { getServiceClient } from "@/lib/supabase/server";
+import { hearthVisibility } from "@/lib/hearth-lifecycle";
 import type { Hearth } from "@/lib/supabase/types";
 
 // Branded 3:2 card - the Farcaster Mini App embed image + default OG/share image.
@@ -118,11 +119,14 @@ export async function GET(req: Request) {
       const supabase = getServiceClient();
       const { data } = await supabase
         .from("hearths")
-        .select("id, name, type, status, bio, metadata")
+        .select("*")
         .eq("slug", slug)
         .maybeSingle();
 
-      if (data) {
+      // Only a Hearth with a public preview gets its own card. A missing slug and a Hearth
+      // in any other state fall through to the same generic card.
+      const vis = data ? hearthVisibility(data as Hearth) : null;
+      if (data && vis?.preview) {
         const c = data as Pick<Hearth, "id" | "name" | "type" | "status" | "bio" | "metadata">;
         const [{ count: backers }, { data: boostRows }] = await Promise.all([
           supabase.from("hearth_backers").select("id", { count: "exact", head: true }).eq("hearth_id", c.id),
@@ -135,7 +139,7 @@ export async function GET(req: Request) {
         return new ImageResponse(
           (
             <Card
-              eyebrow="Sparkz Hearth"
+              eyebrow={vis.banner ? "Up for a vote" : "Sparkz Hearth"}
               title={c.name}
               subtitle={c.bio ?? "Back the work. Show up."}
               chips={[

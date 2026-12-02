@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isPublicData } from "@/lib/hearth-lifecycle";
 import { getServiceClient } from "@/lib/supabase/server";
 import { joinTeamSchema } from "@/lib/validation/schemas";
 import { badRequest, ok, serverError, tooManyRequests, zodError, forbidCrossSite } from "@/lib/http";
@@ -31,11 +32,11 @@ export async function POST(req: NextRequest) {
     const supabase = getServiceClient();
     const { data: hearth, error: hearthError } = await supabase
       .from("hearths")
-      .select("id")
+      .select("*")
       .eq("slug", parsed.data.slug)
       .maybeSingle();
     if (hearthError) throw hearthError;
-    if (!hearth) return badRequest("No Spark with that slug.");
+    if (!hearth || !isPublicData(hearth)) return badRequest("No Spark with that slug.");
 
     const ipHash = clientIpHash(req);
     const since = new Date(Date.now() - WINDOW_MS).toISOString();

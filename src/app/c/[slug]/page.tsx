@@ -37,6 +37,7 @@ import { cookies } from "next/headers";
 import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
 import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
 import { canViewHearth } from "@/lib/hearth-visibility";
+import { hearthVisibility } from "@/lib/hearth-lifecycle";
 import { viewerBoosted } from "@/lib/boost-state";
 import { blockedOwnerOf, hearthOwnerIdentity } from "@/lib/moderation";
 
@@ -52,10 +53,12 @@ export async function generateMetadata({
     const supabase = getServiceClient();
     const { data } = await supabase
       .from("hearths")
-      .select("name, bio")
+      .select("*")
       .eq("slug", slug)
       .maybeSingle();
-    if (data) {
+    // The same answer for a missing slug and a Hearth with no public preview.
+    const vis = data ? hearthVisibility(data as Hearth) : null;
+    if (data && vis?.preview) {
       const c = data as Pick<Hearth, "name" | "bio">;
       const desc = c.bio ?? "A Sparkz Hearth - back the work, show up.";
       const origin = canonicalOrigin();
@@ -85,6 +88,7 @@ export async function generateMetadata({
         },
         twitter: { card: "summary_large_image", title: `${c.name} - Sparkz`, description: desc, images: [image] },
         other: { "fc:miniapp": embed, "fc:frame": embed },
+        ...(vis.indexable ? {} : { robots: { index: false, follow: false } }),
       };
     }
   } catch {
@@ -183,7 +187,8 @@ export default async function HearthPage({
   const jar = await cookies();
   const viewer = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
   const admin = isAdminFid(viewer?.fid) || isAdminAddress(viewer?.address);
-  if (!canViewHearth(hearth.metadata, hearth.owner_fid, viewer, admin, hearth.owner_wallet)) notFound();
+  if (!canViewHearth(hearth, hearth.owner_fid, viewer, admin, hearth.owner_wallet)) notFound();
+  const vote = hearthVisibility(hearth).banner === "vote";
   const ownerIdentity = hearthOwnerIdentity(hearth);
   const alreadyBoosted = viewerBoosted(backers, viewer);
   // The viewer blocked this Hearth's owner (migration 0009): show nothing of theirs, only
@@ -258,6 +263,11 @@ export default async function HearthPage({
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
+      {vote && (
+        <p className="glass mb-6 p-3 text-sm" role="status">
+          This project is up for a vote. Boosting and following open if it passes.
+        </p>
+      )}
       <SparkLit />
       <HearthViewEvent slug={hearth.slug} />
       <Link href="/explore" className="text-sm text-muted hover:text-foreground">
@@ -288,7 +298,7 @@ export default async function HearthPage({
                 {hearthStatusLabel(hearth.status)}
               </span>
               <OwnerBadge ownerFid={hearth.owner_fid} ownerWallet={hearth.owner_wallet} />
-              <FollowButton fid={hearth.owner_fid} />
+              {!vote && <FollowButton fid={hearth.owner_fid} />}
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -397,11 +407,13 @@ export default async function HearthPage({
       {/* Boost engine: free public support signal (not a payment). The one Boost on the
           page (Zaal, 16 Nov: the header's Boost only jumped down to this box, "kinda weird"),
           so it sits right under the header. */}
+      {!vote && (
       <section id="boost" className="glass mb-8 scroll-mt-20 p-4">
         <h2 className="mb-1 text-sm font-medium">Boost {hearth.name}</h2>
         <p className="mb-3 text-xs text-muted">Back the work with a free boost.</p>
         <BoostForm hearthId={hearth.id} initialBoosted={alreadyBoosted} boostCount={boostCount} />
       </section>
+      )}
 
       {BOOSTR_HEARTHS.has(hearth.slug) && <BoostrPanel stats={await fetchBoostrStats()} />}
 

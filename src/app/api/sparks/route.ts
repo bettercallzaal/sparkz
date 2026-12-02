@@ -7,6 +7,7 @@ import { sessionClaims, sessionFid } from "@/lib/session";
 import { ownsHearth } from "@/lib/can-manage";
 import { blockedOwners } from "@/lib/blocks-server";
 import { isBlockedHearth } from "@/lib/moderation";
+import { isPublicData } from "@/lib/hearth-lifecycle";
 import type { Spark } from "@/lib/supabase/types";
 
 // Sparks: an event on a Hearth (migration 0008; plan in vault
@@ -29,15 +30,16 @@ export async function GET(req: NextRequest) {
     const supabase = getServiceClient();
     const { data: hearth, error: hearthError } = await supabase
       .from("hearths")
-      .select("id, owner_fid, owner_wallet")
+      .select("*")
       .eq("slug", slug)
       .maybeSingle();
     if (hearthError) throw hearthError;
     if (!hearth) return badRequest("No Hearth with that slug.");
-    const h = hearth as { id: string; owner_fid: number | null; owner_wallet: string | null };
-    if (isBlockedHearth(h, await blockedOwners(sessionClaims(req)))) return ok([] as Spark[]);
-
+    const h = hearth as { id: string; owner_fid: number | null; owner_wallet: string | null; lifecycle?: unknown; metadata?: unknown };
     const manager = isAdmin(req) || ownsHearth(sessionClaims(req), h.owner_fid, h.owner_wallet);
+    // A Hearth the public cannot read answers exactly like a slug that does not exist.
+    if (!manager && !isPublicData(h)) return badRequest("No Hearth with that slug.");
+    if (isBlockedHearth(h, await blockedOwners(sessionClaims(req)))) return ok([] as Spark[]);
 
     let query = supabase
       .from("sparks")

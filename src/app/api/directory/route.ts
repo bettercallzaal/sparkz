@@ -5,6 +5,7 @@ import { blockedOwners } from "@/lib/blocks-server";
 import { isBlockedHearth } from "@/lib/moderation";
 import { ok, serverError } from "@/lib/http";
 import { PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
+import { isListedHearth } from "@/lib/hearth-lifecycle";
 import type { Hearth, HearthBacker, MemeReceipt } from "@/lib/supabase/types";
 import { hearthConnections } from "@/lib/hearth-connections";
 
@@ -55,7 +56,7 @@ export async function GET(req: NextRequest) {
     const r = (receipts as Pick<MemeReceipt, "hearth_id" | "created_at">[]) ?? [];
     const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
-    const visible = ((hearths as Hearth[]) ?? []).filter((c) => !isBlockedHearth(c, blocked));
+    const visible = ((hearths as Hearth[]) ?? []).filter((c) => isListedHearth(c) && !isBlockedHearth(c, blocked));
     const items: DirectoryItem[] = visible.map((c) => {
       const mine = b.filter((x) => x.hearth_id === c.id);
       const econ = (c.economic_config ?? {}) as Record<string, unknown>;

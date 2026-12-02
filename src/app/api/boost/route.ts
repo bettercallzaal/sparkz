@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isPublicData } from "@/lib/hearth-lifecycle";
 import { getServiceClient } from "@/lib/supabase/server";
 import { boostSchema } from "@/lib/validation/schemas";
 import { ok, badRequest, serverError, zodError, tooManyRequests, forbidCrossSite } from "@/lib/http";
@@ -55,11 +56,12 @@ export async function POST(req: NextRequest) {
     // Hearth must exist.
     const { data: hearth, error: capErr } = await supabase
       .from("hearths")
-      .select("id")
+      .select("*")
       .eq("id", parsed.data.hearth_id)
       .maybeSingle();
     if (capErr) throw capErr;
-    if (!hearth) return badRequest("hearth not found");
+    // A Hearth that is not open to the public answers like one that does not exist.
+    if (!hearth || !isPublicData(hearth)) return badRequest("hearth not found");
 
     // Dedupe: one boost per backer per Hearth. The unique index from migration 0007 is
     // the real guard; this read only saves an insert in the common case.

@@ -4,6 +4,7 @@ import { getServiceClient } from "@/lib/supabase/server";
 import { ok, serverError } from "@/lib/http";
 import { sessionFid } from "@/lib/session";
 import { PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
+import { isListedHearth } from "@/lib/hearth-lifecycle";
 import { groupBackings, type BackingRow } from "@/lib/my-backings";
 
 export const dynamic = "force-dynamic";
@@ -36,12 +37,14 @@ export async function GET(req: NextRequest) {
 
     const { data: hearths, error: hErr } = await supabase
       .from("hearths")
-      .select("id, slug, name, type, status")
+      .select("*")
       .in("id", grouped.map((g) => g.hearth_id))
       .or(PUBLIC_REVIEW_FILTER);
     if (hErr) throw hErr;
     const byId = new Map(
-      ((hearths as { id: string; slug: string; name: string; type: string; status: string }[]) ?? []).map((h) => [h.id, h]),
+      ((hearths as { id: string; slug: string; name: string; type: string; status: string; lifecycle?: string; metadata?: unknown }[]) ?? [])
+        .filter(isListedHearth)
+        .map((h) => [h.id, h]),
     );
 
     return ok(

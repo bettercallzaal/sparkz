@@ -1,5 +1,6 @@
 import { getServiceClient } from "@/lib/supabase/server";
 import { publicHearth, PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
+import { isListedHearth } from "@/lib/hearth-lifecycle";
 import type { Hearth } from "@/lib/supabase/types";
 
 // Shared public read of Hearths for the landing surfaces. Server-side, never
@@ -18,7 +19,7 @@ export async function loadPublicHearths(): Promise<Omit<Hearth, "owner_wallet">[
     // hide a real DB outage. Log it (reusing the [sparkz:*] convention from
     // lib/http.ts) while still degrading gracefully to [].
     if (error) console.error("[sparkz:public-hearths]", error);
-    return ((data as Hearth[]) ?? []).map(publicHearth);
+    return ((data as Hearth[]) ?? []).filter(isListedHearth).map(publicHearth);
   } catch {
     return [];
   }

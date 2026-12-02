@@ -4,7 +4,7 @@ import { ok, badRequest, serverError } from "@/lib/http";
 import { publicHearth, PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
 import type { Hearth } from "@/lib/supabase/types";
 import { sessionClaims } from "@/lib/session";
-import { canViewHearth } from "@/lib/hearth-visibility";
+import { isListedHearth } from "@/lib/hearth-lifecycle";
 
 export const dynamic = "force-dynamic";
 
@@ -22,15 +22,15 @@ export async function GET(req: NextRequest) {
     const supabase = getServiceClient();
     let query = supabase
       .from("hearths")
-      .select("id, slug, name, type, status, bio, metadata, owner_fid, created_at")
+      .select("*")
       .eq("owner_fid", fid)
       .order("created_at", { ascending: false });
     if (viewer?.fid !== fid) query = query.or(PUBLIC_REVIEW_FILTER);
     const { data, error } = await query;
     if (error) throw error;
 
-    const hearths = ((data as Hearth[]) ?? []).filter((hearth) =>
-      canViewHearth(hearth.metadata, hearth.owner_fid, viewer, false),
+    const hearths = ((data as Hearth[]) ?? []).filter(
+      (hearth) => viewer?.fid === fid || isListedHearth(hearth),
     );
 
     // Per-Hearth counts for the "Mine" home cards: boosts, and distinct backers of any

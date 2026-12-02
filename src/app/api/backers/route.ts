@@ -6,11 +6,11 @@ import { ok, badRequest, serverError, zodError, forbidCrossSite } from "@/lib/ht
 import { getBackingProvider } from "@/lib/adapters/backing-provider";
 import { isAdmin, requireAdmin } from "@/lib/auth";
 import { getServiceClient } from "@/lib/supabase/server";
-import { isPublicReview } from "@/lib/sanitize";
+import { isPublicData } from "@/lib/hearth-lifecycle";
 
 // GET /api/backers?hearth_id=...&provider=ledger - list backings for a hearth.
-// Public, but only for a Hearth the public can see: an unknown, pending or rejected
-// Hearth answers 404 (admins see all). The records carry no backer identity (see the
+// Public, but only for a Hearth the public can see: an unknown Hearth, or one in any state but
+// approved, answers 404 (admins see all). The records carry no backer identity (see the
 // provider's toRecord).
 export async function GET(req: NextRequest) {
   try {
@@ -21,11 +21,11 @@ export async function GET(req: NextRequest) {
     if (!isAdmin(req)) {
       const { data: hearth, error } = await getServiceClient()
         .from("hearths")
-        .select("metadata")
+        .select("*")
         .eq("id", hearthId)
         .maybeSingle();
       if (error) throw error;
-      if (!hearth || !isPublicReview(hearth.metadata)) {
+      if (!hearth || !isPublicData(hearth)) {
         return NextResponse.json({ ok: false, error: "hearth not found" }, { status: 404 });
       }
     }

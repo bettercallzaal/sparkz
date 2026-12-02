@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { getServiceClient } from "@/lib/supabase/server";
-import { isPublicReview, publicHearth, PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
+import { publicHearth, PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
+import { isListedHearth } from "@/lib/hearth-lifecycle";
 import { withoutBlocked } from "@/lib/moderation";
 import type { Hearth } from "@/lib/supabase/types";
 
@@ -52,9 +53,9 @@ export async function searchHearths(q: string, blocked: ReadonlySet<string>): Pr
     seen.add(h.id);
     merged.push(h);
   }
-  // The query already keeps only public review states; checking again here means a
-  // pending or rejected Hearth never reaches the page even if a backend skips the filter.
-  return withoutBlocked(merged.filter((h) => isPublicReview(h.metadata)), blocked)
+  // The query keeps only public review states; the lifecycle rule here also drops a
+  // proposed or hidden Hearth, so it never reaches the page even if a backend skips the filter.
+  return withoutBlocked(merged.filter(isListedHearth), blocked)
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .map((h) => {
       const p = publicHearth(h);

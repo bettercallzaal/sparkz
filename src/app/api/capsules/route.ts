@@ -7,6 +7,7 @@ import { sessionClaims } from "@/lib/session";
 import { blockedOwners } from "@/lib/blocks-server";
 import { withoutBlocked } from "@/lib/moderation";
 import { publicHearth, PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
+import { isListedHearth } from "@/lib/hearth-lifecycle";
 import type { Hearth } from "@/lib/supabase/types";
 
 export async function GET(req: NextRequest) {
@@ -48,7 +49,7 @@ export async function GET(req: NextRequest) {
     query = query.or(PUBLIC_REVIEW_FILTER);
     const [{ data, error }, blocked] = await Promise.all([query, blockedOwners(sessionClaims(req))]);
     if (error) throw error;
-    return ok(withoutBlocked((data as Hearth[]) ?? [], blocked).map(publicHearth));
+    return ok(withoutBlocked(((data as Hearth[]) ?? []).filter(isListedHearth), blocked).map(publicHearth));
   } catch (err) {
     return serverError(err, "hearths.GET");
   }

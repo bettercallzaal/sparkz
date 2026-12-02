@@ -23,6 +23,8 @@ export interface Hearth {
   owner_fid: number | null;
   /** A parent Hearth (migration 0020), e.g. an artist Hearth under songchainn. */
   parent_hearth_id?: string | null;
+  /** Lifecycle state (migration 0021); absent before it runs. */
+  lifecycle?: "draft" | "proposed" | "approved" | "not_passed" | "withdrawn";
   status: HearthStatus;
   economic_config: Record<string, unknown>;
   metadata: Record<string, unknown>;

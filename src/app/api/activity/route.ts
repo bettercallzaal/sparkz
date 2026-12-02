@@ -15,6 +15,7 @@ export interface ActivityEvent {
   hearth: string;
   label: string;
   at: string;
+  actorFid?: number | null;
 }
 
 export interface ActivityResponse {
@@ -100,6 +101,7 @@ export async function GET(req: NextRequest) {
         hearth: c.name,
         label: `${c.name} sparked`,
         at: c.created_at,
+        actorFid: c.owner_fid,
       });
     }
 

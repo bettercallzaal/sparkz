@@ -22,5 +22,5 @@ export default function FollowLists() {
 }
 
 function PersonList({ title, ids, empty }: { title: string; ids: number[]; empty: string }) {
-  return <div><h3 className="mb-1 text-sm text-muted">{title}</h3>{ids.length ? <ul className="space-y-2">{ids.map((fid) => <li key={fid} className="flex items-center justify-between text-sm"><a className="text-accent hover:underline" href={`https://farcaster.xyz/~/profiles/${fid}`}>Farcaster profile</a>{title === "Follow you" && <FollowButton fid={fid} />}</li>)}</ul> : <p className="text-xs text-muted">{empty}</p>}</div>;
+  return <div><h3 className="mb-1 text-sm text-muted">{title}</h3>{ids.length ? <ul className="space-y-2">{ids.map((fid) => <li key={fid} className="flex items-center justify-between text-sm"><a className="text-accent hover:underline" href={`https://farcaster.xyz/~/profiles/${fid}`}>Farcaster profile</a><FollowButton fid={fid} /></li>)}</ul> : <p className="text-xs text-muted">{empty}</p>}</div>;
 }

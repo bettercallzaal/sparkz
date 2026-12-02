@@ -17,6 +17,11 @@ let deleteAttempts: { table: string; column: string; value: unknown }[];
 let repoAccess = new Map<number, { repo_id: number; repo: string; revoked: boolean; updated_at?: string }>();
 
 function installDb() {
+  type UpdateQuery = {
+    then: (resolve: (value: { data: null; error: null }) => void) => void;
+    is: (column: string, value: null) => Promise<{ data: null; error: null }>;
+    lt: (column: string, value: string) => UpdateQuery;
+  };
   const from = (table: string) => ({
     delete: () => ({
       eq: (column: string, value: unknown) => {
@@ -51,7 +56,7 @@ function installDb() {
           }
           return { data: null, error: null };
         };
-        const query: any = {
+        const query: UpdateQuery = {
           then: (resolve: (value: { data: null; error: null }) => void) => resolve(run()),
           is: (_nullColumn: string, _value: null) => {
             records = records.map((r) => r.repo === name && r.repo_id == null ? { ...r, ...values } : r);

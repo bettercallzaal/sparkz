@@ -1,6 +1,6 @@
 // An in-memory stand-in for the service client, for route tests only (never imported by
 // app code). It answers the small supabase-js surface Sparkz routes use: from().select()
-// .eq().in().ilike().order().limit().single().maybeSingle(), insert(...).select().single(),
+// .eq().in().ilike().order().range().limit().single().maybeSingle(), insert(...).select().single(),
 // update(...).eq().lt().gt().select() and delete().eq().select(). lt and gt compare with
 // JavaScript < and >, which matches Postgres for numbers and for ISO timestamps written by
 // toISOString(). Each query runs in one synchronous step when awaited, so a conditional
@@ -32,6 +32,8 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
   private payload: Row | null = null;
   private orderCol: string | null = null;
   private asc = true;
+  private rangeFrom: number | null = null;
+  private rangeTo: number | null = null;
   private limitN: number | null = null;
   private one: "single" | "maybe" | null = null;
 
@@ -56,6 +58,7 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
   // filtered seed only rows that pass.
   or(): this { return this; }
   order(col: string, opts?: { ascending?: boolean }): this { this.orderCol = col; this.asc = opts?.ascending ?? true; return this; }
+  range(from: number, to: number): this { this.rangeFrom = from; this.rangeTo = to; return this; }
   limit(n: number): this { this.limitN = n; return this; }
   single(): this { this.one = "single"; return this; }
   maybeSingle(): this { this.one = "maybe"; return this; }
@@ -90,6 +93,7 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
         const c = this.orderCol;
         out = [...out].sort((a, b) => (String(a[c]) < String(b[c]) ? -1 : 1) * (this.asc ? 1 : -1));
       }
+      if (this.rangeFrom !== null && this.rangeTo !== null) out = out.slice(this.rangeFrom, this.rangeTo + 1);
       if (this.limitN !== null) out = out.slice(0, this.limitN);
     }
     if (this.one === "single") {

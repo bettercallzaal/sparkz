@@ -57,3 +57,13 @@ test("the MCP tools listed match the server's registry", () => {
   const names = [...registry.matchAll(/name: "([a-z_]+)"/g)].map((m) => m[1]).sort();
   assert.deepEqual(names, ["list_zao_projects", "open_contribution_proof"]);
 });
+
+test("the features page injects no raw HTML; structured data is microdata", () => {
+  assert.doesNotMatch(page, /dangerouslySetInnerHTML/);
+  assert.match(page, /schema\.org\/WebPage/);
+});
+
+test("Boost is listed as live, not coming", () => {
+  assert.ok(FEATURES.some((f) => f.id === "boost"));
+  assert.ok(!COMING.some((c) => /boost/i.test(c.title + c.body)));
+});

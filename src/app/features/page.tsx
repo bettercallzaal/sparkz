@@ -8,7 +8,6 @@ import {
   FEATURES_INTRO,
   MCP_TOOLS,
   MCP_URL,
-  absolute,
 } from "@/lib/features";
 
 const BASE = canonicalOrigin();
@@ -24,37 +23,14 @@ export const metadata: Metadata = {
 
 // /features (ORD-1213): what is live today, what is coming, and how agents connect. The
 // list lives in src/lib/features.ts; /features.md is the same data as plain markdown.
+// Structured data is schema.org microdata on the markup itself (WebPage, ItemList), so no
+// script is injected.
 export default function FeaturesPage() {
-  const jsonLd = {
-    "@context": "https://schema.org",
-    "@type": "WebPage",
-    name: "Sparkz features",
-    url: `${BASE}/features`,
-    description: FEATURES_INTRO,
-    isPartOf: { "@type": "WebSite", name: "Sparkz", url: BASE },
-    mainEntity: {
-      "@type": "ItemList",
-      name: "Live today",
-      itemListElement: FEATURES.map((f, i) => ({
-        "@type": "ListItem",
-        position: i + 1,
-        name: f.title,
-        description: f.body,
-        url: absolute(f.links[0]?.href ?? "/features"),
-      })),
-    },
-  };
-
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10">
+    <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10" itemScope itemType="https://schema.org/WebPage">
       <link rel="describedby" href="/llms.txt" />
-      <script
-        type="application/ld+json"
-        // JSON.stringify output from our own constants; "<" is escaped so no tag can close early.
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
-      />
-      <h1 className="text-3xl font-bold tracking-tight">Sparkz features</h1>
-      <p className="mt-2 max-w-xl text-muted">{FEATURES_INTRO}</p>
+      <h1 itemProp="name" className="text-3xl font-bold tracking-tight">Sparkz features</h1>
+      <p itemProp="description" className="mt-2 max-w-xl text-muted">{FEATURES_INTRO}</p>
       <p className="mt-2 text-sm text-muted">
         Plain text for agents: <a href="/features.md" className="text-accent hover:underline">features.md</a>
         {" and "}

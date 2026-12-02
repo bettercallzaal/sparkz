@@ -22,11 +22,19 @@ export function FeatureAnchor({ link }: { link: FeatureLink }) {
 export default function FeatureList({ features, heading = "h3" }: { features: readonly Feature[]; heading?: "h2" | "h3" }) {
   const H = heading;
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {features.map((f) => (
-        <li key={f.id} id={f.id} className="scroll-mt-20 rounded-xl border border-border p-4">
-          <H className="font-semibold">{f.title}</H>
-          <p className="mt-1 text-sm text-muted">{f.body}</p>
+    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" itemScope itemType="https://schema.org/ItemList">
+      {features.map((f, i) => (
+        <li
+          key={f.id}
+          id={f.id}
+          className="scroll-mt-20 rounded-xl border border-border p-4"
+          itemProp="itemListElement"
+          itemScope
+          itemType="https://schema.org/ListItem"
+        >
+          <meta itemProp="position" content={String(i + 1)} />
+          <H itemProp="name" className="font-semibold">{f.title}</H>
+          <p itemProp="description" className="mt-1 text-sm text-muted">{f.body}</p>
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
             {f.links.map((l) => (
               <FeatureAnchor key={l.href + l.label} link={l} />

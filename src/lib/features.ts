@@ -27,24 +27,24 @@ export const CONTRIBUTING_URL = `${REPO_URL}/blob/main/CONTRIBUTING.md`;
 const RAW = "https://raw.githubusercontent.com/bettercallzaal/sparkz/main";
 
 export const FEATURES: readonly Feature[] = [
+  // #492 (src/app/_components/MyHome.tsx); live: / and /explore load with no session.
+  {
+    id: "guest-browsing",
+    title: "Browse projects",
+    body: "Look around public ZAO projects with no account. Sign in only when you want to do more.",
+    links: [
+      { label: "Browse projects", href: "/explore" },
+      { label: "What each sign-in gets you", href: "/access" },
+    ],
+  },
   // src/app/c/[slug]/, src/app/explore/; live at /explore and /c/sparkz.
   {
     id: "hearths",
     title: "Hearths",
-    body: "Every ZAO project gets a Hearth: one home for the people who back it, help it and show up for it.",
+    body: "A Hearth is a project page. Every ZAO project gets one: a home for the people who back it, help it and show up for it.",
     links: [
-      { label: "Browse Hearths", href: "/explore" },
+      { label: "See every Hearth", href: "/explore" },
       { label: "Sparkz's own Hearth", href: "/c/sparkz" },
-    ],
-  },
-  // #492 (src/app/_components/MyHome.tsx); live: / and /explore load with no session.
-  {
-    id: "guest-browsing",
-    title: "Browse without signing in",
-    body: "Look around every Hearth and Spark with no account. Sign in only when you want to do more.",
-    links: [
-      { label: "Start browsing", href: "/explore" },
-      { label: "What each sign-in gets you", href: "/access" },
     ],
   },
   // src/app/_components/OtherSignIn.tsx; live GET /api/auth/providers: apple and github on,
@@ -54,6 +54,14 @@ export const FEATURES: readonly Feature[] = [
     title: "Sign in your way",
     body: "On the web: Farcaster, a wallet, Apple or GitHub. In the iPhone app the Apple and GitHub buttons are hidden.",
     links: [{ label: "Sign in", href: "/profile" }],
+  },
+  // src/app/api/boost/route.ts: any signed-in person can boost (ALPHA_LOCK is false in
+  // src/lib/alpha-access.ts). One boost per backer per Hearth.
+  {
+    id: "boost",
+    title: "Free boosts",
+    body: "Boosting is free. Sign in, then tap Boost on a Hearth. One per Hearth, no wallet needed.",
+    links: [{ label: "How Boost works", href: "/help" }],
   },
   // src/app/_components/HearthBountiesTab.tsx, /colabs; live.
   {
@@ -104,10 +112,8 @@ export const FEATURES: readonly Feature[] = [
   },
 ];
 
-// Built or planned, not open to everyone on the live site yet.
+// Built or planned, not open on the live site yet.
 export const COMING: readonly { title: string; body: string }[] = [
-  // src/app/api/boost/route.ts: private alpha, allowlist only.
-  { title: "Boost for everyone", body: "Free boosts are open to testers now." },
   // Live GET /api/auth/providers: email is off.
   { title: "Sign in with an email code", body: "Built, not switched on yet." },
   // CLAUDE.md: planned, not built yet.
@@ -127,7 +133,7 @@ export const MCP_TOOLS: readonly { name: string; does: string }[] = [
 ];
 
 export const FEATURES_INTRO =
-  "Sparkz is The ZAO's open-source home for ZAO projects. Here is what works today, and what is coming.";
+  "Browse ZAO projects on Sparkz, The ZAO's open-source home for them. Here is what works today, and what is coming.";
 
 /** Absolute URL for a link, so the markdown reads the same wherever it is fetched. */
 export function absolute(href: string): string {

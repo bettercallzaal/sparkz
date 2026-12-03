@@ -27,6 +27,37 @@ test("operator-made Hearth (not self-serve) with no empire: owner may deploy", (
   assert.equal(ownerDeployRefusal({ metadata: {}, economic_config: {} }, false), null);
 });
 
+test("owner of a partner Hearth (not self-serve) still pending is refused", () => {
+  const h = { metadata: { self_serve: false, review: "pending", partner: "songchainn" }, economic_config: {} };
+  assert.equal(ownerDeployRefusal(h, false)?.status, 403);
+});
+
+test("owner of a rejected Hearth is refused, self-serve or not", () => {
+  for (const self_serve of [false, true, undefined]) {
+    const h = { metadata: { self_serve, review: "rejected" }, economic_config: {} };
+    assert.equal(ownerDeployRefusal(h, false)?.status, 403);
+  }
+});
+
+test("owner of a Hearth with a malformed review value is refused", () => {
+  for (const review of ["", "Approved", "APPROVED", " approved", 0, 1, true, false, {}]) {
+    const h = { metadata: { self_serve: false, review }, economic_config: {} };
+    assert.equal(ownerDeployRefusal(h, false)?.status, 403, `review=${JSON.stringify(review)}`);
+  }
+});
+
+test("owner of an approved partner Hearth (not self-serve) may deploy", () => {
+  const h = { metadata: { self_serve: false, review: "approved" }, economic_config: {} };
+  assert.equal(ownerDeployRefusal(h, false), null);
+});
+
+test("legacy Hearth with no review field: unchanged from main", () => {
+  assert.equal(ownerDeployRefusal({ metadata: { self_serve: false }, economic_config: {} }, false), null);
+  assert.equal(ownerDeployRefusal({ metadata: { review: null }, economic_config: {} }, false), null);
+  assert.equal(ownerDeployRefusal({ economic_config: {} }, false), null);
+  assert.equal(ownerDeployRefusal({ metadata: { self_serve: true }, economic_config: {} }, false)?.status, 403);
+});
+
 test("the operator is never refused here", () => {
   const h = { metadata: { self_serve: true, review: "pending" }, economic_config: { empire_id: "0xabc" } };
   assert.equal(ownerDeployRefusal(h, true), null);

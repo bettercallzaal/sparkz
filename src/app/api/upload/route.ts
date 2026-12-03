@@ -3,7 +3,7 @@ import { put } from "@vercel/blob";
 import { dbBackend, getServiceClient } from "@/lib/supabase/server";
 import { ok, badRequest, serverError, forbidCrossSite, tooManyRequests } from "@/lib/http";
 import { isAdmin, requireAdmin, requireHearthOwner } from "@/lib/auth";
-import { HEARTH_UPLOAD_LIMIT, releaseHearthUpload, reserveHearthUpload } from "@/lib/upload-cap";
+import { HEARTH_UPLOAD_LIMIT, releaseOrLog, reserveHearthUpload } from "@/lib/upload-cap";
 import { sniffImage } from "@/lib/image-sniff";
 
 const BUCKET = "empire-logos";
@@ -61,7 +61,12 @@ export async function POST(req: NextRequest) {
     if (typeof hearthId === "string" && hearthId && !isAdmin(req)) {
       const reserved = await reserveHearthUpload(hearthId);
       if (!reserved.ok) {
-        return tooManyRequests(`This Hearth has reached its ${HEARTH_UPLOAD_LIMIT} uploads for today. Try again tomorrow.`);
+        const hours = Math.max(1, Math.ceil(reserved.retryAfterSeconds / 3600));
+        const res = tooManyRequests(
+          `This Hearth has reached its ${HEARTH_UPLOAD_LIMIT} uploads in a day. Try again in about ${hours} hour${hours === 1 ? "" : "s"}.`,
+        );
+        res.headers.set("Retry-After", String(reserved.retryAfterSeconds));
+        return res;
       }
       reservation = reserved.id;
     }
@@ -69,7 +74,7 @@ export async function POST(req: NextRequest) {
     try {
       return await store(file, ext);
     } catch (err) {
-      if (reservation) await releaseHearthUpload(reservation).catch(() => {});
+      if (reservation) await releaseOrLog(reservation);
       throw err;
     }
   } catch (err) {

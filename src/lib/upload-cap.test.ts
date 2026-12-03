@@ -25,7 +25,10 @@ test("a Hearth may upload up to the cap in a day, and the next is refused and no
     const r = await reserveHearthUpload(HEARTH, NOW + i);
     assert.equal(r.ok, true, `upload ${i + 1}`);
   }
-  assert.deepEqual(await reserveHearthUpload(HEARTH, NOW + 100), { ok: false });
+  const refused = await reserveHearthUpload(HEARTH, NOW + 100);
+  assert.equal(refused.ok, false);
+  // The oldest counted upload (at NOW) leaves the window a day after it was made.
+  if (!refused.ok) assert.equal(refused.retryAfterSeconds, Math.ceil((HEARTH_UPLOAD_WINDOW_MS - 100) / 1000));
   assert.equal(tables.hearth_uploads.length, HEARTH_UPLOAD_LIMIT, "the refused upload left no row");
 });
 
@@ -48,6 +51,25 @@ test("a released reservation gives the slot back", async () => {
   }
   await releaseHearthUpload(last!);
   assert.equal((await reserveHearthUpload(HEARTH, NOW)).ok, true);
+});
+
+test("a count that fails after the insert releases the row and fails closed", async () => {
+  const real = fakeClient(tables);
+  setServiceClientForTests({
+    from: (table: string) => {
+      const q = real.from(table);
+      // The count query reads created_at; make it fail, as a database error would.
+      const select = q.select.bind(q);
+      return Object.assign(q, {
+        select: (cols?: string) =>
+          cols === "id, created_at"
+            ? { eq: () => ({ gt: () => ({ order: () => ({ limit: async () => ({ data: null, error: { message: "count failed" } }) }) }) }) }
+            : select(),
+      });
+    },
+  });
+  await assert.rejects(reserveHearthUpload(HEARTH, NOW), (e: { message?: string }) => e.message === "count failed");
+  assert.equal(tables.hearth_uploads.length, 0, "the reservation was taken back");
 });
 
 test("a database error fails closed", async () => {

@@ -17,7 +17,8 @@ export const HEARTH_UPLOAD_LIMIT = 10;
 export const HEARTH_UPLOAD_WINDOW_MS = 24 * 60 * 60 * 1000; // a rolling day
 export const HEARTH_UPLOADS_TABLE = "hearth_uploads";
 
-export type UploadReservation = { ok: true; id: string } | { ok: false };
+// Refused: retryAfterSeconds is when the oldest counted upload leaves the window.
+export type UploadReservation = { ok: true; id: string } | { ok: false; retryAfterSeconds: number };
 
 export async function reserveHearthUpload(hearthId: string, now = Date.now()): Promise<UploadReservation> {
   const supabase = getServiceClient();
@@ -34,17 +35,23 @@ export async function reserveHearthUpload(hearthId: string, now = Date.now()): P
   const since = new Date(now - HEARTH_UPLOAD_WINDOW_MS).toISOString();
   const { data: rows, error: countErr } = await supabase
     .from(HEARTH_UPLOADS_TABLE)
-    .select("id")
+    .select("id, created_at")
     .eq("hearth_id", hearthId)
     .gt("created_at", since)
+    .order("created_at", { ascending: true })
     .limit(HEARTH_UPLOAD_LIMIT + 1);
   if (countErr) {
-    await releaseHearthUpload(id).catch(() => {});
+    await releaseOrLog(id);
     throw countErr;
   }
-  if (((rows as unknown[] | null) ?? []).length > HEARTH_UPLOAD_LIMIT) {
+  const counted = (rows as { id: string; created_at: string }[] | null) ?? [];
+  if (counted.length > HEARTH_UPLOAD_LIMIT) {
     await releaseHearthUpload(id);
-    return { ok: false };
+    const oldest = Date.parse(counted[0].created_at);
+    const retryAfterSeconds = Number.isFinite(oldest)
+      ? Math.max(1, Math.ceil((oldest + HEARTH_UPLOAD_WINDOW_MS - now) / 1000))
+      : Math.ceil(HEARTH_UPLOAD_WINDOW_MS / 1000);
+    return { ok: false, retryAfterSeconds };
   }
   return { ok: true, id };
 }
@@ -54,4 +61,14 @@ export async function reserveHearthUpload(hearthId: string, now = Date.now()): P
 export async function releaseHearthUpload(id: string): Promise<void> {
   const { error } = await getServiceClient().from(HEARTH_UPLOADS_TABLE).delete().eq("id", id);
   if (error) throw error;
+}
+
+// Release on an error path, where the original error is the one to report: a failed
+// release is logged (the slot then stays used until it leaves the window), never thrown.
+export async function releaseOrLog(id: string): Promise<void> {
+  try {
+    await releaseHearthUpload(id);
+  } catch (err) {
+    console.error("[sparkz:upload-cap] could not release reservation", id, err);
+  }
 }

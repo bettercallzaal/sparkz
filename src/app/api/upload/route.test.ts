@@ -54,7 +54,8 @@ test("the owner can upload up to the daily cap; the next upload is 429 and store
   }
   const res = await POST(upload(OWNER));
   assert.equal(res.status, 429);
-  assert.match((await res.json()).error, /reached its 10 uploads for today/);
+  assert.match((await res.json()).error, /reached its 10 uploads in a day\. Try again in about 24 hours/);
+  assert.ok(Number(res.headers.get("retry-after")) > 0);
   assert.equal(stored.length, HEARTH_UPLOAD_LIMIT);
   assert.equal(tables.hearth_uploads.length, HEARTH_UPLOAD_LIMIT);
 });
@@ -71,6 +72,14 @@ test("a failed store gives the slot back", async () => {
   storageFails = true;
   assert.equal((await POST(upload(OWNER))).status, 500);
   assert.equal(tables.hearth_uploads.length, 0);
+});
+
+test("a signed-in non-owner is refused before anything is counted or stored", async () => {
+  const { POST } = await import("./route");
+  const res = await POST(upload(777777));
+  assert.ok(res.status === 401 || res.status === 403, `status ${res.status}`);
+  assert.equal(tables.hearth_uploads.length, 0);
+  assert.equal(stored.length, 0);
 });
 
 test("an admin uploading to a Hearth is not capped", async () => {

@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
 import { badRequest, forbidCrossSite, ok, serverError, zodError } from "@/lib/http";
-import { hasSongchainnToken, partnerHearthSchema, SONGCHAINN_PARTNER } from "@/lib/partner-songchainn";
+import { hasSongchainnToken, partnerHearthSchema, SONGCHAINN_PARTNER, songchainnHearthSlug } from "@/lib/partner-songchainn";
 
 // POST /api/partners/songchainn/hearths - songchainn.xyz opens a creator Hearth for an
 // artist it verified. Partner token only (lib/partner-songchainn.ts), never a session.
@@ -19,6 +19,14 @@ function slugify(name: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 48);
+}
+
+// The SONGCHAINN Hearth every artist Hearth sits under (parent_hearth_id, migration 0020).
+// Null when it has not been opened yet: the artist Hearth is still made, unparented.
+async function songchainnParentId(supabase: ReturnType<typeof getServiceClient>): Promise<string | null> {
+  const { data, error } = await supabase.from("hearths").select("id").eq("slug", songchainnHearthSlug()).maybeSingle();
+  if (error) throw error;
+  return (data as { id: string } | null)?.id ?? null;
 }
 
 async function uniqueSlug(supabase: ReturnType<typeof getServiceClient>, base: string): Promise<string> {
@@ -48,19 +56,23 @@ export async function POST(req: NextRequest) {
 
     const { data: existing, error: readError } = await supabase
       .from("hearths")
-      .select("id, slug, owner_wallet, metadata, bio")
+      .select("id, slug, owner_wallet, metadata, bio, parent_hearth_id")
       .eq("metadata->>partner", SONGCHAINN_PARTNER)
       .eq("metadata->>songchainn_artist_id", input.artist_id)
       .maybeSingle();
     // A failed read must not read as "no Hearth yet", or a retry makes a second one.
     if (readError) throw readError;
 
+    const parentId = await songchainnParentId(supabase);
+
     if (existing) {
-      const h = existing as { id: string; slug: string; owner_wallet: string | null; metadata: Record<string, unknown> | null; bio: string | null };
+      const h = existing as { id: string; slug: string; owner_wallet: string | null; metadata: Record<string, unknown> | null; bio: string | null; parent_hearth_id?: string | null };
       const metadata = { ...(h.metadata ?? {}) };
       const patch: Record<string, unknown> = {};
       if (!h.owner_wallet && input.owner_wallet) patch.owner_wallet = input.owner_wallet;
       if (!h.bio && input.bio) patch.bio = input.bio;
+      // Link an artist Hearth (an adopted one too) under SONGCHAINN; never move one already parented.
+      if (!h.parent_hearth_id && parentId && parentId !== h.id) patch.parent_hearth_id = parentId;
       if (!metadata.image && input.image) {
         metadata.image = input.image;
         patch.metadata = metadata;
@@ -86,6 +98,7 @@ export async function POST(req: NextRequest) {
         status: "spark",
         owner_fid: null,
         owner_wallet: input.owner_wallet ?? null,
+        parent_hearth_id: parentId,
         metadata: {
           partner: SONGCHAINN_PARTNER,
           songchainn_artist_id: input.artist_id,

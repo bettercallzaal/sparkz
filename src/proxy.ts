@@ -14,12 +14,19 @@ export function proxy(req: NextRequest): NextResponse {
   if (!api && !isAdminPagePath(pathname)) return NextResponse.next();
 
   const gate = adminGate(req);
-  if (gate === "admin") return NextResponse.next();
+  if (gate === "admin") {
+    // Admin answers are never cached by a shared cache, whatever the route sets.
+    const res = NextResponse.next();
+    res.headers.set("cache-control", "private, no-store");
+    return res;
+  }
 
   if (api) {
-    return gate === "signed-out"
+    const res = gate === "signed-out"
       ? NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 })
       : NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
+    res.headers.set("cache-control", "no-store");
+    return res;
   }
   if (gate === "not-admin") {
     return new NextResponse("Not found", {

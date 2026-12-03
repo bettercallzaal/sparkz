@@ -197,7 +197,10 @@ for (const file of ADMIN_API_ROUTES) {
     for (const method of ["GET", "POST"]) {
       assert.equal(proxy(request(url, "signed-out", method)).status, 401);
       assert.equal(proxy(request(url, "stranger", method)).status, 403);
-      assert.equal(proxy(request(url, "admin", method)).headers.get("x-middleware-next"), "1");
+      const ok = proxy(request(url, "admin", method));
+      assert.equal(ok.headers.get("x-middleware-next"), "1");
+      assert.equal(ok.headers.get("cache-control"), "private, no-store");
+      assert.equal(proxy(request(url, "signed-out", method)).headers.get("cache-control"), "no-store");
     }
   });
 

@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
     if (readError) throw readError;
 
     if (existing) {
-      const h = existing as {
+      const h = existing as unknown as {
         id: string;
         slug: string;
         owner_wallet: string | null;

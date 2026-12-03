@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { getServiceClient } from "@/lib/supabase/server";
 import { sessionClaims } from "@/lib/session";
+import { adminGate } from "@/lib/admin-gate";
 import { ownsHearth } from "@/lib/can-manage";
 
 import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
@@ -58,10 +59,19 @@ export function isAdmin(req: NextRequest): boolean {
   return isAdminSession(req);
 }
 
-// Returns null when authorized; otherwise the response to return immediately.
+// A refused admin answer is never cached by a shared cache.
+const NO_STORE = { "cache-control": "no-store" };
+
+// The shared gate (lib/admin-gate.ts) decides; this turns its answer into a response.
+// Returns null when authorized; otherwise the response to return immediately:
+// 401 with no verified session, 403 for a signed-in visitor who is not an admin.
 export function requireAdmin(req: NextRequest): NextResponse | null {
-  if (isAdmin(req)) return null;
-  return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const gate = adminGate(req);
+  if (gate === "admin") return null;
+  if (gate === "not-admin") {
+    return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403, headers: NO_STORE });
+  }
+  return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401, headers: NO_STORE });
 }
 
 // The routes the background agent calls (agent/src/sparkz.ts): the capsules list, the
@@ -73,7 +83,7 @@ export function isAdminOrAgent(req: NextRequest): boolean {
 
 export function requireAdminOrAgent(req: NextRequest): NextResponse | null {
   if (isAdminOrAgent(req)) return null;
-  return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401, headers: NO_STORE });
 }
 
 // Owner-or-operator gate for one Hearth. Allows the request when the verified session's

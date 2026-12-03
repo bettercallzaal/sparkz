@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { badRequest, forbidCrossSite, ok, serverError } from "@/lib/http";
 import { sessionClaims } from "@/lib/session";
+import { requireAdmin } from "@/lib/auth";
 import { getServiceClient } from "@/lib/supabase/server";
 import { iosBetaUrl } from "@/lib/ios-beta";
 
@@ -10,15 +11,20 @@ export const dynamic = "force-dynamic";
 const input = z.object({ testflightUrl: z.string().trim().max(300).nullable() }).strict();
 
 // Zaal only: his FID or zaal.eth. Not the general admin list, which now also holds
-// IMan's wallet (#519) and may grow.
+// IMan's wallet (#519) and may grow. The shared admin gate runs first (401 signed out,
+// 403 not an admin); this is the narrower rule on top of it.
 const ZAAL_FID = 19640;
 const ZAAL_ADDRESS = "0x7234c36a71ec237c2ae7698e8916e0735001e9af";
 
 function authorize(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return { response: denied };
   const claims = sessionClaims(req);
-  if (!claims) return { response: NextResponse.json({ ok: false, error: "Sign in required" }, { status: 401 }) };
+  if (!claims) {
+    return { response: NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401, headers: { "cache-control": "no-store" } }) };
+  }
   if (claims.fid !== ZAAL_FID && claims.address?.toLowerCase() !== ZAAL_ADDRESS) {
-    return { response: NextResponse.json({ ok: false, error: "Zaal only" }, { status: 403 }) };
+    return { response: NextResponse.json({ ok: false, error: "Zaal only" }, { status: 403, headers: { "cache-control": "no-store" } }) };
   }
   return { claims };
 }

@@ -126,7 +126,7 @@ export default function ExplorePage() {
         <Flame className="h-7 w-7 flame-live" />
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Explore Sparkz</h1>
-          <p className="text-sm text-muted">Every ZAO Spark - filter by anything.</p>
+          <p className="text-sm text-muted">Every ZAO Hearth - filter by anything.</p>
         </div>
       </div>
 
@@ -286,7 +286,7 @@ export default function ExplorePage() {
         ))}
         {filtered.length === 0 && (
           <li className="py-10 text-center text-sm text-muted">
-            {anyFilter ? "No sparks match those filters - try clearing some." : "No sparks yet."}
+            {anyFilter ? "No Hearths match those filters - try clearing some." : "No Hearths yet."}
           </li>
         )}
       </ul>

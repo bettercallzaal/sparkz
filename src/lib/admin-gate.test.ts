@@ -1,0 +1,299 @@
+import { test, beforeEach, afterEach } from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { NextRequest } from "next/server";
+import { SESSION_COOKIE, mintAddressSession, mintSession } from "@/lib/session";
+import { setServiceClientForTests } from "@/lib/supabase/server";
+import { ADMIN_SIGN_IN_PATH, adminGateFor, adminGateForCookie, isAdminApiPath, isAdminPagePath } from "@/lib/admin-gate";
+import { proxy, config } from "@/proxy";
+
+// Admin access hardening. Every /admin page and every admin API route is gated on the
+// server: signed out, signed in as a non-admin, and admin, for each one. The walk tests at
+// the bottom fail the moment a page or route is added under /admin without the gate.
+
+const KEY = "test-only-session-secret-0123456789abcdef"; // throwaway, never a real secret
+const ADMIN_FID = 19640; // lib/admin-identities.ts
+const OTHER_ADMIN_FID = 1057869; // an admin, but not Zaal (the settings route is Zaal only)
+const ADMIN_ADDRESS = "0x7234c36a71ec237c2ae7698e8916e0735001e9af";
+const STRANGER_FID = 4242;
+const STRANGER_ADDRESS = "0x" + "ab".repeat(20);
+const ORIGIN = "https://trysparkz.com";
+
+const SRC = fileURLToPath(new URL("../", import.meta.url));
+const APP = join(SRC, "app");
+
+// A database that must never be reached by a refused request.
+let reads = 0;
+const deadDb = {
+  from() {
+    reads++;
+    throw new Error("database reached");
+  },
+};
+
+beforeEach(() => {
+  process.env.SPARKZ_SESSION_SECRET = KEY;
+  reads = 0;
+  setServiceClientForTests(deadDb);
+});
+afterEach(() => {
+  setServiceClientForTests(null);
+  delete process.env.SPARKZ_SESSION_SECRET;
+});
+
+type Who = "signed-out" | "stranger" | "stranger-wallet" | "admin" | "admin-wallet" | "other-admin";
+
+function cookieFor(who: Who): string | null {
+  switch (who) {
+    case "signed-out":
+      return null;
+    case "stranger":
+      return mintSession(STRANGER_FID);
+    case "stranger-wallet":
+      return mintAddressSession(STRANGER_ADDRESS);
+    case "admin":
+      return mintSession(ADMIN_FID);
+    case "admin-wallet":
+      return mintAddressSession(ADMIN_ADDRESS);
+    case "other-admin":
+      return mintSession(OTHER_ADMIN_FID);
+  }
+}
+
+function request(path: string, who: Who, method = "GET", body?: unknown, extra: Record<string, string> = {}) {
+  const headers = new Headers({ origin: ORIGIN, "sec-fetch-site": "same-origin", ...extra });
+  if (body !== undefined) headers.set("content-type", "application/json");
+  const c = cookieFor(who);
+  if (c) headers.set("cookie", `${SESSION_COOKIE}=${c}`);
+  return new NextRequest(`${ORIGIN}${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+function walk(dir: string, name: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) out.push(...walk(full, name));
+    else if (entry === name) out.push(full);
+  }
+  return out;
+}
+
+// The URL a page or route file answers on: route groups "(x)" and parallel slots "@x"
+// add no segment, "[x]" is filled with a sample value.
+function urlOf(file: string): string {
+  const parts = relative(APP, file).split(sep).slice(0, -1);
+  const segs = parts
+    .filter((p) => !(p.startsWith("(") && p.endsWith(")")) && !p.startsWith("@"))
+    .map((p) => (p.startsWith("[") ? "sample" : p));
+  return "/" + segs.join("/");
+}
+
+const ADMIN_PAGES = walk(APP, "page.tsx").filter((f) => isAdminPagePath(urlOf(f)));
+const ADMIN_API_ROUTES = walk(join(APP, "api"), "route.ts").filter((f) => isAdminApiPath(urlOf(f)));
+const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
+
+type Handler = (req: NextRequest) => Promise<Response>;
+
+// Signed out 401, wrong role 403 (FID and wallet), the database untouched, an admin let through.
+async function assertHandlerGated(url: string, m: string, call: Handler) {
+  const body = m === "GET" || m === "DELETE" ? undefined : {};
+  reads = 0;
+  assert.equal((await call(request(url, "signed-out", m, body))).status, 401, `${m} ${url} signed out`);
+  assert.equal((await call(request(url, "stranger", m, body))).status, 403, `${m} ${url} stranger`);
+  assert.equal((await call(request(url, "stranger-wallet", m, body))).status, 403, `${m} ${url} stranger wallet`);
+  assert.equal(reads, 0, `${m} ${url} reached the database before refusing`);
+  const admin = (await call(request(url, "admin", m, body))).status;
+  assert.ok(admin !== 401 && admin !== 403, `${m} ${url} refused an admin (${admin})`);
+}
+
+// ---- the gate itself ----
+
+test("adminGateFor: no session, a non-admin, and each admin identity", () => {
+  assert.equal(adminGateFor(null), "signed-out");
+  assert.equal(adminGateFor({ fid: STRANGER_FID, address: null }), "not-admin");
+  assert.equal(adminGateFor({ fid: null, address: STRANGER_ADDRESS }), "not-admin");
+  assert.equal(adminGateFor({ fid: null, address: null, accountId: "11111111-1111-4111-8111-111111111111" }), "not-admin");
+  assert.equal(adminGateFor({ fid: ADMIN_FID, address: null }), "admin");
+  assert.equal(adminGateFor({ fid: OTHER_ADMIN_FID, address: null }), "admin");
+  assert.equal(adminGateFor({ fid: null, address: ADMIN_ADDRESS }), "admin");
+});
+
+test("adminGateForCookie (the layout's check): forged, cross-site, stranger, admin", () => {
+  assert.equal(adminGateForCookie(undefined, "same-origin"), "signed-out");
+  assert.equal(adminGateForCookie("forged.value", "same-origin"), "signed-out");
+  const admin = mintSession(ADMIN_FID)!;
+  const [payload] = admin.split(".");
+  assert.equal(adminGateForCookie(`${payload}.AAAA`, "same-origin"), "signed-out");
+  assert.equal(adminGateForCookie(admin, "cross-site"), "signed-out");
+  assert.equal(adminGateForCookie(mintSession(STRANGER_FID)!, "same-origin"), "not-admin");
+  assert.equal(adminGateForCookie(admin, "same-origin"), "admin");
+  assert.equal(adminGateForCookie(admin, null), "admin");
+  assert.equal(adminGateForCookie(mintAddressSession(ADMIN_ADDRESS)!, "same-origin"), "admin");
+});
+
+test("with no session secret configured nobody is an admin", () => {
+  const admin = mintSession(ADMIN_FID)!;
+  delete process.env.SPARKZ_SESSION_SECRET;
+  assert.equal(adminGateForCookie(admin, "same-origin"), "signed-out");
+  assert.equal(proxy(request("/admin", "signed-out")).status, 307);
+});
+
+// ---- every /admin page ----
+
+test("there are admin pages to check", () => {
+  assert.ok(ADMIN_PAGES.length >= 9, `found ${ADMIN_PAGES.length}`);
+});
+
+for (const file of ADMIN_PAGES) {
+  const url = urlOf(file);
+
+  test(`page ${url}: signed out is sent to sign in`, () => {
+    const variants: Record<string, string>[] = [{}, { rsc: "1" }, { "next-router-prefetch": "1", rsc: "1" }];
+    for (const extra of variants) {
+      const res = proxy(request(url, "signed-out", "GET", undefined, extra));
+      assert.equal(res.status, 307);
+      const to = new URL(res.headers.get("location")!);
+      assert.equal(to.pathname, ADMIN_SIGN_IN_PATH);
+      assert.equal(to.searchParams.get("next"), url);
+    }
+  });
+
+  test(`page ${url}: a signed-in non-admin gets 404`, () => {
+    assert.equal(proxy(request(url, "stranger")).status, 404);
+    assert.equal(proxy(request(url, "stranger-wallet")).status, 404);
+    assert.equal(proxy(request(url, "stranger", "GET", undefined, { rsc: "1" })).status, 404);
+  });
+
+  test(`page ${url}: an admin is let through`, () => {
+    for (const who of ["admin", "admin-wallet", "other-admin"] as const) {
+      const res = proxy(request(url, who));
+      assert.equal(res.status, 200);
+      assert.equal(res.headers.get("x-middleware-next"), "1");
+    }
+  });
+
+  test(`page ${url}: an admin cookie sent cross-site counts as signed out`, () => {
+    const res = proxy(request(url, "admin", "GET", undefined, { "sec-fetch-site": "cross-site" }));
+    assert.equal(res.status, 307);
+  });
+}
+
+// ---- every /api/admin route, through the proxy and through the route's own check ----
+
+test("there are admin API routes to check", () => {
+  assert.ok(ADMIN_API_ROUTES.length >= 3, `found ${ADMIN_API_ROUTES.length}`);
+});
+
+for (const file of ADMIN_API_ROUTES) {
+  const url = urlOf(file);
+
+  test(`api ${url}: proxy says 401 signed out, 403 wrong role, passes an admin`, () => {
+    for (const method of ["GET", "POST"]) {
+      assert.equal(proxy(request(url, "signed-out", method)).status, 401);
+      assert.equal(proxy(request(url, "stranger", method)).status, 403);
+      assert.equal(proxy(request(url, "admin", method)).headers.get("x-middleware-next"), "1");
+    }
+  });
+
+  test(`api ${url}: every handler checks on its own (401, 403, admin passes)`, async () => {
+    const mod = (await import(pathToFileURL(file).href)) as Record<string, unknown>;
+    const handlers = METHODS.filter((m) => typeof mod[m] === "function");
+    assert.ok(handlers.length > 0, `${url} exports no handler`);
+    for (const m of handlers) {
+      await assertHandlerGated(url, m, mod[m] as Handler);
+    }
+  });
+}
+
+test("api /api/admin/settings stays Zaal only for other admins", async () => {
+  const { GET, POST } = await import("@/app/api/admin/settings/route");
+  assert.equal((await GET(request("/api/admin/settings", "other-admin"))).status, 403);
+  assert.equal((await POST(request("/api/admin/settings", "other-admin", "POST", { testflightUrl: null }))).status, 403);
+  assert.equal(reads, 0);
+});
+
+// ---- the admin-only APIs the /admin pages read and write (outside /api/admin) ----
+
+const PAGE_APIS: { path: string; method: "GET" | "POST" | "PATCH"; route: string; body?: unknown }[] = [
+  { path: "/api/capsules?review=all", method: "GET", route: "@/app/api/capsules/route" },
+  { path: "/api/capsules?review=pending", method: "GET", route: "@/app/api/capsules/route" },
+  { path: "/api/capsules", method: "POST", route: "@/app/api/capsules/route", body: {} },
+  { path: "/api/capsules/add-repo", method: "POST", route: "@/app/api/capsules/add-repo/route", body: {} },
+  { path: "/api/capsules/approve", method: "POST", route: "@/app/api/capsules/approve/route", body: {} },
+  { path: "/api/team", method: "GET", route: "@/app/api/team/route" },
+  { path: "/api/reports", method: "GET", route: "@/app/api/reports/route" },
+  { path: "/api/reports", method: "PATCH", route: "@/app/api/reports/route", body: {} },
+];
+
+for (const api of PAGE_APIS) {
+  test(`admin page API ${api.method} ${api.path}: 401 signed out, 403 wrong role, admin passes`, async () => {
+    const mod = (await import(api.route)) as Record<string, (req: NextRequest) => Promise<Response>>;
+    const call = mod[api.method];
+    assert.equal((await call(request(api.path, "signed-out", api.method, api.body))).status, 401);
+    assert.equal((await call(request(api.path, "stranger", api.method, api.body))).status, 403);
+    assert.equal(reads, 0, "reached the database before refusing");
+    const admin = (await call(request(api.path, "admin", api.method, api.body))).status;
+    assert.ok(admin !== 401 && admin !== 403, `refused an admin (${admin})`);
+  });
+}
+
+// ---- walk tests: a new page or route under /admin without the gate fails here ----
+
+test("proxy matcher covers /admin and /api/admin at every depth", () => {
+  assert.deepEqual([...config.matcher].sort(), ["/admin", "/admin/:path*", "/api/admin", "/api/admin/:path*"].sort());
+});
+
+test("every page that answers on /admin lives under app/admin, behind its layout gate", () => {
+  const layout = readFileSync(join(APP, "admin", "layout.tsx"), "utf8");
+  assert.match(layout, /adminGateForCookie\(/);
+  assert.match(layout, /redirect\(/);
+  assert.match(layout, /notFound\(\)/);
+  for (const file of walk(APP, "page.tsx")) {
+    const url = urlOf(file);
+    if (!isAdminPagePath(url)) continue;
+    const rel = relative(APP, file).split(sep);
+    assert.equal(rel[0], "admin", `${url} is served from ${relative(SRC, file)}, outside app/admin and its gate`);
+  }
+});
+
+test("no admin layout below app/admin replaces the gate with a route group root", () => {
+  // A route group with its own root layout under /admin would skip app/admin/layout.tsx.
+  for (const file of walk(join(APP, "admin"), "layout.tsx")) {
+    const src = readFileSync(file, "utf8");
+    assert.doesNotMatch(src, /<html/, `${relative(SRC, file)} is a root layout`);
+  }
+});
+
+test("every /api/admin route file calls the shared gate", () => {
+  for (const file of ADMIN_API_ROUTES) {
+    const src = readFileSync(file, "utf8");
+    assert.match(src, /requireAdmin\(/, `${relative(SRC, file)} does not call requireAdmin`);
+  }
+});
+
+test("no server action in app/admin (they would be reachable by POST to any page)", () => {
+  const files = [...walk(join(APP, "admin"), "page.tsx"), ...walk(join(APP, "admin"), "layout.tsx")];
+  for (const file of files) {
+    assert.doesNotMatch(readFileSync(file, "utf8"), /["']use server["']/, relative(SRC, file));
+  }
+});
+
+// The walk's own check works: an ungated handler is caught by the same assertions.
+test("the handler check fails on an ungated route", async () => {
+  const ungated: Handler = async () => Response.json({ ok: true, data: "secret" });
+  await assert.rejects(assertHandlerGated("/api/admin/ungated", "GET", ungated));
+  const onlyChecksSession: Handler = async (req) =>
+    req.headers.get("cookie") ? Response.json({ ok: true }) : Response.json({ ok: false }, { status: 401 });
+  await assert.rejects(assertHandlerGated("/api/admin/half-gated", "POST", onlyChecksSession));
+  // And a page outside app/admin answering on /admin would be named by urlOf.
+  assert.equal(urlOf(join(APP, "(public)", "admin", "leak", "page.tsx")), "/admin/leak");
+  assert.ok(isAdminPagePath("/admin/leak"));
+  assert.ok(!isAdminPagePath("/admin-sign-in"));
+  assert.ok(!isAdminPagePath("/administrator"));
+});

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { getServiceClient } from "@/lib/supabase/server";
 import { sessionClaims } from "@/lib/session";
+import { adminGate } from "@/lib/admin-gate";
 import { ownsHearth } from "@/lib/can-manage";
 
 import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
@@ -58,9 +59,15 @@ export function isAdmin(req: NextRequest): boolean {
   return isAdminSession(req);
 }
 
-// Returns null when authorized; otherwise the response to return immediately.
+// The shared gate (lib/admin-gate.ts) decides; this turns its answer into a response.
+// Returns null when authorized; otherwise the response to return immediately:
+// 401 with no verified session, 403 for a signed-in visitor who is not an admin.
 export function requireAdmin(req: NextRequest): NextResponse | null {
-  if (isAdmin(req)) return null;
+  const gate = adminGate(req);
+  if (gate === "admin") return null;
+  if (gate === "not-admin") {
+    return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
+  }
   return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
 }
 

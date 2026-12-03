@@ -30,7 +30,7 @@ test("guest create gets 401 before a database client is needed", async () => {
 test("signed-in non-admin create is refused", async () => {
   const { POST } = await import("./route");
   const res = await POST(post(2));
-  assert.equal(res.status, 401);
+  assert.equal(res.status, 403);
 });
 
 test("admin creates an approved Hearth by default and can request pending review", async () => {

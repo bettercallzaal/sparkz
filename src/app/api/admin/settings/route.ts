@@ -4,16 +4,21 @@ import { z } from "zod";
 import { badRequest, forbidCrossSite, ok, serverError } from "@/lib/http";
 import { isAdminAddress } from "@/lib/admin-identities";
 import { sessionClaims } from "@/lib/session";
+import { requireAdmin } from "@/lib/auth";
 import { getServiceClient } from "@/lib/supabase/server";
 import { iosBetaUrl } from "@/lib/ios-beta";
 
 export const dynamic = "force-dynamic";
 const input = z.object({ testflightUrl: z.string().trim().max(300).nullable() }).strict();
 
+// The shared admin gate first (401 signed out, 403 not an admin), then this setting's
+// own narrower rule: only Zaal (FID 19640 or zaal.eth) may read or change it.
+const ZAAL_FID = 19640;
 function authorize(req: NextRequest) {
+  const denied = requireAdmin(req);
+  if (denied) return { response: denied };
   const claims = sessionClaims(req);
-  if (!claims) return { response: NextResponse.json({ ok: false, error: "Sign in required" }, { status: 401 }) };
-  if (claims.fid !== 19640 && !isAdminAddress(claims.address)) {
+  if (!claims || (claims.fid !== ZAAL_FID && !isAdminAddress(claims.address))) {
     return { response: NextResponse.json({ ok: false, error: "Zaal only" }, { status: 403 }) };
   }
   return { claims };

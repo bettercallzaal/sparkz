@@ -108,7 +108,8 @@ test("an admin session (FID or address) is admin; a tester session is not", asyn
     assert.equal(isAdminSession(req({}, mintSession(ADMIN_FID))), true);
     assert.equal(isAdminSession(req({}, mintAddressSession(ADMIN_ADDRESS.toUpperCase().replace("0X", "0x")))), true);
     assert.equal(isAdminSession(req({}, mintSession(TESTER_FID))), false);
-    assert.equal(requireAdmin(req({}, mintSession(TESTER_FID)))?.status, 401);
+    assert.equal(requireAdmin(req({}, mintSession(TESTER_FID)))?.status, 403);
+    assert.equal(requireAdmin(req({}))?.status, 401);
   });
 });
 

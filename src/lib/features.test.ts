@@ -52,6 +52,16 @@ test("features.md has one H1, the live and coming sections and the agents block"
   assert.ok(md.includes("`list_zao_projects`") && md.includes("`open_contribution_proof`"));
 });
 
+test("the MCP limits in features.md match the server's constants", () => {
+  const md = featuresMarkdown();
+  const server = readFileSync(join(process.cwd(), "src", "lib", "zao-mcp", "server.ts"), "utf8");
+  assert.ok(md.includes("Limits:"));
+  assert.match(server, /const RATE_LIMIT = 60;/);
+  assert.match(server, /const RATE_WINDOW_MS = 60_000;/);
+  assert.match(server, /const MAX_BODY_BYTES = 16 \* 1024;/);
+  assert.ok(md.includes("60 requests a minute") && md.includes("16 KB"));
+});
+
 test("the MCP tools listed match the server's registry", () => {
   const registry = readFileSync(join(process.cwd(), "src", "lib", "zao-mcp", "registry.ts"), "utf8");
   const names = [...registry.matchAll(/name: "([a-z_]+)"/g)].map((m) => m[1]).sort();

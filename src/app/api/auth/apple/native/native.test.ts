@@ -255,8 +255,10 @@ test("issuing a nonce clears expired rows and leaves live email codes alone", as
     { email_hash: "c".repeat(64), code_hash: "d".repeat(64), attempts: 0, expires_at: new Date(Date.now() + 60_000).toISOString() },
   );
   await startNonce();
-  const keys = tables.email_sign_in_codes.map((r) => String(r.email_hash).slice(0, 1));
-  assert.ok(!keys.includes("a"));
-  assert.ok(keys.includes("c"));
+  // Compare whole hashes: the new nonce row's hash is random hex, so its first
+  // character is "a" one run in 16, which made a first-character check flaky.
+  const hashes = tables.email_sign_in_codes.map((r) => String(r.email_hash));
+  assert.ok(!hashes.includes("a".repeat(64)));
+  assert.ok(hashes.includes("c".repeat(64)));
   assert.equal(tables.email_sign_in_codes.length, 2);
 });

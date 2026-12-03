@@ -69,7 +69,7 @@ export default function OtherSignIn({ mode, onSignedIn, next, heading }: OtherSi
     : OAUTH.filter((p) => options.providers[p] && !(mode === "link" && linkedProviders.has(p)));
   const email = options.providers.email && !(mode === "link" && linkedProviders.has("email"));
   const appleInApp = inShell && !android && nativeApple && !(mode === "link" && linkedProviders.has("apple"));
-  const googleInApp = inShell && !android && nativeGoogle && !(mode === "link" && linkedProviders.has("google"));
+  const googleInApp = inShell && !android && nativeGoogle && options.googleNative === true && !(mode === "link" && linkedProviders.has("google"));
   const anything = appleInApp || googleInApp || oauth.length > 0 || email || (mode === "link" && options.linked.length > 0);
   if (!anything) return null;
 

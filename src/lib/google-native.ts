@@ -16,6 +16,7 @@ export const GOOGLE_ISSUERS: readonly string[] = ["https://accounts.google.com",
 export const GOOGLE_KEYS_URL = "https://www.googleapis.com/oauth2/v3/certs";
 export const GOOGLE_NONCE_COOKIE = "sparkz_google_nonce";
 export const MAX_TOKEN_AGE_SECONDS = 10 * 60;
+export const MAX_CLOCK_SKEW_SECONDS = 60;
 
 export function googleNativeAudiences(): string[] {
   const ios = process.env.SPARKZ_GOOGLE_IOS_CLIENT_ID?.trim();
@@ -95,11 +96,20 @@ export async function verifyGoogleIdToken(
   if (!good) return { ok: false, reason: "signature" };
 
   if (typeof claims.iss !== "string" || !GOOGLE_ISSUERS.includes(claims.iss)) return { ok: false, reason: "issuer" };
-  const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
-  const allowed = googleNativeAudiences();
-  if (!aud.some((a) => typeof a === "string" && allowed.includes(a))) return { ok: false, reason: "audience" };
-  if (typeof claims.exp !== "number" || claims.exp < nowSeconds) return { ok: false, reason: "expired" };
-  if (typeof claims.iat !== "number" || nowSeconds - claims.iat > MAX_TOKEN_AGE_SECONDS) {
+  // Google sends aud as one string. An array (which could also list a stranger's client)
+  // is refused outright.
+  if (typeof claims.aud !== "string" || !googleNativeAudiences().includes(claims.aud)) {
+    return { ok: false, reason: "audience" };
+  }
+  if (typeof claims.exp !== "number" || !Number.isFinite(claims.exp) || claims.exp <= nowSeconds) {
+    return { ok: false, reason: "expired" };
+  }
+  if (
+    typeof claims.iat !== "number" ||
+    !Number.isFinite(claims.iat) ||
+    claims.iat > nowSeconds + MAX_CLOCK_SKEW_SECONDS ||
+    nowSeconds - claims.iat > MAX_TOKEN_AGE_SECONDS
+  ) {
     return { ok: false, reason: "expired" };
   }
   if (typeof claims.nonce !== "string" || claims.nonce !== expectedNonce) return { ok: false, reason: "nonce" };

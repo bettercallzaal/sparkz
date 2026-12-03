@@ -138,6 +138,9 @@ test("refuses a forged signature, an unknown key, alg none, a wrong issuer, an o
     (n) => token({ nonce: n, iss: "https://accounts.google.com.evil.example" }),
     (n) => token({ nonce: n, iat: now - 3600 }),
     (n) => token({ nonce: n, exp: now - 1 }),
+    (n) => token({ nonce: n, exp: now }),
+    (n) => token({ nonce: n, iat: now + 3600 }),
+    (n) => token({ nonce: n, aud: [IOS_ID, "stranger.apps.googleusercontent.com"] }),
     (n) => token({ nonce: n, sub: "" }),
     () => "not.a.token-that-google-would-ever-sign",
   ];
@@ -266,4 +269,27 @@ test("issuing a nonce clears expired rows and leaves live email codes alone", as
   assert.ok(!keys.includes("a"));
   assert.ok(keys.includes("c"));
   assert.equal(tables.email_sign_in_codes.length, 2);
+});
+
+test("the same verified email under a different Google subject does not reach the existing account", async () => {
+  tables.accounts.push({ id: "77777777-7777-4777-8777-777777777777" });
+  tables.account_identities.push({
+    account_id: "77777777-7777-4777-8777-777777777777",
+    provider: "google",
+    subject: "victim-sub",
+    created_at: "1",
+  });
+  const { nonce, cookie } = await startNonce();
+  const res = await POST(
+    req("POST", { idToken: token({ nonce, sub: "attacker-sub", email: "victim@example.com", email_verified: true }) }, { [GOOGLE_NONCE_COOKIE]: cookie }),
+  );
+  assert.equal(res.status, 200);
+  const claims = readSessionClaims(cookieValue(res, SESSION_COOKIE));
+  assert.ok(claims?.accountId);
+  assert.notEqual(claims?.accountId, "77777777-7777-4777-8777-777777777777");
+  assert.equal(tables.accounts.length, 2);
+  assert.deepEqual(
+    tables.account_identities.filter((r) => r.account_id === "77777777-7777-4777-8777-777777777777").map((r) => r.subject),
+    ["victim-sub"],
+  );
 });

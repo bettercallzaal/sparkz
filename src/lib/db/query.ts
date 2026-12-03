@@ -108,7 +108,7 @@ export class Query<T = unknown> implements PromiseLike<DbResult<T>> {
   }
 
   private w(sql: string, ...vals: unknown[]): this {
-    this.wheres.push({ sql, vals: vals.map(toParam) });
+    this.wheres.push({ sql, vals: vals.map((v) => toParam(v)) });
     return this;
   }
 

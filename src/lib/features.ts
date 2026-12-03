@@ -141,7 +141,7 @@ export const MCP_LIMITS: readonly string[] = [
   "Stateless: each request stands alone, with no session id. Send JSON-RPC by POST.",
   "About 60 requests a minute per client IP, best effort. Over that, a 429 with retry-after 60.",
   "Request bodies up to 16 KB.",
-  "Browser calls are accepted only from the Sparkz site itself; agents that send no Origin header are fine.",
+  "Browser calls are accepted only from the Sparkz site itself, plus localhost and 127.0.0.1 for local development; agents that send no Origin header are fine.",
   "`list_zao_projects` gives each public Hearth's name, type, status, one-line description and link. There is no tool yet for one Hearth's Sparks, backers or full page.",
 ];
 

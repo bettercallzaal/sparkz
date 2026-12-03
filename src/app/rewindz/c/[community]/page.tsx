@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getServiceClient } from "@/lib/supabase/server";
-import { COMMUNITY_CONFIGS, getCommunityConfig, loadCommunityRewindz, type CommunityConfig, type RewindzSection } from "@/lib/rewindz-community";
+import { getCommunityConfig, loadCommunityRewindz, type CommunityConfig, type RewindzSection } from "@/lib/rewindz-community";
 
-export const revalidate = 300;
-export const dynamicParams = false;
-
-export function generateStaticParams() {
-  return Object.keys(COMMUNITY_CONFIGS).map((community) => ({ community }));
-}
+// Rendered per request so an errored source is never cached. The external fetches below
+// still cache for 5 minutes, which keeps WaveWarZ and WaveStation traffic low.
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ community: string }> }): Promise<Metadata> {
   const config = getCommunityConfig((await params).community);

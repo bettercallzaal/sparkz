@@ -88,6 +88,11 @@ export function inPeriod(iso: string | null | undefined, period: { start: string
 
 const num = (n: number, digits = 0) => n.toLocaleString("en-US", { maximumFractionDigits: digits });
 
+// The database returns at most this many rows per query (Supabase default is 1000). A result
+// that reaches it may be truncated, so its count is shown as a lower bound, never as exact.
+export const ROW_CAP = 1000;
+const countText = (n: number, capped: boolean) => `${capped ? "At least " : ""}${num(n)}`;
+
 export type FetchLike = (url: string) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
 
 async function getJson<T>(fetchFn: FetchLike, url: string, schema: z.ZodType<T>): Promise<T> {
@@ -124,14 +129,17 @@ async function sparkzSection(db: SupabaseClient, period: CommunityConfig["period
     publicBoosts = boostRows.filter((row) => publicIds.has(row.hearth_id)).length;
   }
   const merged = (prs.data ?? []).length;
+  const hearthsCapped = (hearths.data ?? []).length >= ROW_CAP;
+  const boostsCapped = (boosts.data ?? []).length >= ROW_CAP;
+  const prsCapped = merged >= ROW_CAP;
   return {
     source: "sparkz",
     heading: "On Sparkz",
     status: "ok",
     cards: [
-      { title: "Public Hearths started", value: num(publicHearths), detail: "Projects opened in this period" },
-      { title: "Boosts sent", value: num(publicBoosts), detail: "Boosts on public Hearths" },
-      { title: "Merged pull requests", value: num(merged), detail: "Contribution records merged" },
+      { title: "Public Hearths started", value: countText(publicHearths, hearthsCapped), detail: hearthsCapped ? "Counted from the first 1,000 rows" : "Projects opened in this period" },
+      { title: "Boosts sent", value: countText(publicBoosts, boostsCapped), detail: boostsCapped ? "Counted from the first 1,000 rows" : "Boosts on public Hearths" },
+      { title: "Merged pull requests", value: countText(merged, prsCapped), detail: prsCapped ? "Counted from the first 1,000 rows" : "Contribution records merged" },
     ],
     credit: "Counts from Sparkz public Hearths. Hidden and pending Hearths are left out.",
   };

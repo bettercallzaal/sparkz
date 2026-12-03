@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fakeClient } from "@/lib/db/fake-client";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { COMMUNITY_CONFIGS, getCommunityConfig, inPeriod, loadCommunityRewindz, type CommunityConfig, type FetchLike } from "./rewindz-community";
+import { ROW_CAP, COMMUNITY_CONFIGS, getCommunityConfig, inPeriod, loadCommunityRewindz, type CommunityConfig, type FetchLike } from "./rewindz-community";
 
 const stats = {
   volume: { totalSol: 1023.8929 }, artistPayouts: { totalSol: 16.2525 }, traderClaims: { withdrawalCount: 3716 },
@@ -121,4 +121,15 @@ test("a source that exists but has no rows in the period shows zeros it actually
   });
   assert.equal(s.status, "ok");
   assert.deepEqual(s.cards.map((c) => c.value), ["0", "0", "0 USDC"]);
+});
+
+test("Sparkz counts that reach the row cap are shown as a lower bound, not exact", async () => {
+  const many = <T,>(make: (i: number) => T) => Array.from({ length: ROW_CAP }, (_, i) => make(i));
+  const db = fakeClient({
+    hearths: many((i) => ({ id: `h${i}`, created_at: "2026-02-03T00:00:00.000Z", metadata: {} })),
+    hearth_backers: many((i) => ({ id: `b${i}`, hearth_id: "h0", kind: "boost", created_at: "2026-02-03T00:00:00.000Z" })),
+    contribution_records: many((i) => ({ id: `p${i}`, merged_at: "2026-02-04T00:00:00.000Z" })),
+  }) as unknown as SupabaseClient;
+  const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.zao, { fetchFn: feed({}), db: () => db });
+  assert.deepEqual(s.cards.map((c) => c.value), ["At least 1,000", "At least 1,000", "At least 1,000"]);
 });

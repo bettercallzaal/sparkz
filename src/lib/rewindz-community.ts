@@ -175,7 +175,10 @@ async function wavewarzSection(fetchFn: FetchLike, period: CommunityConfig["peri
   const inRange = battles.battles.filter((b) => inPeriod(b.createdAt, period)).length;
   // The list is newest first and capped, so the count is complete only when the window reaches the period start.
   const dates = battles.battles.map((b) => Date.parse(b.createdAt ?? "")).filter(Number.isFinite);
-  const complete = battles.battles.length < WW_LIMIT || (dates.length > 0 && Math.min(...dates) <= Date.parse(period.start));
+  // A row with no readable timestamp cannot be placed in or out of the period, so the count is a lower bound.
+  const undated = battles.battles.length - dates.length;
+  const reachesStart = battles.battles.length < WW_LIMIT || (dates.length > 0 && Math.min(...dates) <= Date.parse(period.start));
+  const complete = undated === 0 && reachesStart;
   return {
     source: "wavewarz-info",
     heading: "On WaveWarZ",

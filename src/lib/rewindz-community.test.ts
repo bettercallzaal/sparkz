@@ -57,6 +57,22 @@ test("WaveWarZ config with data: counts in period, no wallets leave the loader",
   assert.equal(JSON.stringify(sections).includes(wallet), false);
 });
 
+test("WaveWarZ: a battle with no timestamp under the limit makes the count a lower bound", async () => {
+  const withNull = { battles: [{ createdAt: "2026-12-01T00:00:00Z" }, { createdAt: null }] };
+  const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.wavewarz, {
+    fetchFn: feed({ "/api/public/stats": stats, "/api/public/battles": withNull }), db: noDb,
+  });
+  assert.equal(s.cards[0].value, "At least 1");
+});
+
+test("WaveWarZ: all timestamps present and under the limit stays exact", async () => {
+  const clean = { battles: [{ createdAt: "2026-12-01T00:00:00Z" }, { createdAt: "2026-12-02T00:00:00Z" }] };
+  const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.wavewarz, {
+    fetchFn: feed({ "/api/public/stats": stats, "/api/public/battles": clean }), db: noDb,
+  });
+  assert.equal(s.cards[0].value, "2");
+});
+
 test("WaveWarZ battle count says 'At least' when the window does not reach the period start", async () => {
   const full = { battles: Array.from({ length: 200 }, () => ({ createdAt: "2026-12-01T00:00:00Z" })) };
   const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.wavewarz, {

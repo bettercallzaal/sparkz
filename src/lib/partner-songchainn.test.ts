@@ -7,6 +7,7 @@ import {
   isSongchainnScoped,
   partnerHearthSchema,
   partnerSparkSchema,
+  zaoMusicHearthSlug,
 } from "./partner-songchainn";
 import { ADMIN_TOKEN_HEADER, isAdmin, isAdminOrAgent, requireHearthOwner } from "./auth";
 
@@ -103,6 +104,25 @@ test("Hearth input: links go to songchainn.xyz, the wallet is lowercased, no ext
   assert.equal(partnerHearthSchema.safeParse({ ...good, link: "http://songchainn.xyz/n3m3sis" }).success, false);
   assert.equal(partnerHearthSchema.safeParse({ ...good, owner_fid: 1 }).success, false);
   assert.equal(partnerHearthSchema.safeParse({ ...good, review: "approved" }).success, false);
+});
+
+test("Hearth input: the only collective is ZAO Music, named, never a Hearth id", () => {
+  const good = { artist_id: "3", name: "IMan Afrikah", link: "https://songchainn.xyz/iman-afrikah" };
+  const parsed = partnerHearthSchema.safeParse({ ...good, collective: "zao-music" });
+  assert.equal(parsed.success, true);
+  assert.equal(parsed.success && parsed.data.collective, "zao-music");
+  assert.equal(partnerHearthSchema.safeParse(good).success, true);
+  assert.equal(partnerHearthSchema.safeParse({ ...good, collective: "songchainn" }).success, false);
+  assert.equal(partnerHearthSchema.safeParse({ ...good, collective: "zao" }).success, false);
+  assert.equal(
+    partnerHearthSchema.safeParse({ ...good, parent_hearth_id: "00000000-0000-0000-0000-000000000000" }).success,
+    false,
+  );
+});
+
+test("ZAO Music parent slug: zao-music unless the env names another", async () => {
+  await env({ SPARKZ_ZAO_MUSIC_HEARTH_SLUG: undefined }, () => assert.equal(zaoMusicHearthSlug(), "zao-music"));
+  await env({ SPARKZ_ZAO_MUSIC_HEARTH_SLUG: "zaomusic" }, () => assert.equal(zaoMusicHearthSlug(), "zaomusic"));
 });
 
 test("Spark input: moment, event or token only, songchainn.xyz links, no status or chain fields", () => {

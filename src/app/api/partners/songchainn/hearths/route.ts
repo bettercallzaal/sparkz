@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
 import { badRequest, forbidCrossSite, ok, serverError, zodError } from "@/lib/http";
-import { hasSongchainnToken, partnerHearthSchema, SONGCHAINN_PARTNER } from "@/lib/partner-songchainn";
+import { hasSongchainnToken, partnerHearthSchema, SONGCHAINN_PARTNER, zaoMusicHearthSlug } from "@/lib/partner-songchainn";
 
 // POST /api/partners/songchainn/hearths - songchainn.xyz opens a creator Hearth for an
 // artist it verified. Partner token only (lib/partner-songchainn.ts), never a session.
@@ -12,6 +12,10 @@ import { hasSongchainnToken, partnerHearthSchema, SONGCHAINN_PARTNER } from "@/l
 // so a leaked token cannot take a Hearth from its artist.
 // New Hearths open as review "pending": hidden from the public lists until an admin
 // approves them (Zaal approves who opens a Hearth), visible to their owner.
+//
+// collective "zao-music" puts the Hearth under the ZAO Music parent Hearth (doc 2759,
+// parent_hearth_id from migration 0020). It only fills an empty parent: one an admin set
+// or cleared by hand is never overwritten. No parent Hearth yet means no link, not an error.
 
 function slugify(name: string): string {
   return name
@@ -19,6 +23,16 @@ function slugify(name: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 48);
+}
+
+async function collectiveParentId(
+  supabase: ReturnType<typeof getServiceClient>,
+  collective: "zao-music" | undefined,
+): Promise<string | null> {
+  if (collective !== "zao-music") return null;
+  const { data, error } = await supabase.from("hearths").select("id").eq("slug", zaoMusicHearthSlug()).maybeSingle();
+  if (error) throw error;
+  return (data as { id: string } | null)?.id ?? null;
 }
 
 async function uniqueSlug(supabase: ReturnType<typeof getServiceClient>, base: string): Promise<string> {
@@ -45,10 +59,11 @@ export async function POST(req: NextRequest) {
     if (!parsed.success) return zodError(parsed.error);
     const input = parsed.data;
     const supabase = getServiceClient();
+    const parentId = await collectiveParentId(supabase, input.collective);
 
     const { data: existing, error: readError } = await supabase
       .from("hearths")
-      .select("id, slug, owner_wallet, metadata, bio")
+      .select("id, slug, owner_wallet, metadata, bio, parent_hearth_id")
       .eq("metadata->>partner", SONGCHAINN_PARTNER)
       .eq("metadata->>songchainn_artist_id", input.artist_id)
       .maybeSingle();
@@ -56,11 +71,19 @@ export async function POST(req: NextRequest) {
     if (readError) throw readError;
 
     if (existing) {
-      const h = existing as { id: string; slug: string; owner_wallet: string | null; metadata: Record<string, unknown> | null; bio: string | null };
+      const h = existing as {
+        id: string;
+        slug: string;
+        owner_wallet: string | null;
+        metadata: Record<string, unknown> | null;
+        bio: string | null;
+        parent_hearth_id?: string | null;
+      };
       const metadata = { ...(h.metadata ?? {}) };
       const patch: Record<string, unknown> = {};
       if (!h.owner_wallet && input.owner_wallet) patch.owner_wallet = input.owner_wallet;
       if (!h.bio && input.bio) patch.bio = input.bio;
+      if (!h.parent_hearth_id && parentId && parentId !== h.id) patch.parent_hearth_id = parentId;
       if (!metadata.image && input.image) {
         metadata.image = input.image;
         patch.metadata = metadata;
@@ -69,7 +92,8 @@ export async function POST(req: NextRequest) {
         const { error } = await supabase.from("hearths").update(patch).eq("id", h.id);
         if (error) throw error;
       }
-      return ok({ id: h.id, slug: h.slug, created: false });
+      const parent = (patch.parent_hearth_id as string | undefined) ?? h.parent_hearth_id ?? null;
+      return ok({ id: h.id, slug: h.slug, created: false, parent_hearth_id: parent });
     }
 
     const base = slugify(input.name);
@@ -86,6 +110,7 @@ export async function POST(req: NextRequest) {
         status: "spark",
         owner_fid: null,
         owner_wallet: input.owner_wallet ?? null,
+        ...(parentId ? { parent_hearth_id: parentId } : {}),
         metadata: {
           partner: SONGCHAINN_PARTNER,
           songchainn_artist_id: input.artist_id,
@@ -98,7 +123,7 @@ export async function POST(req: NextRequest) {
       .select("id, slug")
       .single();
     if (error) throw error;
-    return ok({ id: data.id as string, slug: data.slug as string, created: true }, 201);
+    return ok({ id: data.id as string, slug: data.slug as string, created: true, parent_hearth_id: parentId }, 201);
   } catch (err) {
     return serverError(err, "partners.songchainn.hearths.POST");
   }

@@ -364,6 +364,8 @@ const ADMIN_ONLY_ELSEWHERE: { route: string; methods: string[] }[] = [
   { route: "api/capsules/link-farcaster", methods: ["POST"] },
   { route: "api/capsules/media-kit", methods: ["GET", "POST"] },
   { route: "api/capsules/plugins", methods: ["GET", "POST"] },
+  // Without a hearth_id (the body here is not a form) upload takes its admin-only branch.
+  { route: "api/upload", methods: ["POST"] },
 ];
 
 for (const { route, methods } of ADMIN_ONLY_ELSEWHERE) {
@@ -375,15 +377,16 @@ for (const { route, methods } of ADMIN_ONLY_ELSEWHERE) {
 
 // Routes whose requireAdmin guards only one branch, covered elsewhere: capsules (review
 // views and POST, in PAGE_APIS), reports and team (GET in PAGE_APIS; POST is public),
-// add-repo and approve (PAGE_APIS), upload (owner or admin, by hearth_id).
+// add-repo and approve (PAGE_APIS).
 const MIXED_REQUIRE_ADMIN_ROUTES = [
-  "api/capsules", "api/capsules/add-repo", "api/capsules/approve", "api/reports", "api/team", "api/upload",
+  "api/capsules", "api/capsules/add-repo", "api/capsules/approve", "api/reports", "api/team",
 ];
 
-// Every route outside /api/admin that calls requireAdmin is either fully tested above or
-// a reviewed mixed route. A new one fails here until it is added to one of the two.
+// Every route file anywhere under app (route groups included) outside /api/admin that
+// calls requireAdmin is either fully tested above or a reviewed mixed route. A new one
+// fails here until it is added to one of the two.
 test("every route outside /api/admin that uses requireAdmin is tested or reviewed", () => {
-  const found = walk(join(APP, "api"), "route")
+  const found = walk(APP, "route")
     .filter((f) => !isAdminApiPath(urlOf(f)) && /requireAdmin\(/.test(readFileSync(f, "utf8")))
     .map((f) => urlOf(f).slice(1));
   const known = [...ADMIN_ONLY_ELSEWHERE.map((r) => r.route), ...MIXED_REQUIRE_ADMIN_ROUTES];

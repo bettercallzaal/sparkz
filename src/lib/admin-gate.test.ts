@@ -387,7 +387,7 @@ const MIXED_REQUIRE_ADMIN_ROUTES = [
 // fails here until it is added to one of the two.
 test("every route outside /api/admin that uses requireAdmin is tested or reviewed", () => {
   const found = walk(APP, "route")
-    .filter((f) => !isAdminApiPath(urlOf(f)) && /requireAdmin\(/.test(readFileSync(f, "utf8")))
+    .filter((f) => !isAdminApiPath(urlOf(f)) && /\brequireAdmin\b/.test(readFileSync(f, "utf8")))
     .map((f) => urlOf(f).slice(1));
   const known = [...ADMIN_ONLY_ELSEWHERE.map((r) => r.route), ...MIXED_REQUIRE_ADMIN_ROUTES];
   assert.deepEqual(found.sort(), known.sort());

@@ -18,6 +18,11 @@ test("zaal.eth's address is an admin, in any letter case", () => {
   assert.equal(isAdminAddress("0x7234C36A71EC237C2AE7698E8916E0735001E9AF"), true);
 });
 
+test("IMan's wallet is an admin, in any letter case", () => {
+  assert.equal(isAdminAddress("0xf73485a61856ab07ad57152151db3ab99df9a8ea"), true);
+  assert.equal(isAdminAddress("0xF73485A61856AB07AD57152151DB3AB99DF9A8EA"), true);
+});
+
 test("other addresses are not", () => {
   for (const a of [
     "0x7234c36a71ec237c2ae7698e8916e0735001e9a0",

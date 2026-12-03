@@ -34,7 +34,7 @@ Three frames, proposed, revised after Zaal's answers on 2 Dec. There are no frie
 
 ![Native sign-in: signed-out screen, email code, first-run nickname and privacy](native-sign-in.svg)
 
-Three frames. The signed-out iPhone screen with Sign in with Apple in Apple's own style, then Farcaster, GitHub and email, and wallet behind More ways. Today the iPhone app shows only the email code (`OtherSignIn.tsx` line 21); native Apple sign-in is on branch `ws/ord1113-native-signin`, and Zaal said yes on 2 Dec to shipping it after build 7. The email frame keeps the built copy and proposes six code boxes with autofill. The last frame is a proposed first-run screen to pick a nickname and a privacy level, with Private preselected.
+Three frames. The signed-out iPhone screen with Sign in with Apple in Apple's own style, then Farcaster, GitHub and email, and wallet behind More ways. Today the iPhone app shows only the email code (`OtherSignIn.tsx` line 21); native Apple sign-in is on branch `ws/ord1113-native-signin`, and is planned to ship after build 7 (not merged yet). The email frame keeps the built copy and proposes six code boxes with autofill. The last frame is a proposed first-run screen to pick a nickname and a privacy level, with Private preselected.
 
 These three were generated as Excalidraw JSON and exported with `scripts/export-wireframes.mjs`. In the PNGs, sips drops the line offsets inside a multi-line text element, so each line is its own element here. The black box in the top-left corner of every PNG, including the older two, comes from the same renderer.
 

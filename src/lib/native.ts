@@ -98,3 +98,47 @@ export async function nativeAppleSignIn(link: boolean): Promise<NativeAppleResul
   if (body?.ok) return { ok: true };
   return { ok: false, cancelled: false, error: body?.error ?? "Sign-in failed. Try again." };
 }
+
+// Native Google sign-in (ORD-1337): Google's own sheet, from an in-app plugin
+// (SparkzGoogleSignIn) that a later iPhone build carries. Google refuses its web sign-in
+// inside a WebView, so until the plugin is in the build the button stays hidden. The
+// server side is /api/auth/google/native, which is off until SPARKZ_GOOGLE_IOS_CLIENT_ID is set.
+interface SparkzGoogleSignInPlugin {
+  authorize(options: { nonce: string }): Promise<{ idToken: string }>;
+}
+
+export function nativeGoogleAvailable(): boolean {
+  try {
+    return isNativeIos() && Capacitor.isPluginAvailable("SparkzGoogleSignIn");
+  } catch {
+    return false;
+  }
+}
+
+export async function nativeGoogleSignIn(link: boolean): Promise<NativeAppleResult> {
+  if (!nativeGoogleAvailable()) return { ok: false, cancelled: false, error: "Google sign-in is not in this version of the app." };
+  const start = await fetch("/api/auth/google/native", { credentials: "include" }).catch(() => null);
+  const startBody = (await start?.json().catch(() => null)) as { ok?: boolean; data?: { nonce?: unknown }; error?: string } | null;
+  const nonce = startBody?.ok && typeof startBody.data?.nonce === "string" ? startBody.data.nonce : null;
+  if (!nonce) return { ok: false, cancelled: false, error: startBody?.error ?? "Could not start Google sign-in." };
+
+  let idToken: string;
+  try {
+    const { registerPlugin } = await import("@capacitor/core");
+    const plugin = registerPlugin<SparkzGoogleSignInPlugin>("SparkzGoogleSignIn");
+    idToken = (await plugin.authorize({ nonce })).idToken;
+  } catch (err) {
+    if (shareWasCancelled(err)) return { ok: false, cancelled: true, error: null };
+    return { ok: false, cancelled: false, error: "Google sign-in did not finish. Try again." };
+  }
+
+  const res = await fetch("/api/auth/google/native", {
+    method: "POST",
+    credentials: "include",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(link ? { idToken, link: true } : { idToken }),
+  }).catch(() => null);
+  const body = (await res?.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+  if (body?.ok) return { ok: true };
+  return { ok: false, cancelled: false, error: body?.error ?? "Sign-in failed. Try again." };
+}

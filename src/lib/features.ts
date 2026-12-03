@@ -77,7 +77,9 @@ export const FEATURES: readonly Feature[] = [
     body: "Link a Hearth to an Empire and its live leaderboard shows on the Hearth page.",
     links: [{ label: "How it links", href: "/colabs" }],
   },
-  // ios/ (bundle com.trysparkz.app); live on the App Store as Sparkz App.
+  // ios/ (bundle com.trysparkz.app, product name Sparkz). The App Store listing
+  // still reads "Sparkz App" until Zaal renames it in App Store Connect on a new
+  // version (ORD-1269, docs/TESTFLIGHT.md).
   {
     id: "iphone-app",
     title: "The iPhone app",

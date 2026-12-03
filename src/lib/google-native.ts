@@ -108,6 +108,7 @@ export async function verifyGoogleIdToken(
     typeof claims.iat !== "number" ||
     !Number.isFinite(claims.iat) ||
     claims.iat > nowSeconds + MAX_CLOCK_SKEW_SECONDS ||
+    claims.exp <= claims.iat ||
     nowSeconds - claims.iat > MAX_TOKEN_AGE_SECONDS
   ) {
     return { ok: false, reason: "expired" };

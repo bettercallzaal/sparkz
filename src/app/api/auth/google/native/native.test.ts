@@ -140,6 +140,7 @@ test("refuses a forged signature, an unknown key, alg none, a wrong issuer, an o
     (n) => token({ nonce: n, exp: now - 1 }),
     (n) => token({ nonce: n, exp: now }),
     (n) => token({ nonce: n, iat: now + 3600 }),
+    (n) => token({ nonce: n, iat: now + 30, exp: now + 10 }),
     (n) => token({ nonce: n, aud: [IOS_ID, "stranger.apps.googleusercontent.com"] }),
     (n) => token({ nonce: n, sub: "" }),
     () => "not.a.token-that-google-would-ever-sign",
@@ -279,6 +280,12 @@ test("the same verified email under a different Google subject does not reach th
     subject: "victim-sub",
     created_at: "1",
   });
+  tables.account_identities.push({
+    account_id: "77777777-7777-4777-8777-777777777777",
+    provider: "email",
+    subject: "victim@example.com",
+    created_at: "1",
+  });
   const { nonce, cookie } = await startNonce();
   const res = await POST(
     req("POST", { idToken: token({ nonce, sub: "attacker-sub", email: "victim@example.com", email_verified: true }) }, { [GOOGLE_NONCE_COOKIE]: cookie }),
@@ -290,6 +297,6 @@ test("the same verified email under a different Google subject does not reach th
   assert.equal(tables.accounts.length, 2);
   assert.deepEqual(
     tables.account_identities.filter((r) => r.account_id === "77777777-7777-4777-8777-777777777777").map((r) => r.subject),
-    ["victim-sub"],
+    ["victim-sub", "victim@example.com"],
   );
 });

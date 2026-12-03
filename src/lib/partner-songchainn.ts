@@ -40,6 +40,14 @@ export function songchainnHearthSlug(): string {
   return process.env.SPARKZ_SONGCHAINN_HEARTH_SLUG || "songchainn";
 }
 
+/**
+ * The slug of the ZAO Music collective's parent Hearth, opened by an admin by hand (doc
+ * 2759). Artist Hearths SONGCHAINN opens for its ZAO Music artists sit under it.
+ */
+export function zaoMusicHearthSlug(): string {
+  return process.env.SPARKZ_ZAO_MUSIC_HEARTH_SLUG || "zao-music";
+}
+
 /** May the partner token light Sparks on this Hearth? The songchainn Hearth or one it opened. */
 export function isSongchainnScoped(h: { slug: string; metadata?: unknown }): boolean {
   if (h.slug === songchainnHearthSlug()) return true;
@@ -70,6 +78,11 @@ export const partnerHearthSchema = z
       .regex(/^0x[0-9a-fA-F]{40}$/)
       .transform((v) => v.toLowerCase())
       .optional(),
+    /**
+     * The collective this artist releases with. Only ZAO Music for now, and only a name,
+     * never a Hearth id: the partner token can attach a Hearth to this one parent, no other.
+     */
+    collective: z.enum(["zao-music"]).optional(),
   })
   .strict();
 

@@ -26,6 +26,7 @@ export default function SparksPanel({
   counts,
   manage = false,
   ownerFid = null,
+  ownerWallet = null,
   hasOwner = false,
 }: {
   slug: string;
@@ -34,6 +35,7 @@ export default function SparksPanel({
   manage?: boolean;
   // For the report and block menu on each Spark (visitors only, not on settings).
   ownerFid?: number | null;
+  ownerWallet?: string | null;
   hasOwner?: boolean;
 }) {
   const [list, setList] = useState<Spark[] | null>(null);
@@ -103,6 +105,7 @@ export default function SparksPanel({
                     targetId={s.id}
                     hearthId={hearthId}
                     ownerFid={ownerFid}
+                    ownerWallet={ownerWallet}
                     hasOwner={hasOwner}
                   />
                 </span>

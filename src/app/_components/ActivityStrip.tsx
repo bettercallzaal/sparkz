@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { ActivityResponse, ActivityEvent } from "@/app/api/activity/route";
+import FollowButton from "./FollowButton";
 
 const DOT: Record<ActivityEvent["kind"], string> = {
   spark: "bg-accent",
@@ -66,7 +67,7 @@ export default function ActivityStrip() {
 
         <ul className="mt-3 space-y-2">
           {events.map((e, i) => (
-            <li key={`${e.slug}-${e.at}-${i}`}>
+            <li key={`${e.slug}-${e.at}-${i}`} className="flex items-center gap-2">
               <Link
                 href={`/c/${e.slug}`}
                 className="flex items-center gap-2.5 text-sm text-muted hover:text-foreground"
@@ -75,6 +76,7 @@ export default function ActivityStrip() {
                 <span className="min-w-0 flex-1 truncate">{e.label}</span>
                 <span className="shrink-0 text-xs text-muted opacity-70">{ago(e.at)}</span>
               </Link>
+              {e.kind === "spark" && e.actorFid != null && <FollowButton fid={e.actorFid} />}
             </li>
           ))}
         </ul>

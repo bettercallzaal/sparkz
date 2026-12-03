@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useViewerProfile } from "@/lib/view-as";
+import { useViewer } from "@/lib/view-as";
+import { ownsHearth } from "@/lib/can-manage";
 
-// Shows a subtle "you own this" chip when the signed-in Farcaster user is the
-// Hearth's owner (owner_fid match). Progressive: invisible to everyone else.
-export default function OwnerBadge({ ownerFid }: { ownerFid: number | null }) {
-  const { isAuthenticated, profile } = useViewerProfile();
-  if (!ownerFid || !isAuthenticated || profile?.fid !== ownerFid) return null;
+// Shows a subtle "you own this" chip when the signed-in person owns the Hearth (their FID
+// matches owner_fid, or their wallet matches owner_wallet). Invisible to everyone else.
+export default function OwnerBadge({ ownerFid, ownerWallet = null }: { ownerFid: number | null; ownerWallet?: string | null }) {
+  const viewer = useViewer();
+  if (!viewer.ready || !ownsHearth(viewer, ownerFid, ownerWallet)) return null;
   return (
     <Link
       href="/admin"

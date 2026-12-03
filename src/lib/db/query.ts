@@ -58,8 +58,21 @@ function selectList(columns: string): string {
     .join(", ");
 }
 
-/** JSON-encode objects and arrays (every such column in Sparkz is jsonb). */
-function toParam(v: unknown): unknown {
+/**
+ * Postgres array columns (for example integer[]), by column name. Every other object or
+ * array value is bound for a jsonb column. Kept in step with supabase/migrations by
+ * query.test.ts, which fails when a migration adds an array column missing here.
+ */
+export const ARRAY_COLUMNS: ReadonlySet<string> = new Set(["closed_issue_numbers"]);
+
+/**
+ * Turns a value into a bind parameter. Objects and arrays are JSON-encoded for jsonb, except
+ * an array written to a column in ARRAY_COLUMNS: that one goes to the driver as a native
+ * array, which encodes it as a Postgres array literal ({1,2}). JSON text ("[1,2]") is not a
+ * valid array literal.
+ */
+function toParam(v: unknown, column?: string): unknown {
+  if (Array.isArray(v) && column !== undefined && ARRAY_COLUMNS.has(column)) return v;
   if (v !== null && typeof v === "object" && !(v instanceof Date)) return JSON.stringify(v);
   return v;
 }
@@ -95,7 +108,7 @@ export class Query<T = unknown> implements PromiseLike<DbResult<T>> {
   }
 
   private w(sql: string, ...vals: unknown[]): this {
-    this.wheres.push({ sql, vals: vals.map(toParam) });
+    this.wheres.push({ sql, vals: vals.map((v) => toParam(v)) });
     return this;
   }
 
@@ -259,7 +272,7 @@ export class Query<T = unknown> implements PromiseLike<DbResult<T>> {
       const row = this.values[0] ?? {};
       const keys = Object.keys(row);
       if (keys.length === 0) throw new Error("db: update() with no fields");
-      const sets = keys.map((k) => `${quoteIdent(k)} = ${num("?", [toParam(row[k])])}`);
+      const sets = keys.map((k) => `${quoteIdent(k)} = ${num("?", [toParam(row[k], k)])}`);
       return { text: `UPDATE ${t} SET ${sets.join(", ")}${where()}${this.ret()}`, params };
     }
     // insert / upsert
@@ -267,7 +280,7 @@ export class Query<T = unknown> implements PromiseLike<DbResult<T>> {
     const keys = [...new Set(this.values.flatMap((r) => Object.keys(r)))];
     const cols = keys.map(quoteIdent).join(", ");
     const tuples = this.values
-      .map((r) => `(${keys.map((k) => (k in r ? num("?", [toParam(r[k])]) : "DEFAULT")).join(", ")})`)
+      .map((r) => `(${keys.map((k) => (k in r ? num("?", [toParam(r[k], k)]) : "DEFAULT")).join(", ")})`)
       .join(", ");
     let text = `INSERT INTO ${t} (${cols}) VALUES ${tuples}`;
     if (this.mode === "upsert") {

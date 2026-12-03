@@ -1,10 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useRouter, usePathname } from "next/navigation";
+import { SignInButton } from "@farcaster/auth-kit";
 import { useViewer, useViewerProfile } from "@/lib/view-as";
 import JoinForm from "./JoinForm";
+import OtherSignIn from "./OtherSignIn";
+import TermsNote from "./TermsNote";
+import { exchangeSiwf, fetchNonce, inMiniApp, miniAppSignIn } from "@/lib/auth-session-client";
+import { safeReturnPath } from "@/lib/return-path";
 import Flame from "./Flame";
 import { useToast } from "./toast";
 import { haptic } from "@/lib/native";
@@ -26,7 +30,16 @@ export default function BoostForm({
   const router = useRouter();
   const toast = useToast();
   const { isAuthenticated, profile } = useViewerProfile();
+  const pathname = usePathname();
   const [needsSignIn, setNeedsSignIn] = useState(false);
+  const [signInOpen, setSignInOpen] = useState(false);
+  const [signInError, setSignInError] = useState<string | null>(null);
+  const [miniApp, setMiniApp] = useState(false);
+  useEffect(() => {
+    if (signInOpen) inMiniApp().then(setMiniApp);
+  }, [signInOpen]);
+  // Back to this Hearth's Boost box after signing in; same-site paths only.
+  const returnTo = safeReturnPath(`${pathname}#boost`) ?? undefined;
   const [state, setState] = useState<"idle" | "busy" | "done" | "error">(initialBoosted ? "done" : "idle");
 
   const { ready, writesOpen, hasSession } = useViewer();
@@ -108,12 +121,59 @@ export default function BoostForm({
     );
   }
 
+  // Signed out: Boost opens the sign-in choices right here (ORD-1244). Farcaster first,
+  // then whichever of Apple, Google, GitHub and email the server has on. Signing in comes
+  // back to this Hearth, so one more tap boosts. Anyone can still look around signed out.
+  const afterSignIn = () => window.location.reload();
   return (
-    <p className="text-sm text-muted">
-      <Link href="/profile" className="text-accent-3 hover:underline">
-        Sign in
-      </Link>{" "}
-      to boost this Hearth. Anyone can look around without signing in.
-    </p>
+    <div className="flex flex-col gap-3">
+      <button
+        type="button"
+        onClick={() => setSignInOpen((open) => !open)}
+        aria-expanded={signInOpen}
+        className="btn-spark min-h-11 rounded-md px-5 py-2 text-sm"
+      >
+        Boost
+      </button>
+      {!signInOpen && (
+        <p className="text-xs text-muted">Sign in to boost this Hearth. Anyone can look around without signing in.</p>
+      )}
+      {signInOpen && (
+        <div className="rounded-lg border border-border p-3">
+          <p className="mb-3 text-sm font-medium">Sign in to boost this Hearth</p>
+          {miniApp ? (
+            <button
+              type="button"
+              onClick={async () => {
+                setSignInError(null);
+                try {
+                  if (await miniAppSignIn()) afterSignIn();
+                  else setSignInError("Sign-in could not be verified. Try again.");
+                } catch {
+                  setSignInError("Sign-in was cancelled.");
+                }
+              }}
+              className="btn-spark min-h-11 rounded-lg px-5 py-2.5 text-sm font-semibold"
+            >
+              Sign in with Farcaster
+            </button>
+          ) : (
+            <SignInButton
+              nonce={fetchNonce}
+              onSuccess={async (res) => {
+                setSignInError(null);
+                if (!res.message || !res.signature) return;
+                const verified = await exchangeSiwf(res.message, res.signature);
+                if (verified) afterSignIn();
+                else setSignInError("Sign-in could not be verified. Try again.");
+              }}
+            />
+          )}
+          {signInError && <p className="mt-3 text-sm text-red-400">{signInError}</p>}
+          <OtherSignIn mode="signin" next={returnTo} heading="No Farcaster account? Sign in another way." />
+          <TermsNote action="signing in" />
+        </div>
+      )}
+    </div>
   );
 }

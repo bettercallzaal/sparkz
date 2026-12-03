@@ -1,4 +1,4 @@
-// Seed the Zoostr Creator Capsule - v1's proving-ground Capsule.
+// Seed the Zoostr Creator Hearth - v1's proving-ground Hearth.
 // Run: npm run seed:zoostr  (loads .env.local via node --env-file)
 // Idempotent: upserts on slug.
 
@@ -22,7 +22,7 @@ const zoostr = {
   slug: "zoostr",
   type: "creator",
   name: "Zoostr",
-  bio: "The first Sparkz Creator Capsule. Back the work, collect what it makes - a token only if and when it makes sense.",
+  bio: "The first Sparkz Creator Hearth. Back the work, collect what it makes - a token only if and when it makes sense.",
   status: "spark",
   // 1/1/98 creator-first economics + 0xSplits distribution wallet, only if/when a
   // token launches on the Clanker rail. Held in config, not on-chain yet.
@@ -49,4 +49,4 @@ if (error) {
   process.exit(1);
 }
 
-console.log("Seeded Zoostr Capsule:", data.id, `(${data.slug}, ${data.type})`);
+console.log("Seeded Zoostr Hearth:", data.id, `(${data.slug}, ${data.type})`);

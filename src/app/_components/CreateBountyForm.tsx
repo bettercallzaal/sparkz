@@ -20,9 +20,17 @@ import { browserStore, clearPendingTx, isPermanentLinkError, loadPendingTx, save
 // "Check first" simulates the call (an eth_call): nothing is sent and nothing is spent.
 const abi = parseAbi(poidhAbi);
 
-export default function CreateBountyForm({ hearthId, ownerFid }: { hearthId: string; ownerFid: number | null }) {
+export default function CreateBountyForm({
+  hearthId,
+  ownerFid,
+  ownerWallet = null,
+}: {
+  hearthId: string;
+  ownerFid: number | null;
+  ownerWallet?: string | null;
+}) {
   const viewer = useViewer();
-  if (!viewer.ready || !canManageHearth(viewer, ownerFid)) return null;
+  if (!viewer.ready || !canManageHearth(viewer, ownerFid, ownerWallet)) return null;
   return (
     <WalletProviders>
       <Inner hearthId={hearthId} />

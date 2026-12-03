@@ -7,7 +7,7 @@ const BASE = canonicalOrigin();
 // Dynamic sitemap: the static marketing/product routes + every public Hearth.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes = [
-    "", "/explore", "/start", "/demo", "/blog",
+    "", "/explore", "/features", "/start", "/demo", "/blog",
     "/manifesto", "/zao", "/help", "/colabs", "/privacy", "/terms",
   ].map(
     (p) => ({ url: `${BASE}${p}`, changeFrequency: "weekly" as const, priority: p === "" ? 1 : 0.7 }),

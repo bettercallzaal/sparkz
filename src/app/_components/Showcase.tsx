@@ -4,6 +4,7 @@ import type { Hearth, HearthType } from "@/lib/supabase/types";
 import { hearthLogo } from "@/lib/hearth-logo";
 import { StagePill } from "./HearthContextPanel";
 import { readContext } from "@/lib/hearth-context";
+import FollowButton from "./FollowButton";
 
 const TYPE_LABEL: Record<HearthType, string> = {
   creator: "Creator",
@@ -18,7 +19,7 @@ export default function Showcase({
   featured,
   others,
 }: {
-  featured: Hearth[];
+  featured: Omit<Hearth, "owner_wallet">[];
   others: number;
 }) {
   if (featured.length === 0) {
@@ -82,6 +83,7 @@ export default function Showcase({
                 >
                   Back it
                 </Link>
+                <FollowButton fid={c.owner_fid} />
               </div>
             </li>
           );

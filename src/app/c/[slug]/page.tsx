@@ -10,6 +10,7 @@ import Avatar from "@/app/_components/Avatar";
 import HypersnapProfile from "@/app/_components/HypersnapProfile";
 import CopyButton from "@/app/_components/CopyButton";
 import OwnerBadge from "@/app/_components/OwnerBadge";
+import FollowButton from "@/app/_components/FollowButton";
 import { maskBacker } from "@/lib/sanitize";
 import HearthActions from "@/app/_components/HearthActions";
 import PendingApprove from "@/app/_components/PendingApprove";
@@ -182,7 +183,7 @@ export default async function HearthPage({
   const jar = await cookies();
   const viewer = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
   const admin = isAdminFid(viewer?.fid) || isAdminAddress(viewer?.address);
-  if (!canViewHearth(hearth.metadata, hearth.owner_fid, viewer, admin)) notFound();
+  if (!canViewHearth(hearth.metadata, hearth.owner_fid, viewer, admin, hearth.owner_wallet)) notFound();
   const ownerIdentity = hearthOwnerIdentity(hearth);
   const alreadyBoosted = viewerBoosted(backers, viewer);
   // The viewer blocked this Hearth's owner (migration 0009): show nothing of theirs, only
@@ -286,7 +287,8 @@ export default async function HearthPage({
               <span className="rounded-md bg-accent/20 px-2 py-0.5 text-[10px] uppercase tracking-wide text-accent">
                 {hearthStatusLabel(hearth.status)}
               </span>
-              <OwnerBadge ownerFid={hearth.owner_fid} />
+              <OwnerBadge ownerFid={hearth.owner_fid} ownerWallet={hearth.owner_wallet} />
+              <FollowButton fid={hearth.owner_fid} />
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -300,6 +302,7 @@ export default async function HearthPage({
               targetId={hearth.id}
               hearthId={hearth.id}
               ownerFid={hearth.owner_fid}
+              ownerWallet={hearth.owner_wallet}
               hasOwner={ownerIdentity !== null}
             />
           </div>
@@ -308,6 +311,7 @@ export default async function HearthPage({
           slug={hearth.slug}
           name={hearth.name}
           ownerFid={hearth.owner_fid}
+          ownerWallet={hearth.owner_wallet}
           channel={fc?.channel ?? undefined}
         />
         {hearth.bio && <p className="mt-3 text-sm text-muted">{hearth.bio}</p>}
@@ -482,6 +486,7 @@ export default async function HearthPage({
                 hearthId={hearth.id}
                 counts={{ backers: backers.length, boosts: boostCount }}
                 ownerFid={hearth.owner_fid}
+                ownerWallet={hearth.owner_wallet}
                 hasOwner={ownerIdentity !== null}
               />
             ),
@@ -494,6 +499,7 @@ export default async function HearthPage({
                 hearthId={hearth.id}
                 hearthName={hearth.name}
                 ownerFid={hearth.owner_fid == null ? null : Number(hearth.owner_fid)}
+                ownerWallet={hearth.owner_wallet}
               />
             ),
           },

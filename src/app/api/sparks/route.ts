@@ -1,9 +1,10 @@
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
 import { lightSparkSchema, editSparkSchema } from "@/lib/validation/schemas";
 import { badRequest, ok, serverError, zodError, forbidCrossSite } from "@/lib/http";
 import { isAdmin, requireHearthOwner } from "@/lib/auth";
 import { sessionClaims, sessionFid } from "@/lib/session";
+import { ownsHearth } from "@/lib/can-manage";
 import { blockedOwners } from "@/lib/blocks-server";
 import { isBlockedHearth } from "@/lib/moderation";
 import type { Spark } from "@/lib/supabase/types";
@@ -36,8 +37,7 @@ export async function GET(req: NextRequest) {
     const h = hearth as { id: string; owner_fid: number | null; owner_wallet: string | null };
     if (isBlockedHearth(h, await blockedOwners(sessionClaims(req)))) return ok([] as Spark[]);
 
-    const fid = sessionFid(req);
-    const manager = isAdmin(req) || (fid !== null && h.owner_fid !== null && fid === h.owner_fid);
+    const manager = isAdmin(req) || ownsHearth(sessionClaims(req), h.owner_fid, h.owner_wallet);
 
     let query = supabase
       .from("sparks")
@@ -100,6 +100,12 @@ export async function PATCH(req: NextRequest) {
     const parsed = editSparkSchema.safeParse(body);
     if (!parsed.success) return zodError(parsed.error);
     const { id, ...changes } = parsed.data;
+
+    // Refuse guests before looking up whether a Spark id exists. Ownership still gets
+    // checked against its Hearth below for every signed-in caller.
+    if (!sessionClaims(req)) {
+      return NextResponse.json({ ok: false, error: "Sign in to manage this Hearth" }, { status: 401 });
+    }
 
     const supabase = getServiceClient();
     const { data: existing, error: readError } = await supabase

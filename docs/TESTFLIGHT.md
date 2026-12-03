@@ -114,6 +114,13 @@ then bump Build to 2 in Xcode and repeat step 7. Builds expire after 90 days. Si
 
 The script stops with a message if an ID, the key file or `ios/` is missing. It also stops if the key sits inside the repo or is world-readable. It never prints the key.
 
+### 10. Rename from "Sparkz App" to "Sparkz" (ORD-1269, 3 Dec 2026)
+
+Two separate names, changed in two separate places:
+
+1. **The build's product name (done in the repo).** `PRODUCT_NAME` in `ios/App/App.xcodeproj/project.pbxproj` is `Sparkz` in both the Debug and Release configurations (it was `Sparkz App`). The home-screen label already came from `CFBundleDisplayName` = `Sparkz` in `ios/App/App/Info.plist`. Bundle identifier, signing, team and provisioning are unchanged. `src/lib/ios-product-name.test.ts` fails if `PRODUCT_NAME = "Sparkz App"` comes back. Xcode may rewrite the product reference (`Sparkz App.app` to `Sparkz.app`) in the pbxproj the next time it opens the project: commit that change.
+2. **The App Store listing name (Zaal only, in App Store Connect).** The repo cannot change it. In App Store Connect > the app, create a new iOS version, set the Name to `Sparkz` for that version, attach a build and submit it for review. The listing keeps "Sparkz App" until that version is approved. No agent makes this change.
+
 ## Known gaps, for later
 
 - Push notifications: `@capacitor/push-notifications` plus an APNs key from the developer account. Needs a small API route on Sparkz to store device tokens.
@@ -145,3 +152,15 @@ npx cap open ios
 Then in Xcode: Product, Archive, Distribute App, TestFlight, as in the steps
 above. After that, site changes keep flowing with normal Vercel deploys. The
 `capacitor.config.ts` change (`contentInset: "never"`) ships in the same build.
+
+## Sign in with Apple in the app (ORD-1178 step 1, 2 Dec 2026)
+
+The app now carries a small in-app Sign in with Apple plugin (`ios/App/App/SparkzAppleSignIn.swift`)
+and the `com.apple.developer.applesignin` entitlement. Before the next archive:
+
+1. developer.apple.com > Certificates, Identifiers & Profiles > Identifiers > `com.trysparkz.app` >
+   tick "Sign in with Apple" (Enable as a primary App ID) > Save. Or in Xcode, Signing &
+   Capabilities shows it from the entitlement; automatic signing registers it.
+2. No key is needed for the app: the server checks Apple's public keys. Nothing to set in Vercel.
+3. The button shows in the app only on a build that has the plugin. Older builds keep the email code.
+4. Test on a real iPhone through TestFlight (the simulator's Apple sheet needs a signed-in Apple ID).

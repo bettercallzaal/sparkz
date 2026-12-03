@@ -11,7 +11,12 @@ export function ownerDeployRefusal(
 ): DeployRefusal {
   if (isOperator) return null;
   const meta = (hearth.metadata ?? {}) as { self_serve?: unknown; review?: unknown };
-  if (meta.self_serve === true && meta.review !== "approved") {
+  // Any Hearth carrying a review flag must be approved first, whoever opened it: a
+  // partner Hearth opens with self_serve:false and review:"pending" (ORD-1374). A
+  // self-serve Hearth with no flag stays refused, as before. No flag on an
+  // operator-made Hearth (null counts as none, as in isPublicReview) is not limited.
+  const reviewSet = meta.review !== undefined && meta.review !== null;
+  if ((meta.self_serve === true || reviewSet) && meta.review !== "approved") {
     return { status: 403, error: "This Hearth is still in review" };
   }
   const econ = (hearth.economic_config ?? {}) as { empire_id?: unknown; empire_address?: unknown };

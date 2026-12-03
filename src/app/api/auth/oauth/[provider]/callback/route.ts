@@ -4,6 +4,8 @@ import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { crossSiteCookie, readSignedValue, setSessionCookie } from "@/lib/session";
 import { linkTo, signInWith } from "@/lib/accounts";
+import { safeReturnPath } from "@/lib/return-path";
+import { canonicalOrigin } from "@/lib/origin";
 import { accountSessionValue, linkClaimsFrom } from "@/lib/account-sign-in";
 import {
   exchangeCode,
@@ -31,8 +33,11 @@ function same(a: string, b: string): boolean {
 
 // Every answer is a redirect to the Me page with a result code, and clears the one-time
 // state cookie, so a callback URL cannot be replayed.
-function finish(result: SignInResult, session?: string): NextResponse {
-  const res = NextResponse.redirect(signInResultUrl(result), 303);
+// A good sign-in started from a Hearth goes back there (lib/return-path.ts); every other
+// answer lands on the Me page.
+function finish(result: SignInResult, session?: string, next?: string | null): NextResponse {
+  const to = result === "ok" && session && next ? new URL(next, canonicalOrigin()) : signInResultUrl(result);
+  const res = NextResponse.redirect(to, 303);
   res.cookies.set(OAUTH_STATE_COOKIE, "", crossSiteCookie(0));
   if (session) setSessionCookie(res, session);
   return res;
@@ -93,7 +98,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
 
     const session = accountSessionValue(account);
     if (!session.ok) return finish(session.status === 403 ? "closed" : "unavailable");
-    return finish(linkFrom ? "linked" : "ok", session.value);
+    return finish(linkFrom ? "linked" : "ok", session.value, linkFrom ? null : safeReturnPath(saved.n));
   } catch (err) {
     // A redirect, not a JSON 500: this is a page the browser lands on. The real error is
     // logged here and never shown.

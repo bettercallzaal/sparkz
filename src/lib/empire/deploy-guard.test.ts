@@ -39,6 +39,13 @@ test("owner of a rejected Hearth is refused, self-serve or not", () => {
   }
 });
 
+test("owner of a Hearth with a malformed review value is refused", () => {
+  for (const review of ["", "Approved", "APPROVED", " approved", 0, 1, true, false, {}]) {
+    const h = { metadata: { self_serve: false, review }, economic_config: {} };
+    assert.equal(ownerDeployRefusal(h, false)?.status, 403, `review=${JSON.stringify(review)}`);
+  }
+});
+
 test("owner of an approved partner Hearth (not self-serve) may deploy", () => {
   const h = { metadata: { self_serve: false, review: "approved" }, economic_config: {} };
   assert.equal(ownerDeployRefusal(h, false), null);

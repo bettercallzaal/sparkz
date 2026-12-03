@@ -43,6 +43,9 @@ export function proxy(req: NextRequest): NextResponse {
   return res;
 }
 
+// The matcher is wide on purpose: Next matches it case-sensitively, so a narrow
+// ["/admin/:path*"] would never run for "/Admin". The helpers decide; everything that is
+// not an admin path returns NextResponse.next() on the first line. Static assets are skipped.
 export const config = {
-  matcher: ["/admin", "/admin/:path*", "/api/admin", "/api/admin/:path*"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };

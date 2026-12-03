@@ -259,8 +259,46 @@ for (const api of PAGE_APIS) {
 
 // ---- walk tests: a new page or route under /admin without the gate fails here ----
 
-test("proxy matcher covers /admin and /api/admin at every depth", () => {
-  assert.deepEqual([...config.matcher].sort(), ["/admin", "/admin/:path*", "/api/admin", "/api/admin/:path*"].sort());
+test("proxy matcher is wide enough to see every case variant of an admin path", () => {
+  assert.equal(config.matcher.length, 1);
+  // Next compiles a matcher to a case-sensitive anchored regex; the same here.
+  const re = new RegExp("^" + config.matcher[0] + "$");
+  for (const p of ["/admin", "/Admin", "/ADMIN/x", "/admin/", "/api/admin", "/API/admin/x", "/api/Admin", "/api/Admin/x"]) {
+    assert.ok(re.test(p), `matcher misses ${p}`);
+  }
+  assert.ok(!re.test("/_next/static/chunk.js"));
+});
+
+// Case and trailing-slash variants: each must be refused exactly like the lowercase path.
+const PAGE_VARIANTS = ["/Admin", "/ADMIN/x", "/admin/", "/Admin/"];
+const API_VARIANTS = ["/API/admin/x", "/api/Admin", "/api/Admin/x", "/api/admin/", "/Api/ADMIN"];
+
+for (const url of PAGE_VARIANTS) {
+  test(`page variant ${url}: signed out redirects, non-admin 404, admin passes`, () => {
+    assert.equal(proxy(request(url, "signed-out")).status, 307);
+    assert.equal(proxy(request(url, "signed-out")).headers.get("cache-control"), "no-store");
+    const stranger = proxy(request(url, "stranger"));
+    assert.equal(stranger.status, 404);
+    assert.equal(stranger.headers.get("cache-control"), "no-store");
+    assert.equal(proxy(request(url, "admin")).headers.get("x-middleware-next"), "1");
+  });
+}
+
+for (const url of API_VARIANTS) {
+  test(`api variant ${url}: 401 signed out, 403 non-admin, both no-store`, () => {
+    const out = proxy(request(url, "signed-out", "POST", {}));
+    assert.equal(out.status, 401);
+    assert.equal(out.headers.get("cache-control"), "no-store");
+    const stranger = proxy(request(url, "stranger", "POST", {}));
+    assert.equal(stranger.status, 403);
+    assert.equal(stranger.headers.get("cache-control"), "no-store");
+  });
+}
+
+test("paths that merely contain admin are not gated", () => {
+  for (const p of ["/administrator", "/api/administrator", "/hearths/admin", "/"]) {
+    assert.equal(proxy(request(p, "signed-out")).headers.get("x-middleware-next"), "1", p);
+  }
 });
 
 test("every page that answers on /admin lives under app/admin, behind its layout gate", () => {

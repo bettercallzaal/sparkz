@@ -29,14 +29,22 @@ export function adminGateForCookie(cookieValue: string | undefined, secFetchSite
   return adminGateFor(isAlphaAllowed(claims) ? claims : null);
 }
 
-// Every URL the /admin pages answer on. Next routes are case-sensitive, so "/Admin"
-// is not a page; the check is on the exact segment.
+// Next routes are case-sensitive, so "/Admin" is not a page today. The gate does not rely
+// on that: it matches the segment case-insensitively and ignores trailing slashes, so a
+// variant that a rewrite, a server setting or a later Next change started to route is
+// still refused. A path that is not an admin path is only ever let through untouched.
+function normalized(pathname: string): string {
+  return pathname.toLowerCase().replace(/\/+$/, "");
+}
+
 export function isAdminPagePath(pathname: string): boolean {
-  return pathname === "/admin" || pathname.startsWith("/admin/");
+  const p = normalized(pathname);
+  return p === "/admin" || p.startsWith("/admin/");
 }
 
 export function isAdminApiPath(pathname: string): boolean {
-  return pathname === "/api/admin" || pathname.startsWith("/api/admin/");
+  const p = normalized(pathname);
+  return p === "/api/admin" || p.startsWith("/api/admin/");
 }
 
 // Where a signed-out visitor goes, with a same-site path to come back to.

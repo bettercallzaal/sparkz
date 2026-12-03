@@ -134,6 +134,19 @@ export const MCP_TOOLS: readonly { name: string; does: string }[] = [
   },
 ];
 
+// What the MCP server will not do, so an agent does not have to find out by trial.
+// Source: src/lib/zao-mcp/server.ts (RATE_LIMIT, RATE_WINDOW_MS, MAX_BODY_BYTES,
+// originAllowed, sessionIdGenerator undefined) and src/lib/zao-mcp/projects.ts.
+export const MCP_LIMITS_HEADING = "Limits:";
+export const MCP_LIMITS: readonly string[] = [
+  "Read only: there are no tools that write, boost or sign in.",
+  "Stateless: each request stands alone, with no session id. Send JSON-RPC by POST.",
+  "About 60 requests a minute per client IP, best effort. Over that, a 429 with retry-after 60.",
+  "Request bodies up to 16 KB.",
+  "Browser calls are accepted only from the Sparkz site itself, plus localhost and 127.0.0.1 for local development; agents that send no Origin header are fine.",
+  "`list_zao_projects` gives each public Hearth's name, type, status, one-line description and link. There is no tool yet for one Hearth's Sparks, backers or full page.",
+];
+
 export const FEATURES_INTRO =
   "Browse ZAO projects on Sparkz, The ZAO's open-source home for them. Here is what works today, and what is coming.";
 
@@ -163,6 +176,10 @@ export function agentsMarkdown(): string {
     "Tools:",
     "",
     ...MCP_TOOLS.map((t) => `- \`${t.name}\`: ${t.does}`),
+    "",
+    MCP_LIMITS_HEADING,
+    "",
+    ...MCP_LIMITS.map((l) => `- ${l}`),
   ].join("\n");
 }
 

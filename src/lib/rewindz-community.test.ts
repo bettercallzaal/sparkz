@@ -1,0 +1,124 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { fakeClient } from "@/lib/db/fake-client";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { COMMUNITY_CONFIGS, getCommunityConfig, inPeriod, loadCommunityRewindz, type CommunityConfig, type FetchLike } from "./rewindz-community";
+
+const stats = {
+  volume: { totalSol: 1023.8929 }, artistPayouts: { totalSol: 16.2525 }, traderClaims: { withdrawalCount: 3716 },
+  battles: { total: 1755, mainEvents: 67, quickBattles: 1514, communityBattles: 38 },
+};
+const wallet = "WALLET_SHOULD_NEVER_APPEAR_0000000000000000";
+const battles = { battles: [
+  { createdAt: "2026-12-03T04:57:53Z", launcherWallet: wallet, artist1: { wallet } },
+  { createdAt: "2026-03-10T00:00:00Z" },
+  { createdAt: "2025-12-31T23:59:59Z" },
+] };
+const songs = { songs: [
+  { created_at: "2026-11-20T16:30:16Z", supporter_count: 3, pool_total_usdc_wei: "13000000" },
+  { created_at: "2026-11-18T17:08:36Z", supporter_count: 5, pool_total_usdc_wei: "30000000" },
+  { created_at: "2025-06-01T00:00:00Z", supporter_count: 99, pool_total_usdc_wei: "999000000" },
+] };
+
+function feed(routes: Record<string, unknown>, failing: string[] = []): FetchLike {
+  return async (url) => {
+    if (failing.some((f) => url.includes(f))) return { ok: false, json: async () => ({}) };
+    const key = Object.keys(routes).find((k) => url.includes(k));
+    if (!key) throw new Error(`unexpected url ${url}`);
+    return { ok: true, json: async () => routes[key] };
+  };
+}
+
+const noDb = () => { throw new Error("db not expected"); };
+
+test("the three configs exist, with distinct slugs and one source each", () => {
+  assert.deepEqual(Object.keys(COMMUNITY_CONFIGS).sort(), ["wavestation", "wavewarz", "zao"]);
+  assert.equal(getCommunityConfig("nope"), null);
+  assert.equal(getCommunityConfig("__proto__"), null);
+});
+
+test("period check is half-open", () => {
+  const p = { start: "2026-01-01", end: "2027-01-01" };
+  assert.equal(inPeriod("2026-01-01T00:00:00Z", p), true);
+  assert.equal(inPeriod("2027-01-01T00:00:00Z", p), false);
+  assert.equal(inPeriod(null, p), false);
+});
+
+test("WaveWarZ config with data: counts in period, no wallets leave the loader", async () => {
+  const sections = await loadCommunityRewindz(COMMUNITY_CONFIGS.wavewarz, {
+    fetchFn: feed({ "/api/public/stats": stats, "/api/public/battles": battles }), db: noDb,
+  });
+  assert.equal(sections.length, 1);
+  const [s] = sections;
+  assert.equal(s.status, "ok");
+  assert.equal(s.cards.find((c) => c.title === "Battles this period")?.value, "2");
+  assert.equal(s.cards.find((c) => c.title === "Battles all time")?.value, "1,755");
+  assert.equal(s.cards.find((c) => c.title === "Trading volume all time")?.value, "1,023.9 SOL");
+  assert.equal(JSON.stringify(sections).includes(wallet), false);
+});
+
+test("WaveWarZ battle count says 'At least' when the window does not reach the period start", async () => {
+  const full = { battles: Array.from({ length: 200 }, () => ({ createdAt: "2026-12-01T00:00:00Z" })) };
+  const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.wavewarz, {
+    fetchFn: feed({ "/api/public/stats": stats, "/api/public/battles": full }), db: noDb,
+  });
+  assert.equal(s.cards[0].value, "At least 200");
+});
+
+test("WaveStation config with data: only songs inside the period count", async () => {
+  const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.wavestation, {
+    fetchFn: feed({ "wavezstation.com/api/discover": songs }), db: noDb,
+  });
+  assert.deepEqual(s.cards.map((c) => c.value), ["2", "8", "43 USDC"]);
+});
+
+test("ZAO config reads only public Hearths and boosts on public Hearths", async () => {
+  const db = fakeClient({
+    hearths: [
+      { id: "pub", created_at: "2026-02-03T00:00:00Z", metadata: {} },
+      { id: "pending", created_at: "2026-02-04T00:00:00Z", metadata: { review: "pending" } },
+      { id: "old-pub", created_at: "2025-11-01T00:00:00Z", metadata: { review: "approved" } },
+    ],
+    hearth_backers: [
+      { id: "b1", hearth_id: "pub", kind: "boost", created_at: "2026-02-03T00:00:00Z" },
+      { id: "b2", hearth_id: "pending", kind: "boost", created_at: "2026-02-05T00:00:00Z" },
+      { id: "b3", hearth_id: "old-pub", kind: "boost", created_at: "2026-02-06T00:00:00Z" },
+      { id: "b4", hearth_id: "pub", kind: "boost", created_at: "2025-12-31T23:59:59.000Z" },
+      { id: "b5", hearth_id: "pub", kind: "spark", created_at: "2026-02-06T00:00:00Z" },
+    ],
+    contribution_records: [{ id: "pr1", merged_at: "2026-02-04T00:00:00Z" }, { id: "pr2", merged_at: "2027-01-01T00:00:00Z" }],
+  }) as unknown as SupabaseClient;
+  const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.zao, { fetchFn: feed({}), db: () => db });
+  assert.equal(s.status, "ok");
+  assert.deepEqual(s.cards.map((c) => c.value), ["1", "2", "1"]);
+});
+
+test("a config with no sources yields no sections, so the page shows its honest empty note", async () => {
+  const empty: CommunityConfig = { ...COMMUNITY_CONFIGS.zao, slug: "empty", sources: [] };
+  assert.deepEqual(await loadCommunityRewindz(empty, { fetchFn: feed({}), db: noDb }), []);
+  assert.ok(empty.emptyNote.length > 0);
+});
+
+test("a failing source becomes an error section, never zeros", async () => {
+  const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.wavewarz, {
+    fetchFn: feed({ "/api/public/stats": stats }, ["/api/public/battles"]), db: noDb,
+  });
+  assert.equal(s.status, "error");
+  assert.deepEqual(s.cards, []);
+  assert.match(s.message ?? "", /could not load/);
+});
+
+test("a source with an unexpected shape is an error, not an empty recap", async () => {
+  const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.wavestation, {
+    fetchFn: feed({ "wavezstation.com/api/discover": { songs: "nope" } }), db: noDb,
+  });
+  assert.equal(s.status, "error");
+});
+
+test("a source that exists but has no rows in the period shows zeros it actually measured", async () => {
+  const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.wavestation, {
+    fetchFn: feed({ "wavezstation.com/api/discover": { songs: [] } }), db: noDb,
+  });
+  assert.equal(s.status, "ok");
+  assert.deepEqual(s.cards.map((c) => c.value), ["0", "0", "0 USDC"]);
+});

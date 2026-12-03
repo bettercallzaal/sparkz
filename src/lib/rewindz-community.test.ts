@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fakeClient } from "@/lib/db/fake-client";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ROW_CAP, COMMUNITY_CONFIGS, getCommunityConfig, inPeriod, loadCommunityRewindz, type CommunityConfig, type FetchLike } from "./rewindz-community";
+import { ROW_CAP, WS_LIMIT, COMMUNITY_CONFIGS, getCommunityConfig, inPeriod, loadCommunityRewindz, type CommunityConfig, type FetchLike } from "./rewindz-community";
 
 const stats = {
   volume: { totalSol: 1023.8929 }, artistPayouts: { totalSol: 16.2525 }, traderClaims: { withdrawalCount: 3716 },
@@ -132,4 +132,36 @@ test("Sparkz counts that reach the row cap are shown as a lower bound, not exact
   }) as unknown as SupabaseClient;
   const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.zao, { fetchFn: feed({}), db: () => db });
   assert.deepEqual(s.cards.map((c) => c.value), ["At least 1,000", "At least 1,000", "At least 1,000"]);
+});
+
+const ws = (songsList: unknown[]) => feed({ "wavezstation.com/api/discover": { songs: songsList } });
+const goodSong = { created_at: "2026-11-20T16:30:16Z", supporter_count: 3, pool_total_usdc_wei: "13000000" };
+
+test("WaveStation: a song with a null metric is left out and the totals say so, never zero", async () => {
+  const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.wavestation, {
+    fetchFn: ws([goodSong, { ...goodSong, supporter_count: null }]), db: noDb,
+  });
+  assert.deepEqual(s.cards.map((c) => c.value), ["At least 1", "At least 3", "At least 13 USDC"]);
+  assert.match(s.cards[0].detail, /1 song left out for missing data/);
+});
+
+test("WaveStation: a song with a missing timestamp is left out and the totals say so", async () => {
+  const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.wavestation, {
+    fetchFn: ws([goodSong, { supporter_count: 5, pool_total_usdc_wei: "1000000" }, { ...goodSong, created_at: null }]), db: noDb,
+  });
+  assert.equal(s.cards[0].value, "At least 1");
+  assert.match(s.cards[0].detail, /2 songs left out for missing data/);
+});
+
+test("WaveStation: a feed as long as the limit is a lower bound, not exact", async () => {
+  const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.wavestation, {
+    fetchFn: ws(Array.from({ length: WS_LIMIT }, () => goodSong)), db: noDb,
+  });
+  assert.equal(s.cards[0].value, "At least 1,000");
+  assert.match(s.cards[0].detail, /Counted from the first 1,000 songs/);
+});
+
+test("WaveStation: a clean feed below the limit stays exact", async () => {
+  const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.wavestation, { fetchFn: ws([goodSong]), db: noDb });
+  assert.deepEqual(s.cards.map((c) => c.value), ["1", "3", "13 USDC"]);
 });

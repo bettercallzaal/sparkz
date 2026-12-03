@@ -188,34 +188,49 @@ async function wavewarzSection(fetchFn: FetchLike, period: CommunityConfig["peri
 
 // ---- WaveStation (public wavezstation.com discover feed) --------------------------------
 
-const wsFeed = z.object({
-  songs: z.array(z.object({
-    created_at: z.string().nullable().optional(),
-    supporter_count: z.number().nullable().optional(),
-    pool_total_usdc_wei: z.string().nullable().optional(),
-  })),
+// Each song is read as unknown and checked field by field below, so one malformed song
+// cannot blank the section and a missing value is never treated as zero.
+const wsFeed = z.object({ songs: z.array(z.unknown()) });
+const wsSong = z.object({
+  created_at: z.string().refine((v) => Number.isFinite(Date.parse(v))),
+  supporter_count: z.number().int().nonnegative(),
+  pool_total_usdc_wei: z.string().regex(/^\d+$/),
 });
 
+// The feed honours ?limit (checked 2026-12-03: limit=20 returned 20 songs; 40, 100 and 5000
+// all returned the same 39) and ignores offset and page. A response as long as the limit
+// may be truncated.
+export const WS_LIMIT = 1000;
+
 async function wavezstationSection(fetchFn: FetchLike, period: CommunityConfig["period"]): Promise<RewindzSection> {
-  const feed = await getJson(fetchFn, "https://www.wavezstation.com/api/discover", wsFeed);
-  const songs = feed.songs.filter((s) => inPeriod(s.created_at, period));
-  const supporters = songs.reduce((sum, s) => sum + (s.supporter_count ?? 0), 0);
-  // USDC has 6 decimals; the wei string is parsed as BigInt to avoid float drift.
-  let wei = 0n;
-  for (const s of songs) {
-    if (s.pool_total_usdc_wei && /^\d+$/.test(s.pool_total_usdc_wei)) wei += BigInt(s.pool_total_usdc_wei);
+  const feed = await getJson(fetchFn, `https://www.wavezstation.com/api/discover?limit=${WS_LIMIT}`, wsFeed);
+  const valid: z.infer<typeof wsSong>[] = [];
+  let leftOut = 0;
+  for (const raw of feed.songs) {
+    const parsed = wsSong.safeParse(raw);
+    if (parsed.success) valid.push(parsed.data);
+    else leftOut += 1;
   }
+  const songs = valid.filter((song) => inPeriod(song.created_at, period));
+  const supporters = songs.reduce((sum, song) => sum + song.supporter_count, 0);
+  // USDC has 6 decimals; the wei string is parsed as BigInt to avoid float drift.
+  const wei = songs.reduce((sum, song) => sum + BigInt(song.pool_total_usdc_wei), 0n);
   const usdc = Number(wei) / 1_000_000;
+  const capped = feed.songs.length >= WS_LIMIT;
+  const lower = capped || leftOut > 0;
+  const prefix = lower ? "At least " : "";
+  const note = leftOut > 0 ? `${num(leftOut)} song${leftOut === 1 ? "" : "s"} left out for missing data` : capped ? `Counted from the first ${num(WS_LIMIT)} songs` : "";
+  const withNote = (detail: string) => (note ? `${detail}. ${note}` : detail);
   return {
     source: "wavezstation",
     heading: "On WaveStation",
     status: "ok",
     cards: [
-      { title: "Songs dropped", value: num(songs.length), detail: "Songs published in this period" },
-      { title: "Supporters", value: num(supporters), detail: "Supporters across those songs" },
-      { title: "Backing pooled", value: `${num(usdc, 2)} USDC`, detail: "Pooled behind those songs" },
+      { title: "Songs dropped", value: `${prefix}${num(songs.length)}`, detail: withNote("Songs in the public feed, published in this period") },
+      { title: "Supporters", value: `${prefix}${num(supporters)}`, detail: withNote("Supporters across those songs") },
+      { title: "Backing pooled", value: `${prefix}${num(usdc, 2)} USDC`, detail: withNote("Pooled behind those songs") },
     ],
-    credit: "Data from the public WaveStation song feed at wavezstation.com.",
+    credit: "Counted from the songs in the public WaveStation feed at wavezstation.com. The feed has no published total to check against.",
   };
 }
 

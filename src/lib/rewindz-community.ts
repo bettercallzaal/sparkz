@@ -91,6 +91,7 @@ const num = (n: number, digits = 0) => n.toLocaleString("en-US", { maximumFracti
 // The database returns at most this many rows per query (Supabase default is 1000). A result
 // that reaches it may be truncated, so its count is shown as a lower bound, never as exact.
 export const ROW_CAP = 1000;
+const LOOKUP_CHUNK = 200;
 const countText = (n: number, capped: boolean) => `${capped ? "At least " : ""}${num(n)}`;
 
 export type FetchLike = (url: string) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
@@ -122,15 +123,23 @@ async function sparkzSection(db: SupabaseClient, period: CommunityConfig["period
   const boostRows = ((boosts.data ?? []) as Row[]).filter((row) => typeof row.hearth_id === "string");
   const ids = [...new Set(boostRows.map((row) => row.hearth_id as string))];
   let publicBoosts = 0;
+  let lookupCapped = false;
   if (ids.length) {
-    const lookup = await db.from("hearths").select("id, metadata").in("id", ids);
-    if (lookup.error) throw new Error(lookup.error.message);
-    const publicIds = new Set(((lookup.data ?? []) as Row[]).filter((row) => isPublicReview(row.metadata)).map((row) => row.id));
+    // Look up only the Hearths that were boosted, in chunks well under the row cap, so the
+    // lookup cannot truncate. A chunk that still reaches the cap marks the count a lower bound.
+    const publicIds = new Set<unknown>();
+    for (let i = 0; i < ids.length; i += LOOKUP_CHUNK) {
+      const lookup = await db.from("hearths").select("id, metadata").in("id", ids.slice(i, i + LOOKUP_CHUNK));
+      if (lookup.error) throw new Error(lookup.error.message);
+      const rows = (lookup.data ?? []) as Row[];
+      if (rows.length >= ROW_CAP) lookupCapped = true;
+      for (const row of rows) if (isPublicReview(row.metadata)) publicIds.add(row.id);
+    }
     publicBoosts = boostRows.filter((row) => publicIds.has(row.hearth_id)).length;
   }
   const merged = (prs.data ?? []).length;
   const hearthsCapped = (hearths.data ?? []).length >= ROW_CAP;
-  const boostsCapped = (boosts.data ?? []).length >= ROW_CAP;
+  const boostsCapped = lookupCapped || (boosts.data ?? []).length >= ROW_CAP;
   const prsCapped = merged >= ROW_CAP;
   return {
     source: "sparkz",

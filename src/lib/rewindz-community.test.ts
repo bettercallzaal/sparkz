@@ -165,3 +165,32 @@ test("WaveStation: a clean feed below the limit stays exact", async () => {
   const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.wavestation, { fetchFn: ws([goodSong]), db: noDb });
   assert.deepEqual(s.cards.map((c) => c.value), ["1", "3", "13 USDC"]);
 });
+
+test("Sparkz boosts are a lower bound when the Hearth lookup itself reaches the row cap", async () => {
+  const rows = (table: string): unknown[] => {
+    if (table === "hearths") return [];
+    if (table === "hearth_backers") return [{ hearth_id: "h1" }];
+    return [];
+  };
+  // A stub whose Hearth-id lookup answers with ROW_CAP rows while the boosts query has one.
+  const query = (table: string) => {
+    const q: Record<string, unknown> = {};
+    for (const m of ["select", "eq", "gt", "lt"]) q[m] = () => q;
+    q.in = () => Promise.resolve({ data: Array.from({ length: ROW_CAP }, (_, i) => ({ id: i === 0 ? "h1" : `x${i}`, metadata: {} })), error: null });
+    q.then = (resolve: (v: unknown) => unknown) => resolve({ data: rows(table), error: null });
+    return q;
+  };
+  const db = { from: query } as unknown as SupabaseClient;
+  const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.zao, { fetchFn: feed({}), db: () => db });
+  assert.equal(s.cards[1].value, "At least 1");
+});
+
+test("Sparkz boosts on many Hearths are looked up in chunks and stay exact below the cap", async () => {
+  const db = fakeClient({
+    hearths: Array.from({ length: 450 }, (_, i) => ({ id: `h${i}`, created_at: "2025-01-01T00:00:00.000Z", metadata: {} })),
+    hearth_backers: Array.from({ length: 450 }, (_, i) => ({ id: `b${i}`, hearth_id: `h${i}`, kind: "boost", created_at: "2026-02-03T00:00:00.000Z" })),
+    contribution_records: [],
+  }) as unknown as SupabaseClient;
+  const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.zao, { fetchFn: feed({}), db: () => db });
+  assert.equal(s.cards[1].value, "450");
+});

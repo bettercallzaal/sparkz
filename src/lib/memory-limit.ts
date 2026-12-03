@@ -22,7 +22,9 @@ const MAX_WINDOW_MS = Math.max(SIGN_IN_WINDOW_MS, HYPERSNAP_READ_WINDOW_MS);
 // True when `key` has already made `limit` calls inside the window; the call is then
 // refused and not counted. False records the call.
 export function memoryLimitHit(key: string, limit: number, windowMs: number, now = Date.now()): boolean {
-  if (!windows.has(key) && windows.size >= MAX_KEYS) makeRoom(now);
+  // A full map with every key at its limit (only a flood does that) refuses the new key
+  // rather than evicting one, so no limited caller is ever reset.
+  if (!windows.has(key) && windows.size >= MAX_KEYS && !makeRoom(now)) return true;
   const since = now - windowMs;
   const hits = (windows.get(key)?.hits ?? []).filter((t) => t > since);
   if (hits.length >= limit) {
@@ -35,21 +37,20 @@ export function memoryLimitHit(key: string, limit: number, windowMs: number, now
 }
 
 // Frees one slot without clearing everything, so a flood of new keys cannot reset a
-// caller that is at its limit, and a new key (an email address, say) is always counted.
-// Order: keys with no hit inside the longest window, then the oldest key still under
-// its own limit, then (only if every key is at its limit) the oldest key.
-function makeRoom(now: number): void {
+// caller that is at its limit. Order: keys with no hit inside the longest window, then
+// the oldest key still under its own limit. If every key is at its limit it frees
+// nothing and returns false: the caller then refuses the new key (fails closed).
+function makeRoom(now: number): boolean {
   const stale = now - MAX_WINDOW_MS;
   for (const [k, w] of windows) if (w.hits[w.hits.length - 1] <= stale) windows.delete(k);
-  if (windows.size < MAX_KEYS) return;
+  if (windows.size < MAX_KEYS) return true;
   for (const [k, w] of windows) {
     if (w.hits.length < w.limit) {
       windows.delete(k);
-      return;
+      return true;
     }
   }
-  const oldest = windows.keys().next().value;
-  if (oldest !== undefined) windows.delete(oldest);
+  return false;
 }
 
 export function resetMemoryLimits(): void {

@@ -38,3 +38,13 @@ test("keys with no hit inside the longest window are dropped first", () => {
   memoryLimitHit("new", 3, 600_000, t0 + 700_010);
   assert.equal(memoryLimitHit("keep", 3, 600_000, t0 + 700_020), true, "a live key at its limit survives the prune");
 });
+
+test("when every key is at its limit, a new key is refused and no limited key is reset", () => {
+  resetMemoryLimits();
+  const t0 = 5_000_000;
+  for (let i = 0; i < 10_000; i++) memoryLimitHit(`full-${i}`, 1, 600_000, t0);
+  assert.equal(memoryLimitHit("full-0", 1, 600_000, t0 + 1), true, "first key is limited");
+  for (let i = 0; i < 50; i++) assert.equal(memoryLimitHit(`flood-${i}`, 1, 600_000, t0 + 2), true, "new key refused, map full of limited keys");
+  assert.equal(memoryLimitHit("full-0", 1, 600_000, t0 + 3), true, "first key still limited after the flood");
+  assert.equal(memoryLimitHit("full-9999", 1, 600_000, t0 + 3), true, "last key still limited after the flood");
+});

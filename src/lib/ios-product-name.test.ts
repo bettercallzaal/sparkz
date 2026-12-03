@@ -22,3 +22,8 @@ test("every PRODUCT_NAME in the pbxproj is Sparkz", () => {
   assert.ok(names.length >= 2, `expected Debug and Release, found ${names.length}`);
   for (const name of names) assert.equal(name, "Sparkz");
 });
+
+test("the built product reference matches the product name", () => {
+  assert.ok(pbxproj.includes('path = Sparkz.app;'), "product reference is not Sparkz.app");
+  assert.equal(pbxproj.includes("Sparkz App.app"), false, "a reference to Sparkz App.app remains");
+});

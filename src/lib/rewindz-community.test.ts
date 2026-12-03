@@ -65,6 +65,14 @@ test("WaveWarZ: a battle with no timestamp under the limit makes the count a low
   assert.equal(s.cards[0].value, "At least 1");
 });
 
+test("WaveWarZ: a battle with no createdAt key at all under the limit makes the count a lower bound", async () => {
+  const noKey = { battles: [{ createdAt: "2026-12-01T00:00:00Z" }, {}] };
+  const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.wavewarz, {
+    fetchFn: feed({ "/api/public/stats": stats, "/api/public/battles": noKey }), db: noDb,
+  });
+  assert.equal(s.cards[0].value, "At least 1");
+});
+
 test("WaveWarZ: all timestamps present and under the limit stays exact", async () => {
   const clean = { battles: [{ createdAt: "2026-12-01T00:00:00Z" }, { createdAt: "2026-12-02T00:00:00Z" }] };
   const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.wavewarz, {

@@ -63,7 +63,9 @@ export async function POST(req: NextRequest) {
 
     const { data: existing, error: readError } = await supabase
       .from("hearths")
-      .select("id, slug, owner_wallet, metadata, bio, parent_hearth_id")
+      // parent_hearth_id is read only when there is a parent to set, so the route keeps
+      // working on a database that has not had migration 0020 yet.
+      .select(parentId ? "id, slug, owner_wallet, metadata, bio, parent_hearth_id" : "id, slug, owner_wallet, metadata, bio")
       .eq("metadata->>partner", SONGCHAINN_PARTNER)
       .eq("metadata->>songchainn_artist_id", input.artist_id)
       .maybeSingle();

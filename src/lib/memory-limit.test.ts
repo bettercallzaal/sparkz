@@ -11,3 +11,12 @@ test("the limit refuses the call after `limit` hits and lets it through once the
   assert.equal(memoryLimitHit("b", 3, 1000, t0 + 20), false, "another key has its own window");
   assert.equal(memoryLimitHit("a", 3, 1000, t0 + 1001), false, "the first hit has aged out");
 });
+
+test("a flood of new keys does not reset a key that is already at its limit", () => {
+  resetMemoryLimits();
+  const t0 = 2_000_000;
+  for (let i = 0; i < 3; i++) memoryLimitHit("victim", 3, 60_000, t0 + i);
+  assert.equal(memoryLimitHit("victim", 3, 60_000, t0 + 5), true, "victim is limited");
+  for (let i = 0; i < 10_001; i++) memoryLimitHit(`flood-${i}`, 3, 60_000, t0 + 10);
+  assert.equal(memoryLimitHit("victim", 3, 60_000, t0 + 20), true, "victim stays limited after 10,001 other keys");
+});

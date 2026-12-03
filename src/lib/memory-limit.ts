@@ -16,10 +16,21 @@ export const SIGN_IN_WINDOW_MS = 10 * 60 * 1000;
 export const HYPERSNAP_READ_LIMIT = 60;
 export const HYPERSNAP_READ_WINDOW_MS = 60 * 1000;
 
+// The longest window any caller uses; a key with no hit inside it counts nothing.
+const MAX_WINDOW_MS = Math.max(SIGN_IN_WINDOW_MS, HYPERSNAP_READ_WINDOW_MS);
+
 // True when `key` has already made `limit` calls inside the window; the call is then
 // refused and not counted. False records the call.
 export function memoryLimitHit(key: string, limit: number, windowMs: number, now = Date.now()): boolean {
-  if (windows.size > MAX_KEYS) windows.clear();
+  const known = windows.has(key);
+  if (!known && windows.size >= MAX_KEYS) {
+    // Full: drop keys with no hit inside the longest window. Never clear keys that are
+    // still counting, or a flood of new keys would reset every caller at its limit.
+    const stale = now - MAX_WINDOW_MS;
+    for (const [k, ts] of windows) if (ts[ts.length - 1] <= stale) windows.delete(k);
+    // Still full: let this new key through uncounted rather than forget a live one.
+    if (windows.size >= MAX_KEYS) return false;
+  }
   const since = now - windowMs;
   const hits = (windows.get(key) ?? []).filter((t) => t > since);
   if (hits.length >= limit) {

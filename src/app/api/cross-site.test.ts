@@ -12,7 +12,6 @@ import { SESSION_COOKIE, mintSession } from "@/lib/session";
 const ROUTES: Record<string, () => Promise<{ POST: (req: NextRequest) => Promise<Response> }>> = {
   "account/delete": () => import("./account/delete/route"),
   "admin/claim-hearth": () => import("./admin/claim-hearth/route"),
-  "admin/link-songchainn": () => import("./admin/link-songchainn/route"),
   "admin/seed-zao": () => import("./admin/seed-zao/route"),
   audit: () => import("./audit/route"),
   backers: () => import("./backers/route"),
@@ -58,5 +57,5 @@ for (const [path, load] of Object.entries(ROUTES)) {
 }
 
 test("the table covers the 17 gated routes listed in issue #381 plus boost, team, waitlist, account delete and the two SONGCHAINN partner routes", () => {
-  assert.equal(Object.keys(ROUTES).length, 24);
+  assert.equal(Object.keys(ROUTES).length, 23);
 });

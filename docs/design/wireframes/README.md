@@ -2,9 +2,9 @@
 
 Phone-size wireframes (390 x 844) for the two "me" tabs, in the Sparkz dark theme. Penpot is parked, so these are Excalidraw files kept in the repo (ORD-1047). Gold notes beside each frame say what is built and what is proposed. Names, counts and dates are placeholders, not data.
 
-The committed SVG previews render inline below on GitHub. After editing any `.excalidraw` file, run `node scripts/export-wireframes.mjs` from the repository root and commit the updated SVG exports alongside it. The exporter uses only Node built-ins for SVG. It writes a PNG next to each SVG only when `sips` is available and the conversion succeeds. You can also open a source file at [excalidraw.com](https://excalidraw.com) (File, Open) or with the VS Code Excalidraw extension.
+The committed SVG previews render inline below on GitHub. After editing any `.excalidraw` file, run `node scripts/export-wireframes.mjs` from the repository root and commit the updated SVG exports alongside it. The exporter uses only Node built-ins for SVG. It writes a PNG next to each SVG only when `sips` is available and the conversion succeeds. Every wireframe below is committed as three files: the `.excalidraw` source named in its heading, the `.svg` shown inline, and a `.png` export of that SVG beside it. You can also open a source file at [excalidraw.com](https://excalidraw.com) (File, Open) or with the VS Code Excalidraw extension.
 
-FigCraft trial previews will join here after PR #473 merges; `docs/design/figcraft-trial/` is not present on this branch.
+FigCraft trial previews from PR #473 are in [`docs/design/figcraft-trial/`](../figcraft-trial/).
 
 ## my-hearths.excalidraw
 

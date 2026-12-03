@@ -8,8 +8,12 @@ import { getServiceClient } from "@/lib/supabase/server";
 // Reserve first, then count: the route writes a row for this upload, counts the Hearth's
 // rows inside the window (its own included) and takes its row back out when the count is
 // over the cap. Concurrent uploads each see the others' rows, so a burst cannot slip past
-// the cap between a count and an insert; at worst a burst at the edge refuses one upload
-// too many.
+// the cap between a count and an insert. The cost is at the edge: two uploads racing for
+// the last slot can both count past the cap and both be refused, each told to wait for
+// the oldest upload to age out. That errs toward refusing, it is rare for a picture
+// upload, and it avoids a transaction the service client does not offer. Times come from
+// the server clock, as the boost count's do; server clocks are NTP-synced, so the window
+// edge can drift by well under a second, not by enough to admit a day's extra uploads.
 //
 // Fails CLOSED: any database error throws, and the route answers 500 rather than let an
 // uncounted upload through.
@@ -33,18 +37,23 @@ export async function reserveHearthUpload(hearthId: string, now = Date.now()): P
 
   // Read at most one row past the cap: enough to know the cap is passed.
   const since = new Date(now - HEARTH_UPLOAD_WINDOW_MS).toISOString();
-  const { data: rows, error: countErr } = await supabase
-    .from(HEARTH_UPLOADS_TABLE)
-    .select("id, created_at")
-    .eq("hearth_id", hearthId)
-    .gt("created_at", since)
-    .order("created_at", { ascending: true })
-    .limit(HEARTH_UPLOAD_LIMIT + 1);
-  if (countErr) {
+  let counted: { id: string; created_at: string }[];
+  try {
+    const { data: rows, error: countErr } = await supabase
+      .from(HEARTH_UPLOADS_TABLE)
+      .select("id, created_at")
+      .eq("hearth_id", hearthId)
+      .gt("created_at", since)
+      .order("created_at", { ascending: true })
+      .limit(HEARTH_UPLOAD_LIMIT + 1);
+    if (countErr) throw countErr;
+    // No rows at all would mean our own reservation vanished: not a count to trust.
+    if (!Array.isArray(rows)) throw new Error("hearth_uploads count returned no rows");
+    counted = rows as { id: string; created_at: string }[];
+  } catch (err) {
     await releaseOrLog(id);
-    throw countErr;
+    throw err;
   }
-  const counted = (rows as { id: string; created_at: string }[] | null) ?? [];
   if (counted.length > HEARTH_UPLOAD_LIMIT) {
     await releaseHearthUpload(id);
     const oldest = Date.parse(counted[0].created_at);

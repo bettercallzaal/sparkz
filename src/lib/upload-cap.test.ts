@@ -72,6 +72,27 @@ test("a count that fails after the insert releases the row and fails closed", as
   assert.equal(tables.hearth_uploads.length, 0, "the reservation was taken back");
 });
 
+for (const [name, limit] of [
+  ["a count with no data and no error", async () => ({ data: null, error: null })],
+  ["a count that throws", async () => { throw new Error("count failed"); }],
+] as const) {
+  test(`${name} releases the row and fails closed`, async () => {
+    const real = fakeClient(tables);
+    setServiceClientForTests({
+      from: (table: string) => {
+        const q = real.from(table);
+        const select = q.select.bind(q);
+        return Object.assign(q, {
+          select: (cols?: string) =>
+            cols === "id, created_at" ? { eq: () => ({ gt: () => ({ order: () => ({ limit }) }) }) } : select(),
+        });
+      },
+    });
+    await assert.rejects(reserveHearthUpload(HEARTH, NOW));
+    assert.equal(tables.hearth_uploads.length, 0, "the reservation was taken back");
+  });
+}
+
 test("a database error fails closed", async () => {
   setServiceClientForTests({
     from: () => ({

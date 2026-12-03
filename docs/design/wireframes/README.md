@@ -43,3 +43,5 @@ These three were generated as Excalidraw JSON and exported with `scripts/export-
 ![Sparkz Alpha hat: design draft, claim states, claim with and without a wallet](hat-claim.svg)
 
 Three frames, a plan for ORD-1189 (not built). The first is the Sparkz Alpha hat: a layout draft of the badge (a gold spark on a dark round badge; the real art is still to be made), its on-chain description, and how it shows on your Me tab with no wallet address. The second shows the claim card on the Sparkz Hearth in each state, from "Hats open soon" (the 4pm fallback, which FirstHat.tsx already has) to Worn. The third is the claim itself: from your own wallet on Base; sent with no fee in Zaal's batch if the hat is ClaimableFor; and the no-wallet path, which saves your spot and links a wallet through the existing sign-in link flow. Sparkz never makes or holds a wallet. No GitHub star or follow is part of the hat. The full plan is in the lane's handoff, `sparkz-hat-plan-dec2.md`.
+
+A first art draft for the hat, made from the Sparkz brand logo, is at [`../hats/sparkz-alpha-hat.png`](../hats/sparkz-alpha-hat.png). It is a draft only: it is not uploaded anywhere and not on-chain.

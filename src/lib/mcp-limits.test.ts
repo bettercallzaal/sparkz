@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { MCP_LIMITS } from "./features.ts";
+import { MCP_LIMITS } from "./features";
 
 // The published limits must match originAllowed in src/lib/zao-mcp/server.ts,
 // which also accepts localhost and 127.0.0.1 origins.

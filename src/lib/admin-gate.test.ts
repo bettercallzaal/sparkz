@@ -74,12 +74,13 @@ function request(path: string, who: Who, method = "GET", body?: unknown, extra: 
   });
 }
 
+// Every file whose name, without its extension, is `name` (page.tsx, page.ts, page.js...).
 function walk(dir: string, name: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) out.push(...walk(full, name));
-    else if (entry === name) out.push(full);
+    else if (/^[^.]+\.(tsx|ts|jsx|js|mdx)$/.test(entry) && entry.split(".")[0] === name) out.push(full);
   }
   return out;
 }
@@ -94,15 +95,15 @@ function urlOf(file: string): string {
   return "/" + segs.join("/");
 }
 
-const ADMIN_PAGES = walk(APP, "page.tsx").filter((f) => isAdminPagePath(urlOf(f)));
-const ADMIN_API_ROUTES = walk(join(APP, "api"), "route.ts").filter((f) => isAdminApiPath(urlOf(f)));
-const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
+const ADMIN_PAGES = walk(APP, "page").filter((f) => isAdminPagePath(urlOf(f)));
+const ADMIN_API_ROUTES = walk(APP, "route").filter((f) => isAdminApiPath(urlOf(f)) || isAdminPagePath(urlOf(f)));
+const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"] as const;
 
 type Handler = (req: NextRequest) => Promise<Response>;
 
 // Signed out 401, wrong role 403 (FID and wallet), the database untouched, an admin let through.
 async function assertHandlerGated(url: string, m: string, call: Handler) {
-  const body = m === "GET" || m === "DELETE" ? undefined : {};
+  const body = ["GET", "HEAD", "DELETE", "OPTIONS"].includes(m) ? undefined : {};
   reads = 0;
   assert.equal((await call(request(url, "signed-out", m, body))).status, 401, `${m} ${url} signed out`);
   assert.equal((await call(request(url, "stranger", m, body))).status, 403, `${m} ${url} stranger`);
@@ -257,7 +258,7 @@ test("every page that answers on /admin lives under app/admin, behind its layout
   assert.match(layout, /adminGateForCookie\(/);
   assert.match(layout, /redirect\(/);
   assert.match(layout, /notFound\(\)/);
-  for (const file of walk(APP, "page.tsx")) {
+  for (const file of [...walk(APP, "page"), ...walk(APP, "layout"), ...walk(APP, "default"), ...walk(APP, "template")]) {
     const url = urlOf(file);
     if (!isAdminPagePath(url)) continue;
     const rel = relative(APP, file).split(sep);
@@ -267,7 +268,7 @@ test("every page that answers on /admin lives under app/admin, behind its layout
 
 test("no admin layout below app/admin replaces the gate with a route group root", () => {
   // A route group with its own root layout under /admin would skip app/admin/layout.tsx.
-  for (const file of walk(join(APP, "admin"), "layout.tsx")) {
+  for (const file of walk(join(APP, "admin"), "layout")) {
     const src = readFileSync(file, "utf8");
     assert.doesNotMatch(src, /<html/, `${relative(SRC, file)} is a root layout`);
   }
@@ -281,7 +282,7 @@ test("every /api/admin route file calls the shared gate", () => {
 });
 
 test("no server action in app/admin (they would be reachable by POST to any page)", () => {
-  const files = [...walk(join(APP, "admin"), "page.tsx"), ...walk(join(APP, "admin"), "layout.tsx")];
+  const files = [...walk(join(APP, "admin"), "page"), ...walk(join(APP, "admin"), "layout")];
   for (const file of files) {
     assert.doesNotMatch(readFileSync(file, "utf8"), /["']use server["']/, relative(SRC, file));
   }
@@ -299,4 +300,71 @@ test("the handler check fails on an ungated route", async () => {
   assert.ok(isAdminPagePath("/admin/leak"));
   assert.ok(!isAdminPagePath("/admin-sign-in"));
   assert.ok(!isAdminPagePath("/administrator"));
+});
+
+// Every API an /admin page (or an Admin component it renders) calls must be gated: under
+// /api/admin (proxy + requireAdmin, checked above), in PAGE_APIS (admin-only, checked
+// above for 401/403), or in this reviewed list of routes with their own owner or public
+// gate. A new call from an admin page to an unlisted API fails here until it is reviewed.
+const REVIEWED_NON_ADMIN_APIS: Record<string, string> = {
+  "/api/capsules": "GET without ?review is the public, sanitized list; review=all|pending and POST are in PAGE_APIS",
+  "/api/capsules/update": "requireHearthOwner (owner or admin)",
+  "/api/empire/deploy": "requireHearthOwner plus the operator-only deploy guard",
+  "/api/empire/deploy/code": "requireHearthOwner",
+  "/api/empire/register-token": "requireHearthOwner plus isAdmin",
+  "/api/empire/token-config": "requireHearthOwner plus isAdmin",
+  "/api/empire/token-pending": "requireHearthOwner plus isAdmin",
+  "/api/upload": "requireAdmin or requireHearthOwner",
+  "/api/auth/me": "reports the caller's own session only",
+  "/api/auth/nonce": "sign-in",
+  "/api/auth/siwf": "sign-in",
+  "/api/auth/siwe": "sign-in",
+};
+
+function adminSurfaceFiles(): string[] {
+  const files = new Set<string>(walk(join(APP, "admin"), "page"));
+  for (const f of walk(join(APP, "admin"), "layout")) files.add(f);
+  // One level of the shared components an admin page imports.
+  for (const f of [...files]) {
+    for (const m of readFileSync(f, "utf8").matchAll(/from "@\/app\/_components\/([A-Za-z0-9]+)"/g)) {
+      const comp = join(APP, "_components", `${m[1]}.tsx`);
+      try {
+        statSync(comp);
+        files.add(comp);
+      } catch {
+        // not a .tsx component file
+      }
+    }
+  }
+  return [...files];
+}
+
+test("every API an admin page calls is gated or reviewed", () => {
+  const pageApis = new Set(PAGE_APIS.map((a) => a.path.split("?")[0]));
+  const seen = new Set<string>();
+  for (const file of adminSurfaceFiles()) {
+    for (const m of readFileSync(file, "utf8").matchAll(/["'`](\/api\/[A-Za-z0-9/_-]+)/g)) seen.add(m[1].replace(/\/$/, ""));
+  }
+  assert.ok(seen.size > 5, `found only ${seen.size} API calls`);
+  for (const api of seen) {
+    const covered = isAdminApiPath(api) || pageApis.has(api) || api in REVIEWED_NON_ADMIN_APIS;
+    assert.ok(covered, `admin page calls ${api}, which is not under /api/admin, not in PAGE_APIS, and not reviewed`);
+  }
+});
+
+// Routes outside /api/admin that use requireAdmin for some of their handlers. A new one
+// fails here until its admin branch is reviewed and, if an admin page uses it, added to
+// PAGE_APIS.
+const REVIEWED_REQUIRE_ADMIN_ROUTES = [
+  "api/audit", "api/backers", "api/capsules", "api/capsules/add-repo", "api/capsules/approve",
+  "api/capsules/create-spark", "api/capsules/import-empire", "api/capsules/import-repo",
+  "api/capsules/link-empire", "api/capsules/link-farcaster", "api/capsules/media-kit",
+  "api/capsules/plugins", "api/reports", "api/team", "api/upload",
+];
+
+test("every route outside /api/admin that uses requireAdmin is in the reviewed inventory", () => {
+  const found = walk(join(APP, "api"), "route")
+    .filter((f) => !isAdminApiPath(urlOf(f)) && /requireAdmin\(/.test(readFileSync(f, "utf8")))
+    .map((f) => urlOf(f).slice(1));
+  assert.deepEqual(found.sort(), [...REVIEWED_REQUIRE_ADMIN_ROUTES].sort());
 });

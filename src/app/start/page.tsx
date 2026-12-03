@@ -1,3 +1,4 @@
+import Link from "next/link";
 import Flame from "@/app/_components/Flame";
 import StartForm from "@/app/_components/StartForm";
 import { cookies } from "next/headers";
@@ -40,7 +41,11 @@ export default async function StartPage() {
         {/* Zaal, 2026-11-19: opening a Hearth is allowlist-only for now (#408). Say so,
             instead of promising every visitor a Hearth in a minute. */}
         Sparkz is The ZAO&apos;s home for ZAO projects. Hearths are created by admins. To propose a
-        project, contact The ZAO. Every show, drop or gathering after that is a Spark that grows it. The code is open, so any
+        project,{" "}
+        <Link href="/support" className="text-accent-3 hover:underline">
+          contact The ZAO
+        </Link>
+        . Every show, drop or gathering after that is a Spark that grows it. The code is open, so any
         other collective can fork it for their own.
       </p>
     </main>

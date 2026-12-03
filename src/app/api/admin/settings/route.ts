@@ -2,7 +2,6 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { badRequest, forbidCrossSite, ok, serverError } from "@/lib/http";
-import { isAdminAddress } from "@/lib/admin-identities";
 import { sessionClaims } from "@/lib/session";
 import { getServiceClient } from "@/lib/supabase/server";
 import { iosBetaUrl } from "@/lib/ios-beta";
@@ -10,10 +9,15 @@ import { iosBetaUrl } from "@/lib/ios-beta";
 export const dynamic = "force-dynamic";
 const input = z.object({ testflightUrl: z.string().trim().max(300).nullable() }).strict();
 
+// Zaal only: his FID or zaal.eth. Not the general admin list, which now also holds
+// IMan's wallet (#519) and may grow.
+const ZAAL_FID = 19640;
+const ZAAL_ADDRESS = "0x7234c36a71ec237c2ae7698e8916e0735001e9af";
+
 function authorize(req: NextRequest) {
   const claims = sessionClaims(req);
   if (!claims) return { response: NextResponse.json({ ok: false, error: "Sign in required" }, { status: 401 }) };
-  if (claims.fid !== 19640 && !isAdminAddress(claims.address)) {
+  if (claims.fid !== ZAAL_FID && claims.address?.toLowerCase() !== ZAAL_ADDRESS) {
     return { response: NextResponse.json({ ok: false, error: "Zaal only" }, { status: 403 }) };
   }
   return { claims };

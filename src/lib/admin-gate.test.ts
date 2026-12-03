@@ -352,19 +352,40 @@ test("every API an admin page calls is gated or reviewed", () => {
   }
 });
 
-// Routes outside /api/admin that use requireAdmin for some of their handlers. A new one
-// fails here until its admin branch is reviewed and, if an admin page uses it, added to
-// PAGE_APIS.
-const REVIEWED_REQUIRE_ADMIN_ROUTES = [
-  "api/audit", "api/backers", "api/capsules", "api/capsules/add-repo", "api/capsules/approve",
-  "api/capsules/create-spark", "api/capsules/import-empire", "api/capsules/import-repo",
-  "api/capsules/link-empire", "api/capsules/link-farcaster", "api/capsules/media-kit",
-  "api/capsules/plugins", "api/reports", "api/team", "api/upload",
+// Admin-only handlers outside /api/admin (not called by an /admin page, but admin
+// operations all the same): each gets the full three-role check.
+const ADMIN_ONLY_ELSEWHERE: { route: string; methods: string[] }[] = [
+  { route: "api/audit", methods: ["POST"] },
+  { route: "api/backers", methods: ["POST"] },
+  { route: "api/capsules/create-spark", methods: ["POST"] },
+  { route: "api/capsules/import-empire", methods: ["POST"] },
+  { route: "api/capsules/import-repo", methods: ["POST"] },
+  { route: "api/capsules/link-empire", methods: ["POST"] },
+  { route: "api/capsules/link-farcaster", methods: ["POST"] },
+  { route: "api/capsules/media-kit", methods: ["GET", "POST"] },
+  { route: "api/capsules/plugins", methods: ["GET", "POST"] },
 ];
 
-test("every route outside /api/admin that uses requireAdmin is in the reviewed inventory", () => {
+for (const { route, methods } of ADMIN_ONLY_ELSEWHERE) {
+  test(`admin-only ${route}: 401 signed out, 403 wrong role, admin passes`, async () => {
+    const mod = (await import(`@/app/${route}/route`)) as Record<string, Handler>;
+    for (const m of methods) await assertHandlerGated(`/${route}`, m, mod[m]);
+  });
+}
+
+// Routes whose requireAdmin guards only one branch, covered elsewhere: capsules (review
+// views and POST, in PAGE_APIS), reports and team (GET in PAGE_APIS; POST is public),
+// add-repo and approve (PAGE_APIS), upload (owner or admin, by hearth_id).
+const MIXED_REQUIRE_ADMIN_ROUTES = [
+  "api/capsules", "api/capsules/add-repo", "api/capsules/approve", "api/reports", "api/team", "api/upload",
+];
+
+// Every route outside /api/admin that calls requireAdmin is either fully tested above or
+// a reviewed mixed route. A new one fails here until it is added to one of the two.
+test("every route outside /api/admin that uses requireAdmin is tested or reviewed", () => {
   const found = walk(join(APP, "api"), "route")
     .filter((f) => !isAdminApiPath(urlOf(f)) && /requireAdmin\(/.test(readFileSync(f, "utf8")))
     .map((f) => urlOf(f).slice(1));
-  assert.deepEqual(found.sort(), [...REVIEWED_REQUIRE_ADMIN_ROUTES].sort());
+  const known = [...ADMIN_ONLY_ELSEWHERE.map((r) => r.route), ...MIXED_REQUIRE_ADMIN_ROUTES];
+  assert.deepEqual(found.sort(), known.sort());
 });

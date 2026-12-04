@@ -8,6 +8,11 @@ import type { NextConfig } from "next";
 // project root (Turbopack resolves it there).
 const x402Stub = "./src/lib/x402-stub.ts";
 
+const PRIVATE_VIEWER_HEADERS = [
+  { key: "Cache-Control", value: "private, no-store" },
+  { key: "Vary", value: "Cookie" },
+];
+
 const nextConfig: NextConfig = {
   turbopack: {
     resolveAlias: {
@@ -36,11 +41,15 @@ const nextConfig: NextConfig = {
       // notFound()), so no shared cache may hold it. Narrowest scope: only /c/:slug.
       {
         source: "/c/:slug",
-        headers: [
-          { key: "Cache-Control", value: "private, no-store" },
-          { key: "Vary", value: "Cookie" },
-        ],
+        headers: PRIVATE_VIEWER_HEADERS,
       },
+      // Home, Search and the Lore scenes render Hearth lists filtered by the viewer's blocks
+      // (viewerOwnersWhoBlocked), so they get the same private headers. Exact sources only:
+      // no static assets, no API routes (those set their own headers).
+      { source: "/", headers: PRIVATE_VIEWER_HEADERS },
+      { source: "/search", headers: PRIVATE_VIEWER_HEADERS },
+      { source: "/lore", headers: PRIVATE_VIEWER_HEADERS },
+      { source: "/lore/:path*", headers: PRIVATE_VIEWER_HEADERS },
     ];
   },
   // ORD-1268: /collabs (double l) is a common misspelling of the /colabs page.

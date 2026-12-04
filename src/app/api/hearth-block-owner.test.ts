@@ -260,3 +260,12 @@ test("GET /api/backers: a blocked admin session gets the same 404 as for an unkn
   tables.user_blocks.length = 0;
   assert.equal((await GET(adminReq(`/api/backers?hearth_id=${H}`))).status, 200);
 });
+
+test("GET /api/receipts: a blocked admin session gets the empty answer, not the full record", async () => {
+  const ADMIN = 19640;
+  tables.user_blocks.push({ id: "kr", blocker_id: `fid:${OWNER}`, blocked_id: `fid:${ADMIN}` });
+  const h = new Headers({ origin: "https://trysparkz.com", "sec-fetch-site": "same-origin", cookie: `${SESSION_COOKIE}=${mintSession(ADMIN)}` });
+  const GET = (await import("./receipts/route")).GET;
+  const res = await GET(new NextRequest(`https://trysparkz.com/api/receipts?hearth_id=${H}`, { headers: h }));
+  assert.deepEqual((await res.json()).data, []);
+});

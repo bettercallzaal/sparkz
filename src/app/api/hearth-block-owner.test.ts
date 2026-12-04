@@ -242,3 +242,21 @@ test("the og route marks every ?slug= answer private no-store", async () => {
   assert.equal((src.match(/slugSize/g) ?? []).length >= 3, true, "found card and fallback card both use the private headers");
   assert.match(src, /loadOgHearth\(slug, sessionClaims\(req\)\)/);
 });
+
+test("GET /api/backers: a blocked admin session gets the same 404 as for an unknown Hearth", async () => {
+  const ADMIN = 19640; // in ADMIN_FIDS (src/lib/admin-identities.ts)
+  tables.user_blocks.push({ id: "ka", blocker_id: `fid:${OWNER}`, blocked_id: `fid:${ADMIN}` });
+  const GET = (await import("./backers/route")).GET;
+  const adminReq = (path: string) => {
+    const h = new Headers({ origin: "https://trysparkz.com", "sec-fetch-site": "same-origin", cookie: `${SESSION_COOKIE}=${mintSession(ADMIN)}` });
+    return new NextRequest(`https://trysparkz.com${path}`, { headers: h });
+  };
+  const missing = await GET(adminReq(`/api/backers?hearth_id=${MISSING}`));
+  const blocked = await GET(adminReq(`/api/backers?hearth_id=${H}`));
+  assert.equal(missing.status, 404);
+  assert.equal(blocked.status, 404);
+  assert.deepEqual(await blocked.json(), await missing.json());
+  // An admin nobody blocked still reads a Hearth that exists.
+  tables.user_blocks.length = 0;
+  assert.equal((await GET(adminReq(`/api/backers?hearth_id=${H}`))).status, 200);
+});

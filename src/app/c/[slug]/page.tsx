@@ -42,6 +42,7 @@ import { canViewHearth } from "@/lib/hearth-visibility";
 import { viewerBoosted } from "@/lib/boost-state";
 import { blockedOwnerOf, hearthOwnerIdentity } from "@/lib/moderation";
 import { loadChildren, loadParent } from "@/lib/hearth-family";
+import { isTorch, litBySlug, loadTorch } from "@/lib/torches";
 
 export const dynamic = "force-dynamic";
 
@@ -260,6 +261,10 @@ export default async function HearthPage({
   const image = hearthLogo(hearth);
   // The collective this Hearth sits under, and the Hearths under it (doc 2759: ZAO Music).
   const [parent, children] = await Promise.all([loadParent(hearth.parent_hearth_id), loadChildren(hearth.id, blocked)]);
+  // Torches (doc 2764): the app that opened this Hearth, and whether this Hearth is one.
+  const litSlug = litBySlug(hearth.metadata);
+  const litBy = litSlug && litSlug !== hearth.slug ? await loadTorch(litSlug) : null;
+  const torch = isTorch(hearth);
   const pending = meta.review === "pending";
   const isCreator = hearth.type === "creator";
   const tags = Array.isArray(meta.tags) ? meta.tags : [];
@@ -343,6 +348,22 @@ export default async function HearthPage({
             Part of{" "}
             <Link href={`/c/${parent.slug}`} className="font-medium text-foreground underline-offset-2 hover:underline">
               {parent.name}
+            </Link>
+          </p>
+        )}
+        {litBy && (
+          <p className="mt-3 text-sm text-muted">
+            Lit by{" "}
+            <Link href={`/t/${litBy.slug}`} className="font-medium text-foreground underline-offset-2 hover:underline">
+              {litBy.name}
+            </Link>
+          </p>
+        )}
+        {torch && (
+          <p className="mt-3 text-sm text-muted">
+            {hearth.name} is a Torch, an app that runs on Sparkz.{" "}
+            <Link href={`/t/${hearth.slug}`} className="font-medium text-foreground underline-offset-2 hover:underline">
+              See the Hearths it lit
             </Link>
           </p>
         )}

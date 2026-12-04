@@ -89,6 +89,8 @@ export const updateHearthSchema = z.object({
   needs: z.array(z.string().trim().max(MAX_ITEM_LENGTH)).max(MAX_ITEMS).optional(),
   // true puts the Hearth to sleep (dormant), false lights it again (lib/hearth-sleep.ts).
   asleep: z.boolean().optional(),
+  // Music and video links (doc 2491 PR 2): resolved once on save into metadata.media.
+  media: z.array(z.string().trim().max(2000).regex(/^https:\/\/\S+$/, "Links must start with https://")).max(6).optional(),
   links: z
     .object({
       website: optionalUrl,

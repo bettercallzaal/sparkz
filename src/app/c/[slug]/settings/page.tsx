@@ -88,6 +88,9 @@ function pickDetails(metadata: unknown): Omit<HearthDetails, "name" | "bio"> {
     image: typeof m.image === "string" ? m.image : undefined,
     tags: Array.isArray(m.tags) ? m.tags.filter((t): t is string => typeof t === "string") : undefined,
     links: m.links && typeof m.links === "object" ? (m.links as HearthDetails["links"]) : undefined,
+    media: Array.isArray(m.media)
+      ? m.media.map((x) => (x && typeof x === "object" ? (x as { url?: unknown }).url : null)).filter((u): u is string => typeof u === "string")
+      : undefined,
     ...readContext(m),
   };
 }

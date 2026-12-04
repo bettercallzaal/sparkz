@@ -261,6 +261,37 @@ export interface LoadDeps {
   cacheSparkz?: (run: () => Promise<RewindzSection>) => Promise<RewindzSection>;
 }
 
+/** Cache key parts for the Sparkz read: the slug and both window bounds, so a changed window never reuses old counts. */
+export function sparkzCacheKey(config: CommunityConfig): string[] {
+  return ["rewindz-sparkz", config.slug, config.period.start, config.period.end];
+}
+
+class Uncacheable extends Error {
+  section: RewindzSection;
+  constructor(section: RewindzSection) { super("uncacheable"); this.section = section; }
+}
+
+/**
+ * Runs the Sparkz read through a cache. An errored or empty section is thrown out of the cached
+ * function (a throw is never stored) and returned to the caller uncached, so it retries next time.
+ */
+export async function cacheSparkzSection(
+  config: CommunityConfig,
+  run: () => Promise<RewindzSection>,
+  cache: (fn: () => Promise<RewindzSection>, keyParts: string[]) => Promise<RewindzSection>,
+): Promise<RewindzSection> {
+  try {
+    return await cache(async () => {
+      const section = await run();
+      if (section.status !== "ok" || section.cards.length === 0) throw new Uncacheable(section);
+      return section;
+    }, sparkzCacheKey(config));
+  } catch (err) {
+    if (err instanceof Uncacheable) return err.section;
+    throw err;
+  }
+}
+
 /** Loads every source in the config. A source that fails becomes an error section, never zeros. */
 export async function loadCommunityRewindz(config: CommunityConfig, deps: LoadDeps): Promise<RewindzSection[]> {
   const run = async (source: SourceId): Promise<RewindzSection> => {

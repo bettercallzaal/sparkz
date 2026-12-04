@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fakeClient } from "@/lib/db/fake-client";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ROW_CAP, WS_LIMIT, COMMUNITY_CONFIGS, getCommunityConfig, inPeriod, loadCommunityRewindz, type CommunityConfig, type FetchLike } from "./rewindz-community";
+import { ROW_CAP, WS_LIMIT, COMMUNITY_CONFIGS, getCommunityConfig, inPeriod, loadCommunityRewindz, type CommunityConfig, type FetchLike, type RewindzSection } from "./rewindz-community";
 
 const stats = {
   volume: { totalSol: 1023.8929 }, artistPayouts: { totalSol: 16.2525 }, traderClaims: { withdrawalCount: 3716 },
@@ -241,4 +241,34 @@ test("a Sparkz read that throws inside the cache wrapper still becomes an error 
     fetchFn: feed({}), db: noDb, cacheSparkz: (run) => run(),
   });
   assert.equal(s.status, "error");
+});
+
+test("two windows for the same slug get different cache keys", async () => {
+  const { sparkzCacheKey } = await import("./rewindz-community");
+  const a = COMMUNITY_CONFIGS.zao;
+  const b = { ...a, period: { ...a.period, end: "2027-06-01" } };
+  const c = { ...a, period: { ...a.period, start: "2026-02-01" } };
+  assert.notDeepEqual(sparkzCacheKey(a), sparkzCacheKey(b));
+  assert.notDeepEqual(sparkzCacheKey(a), sparkzCacheKey(c));
+  assert.deepEqual(sparkzCacheKey(a), sparkzCacheKey({ ...a }));
+});
+
+test("errored and empty Sparkz sections are never stored, ok sections are", async () => {
+  const { cacheSparkzSection } = await import("./rewindz-community");
+  const store = new Map<string, RewindzSection>();
+  const cache = async (fn: () => Promise<RewindzSection>, key: string[]) => {
+    const k = key.join("|");
+    const hit = store.get(k);
+    if (hit) return hit;
+    const v = await fn();
+    store.set(k, v);
+    return v;
+  };
+  const mk = (status: "ok" | "error", n: number) => ({ source: "sparkz", heading: "h", status, cards: Array.from({ length: n }, () => ({})), credit: "c" }) as unknown as RewindzSection;
+  const cfg = COMMUNITY_CONFIGS.zao;
+  assert.equal((await cacheSparkzSection(cfg, async () => mk("error", 0), cache)).status, "error");
+  assert.equal((await cacheSparkzSection(cfg, async () => mk("ok", 0), cache)).cards.length, 0);
+  assert.equal(store.size, 0);
+  await cacheSparkzSection(cfg, async () => mk("ok", 3), cache);
+  assert.equal(store.size, 1);
 });

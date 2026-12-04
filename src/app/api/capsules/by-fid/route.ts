@@ -5,8 +5,7 @@ import { publicHearth, PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
 import type { Hearth } from "@/lib/supabase/types";
 import { sessionClaims } from "@/lib/session";
 import { canViewHearth } from "@/lib/hearth-visibility";
-import { ownersWhoBlocked, privateNoStore } from "@/lib/blocked-by-owner";
-import { withoutBlocked } from "@/lib/moderation";
+import { ownerBlockedViewer, privateNoStore } from "@/lib/blocked-by-owner";
 
 export const dynamic = "force-dynamic";
 
@@ -22,8 +21,9 @@ export async function GET(req: NextRequest) {
 
     const viewer = sessionClaims(req);
     const supabase = getServiceClient();
-    // Owners who blocked the viewer are hidden from them, like a missing Hearth (fails closed).
-    const blockedBy = await ownersWhoBlocked(viewer);
+    // If this owner blocked the viewer, their Hearths are hidden, like a missing Hearth. One
+    // exact lookup for the one requested owner (no list cap); a failed read throws (fails closed).
+    if (await ownerBlockedViewer(viewer, `fid:${fid}`)) return privateNoStore(ok([]));
     let query = supabase
       .from("hearths")
       .select("id, slug, name, type, status, bio, metadata, owner_fid, owner_wallet, created_at")
@@ -33,10 +33,7 @@ export async function GET(req: NextRequest) {
     const { data, error } = await query;
     if (error) throw error;
 
-    const hearths = withoutBlocked(
-      ((data as Hearth[]) ?? []).filter((hearth) => canViewHearth(hearth.metadata, hearth.owner_fid, viewer, false)),
-      blockedBy,
-    );
+    const hearths = ((data as Hearth[]) ?? []).filter((hearth) => canViewHearth(hearth.metadata, hearth.owner_fid, viewer, false));
 
     // Per-Hearth counts for the "Mine" home cards: boosts, and distinct backers of any
     // kind. Counts only, no backer identities leave the server.

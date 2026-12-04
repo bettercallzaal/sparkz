@@ -32,6 +32,15 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
+      // The Hearth page answers differently per viewer (an owner who blocked the viewer gets
+      // notFound()), so no shared cache may hold it. Narrowest scope: only /c/:slug.
+      {
+        source: "/c/:slug",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "Vary", value: "Cookie" },
+        ],
+      },
     ];
   },
   // ORD-1268: /collabs (double l) is a common misspelling of the /colabs page.

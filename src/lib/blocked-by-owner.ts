@@ -47,23 +47,31 @@ export async function ownersWhoBlocked(claims: SessionClaims | null): Promise<Se
   return new Set(rows.map((r) => r.blocker_id));
 }
 
-// True when this one Hearth's owner blocked the viewer. An exact lookup (no list cap).
-// An ownerless Hearth cannot block anyone. Throws on a failed read.
-export async function blockedByHearthOwner(
-  claims: SessionClaims | null,
-  hearth: { owner_fid?: number | null; owner_wallet?: string | null },
-): Promise<boolean> {
+// True when this one owner identity (e.g. "fid:123") blocked the viewer. An exact lookup
+// (no list cap), so a long incoming-block list cannot make a single-owner route fail.
+// Throws on a failed read.
+export async function ownerBlockedViewer(claims: SessionClaims | null, ownerIdentity: string): Promise<boolean> {
   const me = viewerIdentities(claims);
-  const owner = hearthOwnerIdentity(hearth);
-  if (me.length === 0 || !owner) return false;
+  if (me.length === 0) return false;
   const { data, error } = await getServiceClient()
     .from("user_blocks")
     .select("id")
-    .eq("blocker_id", owner)
+    .eq("blocker_id", ownerIdentity)
     .in("blocked_id", me)
     .limit(1);
   if (error) throw new Error(`blocked-by-owner read failed: ${error.message}`);
   return ((data as unknown[]) ?? []).length > 0;
+}
+
+// True when this one Hearth's owner blocked the viewer. An ownerless Hearth cannot block
+// anyone. Throws on a failed read.
+export async function blockedByHearthOwner(
+  claims: SessionClaims | null,
+  hearth: { owner_fid?: number | null; owner_wallet?: string | null },
+): Promise<boolean> {
+  const owner = hearthOwnerIdentity(hearth);
+  if (!owner) return false;
+  return ownerBlockedViewer(claims, owner);
 }
 
 // Same, for a route keyed by hearth_id. A missing Hearth is "not blocked": the route's own

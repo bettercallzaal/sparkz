@@ -40,9 +40,10 @@ import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
 import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
 import { canViewHearth } from "@/lib/hearth-visibility";
 import { viewerBoosted } from "@/lib/boost-state";
-import { blockedOwnerOf, hearthOwnerIdentity } from "@/lib/moderation";
+import { blockedOwnerOf, hearthOwnerIdentity, isBlockedHearth } from "@/lib/moderation";
 import { loadChildren, loadParent } from "@/lib/hearth-family";
 import { isTorch, litBySlug, loadTorch } from "@/lib/torches";
+import { blockedByHearthOwner, ownersWhoBlocked, unionSets } from "@/lib/blocked-by-owner";
 
 export const dynamic = "force-dynamic";
 
@@ -65,12 +66,17 @@ export async function generateMetadata({
     const supabase = getServiceClient();
     const { data } = await supabase
       .from("hearths")
-      .select("name, bio, metadata")
+      .select("name, bio, metadata, owner_fid, owner_wallet")
       .eq("slug", slug)
       .maybeSingle();
-    // Pending and rejected Hearths keep the default title and card, so their name and bio
+    // The owner blocked this viewer: no name, bio or card in the metadata, the same as for
+    // a missing slug. A failed block read throws into the catch below (default title).
+    // Pending and rejected Hearths keep the default title and card too, so their name and bio
     // never reach a link preview (security review, 3 Dec 2026).
-    if (data && isPublicReview((data as { metadata?: unknown }).metadata)) {
+    const jar = await cookies();
+    const claims = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
+    const hidden = data ? await blockedByHearthOwner(claims, data as Pick<Hearth, "owner_fid" | "owner_wallet">) : false;
+    if (data && !hidden && isPublicReview((data as { metadata?: unknown }).metadata)) {
       const c = data as Pick<Hearth, "name" | "bio" | "metadata">;
       // A shared /c/<slug>?play=n opens that item's player: the button names it and its
       // launch URL carries the index, so the right player opens with or without the
@@ -208,6 +214,10 @@ export default async function HearthPage({
   const viewer = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
   const admin = isAdminFid(viewer?.fid) || isAdminAddress(viewer?.address);
   if (!canViewHearth(hearth.metadata, hearth.owner_fid, viewer, admin, hearth.owner_wallet)) notFound();
+  // The owner blocked this viewer: answer exactly as for a missing or hidden Hearth. Admins
+  // keep access for moderation. A failed read throws, so the page never renders (fail closed).
+  const blockedByOwners = await ownersWhoBlocked(viewer);
+  if (!admin && isBlockedHearth(hearth, blockedByOwners)) notFound();
   const ownerIdentity = hearthOwnerIdentity(hearth);
   const alreadyBoosted = viewerBoosted(backers, viewer);
   // The viewer blocked this Hearth's owner (migration 0009): show nothing of theirs, only
@@ -262,7 +272,7 @@ export default async function HearthPage({
   };
   const image = hearthLogo(hearth);
   // The collective this Hearth sits under, and the Hearths under it (doc 2759: ZAO Music).
-  const [parent, children] = await Promise.all([loadParent(hearth.parent_hearth_id), loadChildren(hearth.id, blocked)]);
+  const [parent, children] = await Promise.all([loadParent(hearth.parent_hearth_id, blockedByOwners), loadChildren(hearth.id, unionSets(blocked, blockedByOwners))]);
   // Torches (doc 2764): the app that opened this Hearth, and whether this Hearth is one.
   const litSlug = litBySlug(hearth.metadata);
   const litBy = litSlug && litSlug !== hearth.slug ? await loadTorch(litSlug) : null;

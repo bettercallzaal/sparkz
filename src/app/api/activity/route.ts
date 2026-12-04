@@ -5,6 +5,7 @@ import { PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
 import { sessionClaims } from "@/lib/session";
 import { blockedOwners } from "@/lib/blocks-server";
 import { isBlockedHearth } from "@/lib/moderation";
+import { ownersWhoBlocked, privateNoStore, unionSets } from "@/lib/blocked-by-owner";
 import type { Hearth, HearthBacker, MemeReceipt } from "@/lib/supabase/types";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +37,10 @@ function backerLabel(id: string): string {
 export async function GET(req: NextRequest) {
   try {
     const supabase = getServiceClient();
-    const blocked = await blockedOwners(sessionClaims(req));
+    const claims = sessionClaims(req);
+    // Owners the viewer blocked plus owners who blocked the viewer (the latter fails closed).
+    const [blockedByMe, blockedBy] = await Promise.all([blockedOwners(claims), ownersWhoBlocked(claims)]);
+    const blocked = unionSets(blockedByMe, blockedBy);
 
     const { data: hearthRows, error: hearthErr } = await supabase
       .from("hearths")
@@ -126,7 +130,7 @@ export async function GET(req: NextRequest) {
       },
       events: events.slice(0, 8),
     };
-    return ok(res);
+    return privateNoStore(ok(res));
   } catch (err) {
     return serverError(err, "activity.GET");
   }

@@ -48,6 +48,6 @@ test("rows come back through the public field list", async () => {
 });
 
 test("the list wrapper is empty when the read is unavailable", async () => {
-  const list = await quiet(() => loadPublicHearths(async () => ({ data: null, error: { message: "down" } })));
+  const list = await quiet(() => loadPublicHearths(undefined, async () => ({ data: null, error: { message: "down" } })));
   assert.deepEqual(list, []);
 });

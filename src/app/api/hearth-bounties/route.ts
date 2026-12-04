@@ -6,6 +6,8 @@ import { recordBountySchema, hearthBountyQuery } from "@/lib/validation/schemas"
 import { baseClient } from "@/lib/poidh/client";
 import { parseCreatedBounty } from "@/lib/poidh/receipt";
 import { listHearthBounties } from "@/lib/poidh/hearth-bounties";
+import { sessionClaims } from "@/lib/session";
+import { blockedByHearthOwnerId, privateNoStore } from "@/lib/blocked-by-owner";
 import { POIDH_CONTRACT_ADDRESS } from "@/lib/poidh/abi";
 import { checkOwnerWallet, WRONG_WALLET_MESSAGE, WALLETS_UNAVAILABLE_MESSAGE } from "@/lib/poidh/owner-wallets";
 import type { Hex } from "viem";
@@ -23,7 +25,11 @@ export async function GET(req: NextRequest) {
   try {
     const parsed = hearthBountyQuery.safeParse({ hearth_id: req.nextUrl.searchParams.get("hearth_id") });
     if (!parsed.success) return zodError(parsed.error);
-    return ok({ bounties: await listHearthBounties(parsed.data.hearth_id) });
+    // The owner blocked this viewer: the same empty list as a Hearth with no bounties. Fails closed.
+    if (!isAdmin(req) && (await blockedByHearthOwnerId(sessionClaims(req), parsed.data.hearth_id))) {
+      return privateNoStore(ok({ bounties: [] }));
+    }
+    return privateNoStore(ok({ bounties: await listHearthBounties(parsed.data.hearth_id) }));
   } catch (err) {
     return serverError(err, "hearth-bounties.GET");
   }

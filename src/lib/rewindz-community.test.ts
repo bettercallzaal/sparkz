@@ -73,6 +73,14 @@ test("WaveWarZ: a battle with no createdAt key at all under the limit makes the 
   assert.equal(s.cards[0].value, "At least 1");
 });
 
+test("WaveWarZ: an invalid battle timestamp under the limit makes the count a lower bound", async () => {
+  const badDate = { battles: [{ createdAt: "2026-12-01T00:00:00Z" }, { createdAt: "not-a-date" }] };
+  const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.wavewarz, {
+    fetchFn: feed({ "/api/public/stats": stats, "/api/public/battles": badDate }), db: noDb,
+  });
+  assert.ok(s.cards[0].value.startsWith("At least"), `expected a lower bound, got "${s.cards[0].value}"`);
+});
+
 test("WaveWarZ: all timestamps present and under the limit stays exact", async () => {
   const clean = { battles: [{ createdAt: "2026-12-01T00:00:00Z" }, { createdAt: "2026-12-02T00:00:00Z" }] };
   const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.wavewarz, {

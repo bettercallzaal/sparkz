@@ -7,6 +7,7 @@ import { ownersWhoBlocked, blockedByHearthOwner, blockedByHearthOwnerId, viewerI
 import { loadChildren, loadParent } from "@/lib/hearth-family";
 import { loadPublicHearths } from "@/lib/public-hearths";
 import { searchHearths } from "@/lib/hearth-search";
+import { hearthPageGate } from "@/lib/hearth-page-gate";
 import type { SessionClaims } from "@/lib/session";
 
 // The owner-blocked-the-viewer gate (lib/blocked-by-owner.ts) and the helpers the server
@@ -133,18 +134,35 @@ test("privateNoStore marks a response private, no-store, varying on the cookie",
 // pin the wiring: where each page reads the gate and what it does with it.
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 
-test("Hearth page: 404s before rendering anything of a Hearth whose owner blocked the viewer, no admin exception, failed read also 404", () => {
+// The Hearth page and its metadata both call hearthPageGate, so the five cases run through it.
+test("hearthPageGate: blocked, unblocked, owner, signed-out and failed lookup", async () => {
+  const hearth = { owner_fid: OWNER };
+  assert.deepEqual(await hearthPageGate(hearth, claims({ fid: VIEWER })), { visible: false });
+  const friend = await hearthPageGate(hearth, claims({ fid: 7001 }));
+  assert.equal(friend.visible, true);
+  assert.equal((await hearthPageGate(hearth, claims({ fid: OWNER }))).visible, true);
+  assert.equal((await hearthPageGate(hearth, null)).visible, true);
+  // An admin session is blocked like anyone else.
+  tables.user_blocks.push({ id: "ka", blocker_id: `fid:${OWNER}`, blocked_id: "fid:19640" });
+  assert.deepEqual(await hearthPageGate(hearth, claims({ fid: 19640 })), { visible: false });
+  // A failed lookup is not visible (the page 404s, the metadata falls back to the default title).
+  failBlockReads();
+  assert.deepEqual(await hearthPageGate(hearth, claims({ fid: 7001 })), { visible: false });
+  assert.deepEqual(await hearthPageGate(hearth, claims({ fid: VIEWER })), { visible: false });
+});
+
+test("Hearth page: calls the gate and 404s before rendering anything of the Hearth, no admin exception", () => {
   const src = read("../app/c/[slug]/page.tsx");
-  assert.match(src, /blockedByOwners = await ownersWhoBlocked\(viewer\);\s*\} catch \(err\) \{[\s\S]*?notFound\(\);\s*\}\s*if \(isBlockedHearth\(hearth, blockedByOwners\)\) notFound\(\);/);
-  assert.doesNotMatch(src, /!admin && isBlockedHearth/);
-  const gate = src.indexOf("if (isBlockedHearth(hearth, blockedByOwners)) notFound();");
+  assert.match(src, /const gate = await hearthPageGate\(hearth, viewer\);\s*if \(!gate\.visible\) notFound\(\);/);
+  assert.doesNotMatch(src, /!admin && /);
+  const gate = src.indexOf("if (!gate.visible) notFound();");
   assert.ok(gate > src.indexOf("canViewHearth(hearth.metadata") && gate < src.indexOf("const blockedOwner = blockedOwnerOf"));
 });
 
 test("Hearth page metadata: no name, bio or card for a blocked viewer", () => {
   const src = read("../app/c/[slug]/page.tsx");
-  assert.match(src, /blockedByHearthOwner\(claims, data/);
-  assert.match(src, /if \(data && !hidden\)/);
+  assert.match(src, /hearthPageGate\(data as/);
+  assert.match(src, /if \(data && visible\)/);
 });
 
 test("Home, Search and Lore read the owner-blocked set through the fail-closed viewer helper", () => {

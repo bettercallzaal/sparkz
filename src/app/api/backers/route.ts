@@ -27,10 +27,10 @@ export async function GET(req: NextRequest) {
       .eq("id", hearthId)
       .maybeSingle();
     if (error) throw error;
-    // Unknown, hidden (admins see all review states), or owned by someone who blocked the
+    // Unknown, hidden (admins see all review states of a Hearth that exists), or owned by someone who blocked the
     // viewer (no exception for admins): the same 404. A failed block read counts as blocked.
-    const notFound = admin ? false : !hearth || !isPublicReview(hearth.metadata);
-    if (notFound || (hearth && (await hiddenFromViewer(sessionClaims(req), hearth)))) {
+    const notFound = !hearth || (!admin && !isPublicReview(hearth.metadata));
+    if (notFound || (await hiddenFromViewer(sessionClaims(req), hearth))) {
       return privateNoStore(NextResponse.json({ ok: false, error: "hearth not found" }, { status: 404 }));
     }
     const providerId = req.nextUrl.searchParams.get("provider") ?? "ledger";

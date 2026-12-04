@@ -1,5 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import Flame from "./_components/Flame";
+
+// Without this the 404 page inherits the home page title and description from the root
+// layout. The layout title template adds " - Sparkz".
+export const metadata: Metadata = {
+  title: "Page not found",
+  description: "That page does not exist. Find a Hearth to back, or head back home.",
+};
 
 export default function NotFound() {
   return (

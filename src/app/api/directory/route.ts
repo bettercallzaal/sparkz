@@ -3,6 +3,7 @@ import { getServiceClient } from "@/lib/supabase/server";
 import { sessionClaims } from "@/lib/session";
 import { blockedOwners } from "@/lib/blocks-server";
 import { isBlockedHearth } from "@/lib/moderation";
+import { ownersWhoBlocked, privateNoStore, unionSets } from "@/lib/blocked-by-owner";
 import { ok, serverError } from "@/lib/http";
 import { PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
 import type { Hearth, HearthBacker, MemeReceipt } from "@/lib/supabase/types";
@@ -38,7 +39,8 @@ export interface DirectoryItem {
 export async function GET(req: NextRequest) {
   try {
     const supabase = getServiceClient();
-    const [{ data: hearths }, { data: backers }, { data: receipts }, blocked] =
+    const claims = sessionClaims(req);
+    const [{ data: hearths }, { data: backers }, { data: receipts }, blockedByMe, blockedBy] =
       await Promise.all([
         supabase
           .from("hearths")
@@ -47,7 +49,8 @@ export async function GET(req: NextRequest) {
           .order("created_at", { ascending: false }),
         supabase.from("hearth_backers").select("hearth_id, kind, backer_id, created_at"),
         supabase.from("meme_receipts").select("hearth_id, created_at"),
-        blockedOwners(sessionClaims(req)),
+        blockedOwners(claims),
+        ownersWhoBlocked(claims),
       ]);
 
     const b =
@@ -55,6 +58,8 @@ export async function GET(req: NextRequest) {
     const r = (receipts as Pick<MemeReceipt, "hearth_id" | "created_at">[]) ?? [];
     const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
+    // Owners the viewer blocked, and owners who blocked the viewer (fails closed).
+    const blocked = unionSets(blockedByMe, blockedBy);
     const visible = ((hearths as Hearth[]) ?? []).filter((c) => !isBlockedHearth(c, blocked));
     const items: DirectoryItem[] = visible.map((c) => {
       const mine = b.filter((x) => x.hearth_id === c.id);
@@ -97,8 +102,8 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    return ok(items);
+    return privateNoStore(ok(items));
   } catch (err) {
-    return serverError(err, "directory.GET");
+    return privateNoStore(serverError(err, "directory.GET"));
   }
 }

@@ -25,17 +25,20 @@ function relative(row: Row): HearthRelative {
   return { slug: row.slug, name: row.name, image: hearthLogo(row) };
 }
 
-export async function loadParent(parentId: string | null | undefined): Promise<HearthRelative | null> {
+export async function loadParent(
+  parentId: string | null | undefined,
+  blocked: ReadonlySet<string> = new Set(),
+): Promise<HearthRelative | null> {
   if (!parentId) return null;
   try {
     const { data, error } = await getServiceClient()
       .from("hearths")
-      .select("slug, name, metadata")
+      .select("slug, name, metadata, owner_fid, owner_wallet")
       .eq("id", parentId)
       .maybeSingle();
     if (error || !data) return null;
     const row = data as Row;
-    return isPublicReview(row.metadata) ? relative(row) : null;
+    return isPublicReview(row.metadata) && withoutBlocked([row], blocked).length === 1 ? relative(row) : null;
   } catch {
     return null;
   }

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { loadPublicHearths } from "@/lib/public-hearths";
 import { viewerBlockedOwners } from "@/lib/blocks-viewer";
-import { withoutBlocked } from "@/lib/moderation";
+import { viewerOwnersWhoBlocked } from "@/lib/blocked-by-owner-viewer";
+import { unionSets } from "@/lib/blocked-by-owner";
 import { pickShowcase } from "@/lib/showcase";
 import JoinForm from "./_components/JoinForm";
 import JoinTeamForm from "./_components/JoinTeamForm";
@@ -56,8 +57,10 @@ const THINGS_TO_DO = [
 // front. The showcase list is in lib/showcase.ts.
 export default async function Home() {
   // Hearths owned by someone the viewer blocked are left out (migration 0009).
-  const [hearths, blocked] = await Promise.all([loadPublicHearths(), viewerBlockedOwners()]);
-  const { featured, others } = pickShowcase(withoutBlocked(hearths, blocked));
+  // Also left out: Hearths whose owner blocked the viewer (fails closed: a failed read throws).
+  const [blockedByMe, blockedBy] = await Promise.all([viewerBlockedOwners(), viewerOwnersWhoBlocked()]);
+  const hearths = await loadPublicHearths(unionSets(blockedByMe, blockedBy));
+  const { featured, others } = pickShowcase(hearths);
   const betaUrl = await publicTestflightUrl();
   const firstStep = signInWaysSentence(enabledProviders());
 

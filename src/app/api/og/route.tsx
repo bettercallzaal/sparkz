@@ -1,6 +1,9 @@
 import { ImageResponse } from "next/og";
 import { getServiceClient } from "@/lib/supabase/server";
-import type { Hearth } from "@/lib/supabase/types";
+import type { NextRequest } from "next/server";
+import { sessionClaims } from "@/lib/session";
+import { PRIVATE_NO_STORE_HEADERS } from "@/lib/blocked-by-owner";
+import { loadOgHearth } from "@/lib/og-hearth";
 
 // Branded 3:2 card - the Farcaster Mini App embed image + default OG/share image.
 // Two modes:
@@ -108,22 +111,20 @@ function Card({
   );
 }
 
-export async function GET(req: Request) {
+export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const slug = searchParams.get("slug");
   const size = { width: 1200, height: 800 } as const;
+  // A card that depends on who is asking (a Hearth whose owner blocked the viewer shows the
+  // generic card) must not sit in a shared cache. Every ?slug= answer, found or not, gets
+  // the same private header so the headers do not tell the two apart.
+  const slugSize = { ...size, headers: { ...PRIVATE_NO_STORE_HEADERS } };
 
   if (slug) {
     try {
-      const supabase = getServiceClient();
-      const { data } = await supabase
-        .from("hearths")
-        .select("id, name, type, status, bio, metadata")
-        .eq("slug", slug)
-        .maybeSingle();
-
-      if (data) {
-        const c = data as Pick<Hearth, "id" | "name" | "type" | "status" | "bio" | "metadata">;
+      const c = await loadOgHearth(slug, sessionClaims(req));
+      if (c) {
+        const supabase = getServiceClient();
         const [{ count: backers }, { data: boostRows }] = await Promise.all([
           supabase.from("hearth_backers").select("id", { count: "exact", head: true }).eq("hearth_id", c.id),
           supabase.from("hearth_backers").select("id").eq("hearth_id", c.id).eq("kind", "boost"),
@@ -149,13 +150,16 @@ export async function GET(req: Request) {
               ]}
             />
           ),
-          size,
+          slugSize,
         );
       }
     } catch (err) {
       // Fall through to the generic card, but say why.
       console.warn("[sparkz:og] Hearth card failed, serving the generic card:", err);
     }
+    const t = searchParams.get("title") ?? "Sparkz";
+    const st = searchParams.get("subtitle") ?? "Light a Hearth, grow it with sparks.";
+    return new ImageResponse(<Card title={t} subtitle={st} />, slugSize);
   }
 
   const title = searchParams.get("title") ?? "Sparkz";

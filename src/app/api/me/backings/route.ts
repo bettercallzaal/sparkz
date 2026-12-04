@@ -2,7 +2,9 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
 import { ok, serverError } from "@/lib/http";
-import { sessionFid } from "@/lib/session";
+import { sessionClaims, sessionFid } from "@/lib/session";
+import { ownersWhoBlocked, privateNoStore } from "@/lib/blocked-by-owner";
+import { withoutBlocked } from "@/lib/moderation";
 import { PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
 import { groupBackings, type BackingRow } from "@/lib/my-backings";
 
@@ -23,6 +25,8 @@ export async function GET(req: NextRequest) {
     }
 
     const supabase = getServiceClient();
+    // Hearths whose owner blocked this person are left out (fails closed).
+    const blockedBy = await ownersWhoBlocked(sessionClaims(req));
     const { data: rows, error } = await supabase
       .from("hearth_backers")
       .select("hearth_id, kind, created_at")
@@ -32,26 +36,29 @@ export async function GET(req: NextRequest) {
     if (error) throw error;
 
     const grouped = groupBackings((rows as BackingRow[]) ?? []);
-    if (grouped.length === 0) return ok([]);
+    if (grouped.length === 0) return privateNoStore(ok([]));
 
     const { data: hearths, error: hErr } = await supabase
       .from("hearths")
-      .select("id, slug, name, type, status")
+      .select("id, slug, name, type, status, owner_fid, owner_wallet")
       .in("id", grouped.map((g) => g.hearth_id))
       .or(PUBLIC_REVIEW_FILTER);
     if (hErr) throw hErr;
     const byId = new Map(
-      ((hearths as { id: string; slug: string; name: string; type: string; status: string }[]) ?? []).map((h) => [h.id, h]),
+      withoutBlocked(
+        (hearths as { id: string; slug: string; name: string; type: string; status: string; owner_fid: number | null; owner_wallet: string | null }[]) ?? [],
+        blockedBy,
+      ).map((h) => [h.id, h]),
     );
 
-    return ok(
+    return privateNoStore(ok(
       grouped
         .map((g) => {
           const h = byId.get(g.hearth_id);
           return h ? { slug: h.slug, name: h.name, type: h.type, status: h.status, kinds: g.kinds, last_at: g.last_at } : null;
         })
         .filter((x) => x !== null),
-    );
+    ));
   } catch (err) {
     return serverError(err, "me.backings.GET");
   }

@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import { httpsHref } from "@/lib/safe-href";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getServiceClient } from "@/lib/supabase/server";
-import type { Hearth, HearthBacker } from "@/lib/supabase/types";
 import type { OssHearthMetadata } from "@/lib/brand-audit/types";
 import BoostForm from "@/app/_components/BoostForm";
 import Avatar from "@/app/_components/Avatar";
@@ -35,13 +33,9 @@ import SparksPanel from "@/app/_components/SparksPanel";
 import { hearthStatusLabel } from "@/lib/hearth-status";
 import ReportMenu from "@/app/_components/ReportMenu";
 import UnblockButton from "@/app/_components/UnblockButton";
-import { viewerBlockedOwners } from "@/lib/blocks-viewer";
-import { cookies } from "next/headers";
-import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
-import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
-import { canViewHearth } from "@/lib/hearth-visibility";
 import { viewerBoosted } from "@/lib/boost-state";
-import { blockedOwnerOf, hearthOwnerIdentity } from "@/lib/moderation";
+import { hearthOwnerIdentity } from "@/lib/moderation";
+import { loadGated } from "@/lib/hearth-gate";
 import { loadChildren, loadParent } from "@/lib/hearth-family";
 
 export const dynamic = "force-dynamic";
@@ -56,28 +50,12 @@ export async function generateMetadata({
   const { slug } = await params;
   const play = playIndex((await searchParams).play);
   try {
-    const supabase = getServiceClient();
-    const { data } = await supabase
-      .from("hearths")
-      .select("*")
-      .eq("slug", slug)
-      .maybeSingle();
-    if (data) {
-      const c = data as Pick<Hearth, "name" | "bio" | "metadata">;
-      // A shared /c/<slug>?play=n opens that item's player: the button names it and its
-      // launch URL carries the index, so the right player opens with or without the
-      // client passing which embed was tapped (doc 2491 PR 3).
-      // The same gate as the page itself (load, canViewHearth, owner block): a hidden, pending,
-      // rejected or blocked Hearth gives no title and no Play button.
-      const jar = await cookies();
-      const viewer = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
-      const admin = isAdminFid(viewer?.fid) || isAdminAddress(viewer?.address);
-      const full = data as Hearth;
-      const blocked = await viewerBlockedOwners();
-      const visible =
-        canViewHearth(full.metadata, full.owner_fid, viewer, admin, full.owner_wallet) && !blockedOwnerOf(full, blocked);
-      const btn = metaButton({ visible, slug, name: c.name, metadata: c.metadata, play });
-      if (!btn) return { title: "Hearth" };
+    // The same loader and gate as the page: anything load rejects (unknown, hidden, pending,
+    // rejected, owner-blocked) gives the bare title, no media title and no Play button.
+    const g = await loadGated(slug);
+    if (g && g.gate.kind === "ok") {
+      const c = g.view.hearth;
+      const btn = metaButton({ slug, name: c.name, metadata: c.metadata, play });
       const { buttonTitle, launchPath } = btn;
       const desc = c.bio ?? "A Sparkz Hearth - back the work, show up.";
       const origin = canonicalOrigin();
@@ -113,36 +91,6 @@ export async function generateMetadata({
     // fall through to default
   }
   return { title: "Hearth" };
-}
-
-interface HearthView {
-  hearth: Hearth;
-  backers: HearthBacker[];
-  boostCount: number;
-}
-
-async function load(slug: string): Promise<HearthView | null> {
-  const supabase = getServiceClient();
-  const { data: hearth } = await supabase
-    .from("hearths")
-    .select("*")
-    .eq("slug", slug)
-    .maybeSingle();
-  if (!hearth) return null;
-
-  const c = hearth as Hearth;
-  const { data: backers } = await supabase
-    .from("hearth_backers")
-    .select("*")
-    .eq("hearth_id", c.id)
-    .order("created_at", { ascending: false });
-
-  const backersList = (backers as HearthBacker[]) ?? [];
-  return {
-    hearth: c,
-    backers: backersList,
-    boostCount: backersList.filter((b) => b.kind === "boost").length,
-  };
 }
 
 function IntegrationCard({
@@ -201,20 +149,16 @@ export default async function HearthPage({
 }) {
   const { slug } = await params;
   const play = playIndex((await searchParams).play);
-  const view = await load(slug);
-  if (!view) notFound();
+  const g = await loadGated(slug);
+  if (!g || g.gate.kind === "hidden") notFound();
 
-  const { hearth, backers, boostCount } = view;
-  const jar = await cookies();
-  const viewer = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
-  const admin = isAdminFid(viewer?.fid) || isAdminAddress(viewer?.address);
-  if (!canViewHearth(hearth.metadata, hearth.owner_fid, viewer, admin, hearth.owner_wallet)) notFound();
+  const { hearth, backers, boostCount } = g.view;
+  const { viewer, blocked } = g;
   const ownerIdentity = hearthOwnerIdentity(hearth);
   const alreadyBoosted = viewerBoosted(backers, viewer);
   // The viewer blocked this Hearth's owner (migration 0009): show nothing of theirs, only
   // a way to unblock.
-  const blocked = await viewerBlockedOwners();
-  const blockedOwner = blockedOwnerOf(hearth, blocked);
+  const blockedOwner = g.gate.kind === "blocked" ? g.gate.owner : null;
   if (blockedOwner) {
     return (
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">

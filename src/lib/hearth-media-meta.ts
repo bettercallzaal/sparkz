@@ -18,22 +18,18 @@ export interface MetaButton {
 }
 
 /**
- * The cast button for a Hearth page. `visible` must be the result of the page's own gate
- * (canViewHearth and not owner-blocked). When it is false nothing about the Hearth is
- * returned, so a hidden, pending, rejected or blocked Hearth gives no media title and no
- * Play button.
+ * The cast button for a Hearth page, built from a Hearth that already passed the shared gate
+ * (loadGated in hearth-gate.ts; the caller returns the bare title for everything else). The
+ * Play title and launch URL are used only when the item exists and its URL is allowlisted;
+ * otherwise the button is "Open <name>".
  */
-export function metaButton(args: {
-  visible: boolean;
-  slug: string;
-  name: string;
-  metadata: unknown;
-  play: number | null;
-}): MetaButton | null {
-  if (!args.visible) return null;
+export function metaButton(args: { slug: string; name: string; metadata: unknown; play: number | null }): MetaButton {
   const item = args.play !== null ? readMedia(args.metadata)[args.play] : undefined;
-  return {
-    buttonTitle: item ? `Play ${item.title ?? "on Sparkz"}`.slice(0, 32) : `Open ${args.name}`.slice(0, 32),
-    launchPath: item ? `/c/${args.slug}?play=${args.play}` : `/c/${args.slug}`,
-  };
+  if (item && allowedMediaUrl(item.url)) {
+    return {
+      buttonTitle: `Play ${item.title ?? "on Sparkz"}`.slice(0, 32),
+      launchPath: `/c/${args.slug}?play=${args.play}`,
+    };
+  }
+  return { buttonTitle: `Open ${args.name}`.slice(0, 32), launchPath: `/c/${args.slug}` };
 }

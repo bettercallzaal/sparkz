@@ -7,6 +7,7 @@ import type { Hearth } from "@/lib/supabase/types";
 import Avatar from "@/app/_components/Avatar";
 import { hearthLogo } from "@/lib/hearth-logo";
 import { httpsHref } from "@/lib/safe-href";
+import { isPublicReview } from "@/lib/sanitize";
 import { canViewHearth } from "@/lib/hearth-visibility";
 import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
 import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
@@ -32,7 +33,7 @@ async function loadHearth(slug: string): Promise<Hearth | null> {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const h = await loadHearth(slug);
-  if (!h || !isTorch(h)) return { title: "Torch" };
+  if (!h || !isTorch(h) || !isPublicReview(h.metadata)) return { title: "Torch" };
   const desc = h.bio ?? `${h.name} runs on Sparkz.`;
   return {
     title: `${h.name} Torch`,

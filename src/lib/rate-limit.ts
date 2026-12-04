@@ -50,6 +50,27 @@ export const SELF_SERVE_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 // social proof) and spam rows. Same DB-backed, no-KV pattern as create-spark;
 // the ip_hash is stored on hearth_backers.metadata at insert time. IP rotation
 // can bypass it, so pair with a verified-identity requirement for real defense.
+// Waitlist joins (security review, 3 Dec 2026: "/api/waitlist has no rate limit, a script can
+// flood the list with junk emails"). The waitlist table keeps no ip_hash, so per IP is the
+// in-memory limit in the route, and this is a site-wide ceiling counted in Postgres: past it,
+// joins pause for everyone until the window rolls. Real sign-ups come nowhere near it.
+export const WAITLIST_PER_IP_LIMIT = 5;
+export const WAITLIST_PER_IP_WINDOW_MS = 60 * 60 * 1000; // 1 hour
+export const WAITLIST_SITE_LIMIT = 60;
+export const WAITLIST_SITE_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
+
+export async function waitlistCountInWindow(windowMs: number): Promise<number> {
+  const supabase = getServiceClient();
+  const since = new Date(Date.now() - windowMs).toISOString();
+  const { count, error } = await supabase
+    .from("waitlist")
+    .select("id", { count: "exact", head: true })
+    .gte("created_at", since);
+  // Fail CLOSED (see selfServeCountInWindow).
+  if (error) throw error;
+  return count ?? 0;
+}
+
 export const BOOST_LIMIT = 20;
 export const BOOST_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 

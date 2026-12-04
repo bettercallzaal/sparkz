@@ -96,7 +96,7 @@ test("an expired session, or one with no expiry, is refused", () => {
     assert.equal(readSessionClaims(forge({ fid: ADMIN_FID, exp: past })), null);
     assert.equal(readSessionClaims(forge({ fid: ADMIN_FID })), null);
     assert.equal(readSessionClaims(forge({ fid: ADMIN_FID, exp: String(inAnHour()) })), null);
-    assert.equal(readSession(forge({ fid: ADMIN_FID, exp: inAnHour() })), ADMIN_FID);
+    assert.equal(readSession(forge({ fid: ADMIN_FID, exp: inAnHour(), iat: Math.floor(Date.now() / 1000) })), ADMIN_FID);
   });
 });
 
@@ -142,5 +142,35 @@ test("a valid session for an unlisted FID follows the alpha lock", () => {
     const cookie = mintSession(424242) ?? undefined;
     assert.equal(readSession(cookie), 424242); // the cookie itself is valid
     assert.equal(sessionFid(request({}, cookie)), ALPHA_LOCK ? null : 424242);
+  });
+});
+
+// Admin sessions last 12 hours (security review, 3 Dec 2026).
+test("an admin session is minted for 12 hours, a member session for 7 days", () => {
+  withSecret(KEY, () => {
+    const now = Math.floor(Date.now() / 1000);
+    const read = (v: string | null) => JSON.parse(Buffer.from(String(v).split(".")[0], "base64url").toString());
+    const admin = read(mintSession(ADMIN_FID));
+    assert.ok(admin.exp - now <= 12 * 3600 && admin.exp - now > 11 * 3600);
+    assert.equal(typeof admin.iat, "number");
+    const member = read(mintSession(424242));
+    assert.ok(member.exp - now > 6 * 24 * 3600);
+    assert.equal(member.iat, undefined);
+  });
+});
+
+test("an admin cookie older than 12 hours, or from before the rule, is refused", () => {
+  withSecret(KEY, () => {
+    const now = Math.floor(Date.now() / 1000);
+    // fresh admin session reads
+    assert.equal(readSessionClaims(mintSession(ADMIN_FID) ?? undefined)?.fid, ADMIN_FID);
+    // a long-lived admin cookie from before the rule: no iat, still in date
+    assert.equal(readSessionClaims(forge({ fid: ADMIN_FID, exp: now + 5 * 24 * 3600 })), null);
+    // issued 13 hours ago
+    assert.equal(readSessionClaims(forge({ fid: ADMIN_FID, exp: now + 3600, iat: now - 13 * 3600 })), null);
+    // the admin wallet too
+    assert.equal(readSessionClaims(forge({ addr: "0x7234c36a71ec237c2ae7698e8916e0735001e9af", exp: now + 3600, iat: now - 13 * 3600 })), null);
+    // a member cookie without iat keeps working
+    assert.equal(readSessionClaims(forge({ fid: 424242, exp: now + 5 * 24 * 3600 }))?.fid, 424242);
   });
 });

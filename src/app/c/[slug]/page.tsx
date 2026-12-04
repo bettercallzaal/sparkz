@@ -38,9 +38,10 @@ import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
 import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
 import { canViewHearth } from "@/lib/hearth-visibility";
 import { viewerBoosted } from "@/lib/boost-state";
-import { blockedOwnerOf, hearthOwnerIdentity, isBlockedHearth } from "@/lib/moderation";
+import { blockedOwnerOf, hearthOwnerIdentity } from "@/lib/moderation";
 import { loadChildren, loadParent } from "@/lib/hearth-family";
-import { blockedByHearthOwner, ownersWhoBlocked, unionSets } from "@/lib/blocked-by-owner";
+import { unionSets } from "@/lib/blocked-by-owner";
+import { hearthPageGate } from "@/lib/hearth-page-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -61,8 +62,8 @@ export async function generateMetadata({
     // a missing slug. A failed block read throws into the catch below (default title).
     const jar = await cookies();
     const claims = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
-    const hidden = data ? await blockedByHearthOwner(claims, data as Pick<Hearth, "owner_fid" | "owner_wallet">) : false;
-    if (data && !hidden) {
+    const visible = data ? (await hearthPageGate(data as Pick<Hearth, "owner_fid" | "owner_wallet">, claims)).visible : false;
+    if (data && visible) {
       const c = data as Pick<Hearth, "name" | "bio">;
       const desc = c.bio ?? "A Sparkz Hearth - back the work, show up.";
       const origin = canonicalOrigin();
@@ -194,14 +195,9 @@ export default async function HearthPage({
   // The owner blocked this viewer: answer exactly as for a missing or hidden Hearth, with no
   // exception for admins (moderation has /admin/hearths). A failed block read also answers
   // 404 and logs: failing closed without a 500 that would say the Hearth exists.
-  let blockedByOwners: Set<string>;
-  try {
-    blockedByOwners = await ownersWhoBlocked(viewer);
-  } catch (err) {
-    console.error("[sparkz:blocked-by-owner]", err);
-    notFound();
-  }
-  if (isBlockedHearth(hearth, blockedByOwners)) notFound();
+  const gate = await hearthPageGate(hearth, viewer);
+  if (!gate.visible) notFound();
+  const blockedByOwners = gate.blockedBy;
   const ownerIdentity = hearthOwnerIdentity(hearth);
   const alreadyBoosted = viewerBoosted(backers, viewer);
   // The viewer blocked this Hearth's owner (migration 0009): show nothing of theirs, only

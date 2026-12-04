@@ -8,7 +8,7 @@ export const metadata = previewMetadata;
 
 // Direction A: the Ring. One Hearth, the Sparks on an orbit, logs laid around the fire.
 export default async function LoreA() {
-  const { sparks, total } = await loadScene();
+  const { sparks, total, unavailable } = await loadScene();
   return (
     <main className="mx-auto max-w-5xl px-4 pt-10 pb-16 sm:pt-14">
       <p className="text-xs uppercase tracking-wide text-muted">Preview, not linked</p>
@@ -23,7 +23,7 @@ export default async function LoreA() {
         <HearthScene sparks={sparks} variant="ring" />
       </div>
       <p className="mt-6 text-center text-sm text-muted">
-        {total > 0 ? `${total} Hearths are live. ` : ""}Each log is a backer, a boost or a piece
+        {unavailable ? "The Hearths could not be loaded right now. " : total > 0 ? `${total} Hearths are live. ` : ""}Each log is a backer, a boost or a piece
         of work added to the fire.
       </p>
       <div className="mt-8 flex justify-center">

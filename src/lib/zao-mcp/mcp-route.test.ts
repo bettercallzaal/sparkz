@@ -16,7 +16,7 @@ const FIXTURE = [
   { slug: "zao-os", name: "ZAO OS", type: "creator", status: "active", bio: "The ZAO app." },
   { slug: "sparkz", name: "Sparkz", type: "creator", status: "active", bio: "Crediting contribution." },
 ] as unknown as Hearth[];
-const TOOLS = ZAO_TOOLS.map((t) => (t.name === "list_zao_projects" ? { ...t, run: () => listZaoProjects(async () => FIXTURE) } : t));
+const TOOLS = ZAO_TOOLS.map((t) => (t.name === "list_zao_projects" ? { ...t, run: () => listZaoProjects(async () => ({ status: "ok", hearths: FIXTURE })) } : t));
 
 // A real MCP client whose network is the route handler itself, in process.
 async function connect(): Promise<Client> {

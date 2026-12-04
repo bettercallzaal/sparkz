@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import type { MediaSnapshot } from "@/lib/embeds/resolve";
+import { PROVIDERS } from "@/lib/embeds/providers";
+import ShareButton from "./ShareButton";
 
 // One stored media snapshot (doc 2491). A player shows a facade first (cover, title, play
 // button) and only loads the provider's iframe when tapped, so a page with several links
@@ -13,13 +15,41 @@ const SANDBOX = "allow-scripts allow-same-origin allow-popups allow-popups-to-es
 
 const isHttps = (u: string | null): u is string => typeof u === "string" && u.startsWith("https://");
 
-export default function MediaEmbed({ media }: { media: MediaSnapshot }) {
-  const [playing, setPlaying] = useState(false);
+// Under each item: "Open in <platform>" (for hosts whose frames block audio, like Farcaster
+// on the web) and, when the page gives a share path, a cast with the Hearth link plus the
+// raw media link, so every client shows both cards (doc 2491 PR 3).
+function Footer({ media, sharePath, shareText }: { media: MediaSnapshot; sharePath?: string; shareText?: string }) {
+  const name = PROVIDERS.find((p) => p.id === media.provider)?.name;
+  return (
+    <div className="mt-1 flex items-center justify-between gap-3 px-1 text-xs text-muted">
+      <a href={media.url} target="_blank" rel="noopener noreferrer" className="hover:text-accent">
+        {name ? `Open in ${name}` : "Open link"}
+      </a>
+      {sharePath ? <ShareButton path={sharePath} text={shareText ?? media.title ?? "Listen on Sparkz"} extraEmbed={media.url} /> : null}
+    </div>
+  );
+}
+
+export default function MediaEmbed({
+  media,
+  autoPlay = false,
+  sharePath,
+  shareText,
+}: {
+  media: MediaSnapshot;
+  /** Open the player straight away (a /c/<slug>?play=n link). */
+  autoPlay?: boolean;
+  sharePath?: string;
+  shareText?: string;
+}) {
+  const [playing, setPlaying] = useState(autoPlay);
   const label = media.title ?? media.url;
+  const footer = <Footer media={media} sharePath={sharePath} shareText={shareText} />;
 
   if (media.kind === "player" && isHttps(media.embedUrl)) {
     if (playing) {
       return (
+        <div>
         <div className="overflow-hidden rounded-lg border border-border bg-card">
           <iframe
             src={media.embedUrl}
@@ -32,9 +62,12 @@ export default function MediaEmbed({ media }: { media: MediaSnapshot }) {
             allowFullScreen
           />
         </div>
+        {footer}
+        </div>
       );
     }
     return (
+      <div>
       <button
         type="button"
         onClick={() => setPlaying(true)}
@@ -57,6 +90,8 @@ export default function MediaEmbed({ media }: { media: MediaSnapshot }) {
           ▶
         </span>
       </button>
+      {footer}
+      </div>
     );
   }
 

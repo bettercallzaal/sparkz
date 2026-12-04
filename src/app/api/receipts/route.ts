@@ -2,6 +2,8 @@ import type { NextRequest } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
 import { ok, badRequest, serverError } from "@/lib/http";
 import { isAdminOrAgent } from "@/lib/auth";
+import { sessionClaims } from "@/lib/session";
+import { blockedByHearthOwnerId, privateNoStore } from "@/lib/blocked-by-owner";
 
 // Public-safe columns of a Meme Receipt. This is a public endpoint, so it must not
 // `select("*")`: MemeReceipt also carries internal fields - `approver` (operator
@@ -23,6 +25,12 @@ export async function GET(req: NextRequest) {
     // gated by the admin cookie.
     const columns = isAdminOrAgent(req) ? "*" : PUBLIC_RECEIPT_COLUMNS;
 
+    // A Hearth whose owner blocked the viewer has no public trail for them: the same empty
+    // answer as a Hearth with no receipts. Operators are exempt. Fails closed.
+    if (!isAdminOrAgent(req) && (await blockedByHearthOwnerId(sessionClaims(req), hearthId))) {
+      return privateNoStore(ok([]));
+    }
+
     const supabase = getServiceClient();
     const { data, error } = await supabase
       .from("meme_receipts")
@@ -30,7 +38,7 @@ export async function GET(req: NextRequest) {
       .eq("hearth_id", hearthId)
       .order("created_at", { ascending: false });
     if (error) throw error;
-    return ok(data);
+    return privateNoStore(ok(data));
   } catch (err) {
     return serverError(err, "receipts.GET");
   }

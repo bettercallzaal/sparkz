@@ -5,6 +5,7 @@ import { ok, badRequest, serverError, zodError, forbidCrossSite } from "@/lib/ht
 import { requireHearthOwner } from "@/lib/auth";
 import { sleepTransition, type HearthStatus } from "@/lib/hearth-sleep";
 import { applyContext } from "@/lib/hearth-context";
+import { EmbedError, resolveMedia, type MediaSnapshot } from "@/lib/embeds/resolve";
 
 // POST /api/capsules/update - the owner (or an admin) edits a Hearth's public
 // details: name, bio, about, picture, tags, links and project context (stage, done, needs). Before this there was no way to
@@ -55,6 +56,29 @@ export async function POST(req: NextRequest) {
       );
       if (Object.keys(links).length) meta.links = links;
       else delete meta.links;
+    }
+
+    if (input.media !== undefined) {
+      // Resolve each new link once (lib/embeds/resolve.ts: allowlisted player or an Open
+      // Graph card, fenced fetch). A link already saved keeps its snapshot, no refetch.
+      const saved = Array.isArray(meta.media) ? (meta.media as MediaSnapshot[]) : [];
+      const urls = [...new Set(input.media)];
+      const media: MediaSnapshot[] = [];
+      for (const url of urls) {
+        const known = saved.find((m) => m && m.url === url);
+        if (known) {
+          media.push(known);
+          continue;
+        }
+        try {
+          media.push(await resolveMedia(url));
+        } catch (err) {
+          if (err instanceof EmbedError) return badRequest(`This link can't be added (${err.message}): ${url}`);
+          throw err;
+        }
+      }
+      if (media.length) meta.media = media;
+      else delete meta.media;
     }
 
     const update: Record<string, unknown> = { metadata: meta };

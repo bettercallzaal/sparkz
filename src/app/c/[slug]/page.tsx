@@ -28,6 +28,8 @@ import HearthContextPanel from "@/app/_components/HearthContextPanel";
 import BoostrPanel from "@/app/_components/BoostrPanel";
 import { BOOSTR_HEARTHS, fetchBoostrStats } from "@/lib/boostr";
 import { readContext } from "@/lib/hearth-context";
+import MediaEmbed from "@/app/_components/MediaEmbed";
+import { readMedia } from "@/lib/embeds/stored";
 import SparksPanel from "@/app/_components/SparksPanel";
 import { hearthStatusLabel } from "@/lib/hearth-status";
 import ReportMenu from "@/app/_components/ReportMenu";
@@ -469,6 +471,22 @@ export default async function HearthPage({
                     </div>
                   </section>
                 )}
+
+                {/* Listen and watch - the Hearth's music and video links (doc 2491 PR 2). */}
+                {(() => {
+                  const media = readMedia(hearth.metadata);
+                  if (media.length === 0) return null;
+                  return (
+                    <section className="space-y-3">
+                      <h2 className="text-sm font-medium text-muted">Listen and watch</h2>
+                      <div className="space-y-2">
+                        {media.map((m) => (
+                          <MediaEmbed key={m.url} media={m} />
+                        ))}
+                      </div>
+                    </section>
+                  );
+                })()}
 
                 {/* Integrations - the Spark as a hub. Connected first, available ones dimmed. */}
                 {(() => {

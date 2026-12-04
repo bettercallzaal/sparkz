@@ -26,9 +26,9 @@ export async function GET(req: NextRequest) {
     const columns = isAdminOrAgent(req) ? "*" : PUBLIC_RECEIPT_COLUMNS;
 
     // A Hearth whose owner blocked the viewer has no public trail for them: the same empty
-    // answer as a Hearth with no receipts. Only the operator console (admin cookie or agent token, which reads the full record) is exempt.
-    // A failed block read counts as blocked.
-    if (!isAdminOrAgent(req) && (await hiddenFromViewerById(sessionClaims(req), hearthId))) {
+    // answer as a Hearth with no receipts. No exception for an admin session. An agent token carries no viewer identity, so no block
+    // applies to it. A failed block read counts as blocked.
+    if (await hiddenFromViewerById(sessionClaims(req), hearthId)) {
       return privateNoStore(ok([]));
     }
 

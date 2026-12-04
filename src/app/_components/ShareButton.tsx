@@ -11,12 +11,16 @@ export default function ShareButton({
   text,
   channel,
   className = "",
+  extraEmbed,
 }: {
   path: string;
   text: string;
   channel?: string | null;
   className?: string;
+  /** A second cast embed (an https link), e.g. the raw media URL next to the Hearth link. */
+  extraEmbed?: string | null;
 }) {
+  const second = extraEmbed && extraEmbed.startsWith("https://") ? extraEmbed : null;
   const [open, setOpen] = useState(false);
 
   const url = () =>
@@ -35,7 +39,7 @@ export default function ShareButton({
       if (await sdk.isInMiniApp()) {
         await sdk.actions.composeCast({
           text,
-          embeds: [u],
+          embeds: second ? [u, second] : [u],
           ...(channel ? { channelKey: channel } : {}),
         });
         return;
@@ -46,6 +50,7 @@ export default function ShareButton({
     const compose =
       `https://farcaster.xyz/~/compose?text=${encodeURIComponent(text)}` +
       `&embeds[]=${encodeURIComponent(u)}` +
+      (second ? `&embeds[]=${encodeURIComponent(second)}` : "") +
       (channel ? `&channelKey=${encodeURIComponent(channel)}` : "");
     window.open(compose, "_blank", "noopener,noreferrer");
   };

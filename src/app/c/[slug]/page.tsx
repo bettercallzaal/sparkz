@@ -45,21 +45,36 @@ import { loadChildren, loadParent } from "@/lib/hearth-family";
 
 export const dynamic = "force-dynamic";
 
+// ?play=n: the n-th "Listen and watch" item (0-based), as a whole number under 6.
+function playIndex(v: string | string[] | undefined): number | null {
+  const s = Array.isArray(v) ? v[0] : v;
+  return s !== undefined && /^[0-5]$/.test(s) ? Number(s) : null;
+}
+
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const { slug } = await params;
+  const play = playIndex((await searchParams).play);
   try {
     const supabase = getServiceClient();
     const { data } = await supabase
       .from("hearths")
-      .select("name, bio")
+      .select("name, bio, metadata")
       .eq("slug", slug)
       .maybeSingle();
     if (data) {
-      const c = data as Pick<Hearth, "name" | "bio">;
+      const c = data as Pick<Hearth, "name" | "bio" | "metadata">;
+      // A shared /c/<slug>?play=n opens that item's player: the button names it and its
+      // launch URL carries the index, so the right player opens with or without the
+      // client passing which embed was tapped (doc 2491 PR 3).
+      const item = play !== null ? readMedia(c.metadata)[play] : undefined;
+      const buttonTitle = item ? `Play ${item.title ?? "on Sparkz"}`.slice(0, 32) : `Open ${c.name}`.slice(0, 32);
+      const launchPath = item ? `/c/${slug}?play=${play}` : `/c/${slug}`;
       const desc = c.bio ?? "A Sparkz Hearth - back the work, show up.";
       const origin = canonicalOrigin();
       const image = `${origin}/api/og?slug=${encodeURIComponent(slug)}`;
@@ -67,11 +82,11 @@ export async function generateMetadata({
         version: "1",
         imageUrl: image,
         button: {
-          title: `Open ${c.name}`,
+          title: buttonTitle,
           action: {
             type: "launch_miniapp",
             name: "Sparkz",
-            url: `${origin}/c/${slug}`,
+            url: `${origin}${launchPath}`,
             splashImageUrl: `${origin}/api/icon`,
             splashBackgroundColor: "#0a0a0a",
           },
@@ -175,10 +190,13 @@ function Stat({ label, value }: { label: string; value: string | number }) {
 
 export default async function HearthPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { slug } = await params;
+  const play = playIndex((await searchParams).play);
   const view = await load(slug);
   if (!view) notFound();
 
@@ -480,8 +498,15 @@ export default async function HearthPage({
                     <section className="space-y-3">
                       <h2 className="text-sm font-medium text-muted">Listen and watch</h2>
                       <div className="space-y-2">
-                        {media.map((m) => (
-                          <MediaEmbed key={m.url} media={m} />
+                        {media.map((m, i) => (
+                          <div key={m.url} id={`play-${i}`} className="scroll-mt-20">
+                            <MediaEmbed
+                              media={m}
+                              autoPlay={play === i}
+                              sharePath={`/c/${slug}?play=${i}`}
+                              shareText={`${m.title ?? "Listen"} on ${hearth.name}`}
+                            />
+                          </div>
                         ))}
                       </div>
                     </section>

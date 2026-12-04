@@ -1,11 +1,9 @@
 import { maskBacker } from "./sanitize";
-import { getProfile } from "./hypersnap";
 
-// How a backer shows in the owner's activity list. Same as the public Hearth page
-// (sanitize.ts maskBacker: @handles as given, wallets and other private ids as "a
-// supporter", so email and wallet identifiers never show), except a signed-in Farcaster backer, stored as
-// "fid:<n>" from the verified session, shows as that FID. The username the client sent
-// with a boost is an unverified hint, so it is not used here.
+// The label for one backer in the owner's activity list when it is shown alone. The owner
+// views use activityLabels below, which gives the same label as the public Hearth page.
+// A signed-in Farcaster backer ("fid:<n>") still reads as its FID here (kept for the
+// fallback in labelWithNames), so use activityLabels for any list shown to a viewer.
 export function activityLabel(backerId: string): string {
   const m = /^fid:(\d+)$/.exec(backerId);
   if (m) return `Farcaster fid ${m[1]}`;
@@ -28,17 +26,13 @@ export function labelWithNames(backerId: string, names: ReadonlyMap<number, stri
   return name ? `@${name}` : activityLabel(backerId);
 }
 
-// Zaal, 29 Nov 2026 ("Need this to be usernames asap"): look up each distinct FID's
-// username once (Hypersnap node, cached 5 minutes), then label every row. A node that is
-// down only means the FID shows instead.
+// The label each backer shows in the owner's views ("New on your Hearths", the owner
+// Backers list). It is the same label the public Hearth page's Backers tab shows
+// (maskBacker): a Farcaster backer is "a supporter", never its username, because the
+// username is not public on this Hearth and no per-person visibility setting exists on
+// main yet. Privacy wins on conflict: the owner views must not show a name the public page
+// hides. Usernames come back only through the visibility rules in ORD-1176 (PR #497).
+// Zaal's 29 Nov 2026 request for usernames in the owner views is paused until that lands.
 export async function activityLabels(backerIds: string[]): Promise<Map<string, string>> {
-  const fids = [...new Set(backerIds.map(backerFid).filter((f): f is number => f !== null))];
-  const names = new Map<number, string>();
-  await Promise.all(
-    fids.map(async (fid) => {
-      const p = await getProfile(fid).catch(() => null);
-      if (p?.username) names.set(fid, p.username);
-    }),
-  );
-  return new Map(backerIds.map((id) => [id, labelWithNames(id, names)]));
+  return new Map(backerIds.map((id) => [id, maskBacker(id)]));
 }

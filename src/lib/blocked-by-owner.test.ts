@@ -75,7 +75,7 @@ test("ownersWhoBlocked: a failed read throws, and so does a list too long to rea
   failBlockReads();
   await assert.rejects(() => ownersWhoBlocked(claims({ fid: VIEWER })));
   setServiceClientForTests(fakeClient(tables));
-  for (let i = 0; i < 1001; i++) tables.user_blocks.push({ id: `x${i}`, blocker_id: `fid:${100000 + i}`, blocked_id: `fid:${VIEWER}` });
+  for (let i = 0; i < 501; i++) tables.user_blocks.push({ id: `x${i}`, blocker_id: `fid:${100000 + i}`, blocked_id: `fid:${VIEWER}` });
   await assert.rejects(() => ownersWhoBlocked(claims({ fid: VIEWER })), /too long/);
 });
 
@@ -123,16 +123,21 @@ test("privateNoStore marks a response private, no-store, varying on the cookie",
   const res = privateNoStore(new Response("x"));
   assert.equal(res.headers.get("cache-control"), "private, no-store");
   assert.equal(res.headers.get("vary"), "Cookie");
+  const kept = privateNoStore(new Response("x", { headers: { Vary: "Accept-Encoding" } }));
+  assert.equal(kept.headers.get("vary"), "Accept-Encoding, Cookie");
+  const already = privateNoStore(new Response("x", { headers: { Vary: "cookie" } }));
+  assert.equal(already.headers.get("vary"), "cookie");
 });
 
 // The pages are server components with next/headers and cannot be rendered here, so these
 // pin the wiring: where each page reads the gate and what it does with it.
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 
-test("Hearth page: 404s before rendering anything of a Hearth whose owner blocked the viewer, admin exempt", () => {
+test("Hearth page: 404s before rendering anything of a Hearth whose owner blocked the viewer, no admin exception, failed read also 404", () => {
   const src = read("../app/c/[slug]/page.tsx");
-  assert.match(src, /const blockedByOwners = await ownersWhoBlocked\(viewer\);\s*\n\s*if \(!admin && isBlockedHearth\(hearth, blockedByOwners\)\) notFound\(\);/);
-  const gate = src.indexOf("if (!admin && isBlockedHearth(hearth, blockedByOwners)) notFound();");
+  assert.match(src, /blockedByOwners = await ownersWhoBlocked\(viewer\);\s*\} catch \(err\) \{[\s\S]*?notFound\(\);\s*\}\s*if \(isBlockedHearth\(hearth, blockedByOwners\)\) notFound\(\);/);
+  assert.doesNotMatch(src, /!admin && isBlockedHearth/);
+  const gate = src.indexOf("if (isBlockedHearth(hearth, blockedByOwners)) notFound();");
   assert.ok(gate > src.indexOf("canViewHearth(hearth.metadata") && gate < src.indexOf("const blockedOwner = blockedOwnerOf"));
 });
 

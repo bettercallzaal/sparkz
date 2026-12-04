@@ -91,6 +91,8 @@ interface Route {
   // The signed-in viewers who may see it; "anon" is also expected to see it unless noted.
   leak: string; // a string that appears in the body only when the owner's Hearth is shown
   hiddenStatus: number; // status for a viewer the owner blocked
+  byHearth?: boolean; // keyed by one Hearth: a failed block lookup gives the hidden answer, not a 500
+  missingPath?: string; // the same request for a Hearth that does not exist
   anonStatus?: number; // 401 routes
 }
 
@@ -99,10 +101,10 @@ const routes: Route[] = [
   { name: "GET /api/capsules/by-fid", path: `/api/capsules/by-fid?fid=${OWNER}`, load: async () => (await import("./capsules/by-fid/route")).GET, leak: "Name theirs", hiddenStatus: 200 },
   { name: "GET /api/directory", path: "/api/directory", load: async () => (await import("./directory/route")).GET, leak: "Name theirs", hiddenStatus: 200 },
   { name: "GET /api/activity", path: "/api/activity", load: async () => (await import("./activity/route")).GET, leak: "Name theirs", hiddenStatus: 200 },
-  { name: "GET /api/sparks", path: "/api/sparks?slug=theirs", load: async () => (await import("./sparks/route")).GET, leak: "Secret Spark", hiddenStatus: 400 },
-  { name: "GET /api/backers", path: `/api/backers?hearth_id=${H}`, load: async () => (await import("./backers/route")).GET, leak: H, hiddenStatus: 404 },
-  { name: "GET /api/receipts", path: `/api/receipts?hearth_id=${H}`, load: async () => (await import("./receipts/route")).GET, leak: "r1", hiddenStatus: 200 },
-  { name: "GET /api/hearth-bounties", path: `/api/hearth-bounties?hearth_id=${H}`, load: async () => (await import("./hearth-bounties/route")).GET, leak: "q1", hiddenStatus: 200 },
+  { name: "GET /api/sparks", path: "/api/sparks?slug=theirs", load: async () => (await import("./sparks/route")).GET, leak: "Secret Spark", hiddenStatus: 400, byHearth: true, missingPath: "/api/sparks?slug=nope" },
+  { name: "GET /api/backers", path: `/api/backers?hearth_id=${H}`, load: async () => (await import("./backers/route")).GET, leak: H, hiddenStatus: 404, byHearth: true, missingPath: `/api/backers?hearth_id=${MISSING}` },
+  { name: "GET /api/receipts", path: `/api/receipts?hearth_id=${H}`, load: async () => (await import("./receipts/route")).GET, leak: "r1", hiddenStatus: 200, byHearth: true, missingPath: `/api/receipts?hearth_id=${MISSING}` },
+  { name: "GET /api/hearth-bounties", path: `/api/hearth-bounties?hearth_id=${H}`, load: async () => (await import("./hearth-bounties/route")).GET, leak: "q1", hiddenStatus: 200, byHearth: true, missingPath: `/api/hearth-bounties?hearth_id=${MISSING}` },
 ];
 
 for (const r of routes) {
@@ -124,16 +126,35 @@ for (const r of routes) {
     }
   });
 
-  test(`${r.name}: a failed block lookup fails closed (500, nothing of the Hearth)`, async () => {
+  test(`${r.name}: a failed block lookup fails closed, nothing of the Hearth`, async () => {
     const GET = await r.load();
     failBlockReads();
     // A viewer with an identity needs the lookup; a signed-out visitor needs none.
     for (const who of ["blocked", "friend"] as const) {
       const res = await GET(req(r.path, who));
-      assert.equal(res.status, 500, `${who} status on lookup failure`);
+      // A route keyed by one Hearth answers as for a missing one (a 500 would say it exists).
+      assert.equal(res.status, r.byHearth ? r.hiddenStatus : 500, `${who} status on lookup failure`);
       assert.ok(!(await text(res)).includes(r.leak));
+      assertPrivate(res);
     }
   });
+
+  if (r.missingPath) {
+    test(`${r.name}: blocked viewer, failed lookup and missing Hearth give the identical answer`, async () => {
+      const GET = await r.load();
+      const missing = await GET(req(r.missingPath!, "friend"));
+      const missingBody = await missing.clone().json();
+      const blocked = await GET(req(r.path, "blocked"));
+      assert.equal(blocked.status, missing.status);
+      assert.deepEqual(await blocked.clone().json(), missingBody);
+      const cacheHeaders = (res: Response) => [...res.headers].filter(([k]) => /cache|vary/i.test(k));
+      assert.deepEqual(cacheHeaders(blocked), cacheHeaders(missing));
+      failBlockReads();
+      const failed = await GET(req(r.path, "friend"));
+      assert.equal(failed.status, missing.status);
+      assert.deepEqual(await failed.clone().json(), missingBody);
+    });
+  }
 }
 
 test("a blocked viewer's answer matches a Hearth that does not exist", async () => {

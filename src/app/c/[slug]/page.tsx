@@ -252,7 +252,10 @@ export default async function HearthPage({
   };
   const image = hearthLogo(hearth);
   // The collective this Hearth sits under, and the Hearths under it (doc 2759: ZAO Music).
-  const [parent, children] = await Promise.all([loadParent(hearth.parent_hearth_id, blockedByOwners), loadChildren(hearth.id, unionSets(blocked, blockedByOwners))]);
+  // When the list of owners who blocked the viewer could not be read whole, no related Hearth is shown.
+  const [parent, children] = blockedByOwners
+    ? await Promise.all([loadParent(hearth.parent_hearth_id, blockedByOwners), loadChildren(hearth.id, unionSets(blocked, blockedByOwners))])
+    : [null, []];
   const pending = meta.review === "pending";
   const isCreator = hearth.type === "creator";
   const tags = Array.isArray(meta.tags) ? meta.tags : [];

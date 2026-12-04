@@ -151,6 +151,36 @@ test("hearthPageGate: blocked, unblocked, owner, signed-out and failed lookup", 
   assert.deepEqual(await hearthPageGate(hearth, claims({ fid: VIEWER })), { visible: false });
 });
 
+test("hearthPageGate: a failed exact lookup hides the page", async () => {
+  failBlockReads();
+  assert.deepEqual(await hearthPageGate({ owner_fid: 9000 }, claims({ fid: 7001 })), { visible: false });
+});
+
+test("hearthPageGate: 501 incoming blocks hides only the Hearths whose owner blocked the viewer", async () => {
+  const LONG = 7002;
+  for (let i = 0; i < 501; i++) tables.user_blocks.push({ id: `y${i}`, blocker_id: `fid:${200000 + i}`, blocked_id: `fid:${LONG}` });
+  // The one owner who blocked this viewer, among the 501.
+  tables.user_blocks.push({ id: "yb", blocker_id: `fid:${OWNER}`, blocked_id: `fid:${LONG}` });
+  const viewer = claims({ fid: LONG });
+  // The list read overflows (proof the scenario is real)...
+  await assert.rejects(() => ownersWhoBlocked(viewer), /too long/);
+  // ...yet an unblocked owner's Hearth is visible, with the related lists failed closed.
+  const open = await hearthPageGate({ owner_fid: 9000 }, viewer);
+  assert.deepEqual(open, { visible: true, blockedBy: null });
+  // The viewer's own Hearth is visible.
+  assert.equal((await hearthPageGate({ owner_fid: LONG }, viewer)).visible, true);
+  // A blocking owner's Hearth is hidden.
+  assert.deepEqual(await hearthPageGate({ owner_fid: OWNER }, viewer), { visible: false });
+  // Under the cap, blockedBy is the real set.
+  const small = await hearthPageGate({ owner_fid: 9000 }, claims({ fid: VIEWER }));
+  assert.ok(small.visible && small.blockedBy instanceof Set && small.blockedBy.has(`fid:${OWNER}`));
+});
+
+test("Hearth page: related Hearths are not loaded when the blocked-by list is unknown", () => {
+  const src = read("../app/c/[slug]/page.tsx");
+  assert.match(src, /blockedByOwners\s*\?\s*await Promise\.all\(\[loadParent\([^]*?\]\)\s*:\s*\[null, \[\]\]/);
+});
+
 test("Hearth page: calls the gate and 404s before rendering anything of the Hearth, no admin exception", () => {
   const src = read("../app/c/[slug]/page.tsx");
   assert.match(src, /const gate = await hearthPageGate\(hearth, viewer\);\s*if \(!gate\.visible\) notFound\(\);/);

@@ -30,6 +30,7 @@ import { BOOSTR_HEARTHS, fetchBoostrStats } from "@/lib/boostr";
 import { readContext } from "@/lib/hearth-context";
 import MediaEmbed from "@/app/_components/MediaEmbed";
 import { readMedia } from "@/lib/embeds/stored";
+import { metaButton, playIndex } from "@/lib/hearth-media-meta";
 import SparksPanel from "@/app/_components/SparksPanel";
 import { hearthStatusLabel } from "@/lib/hearth-status";
 import ReportMenu from "@/app/_components/ReportMenu";
@@ -45,12 +46,6 @@ import { loadChildren, loadParent } from "@/lib/hearth-family";
 
 export const dynamic = "force-dynamic";
 
-// ?play=n: the n-th "Listen and watch" item (0-based), as a whole number under 6.
-function playIndex(v: string | string[] | undefined): number | null {
-  const s = Array.isArray(v) ? v[0] : v;
-  return s !== undefined && /^[0-5]$/.test(s) ? Number(s) : null;
-}
-
 export async function generateMetadata({
   params,
   searchParams,
@@ -64,7 +59,7 @@ export async function generateMetadata({
     const supabase = getServiceClient();
     const { data } = await supabase
       .from("hearths")
-      .select("name, bio, metadata")
+      .select("*")
       .eq("slug", slug)
       .maybeSingle();
     if (data) {
@@ -72,9 +67,18 @@ export async function generateMetadata({
       // A shared /c/<slug>?play=n opens that item's player: the button names it and its
       // launch URL carries the index, so the right player opens with or without the
       // client passing which embed was tapped (doc 2491 PR 3).
-      const item = play !== null ? readMedia(c.metadata)[play] : undefined;
-      const buttonTitle = item ? `Play ${item.title ?? "on Sparkz"}`.slice(0, 32) : `Open ${c.name}`.slice(0, 32);
-      const launchPath = item ? `/c/${slug}?play=${play}` : `/c/${slug}`;
+      // The same gate as the page itself (load, canViewHearth, owner block): a hidden, pending,
+      // rejected or blocked Hearth gives no title and no Play button.
+      const jar = await cookies();
+      const viewer = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
+      const admin = isAdminFid(viewer?.fid) || isAdminAddress(viewer?.address);
+      const full = data as Hearth;
+      const blocked = await viewerBlockedOwners();
+      const visible =
+        canViewHearth(full.metadata, full.owner_fid, viewer, admin, full.owner_wallet) && !blockedOwnerOf(full, blocked);
+      const btn = metaButton({ visible, slug, name: c.name, metadata: c.metadata, play });
+      if (!btn) return { title: "Hearth" };
+      const { buttonTitle, launchPath } = btn;
       const desc = c.bio ?? "A Sparkz Hearth - back the work, show up.";
       const origin = canonicalOrigin();
       const image = `${origin}/api/og?slug=${encodeURIComponent(slug)}`;

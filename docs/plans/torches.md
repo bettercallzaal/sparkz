@@ -4,7 +4,7 @@ type: decision
 status: plan-for-zaal
 last-validated: 2026-12-04
 related-docs: "2756, 2759, 2763"
-original-query: "Songchain torch. Is its own sparkz app. ... We should make a user journey for different users. ... I'm most excited about torch idea. Make that asap" (Zaal, TG 29098 to 29119, 4 Dec 2026)
+original-query: "A word and a shape for apps built on Sparkz, plus user journeys" (Zaal, 4 Dec 2026)
 tier: STANDARD
 ---
 
@@ -56,7 +56,7 @@ Reads the Torch through the existing ZAO MCP: which Hearths it opened, and their
 4. **"Lit by SONGCHAINN" badge** on every Hearth a Torch opened, linking to the Torch.
 5. **Apply page** for new Torch builders.
 
-Steps 1 and 4 can ship this week with no migration. Step 2 also replaces the token Zaal pasted in the DM, so rotation happens in the admin page from then on.
+Steps 1 and 4 can ship this week with no migration. Step 2 also moves key rotation into the admin page.
 
 ## Questions for Zaal
 
@@ -64,7 +64,7 @@ Steps 1 and 4 can ship this week with no migration. Step 2 also replaces the tok
 2. Who can apply for a Torch: ZAO members only (same rule as Hearths), or any builder?
 3. Does a Torch ever get a token or Empire of its own, or is that only ever per Hearth?
 
-## Community roles (Zaal, TG 29131 to 29137)
+## Community roles
 
 Every role above guest is a Hat (Hats Protocol, tree 226), so it is always an NFT in the person's own wallet. Users claim and sign with their own wallet; Sparkz never holds a key that mints for them.
 

@@ -33,6 +33,7 @@ const ROUTES: Record<string, () => Promise<{ POST: (req: NextRequest) => Promise
   boost: () => import("./boost/route"),
   team: () => import("./team/route"),
   waitlist: () => import("./waitlist/route"),
+  "hypersnap/submit": () => import("./hypersnap/submit/route"),
   "partners/songchainn/hearths": () => import("./partners/songchainn/hearths/route"),
   "partners/songchainn/sparks": () => import("./partners/songchainn/sparks/route"),
 };
@@ -58,6 +59,6 @@ for (const [path, load] of Object.entries(ROUTES)) {
   });
 }
 
-test("the table covers the 17 gated routes listed in issue #381 plus boost, team, waitlist, account delete the two SONGCHAINN partner routes admin partner-link and embeds resolve", () => {
-  assert.equal(Object.keys(ROUTES).length, 25);
+test("the table covers the 17 gated routes listed in issue #381 plus boost, team, waitlist, account delete the two SONGCHAINN partner routes admin partner-link, embeds resolve and hypersnap submit", () => {
+  assert.equal(Object.keys(ROUTES).length, 26);
 });

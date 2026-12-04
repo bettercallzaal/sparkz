@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { getServiceClient } from "@/lib/supabase/server";
 import type { Hearth } from "@/lib/supabase/types";
+import { isPublicReview } from "@/lib/sanitize";
 
 // Branded 3:2 card - the Farcaster Mini App embed image + default OG/share image.
 // Two modes:
@@ -122,7 +123,9 @@ export async function GET(req: Request) {
         .eq("slug", slug)
         .maybeSingle();
 
-      if (data) {
+      // A pending or rejected Hearth gets the generic card, never its own name and bio
+      // (security review, 3 Dec 2026: a rejected spam Hearth still got a Sparkz share card).
+      if (data && isPublicReview((data as { metadata?: unknown }).metadata)) {
         const c = data as Pick<Hearth, "id" | "name" | "type" | "status" | "bio" | "metadata">;
         const [{ count: backers }, { data: boostRows }] = await Promise.all([
           supabase.from("hearth_backers").select("id", { count: "exact", head: true }).eq("hearth_id", c.id),

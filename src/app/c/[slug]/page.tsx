@@ -11,7 +11,7 @@ import HypersnapProfile from "@/app/_components/HypersnapProfile";
 import CopyButton from "@/app/_components/CopyButton";
 import OwnerBadge from "@/app/_components/OwnerBadge";
 import FollowButton from "@/app/_components/FollowButton";
-import { maskBacker } from "@/lib/sanitize";
+import { isPublicReview, maskBacker } from "@/lib/sanitize";
 import HearthActions from "@/app/_components/HearthActions";
 import PendingApprove from "@/app/_components/PendingApprove";
 import Flame from "@/app/_components/Flame";
@@ -68,7 +68,9 @@ export async function generateMetadata({
       .select("name, bio, metadata")
       .eq("slug", slug)
       .maybeSingle();
-    if (data) {
+    // Pending and rejected Hearths keep the default title and card, so their name and bio
+    // never reach a link preview (security review, 3 Dec 2026).
+    if (data && isPublicReview((data as { metadata?: unknown }).metadata)) {
       const c = data as Pick<Hearth, "name" | "bio" | "metadata">;
       // A shared /c/<slug>?play=n opens that item's player: the button names it and its
       // launch URL carries the index, so the right player opens with or without the

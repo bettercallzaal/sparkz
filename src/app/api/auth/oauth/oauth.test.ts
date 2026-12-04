@@ -228,3 +228,14 @@ test("providers: all off with no keys; on with keys, and lists what a session ha
     ["farcaster", "github"],
   );
 });
+
+test("providers: googleNative shows only while the iOS client id is set", async () => {
+  const { GET } = await import("../providers/route");
+  delete process.env.SPARKZ_GOOGLE_IOS_CLIENT_ID;
+  let body = await (await GET(get("/api/auth/providers"))).json();
+  assert.equal("googleNative" in body.data, false);
+  process.env.SPARKZ_GOOGLE_IOS_CLIENT_ID = "test-only-ios-id";
+  body = await (await GET(get("/api/auth/providers"))).json();
+  assert.equal(body.data.googleNative, true);
+  delete process.env.SPARKZ_GOOGLE_IOS_CLIENT_ID;
+});

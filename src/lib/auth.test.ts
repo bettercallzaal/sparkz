@@ -62,6 +62,8 @@ test("no session and no token: not admin, requireAdmin answers 401", async () =>
     const res = requireAdmin(req());
     assert.equal(res?.status, 401);
     assert.deepEqual(await res?.json(), { ok: false, error: "Unauthorized" });
+    assert.equal(res?.headers.get("cache-control"), "no-store");
+    assert.equal(requireAdminOrAgent(req())?.headers.get("cache-control"), "no-store");
   });
 });
 
@@ -108,7 +110,9 @@ test("an admin session (FID or address) is admin; a tester session is not", asyn
     assert.equal(isAdminSession(req({}, mintSession(ADMIN_FID))), true);
     assert.equal(isAdminSession(req({}, mintAddressSession(ADMIN_ADDRESS.toUpperCase().replace("0X", "0x")))), true);
     assert.equal(isAdminSession(req({}, mintSession(TESTER_FID))), false);
-    assert.equal(requireAdmin(req({}, mintSession(TESTER_FID)))?.status, 401);
+    assert.equal(requireAdmin(req({}, mintSession(TESTER_FID)))?.status, 403);
+    assert.equal(requireAdmin(req({}, mintSession(TESTER_FID)))?.headers.get("cache-control"), "no-store");
+    assert.equal(requireAdmin(req({}))?.status, 401);
   });
 });
 
@@ -132,6 +136,15 @@ test("requireHearthOwner refuses a missing or cross-site session with 401 before
     assert.equal(none?.status, 401);
     const cross = await requireHearthOwner(req({ origin: "https://evil.example" }, mintSession(TESTER_FID)), "any-id");
     assert.equal(cross?.status, 401);
+  });
+});
+
+test("requireHearthOwner lets a wallet session with no FID through to the owner lookup", async () => {
+  await env({ ...NO_DB, SPARKZ_SESSION_SECRET: KEY, SPARKZ_ADMIN_TOKEN: AGENT }, async () => {
+    // No Farcaster: a Sign-In with Ethereum session is not refused as signed out. It reaches
+    // the owner_fid / owner_wallet lookup, which throws here only because there is no database.
+    const wallet = mintAddressSession("0xabcdef0123456789abcdef0123456789abcdef01");
+    await assert.rejects(requireHearthOwner(req({}, wallet), "any-id"));
   });
 });
 

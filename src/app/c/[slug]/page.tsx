@@ -10,6 +10,7 @@ import Avatar from "@/app/_components/Avatar";
 import HypersnapProfile from "@/app/_components/HypersnapProfile";
 import CopyButton from "@/app/_components/CopyButton";
 import OwnerBadge from "@/app/_components/OwnerBadge";
+import FollowButton from "@/app/_components/FollowButton";
 import { maskBacker } from "@/lib/sanitize";
 import HearthActions from "@/app/_components/HearthActions";
 import PendingApprove from "@/app/_components/PendingApprove";
@@ -38,6 +39,7 @@ import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
 import { canViewHearth } from "@/lib/hearth-visibility";
 import { viewerBoosted } from "@/lib/boost-state";
 import { blockedOwnerOf, hearthOwnerIdentity } from "@/lib/moderation";
+import { loadChildren, loadParent } from "@/lib/hearth-family";
 
 export const dynamic = "force-dynamic";
 
@@ -182,12 +184,13 @@ export default async function HearthPage({
   const jar = await cookies();
   const viewer = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
   const admin = isAdminFid(viewer?.fid) || isAdminAddress(viewer?.address);
-  if (!canViewHearth(hearth.metadata, hearth.owner_fid, viewer, admin)) notFound();
+  if (!canViewHearth(hearth.metadata, hearth.owner_fid, viewer, admin, hearth.owner_wallet)) notFound();
   const ownerIdentity = hearthOwnerIdentity(hearth);
   const alreadyBoosted = viewerBoosted(backers, viewer);
   // The viewer blocked this Hearth's owner (migration 0009): show nothing of theirs, only
   // a way to unblock.
-  const blockedOwner = blockedOwnerOf(hearth, await viewerBlockedOwners());
+  const blocked = await viewerBlockedOwners();
+  const blockedOwner = blockedOwnerOf(hearth, blocked);
   if (blockedOwner) {
     return (
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
@@ -235,6 +238,8 @@ export default async function HearthPage({
     };
   };
   const image = hearthLogo(hearth);
+  // The collective this Hearth sits under, and the Hearths under it (doc 2759: ZAO Music).
+  const [parent, children] = await Promise.all([loadParent(hearth.parent_hearth_id), loadChildren(hearth.id, blocked)]);
   const pending = meta.review === "pending";
   const isCreator = hearth.type === "creator";
   const tags = Array.isArray(meta.tags) ? meta.tags : [];
@@ -286,7 +291,8 @@ export default async function HearthPage({
               <span className="rounded-md bg-accent/20 px-2 py-0.5 text-[10px] uppercase tracking-wide text-accent">
                 {hearthStatusLabel(hearth.status)}
               </span>
-              <OwnerBadge ownerFid={hearth.owner_fid} />
+              <OwnerBadge ownerFid={hearth.owner_fid} ownerWallet={hearth.owner_wallet} />
+              <FollowButton fid={hearth.owner_fid} />
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -300,6 +306,7 @@ export default async function HearthPage({
               targetId={hearth.id}
               hearthId={hearth.id}
               ownerFid={hearth.owner_fid}
+              ownerWallet={hearth.owner_wallet}
               hasOwner={ownerIdentity !== null}
             />
           </div>
@@ -308,8 +315,17 @@ export default async function HearthPage({
           slug={hearth.slug}
           name={hearth.name}
           ownerFid={hearth.owner_fid}
+          ownerWallet={hearth.owner_wallet}
           channel={fc?.channel ?? undefined}
         />
+        {parent && (
+          <p className="mt-3 text-sm text-muted">
+            Part of{" "}
+            <Link href={`/c/${parent.slug}`} className="font-medium text-foreground underline-offset-2 hover:underline">
+              {parent.name}
+            </Link>
+          </p>
+        )}
         {hearth.bio && <p className="mt-3 text-sm text-muted">{hearth.bio}</p>}
         {tags.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">
@@ -403,6 +419,27 @@ export default async function HearthPage({
 
       <HearthContextPanel context={readContext(hearth.metadata)} />
 
+      {children.length > 0 && (
+        <section className="mb-6" aria-labelledby="hearth-children">
+          <h2 id="hearth-children" className="mb-2 text-sm font-semibold">
+            In {hearth.name} <span className="font-normal text-muted">({children.length})</span>
+          </h2>
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {children.map((c) => (
+              <li key={c.slug}>
+                <Link
+                  href={`/c/${c.slug}`}
+                  className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-2 py-2 text-sm hover:bg-black/20"
+                >
+                  <Avatar name={c.name} image={c.image} className="h-8 w-8 shrink-0 text-sm" />
+                  <span className="truncate">{c.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <HearthTabs
         panes={[
           {
@@ -482,6 +519,7 @@ export default async function HearthPage({
                 hearthId={hearth.id}
                 counts={{ backers: backers.length, boosts: boostCount }}
                 ownerFid={hearth.owner_fid}
+                ownerWallet={hearth.owner_wallet}
                 hasOwner={ownerIdentity !== null}
               />
             ),
@@ -494,6 +532,7 @@ export default async function HearthPage({
                 hearthId={hearth.id}
                 hearthName={hearth.name}
                 ownerFid={hearth.owner_fid == null ? null : Number(hearth.owner_fid)}
+                ownerWallet={hearth.owner_wallet}
               />
             ),
           },

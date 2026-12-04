@@ -21,6 +21,12 @@ export default function Footer() {
           <Link href="/blog" className="hover:text-foreground">
             Blog
           </Link>
+          <Link href="/features" className="hover:text-foreground">
+            Features
+          </Link>
+          <a href="/llms.txt" className="hover:text-foreground">
+            llms.txt
+          </a>
           <Link href="/access" className="hover:text-foreground">
             What you can do
           </Link>

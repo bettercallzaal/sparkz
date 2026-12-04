@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { useViewer } from "@/lib/view-as";
+import { canManageHearth } from "@/lib/can-manage";
 import CopyButton from "./CopyButton";
 import ShareButton from "./ShareButton";
 
@@ -15,17 +16,19 @@ export default function SharePreview({
   slug,
   name,
   ownerFid,
+  ownerWallet = null,
   channel,
 }: {
   slug: string;
   name: string;
   ownerFid: number | null;
+  ownerWallet?: string | null;
   channel: string | null;
 }) {
-  const { admin, fid } = useViewer();
+  const viewer = useViewer();
   // The full link needs the browser's origin; the server render uses "" (no mismatch).
   const origin = useSyncExternalStore(noopSubscribe, () => window.location.origin, () => "");
-  const canSee = admin || (fid !== null && ownerFid !== null && fid === ownerFid);
+  const canSee = canManageHearth(viewer, ownerFid, ownerWallet);
   if (!canSee) return null;
 
   const path = `/c/${slug}`;

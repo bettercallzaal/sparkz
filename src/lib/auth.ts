@@ -2,7 +2,9 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { getServiceClient } from "@/lib/supabase/server";
-import { sessionClaims, sessionFid } from "@/lib/session";
+import { sessionClaims } from "@/lib/session";
+import { adminGate } from "@/lib/admin-gate";
+import { ownsHearth } from "@/lib/can-manage";
 
 import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
 
@@ -57,10 +59,19 @@ export function isAdmin(req: NextRequest): boolean {
   return isAdminSession(req);
 }
 
-// Returns null when authorized; otherwise the response to return immediately.
+// A refused admin answer is never cached by a shared cache.
+const NO_STORE = { "cache-control": "no-store" };
+
+// The shared gate (lib/admin-gate.ts) decides; this turns its answer into a response.
+// Returns null when authorized; otherwise the response to return immediately:
+// 401 with no verified session, 403 for a signed-in visitor who is not an admin.
 export function requireAdmin(req: NextRequest): NextResponse | null {
-  if (isAdmin(req)) return null;
-  return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  const gate = adminGate(req);
+  if (gate === "admin") return null;
+  if (gate === "not-admin") {
+    return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403, headers: NO_STORE });
+  }
+  return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401, headers: NO_STORE });
 }
 
 // The routes the background agent calls (agent/src/sparkz.ts): the capsules list, the
@@ -72,12 +83,15 @@ export function isAdminOrAgent(req: NextRequest): boolean {
 
 export function requireAdminOrAgent(req: NextRequest): NextResponse | null {
   if (isAdminOrAgent(req)) return null;
-  return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401, headers: NO_STORE });
 }
 
-// Owner-or-operator gate for one Hearth. Allows the request when the verified
-// session FID equals hearths.owner_fid, or when a human admin session is present. Both
-// paths fail closed: no session, no owner, or an unknown Hearth is a 401/404.
+// Owner-or-operator gate for one Hearth. Allows the request when the verified session's
+// FID equals hearths.owner_fid, or its verified wallet address equals hearths.owner_wallet
+// (Sign-In with Ethereum, or a Sparkz account that linked that wallet: no Farcaster
+// needed), or when a human admin session is present. Fails closed: no session, no owner,
+// or an unknown Hearth is a 401/404. Ownership opens the owner routes only; the token
+// launch keeps its own operator-only gate (lib/empire/deploy-guard.ts).
 // Returns null when authorized; otherwise the response to return immediately.
 export async function requireHearthOwner(
   req: NextRequest,
@@ -85,21 +99,23 @@ export async function requireHearthOwner(
 ): Promise<NextResponse | null> {
   if (isAdmin(req)) return null;
 
-  const fid = sessionFid(req);
-  if (!fid) {
+  const claims = sessionClaims(req);
+  const fid = claims?.fid ?? null;
+  const address = claims?.address ?? null;
+  if (!fid && !address) {
     return NextResponse.json({ ok: false, error: "Sign in to manage this Hearth" }, { status: 401 });
   }
 
   const { data, error } = await getServiceClient()
     .from("hearths")
-    .select("owner_fid")
+    .select("owner_fid, owner_wallet")
     .eq("id", hearthId)
     .maybeSingle();
   if (error) throw error;
   if (!data) return NextResponse.json({ ok: false, error: "hearth not found" }, { status: 404 });
 
-  // owner_fid is bigint in Postgres; compare as numbers.
-  if (data.owner_fid == null || Number(data.owner_fid) !== fid) {
+  const owner = data as { owner_fid: number | string | null; owner_wallet: string | null };
+  if (!ownsHearth({ fid, address }, owner.owner_fid, owner.owner_wallet)) {
     return NextResponse.json({ ok: false, error: "Only this Hearth's owner can do that" }, { status: 403 });
   }
   return null;

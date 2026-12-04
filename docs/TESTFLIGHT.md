@@ -114,6 +114,13 @@ then bump Build to 2 in Xcode and repeat step 7. Builds expire after 90 days. Si
 
 The script stops with a message if an ID, the key file or `ios/` is missing. It also stops if the key sits inside the repo or is world-readable. It never prints the key.
 
+### 10. Rename from "Sparkz App" to "Sparkz" (ORD-1269, 3 Dec 2026)
+
+Two separate names, changed in two separate places:
+
+1. **The build's product name (done in the repo).** `PRODUCT_NAME` in `ios/App/App.xcodeproj/project.pbxproj` is `Sparkz` in both the Debug and Release configurations (it was `Sparkz App`). The home-screen label already came from `CFBundleDisplayName` = `Sparkz` in `ios/App/App/Info.plist`. Bundle identifier, signing, team and provisioning are unchanged. `src/lib/ios-product-name.test.ts` fails if `PRODUCT_NAME = "Sparkz App"` comes back. Xcode may rewrite the product reference (`Sparkz App.app` to `Sparkz.app`) in the pbxproj the next time it opens the project: commit that change.
+2. **The App Store listing name (Zaal only, in App Store Connect).** The repo cannot change it. In App Store Connect > the app, create a new iOS version, set the Name to `Sparkz` for that version, attach a build and submit it for review. The listing keeps "Sparkz App" until that version is approved. No agent makes this change.
+
 ## Known gaps, for later
 
 - Push notifications: `@capacitor/push-notifications` plus an APNs key from the developer account. Needs a small API route on Sparkz to store device tokens.

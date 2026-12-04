@@ -18,3 +18,10 @@ test("pending Hearth is hidden from a stranger, visible to its owner and an admi
   assert.equal(canViewHearth({ review: "pending" }, 42, null, true), true);
   assert.equal(canViewHearth({ review: "approved" }, 42, null, false), true);
 });
+
+test("a pending Hearth owned by a wallet is visible to that wallet's session only", () => {
+  const wallet = "0xabcdef0123456789abcdef0123456789abcdef01";
+  assert.equal(canViewHearth({ review: "pending" }, null, { fid: null, address: wallet }, false, wallet.toUpperCase().replace("0X", "0x")), true);
+  assert.equal(canViewHearth({ review: "pending" }, null, { fid: null, address: "0x1111111111111111111111111111111111111111" }, false, wallet), false);
+  assert.equal(canViewHearth({ review: "pending" }, null, { fid: 7, address: null }, false, wallet), false);
+});

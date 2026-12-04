@@ -34,6 +34,10 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // ORD-1268: /collabs (double l) is a common misspelling of the /colabs page.
+  async redirects() {
+    return [{ source: "/collabs", destination: "/colabs", permanent: true }];
+  },
 };
 
 export default nextConfig;

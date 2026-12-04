@@ -12,6 +12,7 @@ import { SESSION_COOKIE, mintSession } from "@/lib/session";
 const ROUTES: Record<string, () => Promise<{ POST: (req: NextRequest) => Promise<Response> }>> = {
   "account/delete": () => import("./account/delete/route"),
   "admin/claim-hearth": () => import("./admin/claim-hearth/route"),
+  "admin/partner-link": () => import("./admin/partner-link/route"),
   "admin/seed-zao": () => import("./admin/seed-zao/route"),
   audit: () => import("./audit/route"),
   backers: () => import("./backers/route"),
@@ -31,6 +32,8 @@ const ROUTES: Record<string, () => Promise<{ POST: (req: NextRequest) => Promise
   boost: () => import("./boost/route"),
   team: () => import("./team/route"),
   waitlist: () => import("./waitlist/route"),
+  "partners/songchainn/hearths": () => import("./partners/songchainn/hearths/route"),
+  "partners/songchainn/sparks": () => import("./partners/songchainn/sparks/route"),
 };
 
 const KEY = "test-only-session-secret-0123456789abcdef"; // throwaway, never a real secret
@@ -54,6 +57,6 @@ for (const [path, load] of Object.entries(ROUTES)) {
   });
 }
 
-test("the table covers the 17 gated routes listed in issue #381 plus boost, team, waitlist and account delete", () => {
-  assert.equal(Object.keys(ROUTES).length, 21);
+test("the table covers the 17 gated routes listed in issue #381 plus boost, team, waitlist, account delete the two SONGCHAINN partner routes and admin partner-link", () => {
+  assert.equal(Object.keys(ROUTES).length, 24);
 });

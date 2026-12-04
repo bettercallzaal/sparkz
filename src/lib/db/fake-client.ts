@@ -62,7 +62,10 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
 
   private match(r: Row): boolean {
     return this.filters.every((f) => {
-      const v = r[f.col];
+      // "metadata->>key" reads a key of a jsonb column as text, as Postgres does.
+      const path = f.col.split("->>");
+      const raw = path.length === 2 ? (r[path[0]] as Row | null | undefined)?.[path[1]] : r[f.col];
+      const v = path.length === 2 && raw !== undefined && raw !== null ? String(raw) : raw;
       if (f.op === "eq") return v === f.v;
       if (f.op === "lt") return (v as number | string) < (f.v as number | string);
       if (f.op === "gt") return (v as number | string) > (f.v as number | string);

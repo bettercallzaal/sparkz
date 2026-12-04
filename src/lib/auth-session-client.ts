@@ -117,6 +117,8 @@ export type OtherProvider = "apple" | "google" | "github" | "email";
 export interface SignInOptions {
   providers: Record<OtherProvider, boolean>;
   linked: { provider: string; label: string | null }[];
+  /** True when the server accepts native Google sign-in (the iPhone app). */
+  googleNative?: boolean;
 }
 
 // Which ways beyond Farcaster and a wallet are switched on, and which this person has
@@ -129,6 +131,7 @@ export async function signInOptions(): Promise<SignInOptions> {
   return {
     providers: { ...off.providers, ...j.data.providers },
     linked: Array.isArray(j.data.linked) ? j.data.linked : [],
+    googleNative: j.data.googleNative === true,
   };
 }
 

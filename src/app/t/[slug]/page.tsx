@@ -1,0 +1,115 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
+import { getServiceClient } from "@/lib/supabase/server";
+import type { Hearth } from "@/lib/supabase/types";
+import Avatar from "@/app/_components/Avatar";
+import { hearthLogo } from "@/lib/hearth-logo";
+import { httpsHref } from "@/lib/safe-href";
+import { canViewHearth } from "@/lib/hearth-visibility";
+import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
+import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
+import { viewerBlockedOwners } from "@/lib/blocks-viewer";
+import { blockedOwnerOf } from "@/lib/moderation";
+import { isTorch, loadLitHearths, torchPartnerId, MAX_LIT } from "@/lib/torches";
+
+export const dynamic = "force-dynamic";
+
+// A Torch's page (doc 2764): the app, its site, and every public Hearth it lit. The Torch
+// is a Hearth underneath, so the same visibility rules apply: a pending Torch is seen only
+// by its owner and admins, and a blocked owner's Torch is not shown.
+
+async function loadHearth(slug: string): Promise<Hearth | null> {
+  try {
+    const { data } = await getServiceClient().from("hearths").select("*").eq("slug", slug).maybeSingle();
+    return (data as Hearth | null) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const h = await loadHearth(slug);
+  if (!h || !isTorch(h)) return { title: "Torch" };
+  const desc = h.bio ?? `${h.name} runs on Sparkz.`;
+  return {
+    title: `${h.name} Torch`,
+    description: desc,
+    openGraph: { title: `${h.name} - a Sparkz Torch`, description: desc, type: "website" },
+  };
+}
+
+export default async function TorchPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const hearth = await loadHearth(slug);
+  if (!hearth || !isTorch(hearth)) notFound();
+
+  const jar = await cookies();
+  const viewer = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
+  const admin = isAdminFid(viewer?.fid) || isAdminAddress(viewer?.address);
+  if (!canViewHearth(hearth.metadata, hearth.owner_fid, viewer, admin, hearth.owner_wallet)) notFound();
+  const blocked = await viewerBlockedOwners();
+  if (blockedOwnerOf(hearth, blocked)) notFound();
+
+  const lit = await loadLitHearths(torchPartnerId(hearth), blocked);
+  const meta = hearth.metadata as { links?: { website?: string } };
+  const site = httpsHref(meta.links?.website);
+
+  return (
+    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
+      <Link href="/explore" className="text-sm text-muted hover:text-foreground">
+        &larr; Explore
+      </Link>
+
+      <header className="mb-6 mt-4 flex items-start gap-4">
+        <Avatar name={hearth.name} image={hearthLogo(hearth)} className="h-16 w-16 text-2xl" />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold tracking-tight">{hearth.name}</h1>
+            <span className="rounded-md bg-accent/20 px-2 py-0.5 text-[10px] uppercase tracking-wide text-accent">
+              Torch
+            </span>
+          </div>
+          <p className="mt-1 text-sm text-muted">An app that runs on Sparkz and carries the fire out to its own site.</p>
+          {hearth.bio ? <p className="mt-3 text-sm">{hearth.bio}</p> : null}
+          <div className="mt-3 flex flex-wrap gap-3 text-sm">
+            {site ? (
+              <a href={site} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
+                Open {hearth.name}
+              </a>
+            ) : null}
+            <Link href={`/c/${hearth.slug}`} className="text-muted hover:text-foreground">
+              Its Hearth and Sparks
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <section className="glass p-4">
+        <h2 className="text-lg font-semibold">
+          Hearths lit by {hearth.name}{" "}
+          <span className="text-sm font-normal text-muted">
+            ({lit.length}
+            {lit.length >= MAX_LIT ? "+" : ""})
+          </span>
+        </h2>
+        {lit.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">None live yet. They show here once approved.</p>
+        ) : (
+          <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {lit.map((h) => (
+              <li key={h.slug}>
+                <Link href={`/c/${h.slug}`} className="glass glass-hover flex items-center gap-3 p-3">
+                  <Avatar name={h.name} image={h.image} className="h-10 w-10 text-base" />
+                  <span className="truncate font-medium">{h.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </main>
+  );
+}

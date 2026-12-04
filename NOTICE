@@ -50,3 +50,11 @@ Quilcast (https://github.com/backmeupplz/quilcast)
   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
   SOFTWARE.
+
+Portions derived from Add Play Button
+-------------------------------------
+src/lib/embeds/providers.ts carries URL-to-embed patterns, the iframe allow string and
+the per-host referrer policy derived from Add Play Button
+(https://github.com/bluedrums/AddPlayButton), Copyright (c) 2025-2026 Rain On Me
+Productions, MIT License. The Add Play Button name and logo are not licensed here, and
+each media provider's own terms still apply to its player.

@@ -130,12 +130,12 @@ test("report: a Spark report takes the Spark's Hearth", async () => {
 test("reports list and review: admin only", async () => {
   tables.content_reports.push({ id: SPARK, status: "open", created_at: "2026-11-21T10:00:00Z" });
   const { GET, PATCH } = await import("./route");
-  assert.equal((await GET(req("reports", "GET", { fid: ME }))).status, 401);
+  assert.equal((await GET(req("reports", "GET", { fid: ME }))).status, 403);
   const list = await GET(req("reports", "GET", { fid: ADMIN }));
   assert.equal(list.status, 200);
   assert.equal((await list.json()).data.length, 1);
 
-  assert.equal((await PATCH(req("reports", "PATCH", { fid: ME, body: { id: SPARK, status: "reviewed" } }))).status, 401);
+  assert.equal((await PATCH(req("reports", "PATCH", { fid: ME, body: { id: SPARK, status: "reviewed" } }))).status, 403);
   assert.equal(tables.content_reports[0].status, "open");
   const done = await PATCH(req("reports", "PATCH", { fid: ADMIN, body: { id: SPARK, status: "reviewed" } }));
   assert.equal(done.status, 200);

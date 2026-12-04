@@ -62,6 +62,8 @@ test("no session and no token: not admin, requireAdmin answers 401", async () =>
     const res = requireAdmin(req());
     assert.equal(res?.status, 401);
     assert.deepEqual(await res?.json(), { ok: false, error: "Unauthorized" });
+    assert.equal(res?.headers.get("cache-control"), "no-store");
+    assert.equal(requireAdminOrAgent(req())?.headers.get("cache-control"), "no-store");
   });
 });
 
@@ -108,7 +110,9 @@ test("an admin session (FID or address) is admin; a tester session is not", asyn
     assert.equal(isAdminSession(req({}, mintSession(ADMIN_FID))), true);
     assert.equal(isAdminSession(req({}, mintAddressSession(ADMIN_ADDRESS.toUpperCase().replace("0X", "0x")))), true);
     assert.equal(isAdminSession(req({}, mintSession(TESTER_FID))), false);
-    assert.equal(requireAdmin(req({}, mintSession(TESTER_FID)))?.status, 401);
+    assert.equal(requireAdmin(req({}, mintSession(TESTER_FID)))?.status, 403);
+    assert.equal(requireAdmin(req({}, mintSession(TESTER_FID)))?.headers.get("cache-control"), "no-store");
+    assert.equal(requireAdmin(req({}))?.status, 401);
   });
 });
 

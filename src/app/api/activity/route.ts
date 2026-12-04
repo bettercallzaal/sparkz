@@ -132,6 +132,6 @@ export async function GET(req: NextRequest) {
     };
     return privateNoStore(ok(res));
   } catch (err) {
-    return serverError(err, "activity.GET");
+    return privateNoStore(serverError(err, "activity.GET"));
   }
 }

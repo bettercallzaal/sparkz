@@ -60,6 +60,6 @@ export async function GET(req: NextRequest) {
         .filter((x) => x !== null),
     ));
   } catch (err) {
-    return serverError(err, "me.backings.GET");
+    return privateNoStore(serverError(err, "me.backings.GET"));
   }
 }

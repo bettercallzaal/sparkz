@@ -3,7 +3,7 @@ import { getServiceClient } from "@/lib/supabase/server";
 import { ok, badRequest, serverError } from "@/lib/http";
 import { isAdminOrAgent } from "@/lib/auth";
 import { sessionClaims } from "@/lib/session";
-import { blockedByHearthOwnerId, privateNoStore } from "@/lib/blocked-by-owner";
+import { hiddenFromViewerById, privateNoStore } from "@/lib/blocked-by-owner";
 
 // Public-safe columns of a Meme Receipt. This is a public endpoint, so it must not
 // `select("*")`: MemeReceipt also carries internal fields - `approver` (operator
@@ -18,7 +18,7 @@ const PUBLIC_RECEIPT_COLUMNS =
 export async function GET(req: NextRequest) {
   try {
     const hearthId = req.nextUrl.searchParams.get("hearth_id");
-    if (!hearthId) return badRequest("hearth_id is required");
+    if (!hearthId) return privateNoStore(badRequest("hearth_id is required"));
 
     // The operator console needs the full record (approver, creator, lessons) to
     // audit its own work; the public trail gets the safe subset only. Same endpoint,
@@ -26,8 +26,9 @@ export async function GET(req: NextRequest) {
     const columns = isAdminOrAgent(req) ? "*" : PUBLIC_RECEIPT_COLUMNS;
 
     // A Hearth whose owner blocked the viewer has no public trail for them: the same empty
-    // answer as a Hearth with no receipts. Operators are exempt. Fails closed.
-    if (!isAdminOrAgent(req) && (await blockedByHearthOwnerId(sessionClaims(req), hearthId))) {
+    // answer as a Hearth with no receipts. Only the operator console (admin cookie or agent token, which reads the full record) is exempt.
+    // A failed block read counts as blocked.
+    if (!isAdminOrAgent(req) && (await hiddenFromViewerById(sessionClaims(req), hearthId))) {
       return privateNoStore(ok([]));
     }
 
@@ -40,6 +41,6 @@ export async function GET(req: NextRequest) {
     if (error) throw error;
     return privateNoStore(ok(data));
   } catch (err) {
-    return serverError(err, "receipts.GET");
+    return privateNoStore(serverError(err, "receipts.GET"));
   }
 }

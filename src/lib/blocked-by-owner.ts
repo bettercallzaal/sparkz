@@ -15,7 +15,9 @@ import type { SessionClaims } from "@/lib/session";
 // Known limit: a signed-out visitor has no identity to match, so an owner's block cannot
 // hide the Hearth from them. A block is keyed by the identity the Hearth owner saw.
 
-const MAX_BLOCKERS = 1000;
+// 500, not 1000: PostgREST caps a response at 1000 rows by default, so asking for 1001 could
+// come back as a silent 1000 and read as "not too long". 501 never reaches that cap.
+const MAX_BLOCKERS = 500;
 
 // Every identity this session answers to, so a block placed on any of them applies. The
 // FID, the wallet and a linked account can all be set on one session.
@@ -81,7 +83,8 @@ export async function blockedByHearthOwnerId(claims: SessionClaims | null, heart
 // Answers that depend on who is asking must never sit in a shared cache (CDN, proxy).
 export function privateNoStore<T extends Response>(res: T): T {
   res.headers.set("Cache-Control", "private, no-store");
-  res.headers.set("Vary", "Cookie");
+  const vary = res.headers.get("Vary");
+  if (!vary || !/(^|,)\s*(cookie|\*)\s*(,|$)/i.test(vary)) res.headers.set("Vary", vary ? `${vary}, Cookie` : "Cookie");
   return res;
 }
 
@@ -90,4 +93,29 @@ export const PRIVATE_NO_STORE_HEADERS = { "Cache-Control": "private, no-store", 
 // A viewer-set union: the Hearth owners the viewer blocked plus the owners who blocked them.
 export function unionSets(a: ReadonlySet<string>, b: ReadonlySet<string>): Set<string> {
   return new Set([...a, ...b]);
+}
+
+// For a route keyed by one Hearth (slug or id): the block check that never tells a failed
+// lookup apart from a hidden Hearth. A failed read is logged and counts as blocked, so the
+// route gives the missing-Hearth answer (still fail closed, and no 500 that would say the
+// Hearth exists).
+export async function hiddenFromViewer(
+  claims: SessionClaims | null,
+  hearth: { owner_fid?: number | null; owner_wallet?: string | null },
+): Promise<boolean> {
+  try {
+    return await blockedByHearthOwner(claims, hearth);
+  } catch (err) {
+    console.error("[sparkz:blocked-by-owner]", err);
+    return true;
+  }
+}
+
+export async function hiddenFromViewerById(claims: SessionClaims | null, hearthId: string): Promise<boolean> {
+  try {
+    return await blockedByHearthOwnerId(claims, hearthId);
+  } catch (err) {
+    console.error("[sparkz:blocked-by-owner]", err);
+    return true;
+  }
 }

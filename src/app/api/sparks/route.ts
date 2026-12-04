@@ -7,7 +7,7 @@ import { sessionClaims, sessionFid } from "@/lib/session";
 import { ownsHearth } from "@/lib/can-manage";
 import { blockedOwners } from "@/lib/blocks-server";
 import { isBlockedHearth } from "@/lib/moderation";
-import { blockedByHearthOwner, privateNoStore } from "@/lib/blocked-by-owner";
+import { hiddenFromViewer, privateNoStore } from "@/lib/blocked-by-owner";
 import type { Spark } from "@/lib/supabase/types";
 
 // Sparks: an event on a Hearth (migration 0008; plan in vault
@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
     if (!hearth) return privateNoStore(badRequest("No Hearth with that slug."));
     const h = hearth as { id: string; owner_fid: number | null; owner_wallet: string | null };
     // The owner blocked this viewer: answer exactly as for a missing Hearth. Fails closed.
-    if (await blockedByHearthOwner(sessionClaims(req), h)) return privateNoStore(badRequest("No Hearth with that slug."));
+    if (await hiddenFromViewer(sessionClaims(req), h)) return privateNoStore(badRequest("No Hearth with that slug."));
     if (isBlockedHearth(h, await blockedOwners(sessionClaims(req)))) return privateNoStore(ok([] as Spark[]));
 
     const manager = isAdmin(req) || ownsHearth(sessionClaims(req), h.owner_fid, h.owner_wallet);
@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
     if (error) throw error;
     return privateNoStore(ok((data ?? []) as Spark[]));
   } catch (err) {
-    return serverError(err, "sparks.GET");
+    return privateNoStore(serverError(err, "sparks.GET"));
   }
 }
 

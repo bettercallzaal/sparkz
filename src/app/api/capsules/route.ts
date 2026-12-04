@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
     if (error) throw error;
     return privateNoStore(ok(withoutBlocked((data as Hearth[]) ?? [], unionSets(blocked, blockedBy)).map(publicHearth)));
   } catch (err) {
-    return serverError(err, "hearths.GET");
+    return privateNoStore(serverError(err, "hearths.GET"));
   }
 }
 

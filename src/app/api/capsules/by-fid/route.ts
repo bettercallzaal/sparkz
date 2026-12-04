@@ -72,6 +72,6 @@ export async function GET(req: NextRequest) {
     });
     return privateNoStore(ok(rows));
   } catch (err) {
-    return serverError(err, "hearths.by-fid.GET");
+    return privateNoStore(serverError(err, "hearths.by-fid.GET"));
   }
 }

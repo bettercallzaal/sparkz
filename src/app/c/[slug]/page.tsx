@@ -212,10 +212,17 @@ export default async function HearthPage({
   const viewer = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
   const admin = isAdminFid(viewer?.fid) || isAdminAddress(viewer?.address);
   if (!canViewHearth(hearth.metadata, hearth.owner_fid, viewer, admin, hearth.owner_wallet)) notFound();
-  // The owner blocked this viewer: answer exactly as for a missing or hidden Hearth. Admins
-  // keep access for moderation. A failed read throws, so the page never renders (fail closed).
-  const blockedByOwners = await ownersWhoBlocked(viewer);
-  if (!admin && isBlockedHearth(hearth, blockedByOwners)) notFound();
+  // The owner blocked this viewer: answer exactly as for a missing or hidden Hearth, with no
+  // exception for admins (moderation has /admin/hearths). A failed block read also answers
+  // 404 and logs: failing closed without a 500 that would say the Hearth exists.
+  let blockedByOwners: Set<string>;
+  try {
+    blockedByOwners = await ownersWhoBlocked(viewer);
+  } catch (err) {
+    console.error("[sparkz:blocked-by-owner]", err);
+    notFound();
+  }
+  if (isBlockedHearth(hearth, blockedByOwners)) notFound();
   const ownerIdentity = hearthOwnerIdentity(hearth);
   const alreadyBoosted = viewerBoosted(backers, viewer);
   // The viewer blocked this Hearth's owner (migration 0009): show nothing of theirs, only

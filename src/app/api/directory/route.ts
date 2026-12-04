@@ -104,6 +104,6 @@ export async function GET(req: NextRequest) {
 
     return privateNoStore(ok(items));
   } catch (err) {
-    return serverError(err, "directory.GET");
+    return privateNoStore(serverError(err, "directory.GET"));
   }
 }

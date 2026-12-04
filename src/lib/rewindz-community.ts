@@ -257,13 +257,18 @@ const HEADINGS: Record<SourceId, { heading: string; credit: string }> = {
 export interface LoadDeps {
   fetchFn: FetchLike;
   db: () => SupabaseClient;
+  /** Wraps the Sparkz database read so the page can cache it. A throw is not cached. */
+  cacheSparkz?: (run: () => Promise<RewindzSection>) => Promise<RewindzSection>;
 }
 
 /** Loads every source in the config. A source that fails becomes an error section, never zeros. */
 export async function loadCommunityRewindz(config: CommunityConfig, deps: LoadDeps): Promise<RewindzSection[]> {
   const run = async (source: SourceId): Promise<RewindzSection> => {
     try {
-      if (source === "sparkz") return await sparkzSection(deps.db(), config.period);
+      if (source === "sparkz") {
+        const read = () => sparkzSection(deps.db(), config.period);
+        return await (deps.cacheSparkz ? deps.cacheSparkz(read) : read());
+      }
       if (source === "wavewarz-info") return await wavewarzSection(deps.fetchFn, config.period);
       return await wavezstationSection(deps.fetchFn, config.period);
     } catch (err) {

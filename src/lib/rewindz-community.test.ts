@@ -226,3 +226,19 @@ test("Sparkz boosts on many Hearths are looked up in chunks and stay exact below
   const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.zao, { fetchFn: feed({}), db: () => db });
   assert.equal(s.cards[1].value, "450");
 });
+
+test("the Sparkz database read goes through the cache wrapper and a cached section skips the database", async () => {
+  let dbCalls = 0;
+  const db = () => { dbCalls++; throw new Error("db should not be read on a cache hit"); };
+  const cached = { source: "sparkz", heading: "cached", status: "ok", cards: [], credit: "c" } as unknown as import("./rewindz-community").RewindzSection;
+  const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.zao, { fetchFn: feed({}), db, cacheSparkz: async () => cached });
+  assert.equal(s, cached);
+  assert.equal(dbCalls, 0);
+});
+
+test("a Sparkz read that throws inside the cache wrapper still becomes an error section", async () => {
+  const [s] = await loadCommunityRewindz(COMMUNITY_CONFIGS.zao, {
+    fetchFn: feed({}), db: noDb, cacheSparkz: (run) => run(),
+  });
+  assert.equal(s.status, "error");
+});

@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { unstable_cache } from "next/cache";
 import { getServiceClient } from "@/lib/supabase/server";
 import { getCommunityConfig, loadCommunityRewindz, type CommunityConfig, type RewindzSection } from "@/lib/rewindz-community";
 
-// Rendered per request so an errored source is never cached. The external fetches below
-// still cache for 5 minutes, which keeps WaveWarZ and WaveStation traffic low.
+// Rendered per request so an errored source is never cached. The external fetches and the
+// Sparkz database counts below both cache for 5 minutes, so a shared link cannot hammer the
+// database (ZAODEVZ review on PR 522: "cache the Sparkz DB counts").
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ community: string }> }): Promise<Metadata> {
@@ -50,6 +52,8 @@ export default async function CommunityRewindzPage({ params }: { params: Promise
   const sections = await loadCommunityRewindz(config, {
     fetchFn: (url) => fetch(url, { next: { revalidate: 300 }, signal: AbortSignal.timeout(8000) }),
     db: getServiceClient,
+    // unstable_cache stores only a returned section; a throw is not cached, so an error retries.
+    cacheSparkz: (run) => unstable_cache(run, ["rewindz-sparkz", config.slug], { revalidate: 300 })(),
   });
   return <main className="mx-auto min-h-screen max-w-4xl px-4 py-10 sm:py-16">
     <Header config={config} />

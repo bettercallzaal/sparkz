@@ -1,7 +1,7 @@
 import { getServiceClient } from "@/lib/supabase/server";
 import { isPublicReview, PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
 import { hearthLogo } from "@/lib/hearth-logo";
-import { withoutBlocked } from "@/lib/moderation";
+import { isBlockedHearth, withoutBlocked } from "@/lib/moderation";
 import { SONGCHAINN_PARTNER, songchainnHearthSlug } from "@/lib/partner-songchainn";
 
 // Torches (research doc 2764, Zaal 4 Dec 2026: "Songchain torch. Is its own sparkz app").
@@ -51,23 +51,29 @@ function relative(row: Row): TorchRelative {
   return { slug: row.slug, name: row.name, image: hearthLogo(row) };
 }
 
-/** The public Torch with this slug, or null (missing, pending, or not a Torch). */
-export async function loadTorch(slug: string): Promise<TorchRelative | null> {
+/**
+ * The public Torch with this slug, or null (missing, pending, not a Torch, or its owner is
+ * in `hidden`: the owners who blocked the viewer, so a Hearth's "lit by" line does not name
+ * a Torch whose own page answers 404 for that viewer).
+ */
+export async function loadTorch(slug: string, hidden: ReadonlySet<string>): Promise<TorchRelative | null> {
   try {
     const { data, error } = await getServiceClient()
       .from("hearths")
-      .select("slug, name, metadata")
+      .select("slug, name, metadata, owner_fid, owner_wallet")
       .eq("slug", slug)
       .maybeSingle();
     if (error || !data) return null;
     const row = data as Row;
+    if (isBlockedHearth(row, hidden)) return null;
     return isPublicReview(row.metadata) && isTorch(row) ? relative(row) : null;
   } catch {
     return null;
   }
 }
 
-/** The public Hearths a Torch lit, newest name order, without blocked owners. */
+/** The public Hearths a Torch lit, newest name order, without the owners in `blocked`
+ * (the caller passes both directions: owners the viewer blocked and owners who blocked the viewer). */
 export async function loadLitHearths(partnerId: string, blocked: ReadonlySet<string>): Promise<TorchRelative[]> {
   try {
     const { data, error } = await getServiceClient()

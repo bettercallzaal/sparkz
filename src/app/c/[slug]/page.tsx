@@ -278,7 +278,7 @@ export default async function HearthPage({
   const [parent, children] = await Promise.all([loadParent(hearth.parent_hearth_id, blockedByOwners), loadChildren(hearth.id, unionSets(blocked, blockedByOwners))]);
   // Torches (doc 2764): the app that opened this Hearth, and whether this Hearth is one.
   const litSlug = litBySlug(hearth.metadata);
-  const litBy = litSlug && litSlug !== hearth.slug ? await loadTorch(litSlug) : null;
+  const litBy = litSlug && litSlug !== hearth.slug ? await loadTorch(litSlug, blockedByOwners) : null;
   const torch = isTorch(hearth);
   const pending = meta.review === "pending";
   const isCreator = hearth.type === "creator";

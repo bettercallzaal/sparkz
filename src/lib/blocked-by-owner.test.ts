@@ -8,6 +8,7 @@ import { loadChildren, loadParent } from "@/lib/hearth-family";
 import { loadPublicHearths } from "@/lib/public-hearths";
 import { searchHearths } from "@/lib/hearth-search";
 import { hearthPageGate } from "@/lib/hearth-page-gate";
+import { loadLitHearths, loadTorch } from "@/lib/torches";
 import type { SessionClaims } from "@/lib/session";
 
 // The owner-blocked-the-viewer gate (lib/blocked-by-owner.ts) and the helpers the server
@@ -170,4 +171,52 @@ test("Home, Search and Lore read the owner-blocked set through the fail-closed v
     assert.match(read(p), /viewerOwnersWhoBlocked\(\)/, p);
   }
   assert.match(read("../app/search/page.tsx"), /catch \(err: unknown\)[\s\S]*kind: "error"/);
+});
+
+// Torches (ORD-1645, grader finding on #540): a Torch is a Hearth underneath, so its page,
+// its metadata, the Hearths it lit and a Hearth's "lit by" line all hide from a viewer the
+// owner blocked.
+const TORCH = "55555555-5555-4555-8555-555555555555";
+function withTorch() {
+  tables.hearths.push(
+    row(TORCH, "torchy", { owner_fid: OWNER }, { metadata: { kind: "torch" } }),
+    row("66666666-6666-4666-8666-666666666666", "lit-blocked", { owner_fid: OWNER }, { metadata: { partner: "torchy" } }),
+    row("77777777-7777-4777-8777-777777777777", "lit-open", { owner_fid: 9000 }, { metadata: { partner: "torchy" } }),
+  );
+}
+
+test("loadTorch: null when the Torch's owner blocked the viewer, the Torch for anyone else", async () => {
+  withTorch();
+  assert.equal(await loadTorch("torchy", await ownersWhoBlocked(claims({ fid: VIEWER }))), null);
+  assert.equal((await loadTorch("torchy", await ownersWhoBlocked(claims({ fid: 7001 }))))?.slug, "torchy");
+  assert.equal((await loadTorch("torchy", await ownersWhoBlocked(null)))?.slug, "torchy");
+});
+
+test("loadLitHearths: leaves out a lit Hearth whose owner blocked the viewer", async () => {
+  withTorch();
+  const mine = new Set<string>();
+  const seen = async (c: SessionClaims | null) =>
+    (await loadLitHearths("torchy", unionSets(mine, await ownersWhoBlocked(c)))).map((h) => h.slug);
+  assert.deepEqual(await seen(claims({ fid: VIEWER })), ["lit-open"]);
+  assert.deepEqual(await seen(claims({ fid: 7001 })), ["lit-blocked", "lit-open"]);
+});
+
+test("Torch page: calls the gate and 404s before reading anything it lit, no admin exception", () => {
+  const src = read("../app/t/[slug]/page.tsx");
+  assert.match(src, /const gate = await hearthPageGate\(hearth, viewer\);\s*if \(!gate\.visible\) notFound\(\);/);
+  assert.doesNotMatch(src, /!admin && /);
+  const gate = src.indexOf("if (!gate.visible) notFound();");
+  assert.ok(gate > src.indexOf("canViewHearth(hearth.metadata") && gate < src.indexOf("await loadLitHearths("));
+  assert.match(src, /loadLitHearths\(torchPartnerId\(hearth\), unionSets\(blocked, gate\.blockedBy\)\)/);
+});
+
+test("Torch page metadata: the default title for a blocked viewer, before name or bio is read", () => {
+  const src = read("../app/t/[slug]/page.tsx");
+  const meta = src.slice(src.indexOf("export async function generateMetadata"), src.indexOf("export default async function TorchPage"));
+  assert.match(meta, /if \(!\(await hearthPageGate\(h, claims\)\)\.visible\) return \{ title: "Torch" \};/);
+  assert.ok(meta.indexOf("hearthPageGate(h, claims)") < meta.indexOf("h.bio"));
+});
+
+test("Hearth page: the lit-by Torch is loaded with the owners who blocked the viewer", () => {
+  assert.match(read("../app/c/[slug]/page.tsx"), /loadTorch\(litSlug, blockedByOwners\)/);
 });

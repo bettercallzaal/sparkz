@@ -2,12 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { FEEDBACK_URL } from "./feedback-url";
 
 const LINKS = [
   { href: "/explore", label: "Explore" },
   { href: "/demo", label: "How it works" },
   { href: "/profile", label: "Sign in with Farcaster" },
 ];
+
+const LINK_CLASS =
+  "block min-h-11 border-b border-border/60 py-3 text-sm text-muted hover:text-foreground active:text-foreground";
 
 // Mobile nav disclosure (shown < sm; the full nav shows inline on larger screens).
 export default function MobileNav() {
@@ -52,12 +56,23 @@ export default function MobileNav() {
                   <Link
                     href={l.href}
                     onClick={() => setOpen(false)}
-                    className="block min-h-11 border-b border-border/60 py-3 text-sm text-muted hover:text-foreground active:text-foreground"
+                    className={LINK_CLASS}
                   >
                     {l.label}
                   </Link>
                 </li>
               ))}
+              <li>
+                <a
+                  href={FEEDBACK_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setOpen(false)}
+                  className={LINK_CLASS}
+                >
+                  Feedback
+                </a>
+              </li>
             </ul>
           </nav>
         </>

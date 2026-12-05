@@ -6,7 +6,7 @@
 // Copyright (c) 2025-2026 Rain On Me Productions, MIT License: the URL-to-embed patterns,
 // the iframe allow string and the per-host referrer policy. Rewritten as a hostname table.
 
-export type ProviderId = "youtube" | "spotify" | "soundcloud" | "audius" | "vimeo" | "mixcloud" | "apple-music" | "tiktok";
+export type ProviderId = "youtube" | "spotify" | "soundcloud" | "audius" | "vimeo" | "mixcloud" | "apple-music" | "tiktok" | "djzao";
 
 export interface Provider {
   id: ProviderId;
@@ -135,6 +135,22 @@ export const PROVIDERS: Provider[] = [
     allow: MEDIA_ALLOW,
     referrerPolicy: "strict-origin-when-cross-origin",
   },
+  {
+    // DJ ZAO, The ZAO's own live mixer (bettercallzaal/DJ-ZAO). Only a listener lobby plays in a
+    // Hearth (dj.thezao.com/lobby/<name>); the mixer itself never does. DJ ZAO lets trysparkz.com
+    // frame that page (CSP frame-ancestors, DJ-ZAO #108). Zaal, 5 Dec: music on Sparkz (desk #245).
+    id: "djzao",
+    name: "DJ ZAO",
+    hosts: ["dj.thezao.com"],
+    embed: (u) => {
+      const m = u.pathname.match(/^\/lobby\/([A-Za-z0-9_-]{1,40})\/?$/);
+      return m ? `https://dj.thezao.com/lobby/${m[1]}` : null;
+    },
+    oembed: null, // title and art from the page's Open Graph tags
+    height: 420,
+    allow: "autoplay; encrypted-media; fullscreen",
+    referrerPolicy: "strict-origin-when-cross-origin",
+  },
 ];
 
 /** The provider for this URL by exact hostname, or null. https only. */
@@ -161,4 +177,5 @@ export const PLAYER_HOSTS = [
   "https://www.mixcloud.com",
   "https://embed.music.apple.com",
   "https://www.tiktok.com",
+  "https://dj.thezao.com",
 ];

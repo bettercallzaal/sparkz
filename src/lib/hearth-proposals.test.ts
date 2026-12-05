@@ -1,0 +1,82 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { VOTE_MS, canPropose, closesAt, isDue, proposalLabel, publicVoterCode, resultOf, resultWords, timeLeft } from "./hearth-proposals";
+import { OG_TOKEN, ZOR_TOKEN, WeightUnavailableError, ogCallData, optimismWeightSource, unitsToNumber, zorCallData } from "./governance-weight";
+
+const W = "0x1234567890abcdef1234567890abcdef12345678";
+const NOW = new Date("2026-12-07T12:00:00Z");
+
+test("who can propose: an admin, or any holder of OG or ZOR", () => {
+  assert.equal(canPropose({ admin: true, og: 0, zor: 0 }), true);
+  assert.equal(canPropose({ admin: false, og: 0.5, zor: 0 }), true);
+  assert.equal(canPropose({ admin: false, og: 0, zor: 3 }), true);
+  assert.equal(canPropose({ admin: false, og: 0, zor: 0 }), false);
+});
+
+test("the vote runs exactly 7 days and is due only once voting is open and the time is up", () => {
+  assert.equal(closesAt(NOW).getTime() - NOW.getTime(), 7 * 24 * 3600 * 1000);
+  assert.equal(VOTE_MS, 604_800_000);
+  const p = { status: "voting" as const, closes_at: closesAt(NOW).toISOString() };
+  assert.equal(isDue(p, NOW), false);
+  assert.equal(isDue(p, new Date(NOW.getTime() + VOTE_MS)), true);
+  assert.equal(isDue({ status: "proposed", closes_at: null }, NOW), false);
+  assert.equal(isDue({ status: "passed", closes_at: p.closes_at }, new Date(NOW.getTime() + VOTE_MS * 2)), false);
+});
+
+test("time left is plain words", () => {
+  const at = (ms: number) => new Date(NOW.getTime() + ms).toISOString();
+  const h = 3_600_000;
+  assert.equal(timeLeft(at(3 * 24 * h + 4 * h + 5), NOW), "3 days 4 hours left");
+  assert.equal(timeLeft(at(24 * h + 10), NOW), "1 day left");
+  assert.equal(timeLeft(at(5 * h + 10), NOW), "5 hours left");
+  assert.equal(timeLeft(at(10 * 60_000), NOW), "less than an hour left");
+  assert.equal(timeLeft(at(-1), NOW), "Voting has closed");
+  assert.equal(timeLeft(null, NOW), "");
+});
+
+test("labels and result words use counts, never a percentage", () => {
+  assert.equal(proposalLabel("not_passed"), "Not passed");
+  const r = resultOf([{ voter_id: "fid:1", choice: "yes", og: "1500", zor: 10 }, { voter_id: "fid:2", choice: "no", og: 100, zor: 0 }], 1000);
+  assert.equal(r.outcome, "passed");
+  assert.equal(r.yes, 1510);
+  assert.equal(r.ogTurnout, 1600);
+  const words = resultWords(r);
+  assert.ok(!words.includes("%"));
+  assert.match(words, /Yes 1,510, No 100/);
+});
+
+test("public voter code hides the identity and is stable", () => {
+  assert.equal(publicVoterCode("fid:19640"), publicVoterCode("fid:19640"));
+  assert.notEqual(publicVoterCode("fid:19640"), publicVoterCode("fid:19641"));
+  assert.ok(!publicVoterCode("fid:19640").includes("19640"));
+  assert.match(publicVoterCode("0xabc"), /^[0-9a-f]{8}$/);
+});
+
+test("weight call data is balanceOf(address) and balanceOf(address,id)", () => {
+  assert.equal(ogCallData(W), "0x70a08231" + "0".repeat(24) + W.slice(2));
+  assert.equal(zorCallData(W), "0x00fdd58e" + "0".repeat(24) + W.slice(2) + "0".repeat(64));
+  assert.equal(unitsToNumber(1_500_000_000_000_000_000n, 18), 1.5);
+  assert.equal(unitsToNumber(0n, 18), 0);
+});
+
+test("the real source reads only with eth_call, to the OG and ZOR contracts, and converts units", async () => {
+  const seen: { method: string; to: string }[] = [];
+  const f = (async (_u: unknown, init: { body: string }) => {
+    const b = JSON.parse(init.body);
+    seen.push({ method: b.method, to: b.params[0].to });
+    const raw = b.params[0].to === OG_TOKEN ? 2_500_000_000_000_000_000_000n : 7n;
+    return { ok: true, json: async () => ({ result: "0x" + raw.toString(16) }) };
+  }) as unknown as typeof fetch;
+  const w = await optimismWeightSource({ fetchImpl: f, rpcUrl: "http://rpc.test" }).read(W);
+  assert.deepEqual(w, { og: 2500, zor: 7 });
+  assert.ok(seen.every((s) => s.method === "eth_call"));
+  assert.deepEqual(seen.map((s) => s.to).sort(), [OG_TOKEN, ZOR_TOKEN].sort());
+});
+
+test("a failed read throws, it is never a zero weight", async () => {
+  const bad = (async () => ({ ok: true, json: async () => ({ error: { code: 3 } }) })) as unknown as typeof fetch;
+  await assert.rejects(optimismWeightSource({ fetchImpl: bad }).read(W), WeightUnavailableError);
+  const down = (async () => { throw new Error("offline"); }) as unknown as typeof fetch;
+  await assert.rejects(optimismWeightSource({ fetchImpl: down }).read(W), WeightUnavailableError);
+  await assert.rejects(optimismWeightSource({ fetchImpl: bad }).read("not-a-wallet"), WeightUnavailableError);
+});

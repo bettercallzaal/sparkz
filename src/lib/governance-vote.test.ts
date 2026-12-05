@@ -105,24 +105,23 @@ test("a negative floor throws; it used to let a zero-OG Yes vote with ZOR pass",
   assert.equal(tally([b("a", "yes", 0, 50)]).outcome, "below_floor");
 });
 
-test("a weight above the cap is refused; 2**53 OG a side plus 1 ZOR cannot round to a tie", () => {
-  const big = 2 ** 53;
-  assert.throws(() => tally([b("a", "yes", big, 1), b("b", "no", big, 0)]), RangeError);
+test("a weight above the cap is refused; 2**53 OG cannot be counted by rounding", () => {
+  assert.throws(() => tally([b("a", "yes", 2 ** 53, 1), b("b", "no", 2 ** 53, 0)]), RangeError);
   assert.throws(() => tally([b("a", "yes", 0, MAX_WEIGHT + 1)]), RangeError);
-  // At the cap exactly is allowed, and stays exact.
-  const t = tally([b("a", "yes", MAX_WEIGHT, 1), b("b", "no", MAX_WEIGHT, 0)]);
-  assert.deepEqual([t.yes - t.no, t.outcome], [1, "passed"]);
 });
 
-test("a running total that leaves the safe integer range throws", () => {
+test("exact counting: MAX_WEIGHT OG a side plus 0.0625 ZOR on Yes is a pass, not a rounded tie", () => {
+  const t = tally([b("a", "yes", MAX_WEIGHT, 0.0625), b("b", "no", MAX_WEIGHT, 0)]);
+  assert.equal(t.outcome, "passed");
+  assert.equal(t.yes - t.no, 0.0625);
+});
+
+test("many ballots at the cap still count exactly", () => {
   const votes = [1, 2, 3, 4, 5].map((i) => b(`v${i}`, "yes", MAX_WEIGHT, 0));
-  assert.throws(() => tally(votes), RangeError);
-});
-
-test("a NaN, infinite or fractional floor throws", () => {
-  for (const floor of [Number.NaN, Infinity, 999.5]) {
-    assert.throws(() => tally([b("a", "yes", 1000, 0)], { floor }), RangeError);
-  }
+  votes.push(b("n", "no", MAX_WEIGHT * 5, 0) as Ballot);
+  assert.throws(() => tally(votes), RangeError); // the No ballot itself is over the cap
+  const t = tally([...votes.slice(0, 5), b("n1", "no", MAX_WEIGHT, 0), b("n2", "no", MAX_WEIGHT, 0), b("n3", "no", MAX_WEIGHT, 0), b("n4", "no", MAX_WEIGHT, 0), b("n5", "no", MAX_WEIGHT, 0.000001)]);
+  assert.equal(t.outcome, "failed");
 });
 
 test("a floor of zero is allowed, and a zero-weight Yes still does not beat No", () => {

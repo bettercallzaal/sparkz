@@ -29,10 +29,10 @@ ZOR never counts toward turnout, so a large ZOR holder cannot meet the floor alo
    reported as `invalidIgnored`. ORD-1721 does not say abstain counts, so it does not.
 2. One vote per signed-in person. If a voter appears twice, the first valid ballot stands and
    the rest are ignored (reported as `duplicatesIgnored`).
-3. Weights may be fractional (token balances can be). A negative, NaN or infinite weight
-   counts as zero. A weight above a cap of one quarter of the largest safe integer is refused
-   with a RangeError, and so is any running total that leaves the safe integer range, so
-   rounding can never turn a Yes win into a tie.
+3. Counting is exact. Each OG or ZOR weight is rounded once, on intake, to 6 decimal places
+   and held as a whole number of millionths; sums and comparisons use BigInt, so nothing
+   rounds afterwards. Weights may be fractional. A negative, NaN or infinite weight counts as
+   zero. A weight above 1,000,000,000 (1e9) units per ballot is refused with a RangeError.
 4. The floor must be a finite, non-negative whole number of OG; anything else throws a
    RangeError, so a bad setting cannot silently let a vote pass. Floor met means turnout is
    greater than or equal to the floor. 1,000 OG is the working default, pending Zaal's pick.

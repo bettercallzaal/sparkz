@@ -44,23 +44,22 @@ export interface Tally {
   outcome: Outcome;
 }
 
-// Weights may be fractional (token balances can be). A bad weight (negative, NaN, Infinity)
-// counts as zero rather than throwing, so one malformed read cannot flip a vote.
-function weight(n: number): number {
-  if (!Number.isFinite(n) || n <= 0) return 0;
+// Counting is exact. Each weight is rounded ONCE on intake to SCALE decimal places and held
+// as a BigInt number of millionths; sums and comparisons are BigInt, so nothing rounds
+// afterwards. Weights may be fractional (token balances can be). A bad weight (negative,
+// NaN, Infinity) counts as zero rather than throwing, so one malformed read cannot flip a
+// vote. A weight above MAX_WEIGHT is refused, which keeps the intake step exact too.
+const SCALE = 6;
+const UNIT = 10 ** SCALE;
+export const MAX_WEIGHT = 1_000_000_000; // 1e9 units per ballot, per token
+
+function weight(n: number): bigint {
+  if (!Number.isFinite(n) || n <= 0) return 0n;
   if (n > MAX_WEIGHT) throw new RangeError(`weight ${n} is above the cap of ${MAX_WEIGHT}`);
-  return n;
+  return BigInt(Math.round(n * UNIT));
 }
 
-// Sums stay exact only while they are safe integers. A weight above this cap is refused
-// (not clamped), and a running total that leaves the safe range throws, so rounding can
-// never turn a Yes win into a tie.
-export const MAX_WEIGHT = Math.floor(Number.MAX_SAFE_INTEGER / 4);
-
-function safe(total: number): number {
-  if (total > Number.MAX_SAFE_INTEGER) throw new RangeError("vote total is too large to count exactly");
-  return total;
-}
+const out = (n: bigint): number => Number(n) / UNIT;
 
 // The floor must be a finite, non-negative whole number of OG. Anything else throws, so a
 // bad setting cannot silently let a vote pass (a negative floor would pass a zero-OG vote).
@@ -79,9 +78,9 @@ export function tally(
   const seen = new Set<string>();
   let duplicatesIgnored = 0;
   let invalidIgnored = 0;
-  let ogTurnout = 0;
-  let yes = 0;
-  let no = 0;
+  let ogTurnout = 0n;
+  let yes = 0n;
+  let no = 0n;
   let counted = 0;
   for (const b of ballots) {
     // Only Yes and No exist. Anything else (an "abstain" from outside the type) is ignored
@@ -98,15 +97,25 @@ export function tally(
     counted++;
     const og = weight(b.og);
     const total = og + weight(b.zor);
-    ogTurnout = safe(ogTurnout + og);
-    if (b.choice === "yes") yes = safe(yes + total);
-    else no = safe(no + total);
+    ogTurnout += og;
+    if (b.choice === "yes") yes += total;
+    else no += total;
   }
-  const floorMet = ogTurnout >= floor;
+  const floorMet = ogTurnout >= BigInt(floor) * BigInt(UNIT);
   let outcome: Outcome;
   if (opts.vetoed) outcome = "vetoed";
   else if (!floorMet) outcome = "below_floor";
   else if (yes === no) outcome = "tie";
   else outcome = yes > no ? "passed" : "failed";
-  return { ballots: counted, duplicatesIgnored, invalidIgnored, ogTurnout, floor, floorMet, yes, no, outcome };
+  return {
+    ballots: counted,
+    duplicatesIgnored,
+    invalidIgnored,
+    ogTurnout: out(ogTurnout),
+    floor,
+    floorMet,
+    yes: out(yes),
+    no: out(no),
+    outcome,
+  };
 }

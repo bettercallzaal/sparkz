@@ -47,7 +47,19 @@ export interface Tally {
 // Weights may be fractional (token balances can be). A bad weight (negative, NaN, Infinity)
 // counts as zero rather than throwing, so one malformed read cannot flip a vote.
 function weight(n: number): number {
-  return Number.isFinite(n) && n > 0 ? n : 0;
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  if (n > MAX_WEIGHT) throw new RangeError(`weight ${n} is above the cap of ${MAX_WEIGHT}`);
+  return n;
+}
+
+// Sums stay exact only while they are safe integers. A weight above this cap is refused
+// (not clamped), and a running total that leaves the safe range throws, so rounding can
+// never turn a Yes win into a tie.
+export const MAX_WEIGHT = Math.floor(Number.MAX_SAFE_INTEGER / 4);
+
+function safe(total: number): number {
+  if (total > Number.MAX_SAFE_INTEGER) throw new RangeError("vote total is too large to count exactly");
+  return total;
 }
 
 // The floor must be a finite, non-negative whole number of OG. Anything else throws, so a
@@ -86,9 +98,9 @@ export function tally(
     counted++;
     const og = weight(b.og);
     const total = og + weight(b.zor);
-    ogTurnout += og;
-    if (b.choice === "yes") yes += total;
-    else no += total;
+    ogTurnout = safe(ogTurnout + og);
+    if (b.choice === "yes") yes = safe(yes + total);
+    else no = safe(no + total);
   }
   const floorMet = ogTurnout >= floor;
   let outcome: Outcome;

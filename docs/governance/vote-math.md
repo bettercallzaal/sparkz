@@ -30,7 +30,9 @@ ZOR never counts toward turnout, so a large ZOR holder cannot meet the floor alo
 2. One vote per signed-in person. If a voter appears twice, the first valid ballot stands and
    the rest are ignored (reported as `duplicatesIgnored`).
 3. Weights may be fractional (token balances can be). A negative, NaN or infinite weight
-   counts as zero.
+   counts as zero. A weight above a cap of one quarter of the largest safe integer is refused
+   with a RangeError, and so is any running total that leaves the safe integer range, so
+   rounding can never turn a Yes win into a tie.
 4. The floor must be a finite, non-negative whole number of OG; anything else throws a
    RangeError, so a bad setting cannot silently let a vote pass. Floor met means turnout is
    greater than or equal to the floor. 1,000 OG is the working default, pending Zaal's pick.
@@ -49,5 +51,4 @@ Proposal UI, the 7-day clock, the onchain balance reads, and storing each vote a
 
 ## Files
 
-- Code: `src/lib/governance-vote.ts`
-- Tests: `src/lib/governance-vote.test.ts`
+The vote module and its test file, both in the lib folder of the Sparkz source.

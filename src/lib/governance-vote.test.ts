@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tally, DEFAULT_TURNOUT_FLOOR_OG, type Ballot } from "@/lib/governance-vote";
+import { tally, DEFAULT_TURNOUT_FLOOR_OG, MAX_WEIGHT, type Ballot } from "@/lib/governance-vote";
 
 const b = (voterId: string, choice: "yes" | "no", og: number, zor: number): Ballot => ({ voterId, choice, og, zor });
 
@@ -26,8 +26,8 @@ test("huge ZOR cannot meet the floor by itself", () => {
 
 test("a vote below the floor does not pass even when Yes wins", () => {
   const t = tally([b("a", "yes", 999, 0)]);
+  assert.deepEqual([t.ogTurnout, t.yes, t.no], [999, 999, 0]);
   assert.equal(t.floorMet, false);
-  assert.equal(t.yes > t.no, true);
   assert.equal(t.outcome, "below_floor");
 });
 
@@ -98,8 +98,25 @@ test("an out-of-type ballot such as abstain is ignored: no turnout, no weight, n
   assert.deepEqual([only.ogTurnout, only.outcome], [0, "below_floor"]);
 });
 
-test("a negative floor throws; it cannot let a zero-OG Yes vote pass", () => {
-  assert.throws(() => tally([b("a", "yes", 0, 0)], { floor: -1 }), RangeError);
+test("a negative floor throws; it used to let a zero-OG Yes vote with ZOR pass", () => {
+  // Before the fix: turnout 0 >= -1 met the floor, and Yes (ZOR 50) beat No (0), so it passed.
+  assert.throws(() => tally([b("a", "yes", 0, 50)], { floor: -1 }), RangeError);
+  // The same ballot under a valid floor is below the floor.
+  assert.equal(tally([b("a", "yes", 0, 50)]).outcome, "below_floor");
+});
+
+test("a weight above the cap is refused; 2**53 OG a side plus 1 ZOR cannot round to a tie", () => {
+  const big = 2 ** 53;
+  assert.throws(() => tally([b("a", "yes", big, 1), b("b", "no", big, 0)]), RangeError);
+  assert.throws(() => tally([b("a", "yes", 0, MAX_WEIGHT + 1)]), RangeError);
+  // At the cap exactly is allowed, and stays exact.
+  const t = tally([b("a", "yes", MAX_WEIGHT, 1), b("b", "no", MAX_WEIGHT, 0)]);
+  assert.deepEqual([t.yes - t.no, t.outcome], [1, "passed"]);
+});
+
+test("a running total that leaves the safe integer range throws", () => {
+  const votes = [1, 2, 3, 4, 5].map((i) => b(`v${i}`, "yes", MAX_WEIGHT, 0));
+  assert.throws(() => tally(votes), RangeError);
 });
 
 test("a NaN, infinite or fractional floor throws", () => {

@@ -46,8 +46,10 @@ test("a tie does not pass: Yes must beat No", () => {
 });
 
 test("Yes beating No by one passes; No beating Yes fails", () => {
-  assert.equal(tally([b("a", "yes", 1001, 0), b("b", "no", 1000, 0)]).outcome, "passed");
-  assert.equal(tally([b("a", "yes", 1000, 0), b("b", "no", 1001, 0)]).outcome, "failed");
+  const pass = tally([b("a", "yes", 1001, 0), b("b", "no", 1000, 0)]);
+  assert.deepEqual([pass.yes, pass.no, pass.outcome], [1001, 1000, "passed"]);
+  const fail = tally([b("a", "yes", 1000, 0), b("b", "no", 1001, 0)]);
+  assert.deepEqual([fail.yes, fail.no, fail.outcome], [1000, 1001, "failed"]);
 });
 
 test("turnout counts No voters too", () => {
@@ -83,5 +85,37 @@ test("the floor is a parameter", () => {
 test("no ballots: below the floor", () => {
   const t = tally([]);
   assert.equal(t.outcome, "below_floor");
-  assert.equal(t.ogTurnout, 0);
+  assert.deepEqual([t.ogTurnout, t.yes, t.no, t.ballots], [0, 0, 0, 0]);
+});
+
+test("an out-of-type ballot such as abstain is ignored: no turnout, no weight, no vote used", () => {
+  const abstain = { voterId: "a", choice: "abstain", og: 5000, zor: 5000 } as unknown as Ballot;
+  const t = tally([abstain, b("a", "yes", 1000, 0)]);
+  assert.equal(t.invalidIgnored, 1);
+  assert.equal(t.ogTurnout, 1000); // the abstain's 5,000 OG is not counted
+  assert.deepEqual([t.yes, t.no, t.ballots], [1000, 0, 1]);
+  const only = tally([abstain]);
+  assert.deepEqual([only.ogTurnout, only.outcome], [0, "below_floor"]);
+});
+
+test("a negative floor throws; it cannot let a zero-OG Yes vote pass", () => {
+  assert.throws(() => tally([b("a", "yes", 0, 0)], { floor: -1 }), RangeError);
+});
+
+test("a NaN, infinite or fractional floor throws", () => {
+  for (const floor of [Number.NaN, Infinity, 999.5]) {
+    assert.throws(() => tally([b("a", "yes", 1000, 0)], { floor }), RangeError);
+  }
+});
+
+test("a floor of zero is allowed, and a zero-weight Yes still does not beat No", () => {
+  assert.equal(tally([b("a", "yes", 0, 0)], { floor: 0 }).outcome, "tie");
+});
+
+test("fractional positive weights are allowed and summed", () => {
+  const t = tally([b("a", "yes", 999.5, 0.25), b("b", "no", 0.5, 0)]);
+  assert.equal(t.ogTurnout, 1000);
+  assert.equal(t.yes, 999.75);
+  assert.equal(t.no, 0.5);
+  assert.equal(t.outcome, "passed");
 });

@@ -32,6 +32,8 @@ export type Outcome =
 export interface Tally {
   ballots: number;
   duplicatesIgnored: number;
+  /** Ballots whose choice is not exactly "yes" or "no" (for example "abstain"). Not counted anywhere. */
+  invalidIgnored: number;
   /** OG only, all counted voters. Not part of Yes or No. */
   ogTurnout: number;
   floor: number;
@@ -42,24 +44,40 @@ export interface Tally {
   outcome: Outcome;
 }
 
-// A bad weight (negative, NaN, Infinity) counts as zero rather than throwing, so one
-// malformed read cannot flip a vote.
+// Weights may be fractional (token balances can be). A bad weight (negative, NaN, Infinity)
+// counts as zero rather than throwing, so one malformed read cannot flip a vote.
 function weight(n: number): number {
   return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+// The floor must be a finite, non-negative whole number of OG. Anything else throws, so a
+// bad setting cannot silently let a vote pass (a negative floor would pass a zero-OG vote).
+function checkFloor(floor: number): number {
+  if (!Number.isInteger(floor) || floor < 0) {
+    throw new RangeError(`turnout floor must be a finite, non-negative integer, got ${floor}`);
+  }
+  return floor;
 }
 
 export function tally(
   ballots: readonly Ballot[],
   opts: { floor?: number; vetoed?: boolean } = {},
 ): Tally {
-  const floor = opts.floor ?? DEFAULT_TURNOUT_FLOOR_OG;
+  const floor = checkFloor(opts.floor ?? DEFAULT_TURNOUT_FLOOR_OG);
   const seen = new Set<string>();
   let duplicatesIgnored = 0;
+  let invalidIgnored = 0;
   let ogTurnout = 0;
   let yes = 0;
   let no = 0;
   let counted = 0;
   for (const b of ballots) {
+    // Only Yes and No exist. Anything else (an "abstain" from outside the type) is ignored
+    // entirely: no turnout, no weight, and it does not use up the voter's one vote.
+    if (b.choice !== "yes" && b.choice !== "no") {
+      invalidIgnored++;
+      continue;
+    }
     if (seen.has(b.voterId)) {
       duplicatesIgnored++; // first vote stands
       continue;
@@ -70,7 +88,7 @@ export function tally(
     const total = og + weight(b.zor);
     ogTurnout += og;
     if (b.choice === "yes") yes += total;
-    else if (b.choice === "no") no += total;
+    else no += total;
   }
   const floorMet = ogTurnout >= floor;
   let outcome: Outcome;
@@ -78,5 +96,5 @@ export function tally(
   else if (!floorMet) outcome = "below_floor";
   else if (yes === no) outcome = "tie";
   else outcome = yes > no ? "passed" : "failed";
-  return { ballots: counted, duplicatesIgnored, ogTurnout, floor, floorMet, yes, no, outcome };
+  return { ballots: counted, duplicatesIgnored, invalidIgnored, ogTurnout, floor, floorMet, yes, no, outcome };
 }

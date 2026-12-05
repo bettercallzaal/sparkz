@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildDirectory } from "./directory";
+import { buildDirectory, loadDirectory } from "./directory";
+import { PUBLIC_REVIEW_FILTER } from "./sanitize";
 import type { Hearth } from "./supabase/types";
 
 const row = (id: string, owner: number) =>
@@ -19,4 +20,31 @@ test("buildDirectory counts backers and drops blocked owners", () => {
   assert.equal(items[0].backers, 1);
   assert.equal(items[0].boosts, 1);
   assert.equal(items[0].newThisWeek, 1);
+});
+
+// A recording stand-in for the Supabase client: every query is a thenable chain that
+// logs (table, method, args), so a test can prove which filters a loader applied.
+function recordingClient(calls: { table: string; method: string; args: unknown[] }[]) {
+  return {
+    from(table: string) {
+      const chain: Record<string, unknown> = {
+        then: (res: (v: unknown) => unknown) => res({ data: [], error: null }),
+      };
+      for (const method of ["select", "or", "order", "eq"]) {
+        chain[method] = (...args: unknown[]) => {
+          calls.push({ table, method, args });
+          return chain;
+        };
+      }
+      return chain;
+    },
+  } as never;
+}
+
+test("loadDirectory applies PUBLIC_REVIEW_FILTER to the hearths read (no drafts or pending)", async () => {
+  const calls: { table: string; method: string; args: unknown[] }[] = [];
+  await loadDirectory(new Set(), recordingClient(calls));
+  const or = calls.filter((c) => c.table === "hearths" && c.method === "or");
+  assert.equal(or.length, 1);
+  assert.deepEqual(or[0].args, [PUBLIC_REVIEW_FILTER]);
 });

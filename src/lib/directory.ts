@@ -85,8 +85,10 @@ export function buildDirectory(
 
 // Reads the public Hearths with their backers and receipts. Throws on a failed read;
 // the caller decides how to show that.
-export async function loadDirectory(blocked: ReadonlySet<string>): Promise<DirectoryItem[]> {
-  const supabase = getServiceClient();
+export async function loadDirectory(
+  blocked: ReadonlySet<string>,
+  supabase: Pick<ReturnType<typeof getServiceClient>, "from"> = getServiceClient(),
+): Promise<DirectoryItem[]> {
   const [{ data: hearths }, { data: backers }, { data: receipts }] = await Promise.all([
     supabase.from("hearths").select("*").or(PUBLIC_REVIEW_FILTER).order("created_at", { ascending: false }),
     supabase.from("hearth_backers").select("hearth_id, kind, backer_id, created_at"),

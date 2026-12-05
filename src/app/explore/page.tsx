@@ -18,6 +18,7 @@ const FLAGS = [
   { key: "farcaster", label: "Farcaster" },
   { key: "agent", label: "Agent" },
   { key: "boosts", label: "Has boosts" },
+  { key: "music", label: "Music" },
 ] as const;
 
 function Chip({
@@ -56,6 +57,11 @@ export default function ExplorePage() {
   // From sm up they stay inline as before.
   const [showFilters, setShowFilters] = useState(false);
 
+  // /explore?music=1 (the Listen link) opens with the Music filter on.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("music") === "1") setFlags(new Set(["music"]));
+  }, []);
+
   useEffect(() => {
     fetch("/api/directory")
       .then((r) => r.json())
@@ -87,6 +93,7 @@ export default function ExplorePage() {
         if (f === "farcaster" && !c.farcaster) return false;
         if (f === "agent" && !c.agent) return false;
         if (f === "boosts" && c.boosts === 0) return false;
+        if (f === "music" && !c.music) return false;
       }
       return true;
     });

@@ -8,6 +8,7 @@ import { ok, serverError } from "@/lib/http";
 import { PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
 import type { Hearth, HearthBacker, MemeReceipt } from "@/lib/supabase/types";
 import { hearthConnections } from "@/lib/hearth-connections";
+import { readMedia } from "@/lib/embeds/stored";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,8 @@ export interface DirectoryItem {
   empire: boolean;
   token: boolean;
   agent: boolean;
+  /** Has at least one playable track or video on its page (Listen, desk #245). */
+  music: boolean;
   farcaster: string | null;
   stars: number | null;
   contributors: number | null;
@@ -86,6 +89,7 @@ export async function GET(req: NextRequest) {
         empire: Boolean(econ.empire_address || econ.empire_id || econ.empire),
         token: Boolean(econ.token_address),
         agent: Boolean(econ.agent),
+        music: readMedia(meta).some((m) => m.kind === "player"),
         connections: hearthConnections(c),
         farcaster: fc
           ? fc.channel

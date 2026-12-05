@@ -243,6 +243,33 @@ test("the og route marks every ?slug= answer private no-store", async () => {
   assert.match(src, /loadOgHearth\(slug, sessionClaims\(req\)\)/);
 });
 
+// The route is a .tsx file the node test runner cannot load, so the review gate is pinned in two
+// halves: the loader still hands back a pending or rejected Hearth (so the gate is the only thing
+// keeping its name off the card), and the route only builds the named card behind isPublicReview.
+test("og card gate: pending and rejected Hearths load but are not public, approved is", async () => {
+  const { loadOgHearth } = await import("@/lib/og-hearth");
+  const { isPublicReview } = await import("@/lib/sanitize");
+  for (const [review, isPublic] of [["pending", false], ["rejected", false], ["approved", true]] as const) {
+    tables.hearths.push({ ...hearth(`44444444-4444-4444-8444-44444444444${isPublic ? 1 : review === "pending" ? 2 : 3}`, `r-${review}`, OTHER_OWNER), metadata: { review } });
+    const card = await loadOgHearth(`r-${review}`, null);
+    assert.equal(card?.name, `Name r-${review}`, `${review} Hearth still loads, so only the route gate hides it`);
+    assert.equal(isPublicReview(card?.metadata), isPublic, `${review} public flag`);
+  }
+});
+
+test("og route: the named Hearth card sits behind isPublicReview, pending/rejected fall to the generic card", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("./og/route.tsx", import.meta.url), "utf8");
+  const gate = src.match(/if \(c && isPublicReview\(c\.metadata\)\) \{/);
+  assert.ok(gate, "the slug branch must gate the named card on isPublicReview(c.metadata)");
+  const gateAt = gate.index ?? -1;
+  const namedCardAt = src.indexOf("title={c.name}");
+  const genericAt = src.indexOf('searchParams.get("title") ?? "Sparkz"', gateAt);
+  assert.ok(namedCardAt > gateAt, "the card that shows c.name comes after the gate");
+  assert.ok(genericAt > namedCardAt, "the generic title fallback follows the gated block");
+  assert.equal((src.match(/title=\{c\.name\}/g) ?? []).length, 1, "c.name is shown in exactly one place");
+});
+
 test("GET /api/backers: a blocked admin session gets the same 404 as for an unknown Hearth", async () => {
   const ADMIN = 19640; // in ADMIN_FIDS (src/lib/admin-identities.ts)
   tables.user_blocks.push({ id: "ka", blocker_id: `fid:${OWNER}`, blocked_id: `fid:${ADMIN}` });

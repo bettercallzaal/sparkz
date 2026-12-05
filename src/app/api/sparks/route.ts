@@ -5,6 +5,7 @@ import { badRequest, ok, serverError, zodError, forbidCrossSite } from "@/lib/ht
 import { isAdmin, requireHearthOwner } from "@/lib/auth";
 import { sessionClaims, sessionFid } from "@/lib/session";
 import { ownsHearth } from "@/lib/can-manage";
+import { canViewHearth } from "@/lib/hearth-visibility";
 import { blockedOwners } from "@/lib/blocks-server";
 import { isBlockedHearth } from "@/lib/moderation";
 import { hiddenFromViewer, privateNoStore } from "@/lib/blocked-by-owner";
@@ -30,12 +31,17 @@ export async function GET(req: NextRequest) {
     const supabase = getServiceClient();
     const { data: hearth, error: hearthError } = await supabase
       .from("hearths")
-      .select("id, owner_fid, owner_wallet")
+      .select("id, owner_fid, owner_wallet, metadata")
       .eq("slug", slug)
       .maybeSingle();
     if (hearthError) throw hearthError;
     if (!hearth) return privateNoStore(badRequest("No Hearth with that slug."));
-    const h = hearth as { id: string; owner_fid: number | null; owner_wallet: string | null };
+    const h = hearth as { id: string; owner_fid: number | null; owner_wallet: string | null; metadata: unknown };
+    // A pending or rejected Hearth is not public: its Sparks answer as for a missing Hearth,
+    // unless the viewer is its owner or an admin.
+    if (!canViewHearth(h.metadata, h.owner_fid, sessionClaims(req), isAdmin(req), h.owner_wallet)) {
+      return privateNoStore(badRequest("No Hearth with that slug."));
+    }
     // The owner blocked this viewer: answer exactly as for a missing Hearth. Fails closed.
     if (await hiddenFromViewer(sessionClaims(req), h)) return privateNoStore(badRequest("No Hearth with that slug."));
     if (isBlockedHearth(h, await blockedOwners(sessionClaims(req)))) return privateNoStore(ok([] as Spark[]));

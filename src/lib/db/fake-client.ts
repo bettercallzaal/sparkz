@@ -7,7 +7,7 @@
 // update here is atomic the way one UPDATE statement is in Postgres. Results are
 // { data, error } like the real client.
 type Row = Record<string, unknown>;
-type Filter = { col: string; op: "eq" | "in" | "ilike" | "lt" | "gt"; v: unknown };
+type Filter = { col: string; op: "eq" | "in" | "ilike" | "lt" | "gt" | "gte"; v: unknown };
 
 export type FakeTables = Record<string, Row[]>;
 
@@ -43,13 +43,19 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
     this.table = table;
   }
 
-  select(): this { return this; }
+  // select(cols, { count: "exact", head: true }) answers with a count (and no rows when head).
+  private countMode: null | "rows" | "head" = null;
+  select(_cols?: string, opts?: { count?: string; head?: boolean }): this {
+    if (opts?.count) this.countMode = opts.head ? "head" : "rows";
+    return this;
+  }
   insert(row: Row): this { this.mode = "insert"; this.payload = row; return this; }
   update(row: Row): this { this.mode = "update"; this.payload = row; return this; }
   delete(): this { this.mode = "delete"; return this; }
   eq(col: string, v: unknown): this { this.filters.push({ col, op: "eq", v }); return this; }
   lt(col: string, v: unknown): this { this.filters.push({ col, op: "lt", v }); return this; }
   gt(col: string, v: unknown): this { this.filters.push({ col, op: "gt", v }); return this; }
+  gte(col: string, v: unknown): this { this.filters.push({ col, op: "gte", v }); return this; }
   in(col: string, v: unknown[]): this { this.filters.push({ col, op: "in", v }); return this; }
   ilike(col: string, pattern: string): this { this.filters.push({ col, op: "ilike", v: likeRegex(pattern) }); return this; }
   // .or() (the public-review filter) is not modelled: every row passes. Tests that need it
@@ -69,12 +75,13 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
       if (f.op === "eq") return v === f.v;
       if (f.op === "lt") return (v as number | string) < (f.v as number | string);
       if (f.op === "gt") return (v as number | string) > (f.v as number | string);
+      if (f.op === "gte") return (v as number | string) >= (f.v as number | string);
       if (f.op === "ilike") return typeof v === "string" && (f.v as RegExp).test(v);
       return (f.v as unknown[]).includes(v);
     });
   }
 
-  private run(): { data: unknown; error: null | { message: string } } {
+  private run(): { data: unknown; error: null | { message: string }; count?: number } {
     const rows = (this.tables[this.table] ??= []);
     let out: Row[];
     if (this.mode === "insert") {
@@ -99,6 +106,7 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
       return out.length === 1 ? { data: out[0], error: null } : { data: null, error: { message: `expected 1 row, got ${out.length}` } };
     }
     if (this.one === "maybe") return { data: out[0] ?? null, error: null };
+    if (this.countMode) return { data: this.countMode === "head" ? null : out, error: null, count: out.length };
     return { data: out, error: null };
   }
 

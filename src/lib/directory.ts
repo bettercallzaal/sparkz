@@ -1,0 +1,98 @@
+import { getServiceClient } from "@/lib/supabase/server";
+import { isBlockedHearth } from "@/lib/moderation";
+import { PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
+import type { Hearth, HearthBacker, MemeReceipt } from "@/lib/supabase/types";
+import { hearthConnections } from "@/lib/hearth-connections";
+
+export interface DirectoryItem {
+  id: string;
+  slug: string;
+  name: string;
+  type: string;
+  status: string;
+  bio: string | null;
+  backers: number;
+  boosts: number;
+  emails: number;
+  receipts: number;
+  empire: boolean;
+  token: boolean;
+  agent: boolean;
+  farcaster: string | null;
+  stars: number | null;
+  contributors: number | null;
+  newThisWeek: number; // backers + receipts added in the last 7 days (momentum)
+  connections: { id: string; label: string }[]; // which integrations this Spark is wired to
+  created_at: string;
+}
+
+type BackerRow = Pick<HearthBacker, "hearth_id" | "kind" | "backer_id" | "created_at">;
+type ReceiptRow = Pick<MemeReceipt, "hearth_id" | "created_at">;
+
+// Pure shaping step shared by GET /api/directory and the server-rendered /explore page.
+// `hearths` must already be the public set (PUBLIC_REVIEW_FILTER); owners in `blocked`
+// are dropped here.
+export function buildDirectory(
+  hearths: Hearth[],
+  b: BackerRow[],
+  r: ReceiptRow[],
+  blocked: ReadonlySet<string>,
+  now: number = Date.now(),
+): DirectoryItem[] {
+  const weekAgo = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const visible = hearths.filter((c) => !isBlockedHearth(c, blocked));
+  return visible.map((c) => {
+      const mine = b.filter((x) => x.hearth_id === c.id);
+      const econ = (c.economic_config ?? {}) as Record<string, unknown>;
+      const meta = (c.metadata ?? {}) as Record<string, unknown>;
+      const fc = meta.farcaster as
+        | { fid?: number | null; username?: string | null; channel?: string | null }
+        | undefined;
+      return {
+        id: c.id,
+        slug: c.slug,
+        name: c.name,
+        type: c.type,
+        status: c.status,
+        bio: c.bio,
+        backers: mine.length,
+        boosts: mine.filter((x) => x.kind === "boost").length,
+        emails: new Set(mine.filter((x) => x.backer_id.includes("@")).map((x) => x.backer_id))
+          .size,
+        receipts: r.filter((x) => x.hearth_id === c.id).length,
+        newThisWeek:
+          mine.filter((x) => x.created_at >= weekAgo).length +
+          r.filter((x) => x.hearth_id === c.id && x.created_at >= weekAgo).length,
+        empire: Boolean(econ.empire_address || econ.empire_id || econ.empire),
+        token: Boolean(econ.token_address),
+        agent: Boolean(econ.agent),
+        connections: hearthConnections(c),
+        farcaster: fc
+          ? fc.channel
+            ? `/${fc.channel}`
+            : fc.username
+              ? `@${fc.username}`
+              : fc.fid
+                ? `fid ${fc.fid}`
+                : null
+          : null,
+        stars: typeof meta.stars === "number" ? meta.stars : null,
+        contributors: Array.isArray(meta.contributors) ? meta.contributors.length : null,
+        created_at: c.created_at,
+      };
+  });
+}
+
+// Reads the public Hearths with their backers and receipts. Throws on a failed read;
+// the caller decides how to show that.
+export async function loadDirectory(
+  blocked: ReadonlySet<string>,
+  supabase: Pick<ReturnType<typeof getServiceClient>, "from"> = getServiceClient(),
+): Promise<DirectoryItem[]> {
+  const [{ data: hearths }, { data: backers }, { data: receipts }] = await Promise.all([
+    supabase.from("hearths").select("*").or(PUBLIC_REVIEW_FILTER).order("created_at", { ascending: false }),
+    supabase.from("hearth_backers").select("hearth_id, kind, backer_id, created_at"),
+    supabase.from("meme_receipts").select("hearth_id, created_at"),
+  ]);
+  return buildDirectory((hearths as Hearth[]) ?? [], (backers as BackerRow[]) ?? [], (receipts as ReceiptRow[]) ?? [], blocked);
+}

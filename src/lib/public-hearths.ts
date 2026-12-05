@@ -12,8 +12,10 @@ export type PublicHearthsResult =
 
 type Read = () => Promise<{ data: unknown; error: unknown }>;
 
-const readHearths: Read = async () => {
-  const supabase = getServiceClient();
+// Exported so a test can pass a recording client and prove the public filter is applied.
+export const readPublicHearths = async (
+  supabase: Pick<ReturnType<typeof getServiceClient>, "from"> = getServiceClient(),
+) => {
   return supabase
     .from("hearths")
     .select("*")
@@ -21,6 +23,8 @@ const readHearths: Read = async () => {
     .or(PUBLIC_REVIEW_FILTER)
     .order("created_at", { ascending: false });
 };
+
+const readHearths: Read = () => readPublicHearths();
 
 // Shared public read of Hearths for the landing surfaces. Server-side, never throws.
 // A query error (data null, no throw) and a thrown error both come back as

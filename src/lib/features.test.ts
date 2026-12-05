@@ -81,3 +81,26 @@ test("Boost is listed as live, not coming", () => {
 test("no promise that every ZAO project already has a Hearth", () => {
   assert.doesNotMatch(all, /every (zao )?project gets/i);
 });
+
+test("llms.txt lists the public Hearths it is given, as absolute links", () => {
+  const txt = llmsTxt([{ slug: "zao-music", name: "ZAO Music" }, { slug: "x", name: "A [b]" }]);
+  assert.ok(txt.includes("## Hearths"));
+  assert.ok(txt.includes("- [ZAO Music](https://trysparkz.com/c/zao-music)"));
+  assert.ok(txt.includes("- [A b](https://trysparkz.com/c/x)"));
+  assert.ok(!llmsTxt([]).includes("## Hearths"));
+});
+
+test("the llms.txt route reads the public Hearth list per request", () => {
+  const route = readFileSync(join(process.cwd(), "src", "app", "llms.txt", "route.ts"), "utf8");
+  assert.match(route, /loadPublicHearths/);
+  assert.doesNotMatch(route, /force-static/);
+});
+
+test("/explore renders the Hearth list on the server", () => {
+  const dir = join(process.cwd(), "src", "app", "explore");
+  const pg = readFileSync(join(dir, "page.tsx"), "utf8");
+  assert.doesNotMatch(pg, /"use client"/);
+  assert.match(pg, /loadDirectory/);
+  const client = readFileSync(join(dir, "ExploreClient.tsx"), "utf8");
+  assert.doesNotMatch(client, /fetch\(/);
+});

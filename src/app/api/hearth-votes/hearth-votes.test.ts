@@ -93,6 +93,17 @@ test("voting: one vote per person, weight read from chain, zero weight and a fai
   assert.deepEqual(tables.hearth_votes.map((v) => [v.choice, v.og, v.zor]), [["yes", 1200, 5], ["no", 100, 0]]);
 });
 
+test("a balance the count cannot hold exactly is refused with 422 and stored nothing, so the tally never throws", async () => {
+  const id = await openVote();
+  weights[B] = { og: 2_000_000_000, zor: 0 }; // above MAX_WEIGHT
+  const r = await vote({ proposal_id: id, choice: "yes" }, wallet(B));
+  assert.equal(r.status, 422);
+  assert.equal(tables.hearth_votes.length, 0);
+  weights[B] = { og: 100, zor: 0 };
+  assert.equal((await vote({ proposal_id: id, choice: "yes" }, wallet(A))).status, 201);
+  assert.equal((await record()).status, 200); // the public tally still answers
+});
+
 test("no vote before voting opens", async () => {
   const r = await prop({ action: "propose", hearth_id: HEARTH }, admin());
   const id = (await r.json()).data.proposal_id;

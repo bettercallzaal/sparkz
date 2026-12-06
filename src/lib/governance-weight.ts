@@ -5,10 +5,9 @@
 // Contract addresses (Optimism, chain 10). Checked read-only on 2026-12-05:
 //   OG  0x34cE89baA7E4a4B00E17F7E4C0cb97105C216957 - name() "ZAO RESPECT TOKEN", symbol() "ZAO",
 //       decimals() 18. VERIFIED by an eth_call.
-//   ZOR 0x9885CCeEf7E8371Bf8d6f2413723D25917E7445c - answers supportsInterface(ERC-1155) true.
-//       An ERC-1155 has no name(), so the contract is NOT confirmed to be ZOR by name. The
-//       address comes from the Optimism Fractal setup the governance page cites (ZOR is
-//       erc1155 token 0). UNVERIFIED until Zaal confirms the address.
+//   ZOR has NO default. The contract and token id come from config only: SPARKZ_ZOR_CONTRACT
+//       (an ERC-1155 address on Optimism) and SPARKZ_ZOR_TOKEN_ID (default none). While the
+//       contract is unset, read() throws ZorNotConfiguredError; ZOR is never counted as 0.
 // The balance is read at the latest block when the vote is cast, not at a snapshot block.
 
 export interface Weight {
@@ -22,14 +21,25 @@ export interface WeightSource {
 }
 
 export class WeightUnavailableError extends Error {}
+export class ZorNotConfiguredError extends WeightUnavailableError {
+  constructor() {
+    super("ZOR weight source not configured");
+  }
+}
 
+/** The configured ZOR contract and token id, or null while unset or malformed. */
+export function zorConfig(env: Record<string, string | undefined> = process.env): { contract: string; tokenId: bigint } | null {
+  const contract = env.SPARKZ_ZOR_CONTRACT?.trim();
+  const id = env.SPARKZ_ZOR_TOKEN_ID?.trim();
+  if (!contract || !WALLET.test(contract) || !id || !/^\d{1,30}$/.test(id)) return null;
+  return { contract, tokenId: BigInt(id) };
+}
+
+const WALLET = /^0x[0-9a-fA-F]{40}$/;
 export const OG_TOKEN = "0x34cE89baA7E4a4B00E17F7E4C0cb97105C216957";
-export const ZOR_TOKEN = "0x9885CCeEf7E8371Bf8d6f2413723D25917E7445c";
-export const ZOR_TOKEN_ID = 0n;
 export const OG_DECIMALS = 18;
 export const DEFAULT_OP_RPC = "https://mainnet.optimism.io";
 
-const WALLET = /^0x[0-9a-fA-F]{40}$/;
 const pad = (hex: string) => hex.replace(/^0x/, "").toLowerCase().padStart(64, "0");
 
 /** balanceOf(address) */
@@ -37,7 +47,7 @@ export function ogCallData(wallet: string): string {
   return "0x70a08231" + pad(wallet);
 }
 /** balanceOf(address,uint256) */
-export function zorCallData(wallet: string, id: bigint = ZOR_TOKEN_ID): string {
+export function zorCallData(wallet: string, id: bigint): string {
   return "0x00fdd58e" + pad(wallet) + pad(id.toString(16));
 }
 
@@ -67,16 +77,18 @@ async function ethCall(rpc: string, to: string, data: string, f: Fetch): Promise
 }
 
 /** Real source: public RPC reads only. Any failure throws, so a failed read is never a zero. */
-export function optimismWeightSource(opts: { rpcUrl?: string; fetchImpl?: Fetch } = {}): WeightSource {
+export function optimismWeightSource(opts: { rpcUrl?: string; fetchImpl?: Fetch; zor?: { contract: string; tokenId: bigint } | null } = {}): WeightSource {
   const rpc = opts.rpcUrl ?? process.env.SPARKZ_OP_RPC_URL ?? DEFAULT_OP_RPC;
   const f = opts.fetchImpl ?? fetch;
   return {
     async read(wallet: string): Promise<Weight> {
       if (!WALLET.test(wallet)) throw new WeightUnavailableError("not a wallet address");
+      const zorCfg = opts.zor === undefined ? zorConfig() : opts.zor;
+      if (!zorCfg) throw new ZorNotConfiguredError();
       try {
         const [og, zor] = await Promise.all([
           ethCall(rpc, OG_TOKEN, ogCallData(wallet), f),
-          ethCall(rpc, ZOR_TOKEN, zorCallData(wallet), f),
+          ethCall(rpc, zorCfg.contract, zorCallData(wallet, zorCfg.tokenId), f),
         ]);
         return { og: unitsToNumber(og, OG_DECIMALS), zor: Number(zor) };
       } catch (err) {

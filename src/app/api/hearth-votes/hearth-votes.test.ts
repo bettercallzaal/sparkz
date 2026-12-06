@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 import { SESSION_COOKIE, mintSession, mintAddressSession } from "@/lib/session";
 import { setServiceClientForTests } from "@/lib/supabase/server";
 import { fakeClient, type FakeTables } from "@/lib/db/fake-client";
-import { setWeightSourceForTests, WeightUnavailableError } from "@/lib/governance-weight";
+import { setWeightSourceForTests, WeightUnavailableError, ZorNotConfiguredError } from "@/lib/governance-weight";
 
 const KEY = "test-only-session-secret-0123456789abcdef"; // throwaway, never a real secret
 const HEARTH = "11111111-1111-4111-8111-111111111111";
@@ -14,15 +14,19 @@ const B = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 const Z = "0xcccccccccccccccccccccccccccccccccccccccc"; // holds nothing
 const weights: Record<string, { og: number; zor: number }> = { [A]: { og: 1200, zor: 5 }, [B]: { og: 100, zor: 0 }, [Z]: { og: 0, zor: 0 } };
 let down = false;
+let noZor = false;
+const IMAN_FID = 1057869; // in ADMIN_FIDS, not Zaal
 let tables: FakeTables;
 
 beforeEach(() => {
   process.env.SPARKZ_SESSION_SECRET = KEY;
   down = false;
+  noZor = false;
   tables = { hearths: [{ id: HEARTH, slug: "h", name: "H", metadata: null, owner_fid: null, owner_wallet: null }], hearth_proposals: [], hearth_votes: [] };
   setServiceClientForTests(fakeClient(tables));
   setWeightSourceForTests({
     read: async (w) => {
+      if (noZor) throw new ZorNotConfiguredError();
       if (down) throw new WeightUnavailableError("down");
       return weights[w] ?? { og: 0, zor: 0 };
     },
@@ -139,4 +143,28 @@ test("the pilot veto is admin only, needs a reason, and is public", async () => 
   assert.equal(j.status, "vetoed");
   assert.equal(j.veto_reason, "Repo is not public yet");
   assert.equal((await prop({ action: "veto", proposal_id: id, reason: "again please" }, admin())).status, 409);
+});
+
+test("the pilot veto is Zaal's alone: an admin who is not Zaal is refused, but can still open voting", async () => {
+  const r = await prop({ action: "propose", hearth_id: HEARTH }, mintSession(IMAN_FID));
+  const id = (await r.json()).data.proposal_id;
+  assert.equal((await prop({ action: "open", proposal_id: id }, mintSession(IMAN_FID))).status, 200);
+  const res = await prop({ action: "veto", proposal_id: id, reason: "Not my call to make" }, mintSession(IMAN_FID));
+  assert.equal(res.status, 403);
+  assert.equal(tables.hearth_proposals[0].status, "voting");
+  assert.equal(tables.hearth_proposals[0].veto_reason ?? null, null);
+  assert.equal((await prop({ action: "veto", proposal_id: id, reason: "Zaal's own veto" }, admin())).status, 200);
+});
+
+test("ZOR not configured: voting can be opened, casting says so plainly and stores nothing", async () => {
+  const id = await openVote(); // opening reads no weight
+  noZor = true;
+  const res = await vote({ proposal_id: id, choice: "yes" }, wallet(A));
+  assert.equal(res.status, 503);
+  assert.equal((await res.json()).error, "ZOR weight source not configured");
+  assert.equal(tables.hearth_votes.length, 0);
+  const p = await prop({ action: "propose", hearth_id: HEARTH }, wallet(A));
+  assert.equal(p.status, 503); // a holder cannot be judged without the ZOR source
+  noZor = false;
+  assert.equal((await vote({ proposal_id: id, choice: "yes" }, wallet(A))).status, 201);
 });

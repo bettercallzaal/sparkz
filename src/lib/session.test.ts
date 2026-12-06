@@ -5,9 +5,13 @@ import { NextRequest } from "next/server";
 import {
   SESSION_COOKIE,
   mintAddressSession,
+  mintNonceCookie,
   mintSession,
+  mintSignedValue,
+  readNonceCookie,
   readSession,
   readSessionClaims,
+  readSignedValue,
   sessionClaims,
   sessionConfigured,
   sessionFid,
@@ -172,5 +176,39 @@ test("an admin cookie older than 12 hours, or from before the rule, is refused",
     assert.equal(readSessionClaims(forge({ addr: "0x7234c36a71ec237c2ae7698e8916e0735001e9af", exp: now + 3600, iat: now - 13 * 3600 })), null);
     // a member cookie without iat keeps working
     assert.equal(readSessionClaims(forge({ fid: 424242, exp: now + 5 * 24 * 3600 }))?.fid, 424242);
+  });
+});
+
+// One secret signs three things: the login cookie, the sign-in nonce cookie and the OAuth
+// state. Each must be refused when passed off as another, or a leaked nonce or state cookie
+// could become a login. The "v:" prefix on signed values is what keeps them apart; this
+// test fails if that prefix is ever "simplified" away.
+test("a session, a signed value and a nonce cookie are never accepted as each other", () => {
+  withSecret(KEY, () => {
+    const session = mintSession(ADMIN_FID);
+    const signed = mintSignedValue({ fid: ADMIN_FID, exp: inAnHour() }, 600);
+    const nonce = mintNonceCookie("abc123nonce");
+    assert.ok(session && signed && nonce);
+    // each reads back through its own reader
+    assert.equal(readSessionClaims(session)?.fid, ADMIN_FID);
+    assert.ok(readSignedValue(signed));
+    assert.equal(readNonceCookie(nonce), "abc123nonce");
+    // a signed value is not a session, a session is not a signed value
+    assert.equal(readSessionClaims(signed), null);
+    assert.equal(readSignedValue(session), null);
+    // a nonce cookie is neither
+    assert.equal(readSessionClaims(nonce), null);
+    assert.equal(readSignedValue(nonce), null);
+
+    // The shapes alone already differ, so the real test is a payload that fits both
+    // readers: only the prefix on the MAC can tell them apart.
+    const both = { fid: ADMIN_FID, iat: Math.floor(Date.now() / 1000), d: { fid: ADMIN_FID }, exp: inAnHour() };
+    const payload = Buffer.from(JSON.stringify(both)).toString("base64url");
+    const asSession = forge(both); // MAC over the bare payload, the way a session is signed
+    const asSigned = `${payload}.${createHmac("sha256", KEY).update(`v:${payload}`).digest("base64url")}`;
+    assert.equal(readSessionClaims(asSession)?.fid, ADMIN_FID); // control: it is a valid session
+    assert.ok(readSignedValue(asSigned)); // control: it is a valid signed value
+    assert.equal(readSignedValue(asSession), null);
+    assert.equal(readSessionClaims(asSigned), null);
   });
 });

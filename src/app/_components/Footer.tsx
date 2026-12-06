@@ -51,18 +51,7 @@ export default function Footer() {
             Privacy
           </Link>
         </div>
-        <p className="mt-6 text-xs">
-          Back the album. Part of{" "}
-          <a
-            href="https://zaoos.com"
-            target="_blank"
-            rel="noreferrer"
-            className="text-accent-3 hover:underline"
-          >
-            The ZAO
-          </a>
-          .
-        </p>
+        <p className="mt-6 text-xs">Back the album.</p>
         <p className="mt-2 text-xs">
           Wallet connection: Portions © 2025 Reown, Inc. All Rights Reserved.{" "}
           <a

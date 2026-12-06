@@ -8,13 +8,13 @@ The pitch (ORD-1710): the one-liner is "Where The ZAO's projects live, and where
 
 Where The ZAO's projects live, and where everyone who helps, person or agent, gets fair credit. Start with a spark, not a token.
 
-## Option 2 (139 characters)
+## Option 2 (132 characters)
 
-Give a project a home, back it with a tap, and see who helped. Person or agent, everyone gets fair credit. Start with a spark, not a token.
+Give a project a home and back it with a tap. Person or agent, everyone who helps gets fair credit. Start with a spark, not a token.
 
-## Option 3 (145 characters)
+## Option 3 (109 characters)
 
-Find The ZAO's projects, boost the ones you believe in, and see everyone who helps get credit. No wallet needed. Start with a spark, not a token.
+Find The ZAO's projects and boost the ones you believe in. No wallet needed. Start with a spark, not a token.
 
 ## Rules these follow
 

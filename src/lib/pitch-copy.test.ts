@@ -31,3 +31,13 @@ test("the app store promo draft has the pitch, options within 170 characters, an
   }
   assert.ok(!doc.includes("\u2014"));
 });
+
+test("no promo draft promises that backers are shown", () => {
+  const doc = read("docs/APP-STORE-PROMO-TEXT.md").split(String.fromCharCode(13)).join("");
+  const options = doc.split(String.fromCharCode(10)).filter((line, i, all) => i >= 2 && all[i - 2].startsWith("## Option ") && line.length > 0);
+  assert.equal(options.length, 3);
+  for (const text of options) {
+    assert.ok(!/see who/i.test(text), text);
+    assert.ok(!/see everyone/i.test(text), text);
+  }
+});

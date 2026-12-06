@@ -12,6 +12,7 @@ import CopyButton from "@/app/_components/CopyButton";
 import OwnerBadge from "@/app/_components/OwnerBadge";
 import FollowButton from "@/app/_components/FollowButton";
 import { isPublicReview, maskBacker } from "@/lib/sanitize";
+import { backerProfiles, type BackerProfile } from "@/lib/backer-display";
 import HearthActions from "@/app/_components/HearthActions";
 import PendingApprove from "@/app/_components/PendingApprove";
 import Flame from "@/app/_components/Flame";
@@ -151,6 +152,37 @@ async function load(slug: string): Promise<HearthView | null> {
   };
 }
 
+function BackerName({ profile, fallback }: { profile: BackerProfile | null; fallback: string }) {
+  if (!profile) {
+    return (
+      <span className="flex items-center gap-2">
+        <span className="h-1.5 w-1.5 rounded-full bg-accent-3" />
+        {fallback}
+      </span>
+    );
+  }
+  const inner = (
+    <>
+      {profile.avatar ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={profile.avatar} alt="" className="h-6 w-6 shrink-0 rounded-full object-cover" />
+      ) : (
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent/20 text-xs text-accent">
+          {profile.name.replace(/^@/, "").charAt(0).toUpperCase()}
+        </span>
+      )}
+      <span className="truncate">{profile.name}</span>
+    </>
+  );
+  return profile.href ? (
+    <a href={profile.href} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-2 hover:underline">
+      {inner}
+    </a>
+  ) : (
+    <span className="flex min-w-0 items-center gap-2">{inner}</span>
+  );
+}
+
 function IntegrationCard({
   label,
   sub,
@@ -258,6 +290,9 @@ export default async function HearthPage({
   ).size;
   // Live connector spokes this Hearth has switched on (fail-soft; [] on any error).
   const connectorCards = await connectorIntegrations(hearth.id);
+  // Real names for backers who allow it (ORD-1710). After hearthPageGate, so a viewer the
+  // owner blocked never reaches it (they got notFound above), and fail-closed inside.
+  const backerNames = await backerProfiles(backers);
   const meta = hearth.metadata as {
     image?: string;
     review?: string;
@@ -633,10 +668,7 @@ export default async function HearthPage({
                         key={b.id}
                         className="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-2.5 text-sm"
                       >
-                        <span className="flex items-center gap-2">
-                          <span className="h-1.5 w-1.5 rounded-full bg-accent-3" />
-                          {maskBacker(b.backer_id)}
-                        </span>
+                        <BackerName profile={backerNames.get(b.id) ?? null} fallback={maskBacker(b.backer_id)} />
                         <span className="text-xs uppercase tracking-wide text-muted">{b.kind}</span>
                       </li>
                     ))}

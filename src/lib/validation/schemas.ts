@@ -129,6 +129,8 @@ export const boostSchema = z.object({
     .string()
     .regex(/^[a-z0-9][a-z0-9.-]{0,30}$/i)
     .optional(),
+  // "Show me as a backer" (ORD-1710): on unless the person unticks it at boost time.
+  show_as_backer: z.boolean().optional(),
 });
 
 export const joinWaitlistSchema = z.object({

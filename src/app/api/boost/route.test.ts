@@ -46,3 +46,12 @@ test("signed in: the session FID is the backer, and a typed backer in the body i
   assert.equal(res.status, 201);
   assert.deepEqual(tables.hearth_backers.map((b) => b.backer_id), [`fid:${ADMIN}`]);
 });
+
+test("a new boost records show_as_backer true by default, false when unticked", async () => {
+  const { POST } = await import("./route");
+  await POST(req({ hearth_id: HEARTH }, ADMIN));
+  assert.equal((tables.hearth_backers[0].metadata as Record<string, unknown>).show_as_backer, true);
+  tables.hearth_backers.length = 0;
+  await POST(req({ hearth_id: HEARTH, show_as_backer: false }, ADMIN));
+  assert.equal((tables.hearth_backers[0].metadata as Record<string, unknown>).show_as_backer, false);
+});

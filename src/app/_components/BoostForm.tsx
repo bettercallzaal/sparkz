@@ -41,6 +41,8 @@ export default function BoostForm({
   // Back to this Hearth's Boost box after signing in; same-site paths only.
   const returnTo = safeReturnPath(`${pathname}#boost`) ?? undefined;
   const [state, setState] = useState<"idle" | "busy" | "done" | "error">(initialBoosted ? "done" : "idle");
+  // ORD-1710: on by default; the note below says what it does.
+  const [showAsBacker, setShowAsBacker] = useState(true);
 
   const { ready, writesOpen, hasSession } = useViewer();
   // One tap for any signed-in backer: the server takes the identity from the session
@@ -53,7 +55,11 @@ export default function BoostForm({
     if (!oneTap) return;
     setState("busy");
     try {
-      const body = { hearth_id: hearthId, ...(profile?.username ? { fc_username: profile.username } : {}) };
+      const body = {
+        hearth_id: hearthId,
+        show_as_backer: showAsBacker,
+        ...(profile?.username ? { fc_username: profile.username } : {}),
+      };
       const res = await fetch("/api/boost", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -116,6 +122,19 @@ export default function BoostForm({
         >
           {state === "busy" ? "Boosting..." : profile?.username ? `Boost as @${profile.username}` : "Boost"}
         </button>
+        <label className="flex items-start gap-2 text-xs text-muted">
+          <input
+            type="checkbox"
+            checked={showAsBacker}
+            onChange={(e) => setShowAsBacker(e.target.checked)}
+            className="mt-0.5"
+          />
+          <span>
+            Show me as a backer. Your public name and photo appear on this Hearth&apos;s Backers
+            list. Never your wallet or email. Untick to stay &quot;a supporter&quot;; change it
+            any time on Me.
+          </span>
+        </label>
         {state === "error" && <span className="text-xs text-red-400">try again</span>}
       </div>
     );

@@ -86,6 +86,9 @@ export async function POST(req: NextRequest) {
       metadata: {
         pledge: true,
         ip_hash: ipHash,
+        // ORD-1710: on by default, off when the person unticked it. Their saved setting
+        // (/api/me/backer-visibility) overrides this on every read.
+        show_as_backer: parsed.data.show_as_backer ?? true,
         ...(claims?.fid ? { fid: claims.fid } : {}),
         ...(claims?.fid && parsed.data.fc_username
           ? { fc_username: parsed.data.fc_username.toLowerCase() }

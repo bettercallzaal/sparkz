@@ -135,6 +135,10 @@ export async function POST(req: NextRequest) {
       claims.accountId ? `acct:${claims.accountId}` : null,
     ].filter((v): v is string => v !== null);
     for (const backerId of backerIds) {
+      // The saved "show me as a backer" choice goes with the person (migration 0021). A
+      // leftover yes/no holds no personal data, so a failure here does not stop the delete.
+      const { error: showErr } = await supabase.from("backer_display").delete().eq("person_id", backerId);
+      if (showErr) console.error("[sparkz:account.delete.backer_display]", showErr);
       const keepsWallet = backerId === address;
       // Row by row, so each row's metadata loses the keys that can point back to a person
       // and keeps the rest.

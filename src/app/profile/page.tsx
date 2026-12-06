@@ -10,6 +10,7 @@ import YourSparks from "@/app/_components/YourSparks";
 import HypersnapSigner from "@/app/_components/HypersnapSigner";
 import DeleteAccount from "@/app/_components/DeleteAccount";
 import BlockedList from "@/app/_components/BlockedList";
+import BackerVisibility from "@/app/_components/BackerVisibility";
 import FollowLists from "@/app/_components/FollowLists";
 import TermsNote from "@/app/_components/TermsNote";
 import ReviewCodeBox from "@/app/_components/ReviewCodeBox";
@@ -298,6 +299,9 @@ export default function ProfilePage() {
           </SettingsSection>
 
           <SettingsSection title="Privacy and data">
+            <div className="px-3">
+              <BackerVisibility />
+            </div>
             <div className="px-3">
               <BlockedList />
             </div>

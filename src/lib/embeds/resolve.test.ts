@@ -27,6 +27,7 @@ test("each allowlisted provider builds its own player URL", async () => {
     ["https://www.mixcloud.com/someone/a-mix/", "https://www.mixcloud.com/widget/iframe/?feed=%2Fsomeone%2Fa-mix%2F"],
     ["https://music.apple.com/us/album/x/1440857781", "https://embed.music.apple.com/us/album/x/1440857781"],
     ["https://www.tiktok.com/@someone/video/7123456789012345678", "https://www.tiktok.com/player/v1/7123456789012345678"],
+    ["https://dj.thezao.com/lobby/wwa", "https://dj.thezao.com/lobby/wwa"],
   ];
   for (const [url, want] of cases) {
     const snap = await resolveMedia(url, { fetchFn: fakeFetch({}), lookupFn: publicDns });
@@ -54,6 +55,16 @@ test("oEmbed fills title, author and art; Audius takes its player only from its 
   const card = await resolveMedia("https://audius.co/artist/song-123", { fetchFn: evil, lookupFn: publicDns });
   assert.equal(card.kind, "card");
   assert.equal(card.embedUrl, null);
+});
+
+test("DJ ZAO plays only a listener lobby, never the mixer, admin or remote", () => {
+  for (const u of ["https://dj.thezao.com/", "https://dj.thezao.com/admin", "https://dj.thezao.com/stream", "https://dj.thezao.com/lobby/", "https://dj.thezao.com/lobby/a/b", "https://dj.thezao.com/lobby/bad%20name"]) {
+    const hit = providerFor(u);
+    assert.ok(hit, u);
+    assert.equal(hit!.provider.embed(hit!.url), null, u);
+  }
+  const ok = providerFor("https://dj.thezao.com/lobby/wwa");
+  assert.equal(ok!.provider.embed(ok!.url), "https://dj.thezao.com/lobby/wwa");
 });
 
 test("a link off the allowlist becomes an Open Graph card", async () => {

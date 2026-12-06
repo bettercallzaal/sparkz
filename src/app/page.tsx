@@ -132,8 +132,9 @@ export default async function Home() {
           <h2 className="mb-4 text-sm font-medium uppercase tracking-wide text-muted">
             Live in The ZAO
           </h2>
-          <Showcase featured={featured} others={others} />
+          {/* The live feed first: the page should show it is alive before the cards (desk #249). */}
           <ActivityStrip />
+          <Showcase featured={featured} others={others} />
         </section>
 
         <section className="border-t border-border">

@@ -22,6 +22,9 @@ export default function Header() {
           <Link href="/explore" className="hover:text-foreground">
             Explore
           </Link>
+          <Link href="/rewindz" className="hover:text-foreground">
+            Rewindz
+          </Link>
           <Link href="/demo" className="hover:text-foreground">
             How it works
           </Link>

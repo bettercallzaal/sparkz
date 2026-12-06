@@ -6,6 +6,7 @@ import { FEEDBACK_URL } from "./feedback-url";
 
 const LINKS = [
   { href: "/explore", label: "Explore" },
+  { href: "/rewindz", label: "Rewindz" },
   { href: "/demo", label: "How it works" },
   { href: "/profile", label: "Sign in with Farcaster" },
 ];

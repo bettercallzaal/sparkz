@@ -7,7 +7,7 @@
 // update here is atomic the way one UPDATE statement is in Postgres. Results are
 // { data, error } like the real client.
 type Row = Record<string, unknown>;
-type Filter = { col: string; op: "eq" | "in" | "ilike" | "lt" | "gt"; v: unknown };
+type Filter = { col: string; op: "eq" | "in" | "ilike" | "lt" | "gt" | "gte"; v: unknown };
 
 export type FakeTables = Record<string, Row[]>;
 
@@ -50,6 +50,7 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
   eq(col: string, v: unknown): this { this.filters.push({ col, op: "eq", v }); return this; }
   lt(col: string, v: unknown): this { this.filters.push({ col, op: "lt", v }); return this; }
   gt(col: string, v: unknown): this { this.filters.push({ col, op: "gt", v }); return this; }
+  gte(col: string, v: unknown): this { this.filters.push({ col, op: "gte", v }); return this; }
   in(col: string, v: unknown[]): this { this.filters.push({ col, op: "in", v }); return this; }
   ilike(col: string, pattern: string): this { this.filters.push({ col, op: "ilike", v: likeRegex(pattern) }); return this; }
   // .or() (the public-review filter) is not modelled: every row passes. Tests that need it
@@ -69,6 +70,7 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
       if (f.op === "eq") return v === f.v;
       if (f.op === "lt") return (v as number | string) < (f.v as number | string);
       if (f.op === "gt") return (v as number | string) > (f.v as number | string);
+      if (f.op === "gte") return (v as number | string) >= (f.v as number | string);
       if (f.op === "ilike") return typeof v === "string" && (f.v as RegExp).test(v);
       return (f.v as unknown[]).includes(v);
     });

@@ -106,8 +106,40 @@ test("a redirect is not followed: the link stays a bare card", async () => {
 });
 
 test("the address classifier", () => {
-  for (const ip of ["8.8.8.8", "93.184.216.34", "2606:4700::1111"]) assert.equal(isPrivateAddress(ip), false, ip);
-  for (const ip of ["0.0.0.0", "100.64.0.1", "198.18.0.1", "224.0.0.1", "fe80::1", "not-an-ip"]) assert.equal(isPrivateAddress(ip), true, ip);
+  for (const ip of ["8.8.8.8", "93.184.216.34", "2606:4700::1111", "::ffff:8.8.8.8"]) assert.equal(isPrivateAddress(ip), false, ip);
+  for (const ip of ["0.0.0.0", "100.64.0.1", "198.18.0.1", "224.0.0.1", "fe80::1", "fc00::1", "::ffff:127.0.0.1", "::ffff:10.0.0.1", "not-an-ip"]) assert.equal(isPrivateAddress(ip), true, ip);
+});
+
+test("hexadecimal IPv4-mapped IPv6 private targets are refused", async () => {
+  for (const addr of ["::ffff:7f00:1", "::ffff:a9fe:a9fe"]) {
+    assert.equal(isPrivateAddress(addr), true, addr);
+    await assert.rejects(
+      resolveMedia("https://internal.example/x", {
+        fetchFn: fakeFetch({}),
+        lookupFn: async () => [{ address: addr, family: 6 }],
+      }),
+      EmbedError,
+      addr,
+    );
+  }
+});
+
+test("the fetch is pinned to the checked address and retains the original host", async () => {
+  const seen: { url: string; pin?: string; host?: string; servername?: string }[] = [];
+  const fetchFn = (async (url: string, init: { signal: AbortSignal; redirect: "manual"; headers: Record<string, string>; pinnedAddress?: string; servername?: string }) => {
+    seen.push({ url, pin: init.pinnedAddress, host: init.headers.host, servername: init.servername });
+    return new Response("ok", { headers: { "content-type": "text/plain" } });
+  }) as FetchLike;
+  await resolveMedia("https://public.example/path", {
+    fetchFn,
+    lookupFn: async () => [{ address: "93.184.216.34", family: 4 }],
+  });
+  assert.deepEqual(seen, [{
+    url: "https://public.example/path",
+    pin: "93.184.216.34",
+    host: "public.example",
+    servername: "public.example",
+  }]);
 });
 
 test("readMeta ignores non-https images", () => {

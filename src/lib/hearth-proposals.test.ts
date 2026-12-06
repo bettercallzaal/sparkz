@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { VOTE_MS, canPropose, closesAt, isDue, proposalLabel, publicVoterCode, resultOf, resultWords, timeLeft } from "./hearth-proposals";
+import { createHash } from "node:crypto";
+import { VOTE_MS, canPropose, closesAt, isDue, proposalLabel, publicVoterCode, receiptSecret, resultOf, resultWords, timeLeft } from "./hearth-proposals";
 import { OG_TOKEN, WeightUnavailableError, ZorNotConfiguredError, zorConfig, ogCallData, optimismWeightSource, unitsToNumber, zorCallData } from "./governance-weight";
 
 const W = "0x1234567890abcdef1234567890abcdef12345678";
@@ -46,11 +47,30 @@ test("labels and result words use counts, never a percentage", () => {
   assert.match(words, /Yes 1,510, No 100/);
 });
 
-test("public voter code hides the identity and is stable", () => {
-  assert.equal(publicVoterCode("fid:19640"), publicVoterCode("fid:19640"));
-  assert.notEqual(publicVoterCode("fid:19640"), publicVoterCode("fid:19641"));
-  assert.ok(!publicVoterCode("fid:19640").includes("19640"));
-  assert.match(publicVoterCode("0xabc"), /^[0-9a-f]{8}$/);
+const SECRET = "test-only-receipt-secret-0123456789"; // throwaway
+const P1 = "11111111-1111-4111-8111-111111111111";
+const P2 = "22222222-2222-4222-8222-222222222222";
+
+test("ballot code: the same voter gets the same code, others and other proposals differ", () => {
+  const c = publicVoterCode("fid:19640", P1, SECRET);
+  assert.equal(c, publicVoterCode("fid:19640", P1, SECRET));
+  assert.notEqual(c, publicVoterCode("fid:19641", P1, SECRET));
+  assert.notEqual(c, publicVoterCode("fid:19640", P2, SECRET));
+  assert.match(c as string, /^[0-9a-f]{10}$/);
+});
+
+test("ballot code cannot be enumerated without the secret: a plain hash guess or another secret never matches", () => {
+  const c = publicVoterCode("fid:19640", P1, SECRET);
+  assert.notEqual(c, createHash("sha256").update("sparkz-hearth-vote:fid:19640").digest("hex").slice(0, 10));
+  assert.notEqual(c, createHash("sha256").update(`sparkz-hearth-vote:${P1}:fid:19640`).digest("hex").slice(0, 10));
+  assert.notEqual(c, publicVoterCode("fid:19640", P1, "another-secret-0123456789abcdef"));
+});
+
+test("with no secret set (or a short one) there is no code at all", () => {
+  assert.equal(receiptSecret({}), null);
+  assert.equal(receiptSecret({ SPARKZ_VOTE_RECEIPT_SECRET: "short" }), null);
+  assert.equal(receiptSecret({ SPARKZ_VOTE_RECEIPT_SECRET: SECRET }), SECRET);
+  assert.equal(publicVoterCode("fid:19640", P1, null), null);
 });
 
 test("weight call data is balanceOf(address) and balanceOf(address,id)", () => {

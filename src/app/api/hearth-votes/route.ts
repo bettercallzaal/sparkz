@@ -7,7 +7,7 @@ import { adminGateFor } from "@/lib/admin-gate";
 import { canViewHearth } from "@/lib/hearth-visibility";
 import { ok, badRequest, serverError, zodError, forbidCrossSite } from "@/lib/http";
 import { finalizeIfDue, publicRecord } from "@/lib/hearth-vote-store";
-import type { Proposal } from "@/lib/hearth-proposals";
+import { publicVoterCode, type Proposal } from "@/lib/hearth-proposals";
 import { weightSource, WeightUnavailableError, ZorNotConfiguredError } from "@/lib/governance-weight";
 
 export const dynamic = "force-dynamic";
@@ -71,7 +71,8 @@ export async function POST(req: NextRequest) {
     });
     if (insErr?.code === "23505") return fail("You already voted on this Hearth. One vote per person.", 409);
     if (insErr) throw insErr;
-    return ok({ recorded: true, choice: parsed.data.choice }, 201);
+    // The voter's own receipt code, so they can find their ballot in the public record. Null while no secret is set.
+    return ok({ recorded: true, choice: parsed.data.choice, receipt: publicVoterCode(me, p.id) }, 201);
   } catch (err) {
     if (err instanceof ZorNotConfiguredError) return fail("ZOR weight source not configured", 503);
     if (err instanceof WeightUnavailableError) return fail("Could not read OG and ZOR balances right now. Your vote was not recorded. Try again soon.", 503);

@@ -54,7 +54,7 @@ export interface PublicProposal {
   /** Live count while voting is open; the saved result afterwards. */
   tally: ReturnType<typeof resultOf>;
   /** Every ballot, with a short code instead of an identity and no address. */
-  ballots: { code: string; choice: string; og: number; zor: number; at?: string }[];
+  ballots: { code: string | null; choice: string; og: number; zor: number; at?: string }[];
 }
 
 /** The public record: what anyone can read to check the count. No wallets, no identities. */
@@ -75,7 +75,7 @@ export async function publicRecord(sb: SupabaseClient, hearthId: string, now: Da
       vetoed_by_admin: p.status === "vetoed",
       result: p.result,
       tally: resultOf(votes, p.turnout_floor, p.status === "vetoed"),
-      ballots: votes.map((v) => ({ code: publicVoterCode(v.voter_id), choice: v.choice, og: Number(v.og), zor: Number(v.zor) })),
+      ballots: votes.map((v) => ({ code: publicVoterCode(v.voter_id, p.id), choice: v.choice, og: Number(v.og), zor: Number(v.zor) })),
     });
   }
   return out;

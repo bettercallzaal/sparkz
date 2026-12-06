@@ -47,6 +47,9 @@ import { loadChildren, loadParent } from "@/lib/hearth-family";
 import { isTorch, litBySlug, loadTorch } from "@/lib/torches";
 import { unionSets } from "@/lib/blocked-by-owner";
 import { hearthPageGate } from "@/lib/hearth-page-gate";
+import HearthVotePanel from "@/app/_components/HearthVotePanel";
+import { publicRecord } from "@/lib/hearth-vote-store";
+import { canVeto } from "@/lib/hearth-proposals";
 
 export const dynamic = "force-dynamic";
 
@@ -161,6 +164,17 @@ function Stat({ label, value }: { label: string; value: string | number }) {
       <div className="text-[11px] uppercase tracking-wide text-muted">{label}</div>
     </div>
   );
+}
+
+// The newest proposal on this Hearth with its public record. A failed read (for example
+// before migration 0021 is applied) shows no vote panel content rather than breaking the page.
+async function loadVoteRecord(hearthId: string) {
+  try {
+    return await publicRecord(getServiceClient(), hearthId, new Date());
+  } catch (err) {
+    console.error("[sparkz:hearth-vote-panel]", err);
+    return [];
+  }
 }
 
 export default async function HearthPage({
@@ -436,6 +450,15 @@ export default async function HearthPage({
         <p className="mb-3 text-xs text-muted">Back the work with a free boost.</p>
         <BoostForm hearthId={hearth.id} initialBoosted={alreadyBoosted} boostCount={boostCount} />
       </section>
+
+      <HearthVotePanel
+        hearthId={hearth.id}
+        proposal={(await loadVoteRecord(hearth.id))[0] ?? null}
+        signedIn={!!viewer}
+        admin={admin}
+        canVeto={canVeto(viewer?.fid)}
+        now={new Date().toISOString()}
+      />
 
       {BOOSTR_HEARTHS.has(hearth.slug) && <BoostrPanel stats={await fetchBoostrStats()} />}
 

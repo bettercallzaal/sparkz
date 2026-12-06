@@ -60,9 +60,15 @@ export function isPrivateAddress(ip: string): boolean {
   if (v === 6) {
     const words = expandIpv6(ip);
     if (!words) return true;
-    if (words.slice(0, 5).every((n) => n === 0) && words[5] === 0xffff) {
-      return isPrivateAddress(`${words[6] >>> 8}.${words[6] & 255}.${words[7] >>> 8}.${words[7] & 255}`);
+    const embedded = (first: number, second: number) => isPrivateAddress(ipv4FromWords(first, second));
+    if (words.slice(0, 5).every((n) => n === 0) && words[5] === 0xffff) return embedded(words[6], words[7]);
+    if (words[0] === 0x0064 && words[1] === 0xff9b) {
+      if (words[2] === 1) return true; // local-use NAT64 prefix 64:ff9b:1::/48
+      if (words.slice(2, 6).every((n) => n === 0)) return embedded(words[6], words[7]);
     }
+    if (words[0] === 0x2002) return embedded(words[1], words[2]); // 6to4
+    if (words[0] === 0x2001 && words[1] === 0) return true; // Teredo
+    if (words.slice(0, 6).every((n) => n === 0) && (words[6] !== 0 || words[7] > 1)) return embedded(words[6], words[7]); // IPv4-compatible
     return words.every((n) => n === 0) ||
       (words.slice(0, 7).every((n) => n === 0) && words[7] === 1) ||
       (words[0] & 0xfe00) === 0xfc00 || // unique-local
@@ -70,6 +76,10 @@ export function isPrivateAddress(ip: string): boolean {
       (words[0] & 0xff00) === 0xff00; // multicast
   }
   return true; // not an IP at all: refuse
+}
+
+function ipv4FromWords(high: number, low: number): string {
+  return `${high >>> 8}.${high & 255}.${low >>> 8}.${low & 255}`;
 }
 
 function expandIpv6(ip: string): number[] | null {

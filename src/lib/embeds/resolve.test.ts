@@ -124,6 +124,36 @@ test("hexadecimal IPv4-mapped IPv6 private targets are refused", async () => {
   }
 });
 
+test("NAT64 extracts the embedded IPv4 address", async () => {
+  for (const addr of ["64:ff9b::7f00:1", "64:ff9b:1::7f00:1"]) {
+    assert.equal(isPrivateAddress(addr), true, addr);
+    await assert.rejects(resolveMedia("https://internal.example/x", {
+      fetchFn: fakeFetch({}),
+      lookupFn: async () => [{ address: addr, family: 6 }],
+    }), EmbedError, addr);
+  }
+  assert.equal(isPrivateAddress("64:ff9b::808:808"), false);
+});
+
+test("6to4 extracts the embedded IPv4 address", async () => {
+  const privateAddress = "2002:7f00:1::";
+  assert.equal(isPrivateAddress(privateAddress), true, privateAddress);
+  await assert.rejects(resolveMedia("https://internal.example/x", {
+    fetchFn: fakeFetch({}),
+    lookupFn: async () => [{ address: privateAddress, family: 6 }],
+  }), EmbedError, privateAddress);
+  assert.equal(isPrivateAddress("2002:808:808::"), false);
+});
+
+test("deprecated IPv4-compatible IPv6 extracts the embedded IPv4 address", async () => {
+  const privateAddress = "::a9fe:a9fe";
+  assert.equal(isPrivateAddress(privateAddress), true, privateAddress);
+  await assert.rejects(resolveMedia("https://internal.example/x", {
+    fetchFn: fakeFetch({}),
+    lookupFn: async () => [{ address: privateAddress, family: 6 }],
+  }), EmbedError, privateAddress);
+});
+
 test("the fetch is pinned to the checked address and retains the original host", async () => {
   const seen: { url: string; pin?: string; host?: string; servername?: string }[] = [];
   const fetchFn = (async (url: string, init: { signal: AbortSignal; redirect: "manual"; headers: Record<string, string>; pinnedAddress?: string; servername?: string }) => {

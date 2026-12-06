@@ -1,7 +1,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
-import { SESSION_COOKIE, mintSession, mintAddressSession } from "@/lib/session";
+import { SESSION_COOKIE, mintSession, mintAddressSession, mintAccountSession } from "@/lib/session";
 import { setServiceClientForTests } from "@/lib/supabase/server";
 import { fakeClient, type FakeTables } from "@/lib/db/fake-client";
 import { setWeightSourceForTests, WeightUnavailableError, ZorNotConfiguredError } from "@/lib/governance-weight";
@@ -17,13 +17,16 @@ let down = false;
 let noZor = false;
 const IMAN_FID = 1057869; // in ADMIN_FIDS, not Zaal
 let tables: FakeTables;
+// The same unique constraints migration 0021 declares, so the database path is exercised.
+const UNIQUE = { hearth_votes: [["proposal_id", "voter_id"], ["proposal_id", "wallet"]] };
 
 beforeEach(() => {
   process.env.SPARKZ_SESSION_SECRET = KEY;
   down = false;
   noZor = false;
   tables = { hearths: [{ id: HEARTH, slug: "h", name: "H", metadata: null, owner_fid: null, owner_wallet: null }], hearth_proposals: [], hearth_votes: [] };
-  setServiceClientForTests(fakeClient(tables));
+  setServiceClientForTests(fakeClient(tables, UNIQUE));
+  delete process.env.SPARKZ_VOTE_RECEIPT_SECRET;
   setWeightSourceForTests({
     read: async (w) => {
       if (noZor) throw new ZorNotConfiguredError();
@@ -103,6 +106,7 @@ test("the public record shows the tally and every ballot, with no address and no
   const res = await record();
   const text = JSON.stringify(await res.json());
   assert.ok(!text.includes(A) && !text.includes(B) && !text.includes("fid:"));
+  assert.ok(JSON.parse(text).data.proposals[0].ballots.every((b: { code: unknown }) => b.code === null)); // no secret set: no codes
   const j = JSON.parse(text).data.proposals[0];
   assert.equal(j.status, "voting");
   assert.equal(j.tally.yes, 1205);
@@ -167,4 +171,41 @@ test("ZOR not configured: voting can be opened, casting says so plainly and stor
   assert.equal(p.status, 503); // a holder cannot be judged without the ZOR source
   noZor = false;
   assert.equal((await vote({ proposal_id: id, choice: "yes" }, wallet(A))).status, 201);
+});
+
+test("with the receipt secret set the voter gets a code, and the public record shows it only as a code", async () => {
+  process.env.SPARKZ_VOTE_RECEIPT_SECRET = "test-only-receipt-secret-0123456789";
+  const id = await openVote();
+  const res = await vote({ proposal_id: id, choice: "yes" }, wallet(A));
+  const receipt = (await res.json()).data.receipt as string;
+  assert.match(receipt, /^[0-9a-f]{10}$/);
+  const text = JSON.stringify(await (await record()).json());
+  assert.ok(text.includes(receipt));
+  assert.ok(!text.includes(A));
+  const mine = JSON.parse(text).data.proposals[0].ballots[0];
+  assert.deepEqual([mine.code, mine.choice, mine.og, mine.zor], [receipt, "yes", 1200, 5]); // weight stays, so anyone can recount
+});
+
+test("race: two votes from one voter at once, the second is stopped by the database unique key", async () => {
+  const id = await openVote();
+  const [r1, r2] = await Promise.all([vote({ proposal_id: id, choice: "yes" }, wallet(A)), vote({ proposal_id: id, choice: "no" }, wallet(A))]);
+  assert.deepEqual([r1.status, r2.status].sort(), [201, 409]);
+  assert.equal(tables.hearth_votes.length, 1);
+});
+
+test("one wallet behind two identities cannot vote twice: the database unique wallet key stops it", async () => {
+  const id = await openVote();
+  assert.equal((await vote({ proposal_id: id, choice: "yes" }, wallet(A))).status, 201);
+  const acct = mintAccountSession({ accountId: "33333333-3333-4333-8333-333333333333", fid: 777, address: A });
+  const res = await vote({ proposal_id: id, choice: "no" }, acct); // voter_id fid:777, same wallet
+  assert.equal(res.status, 409);
+  assert.equal(tables.hearth_votes.length, 1);
+});
+
+test("the fake enforces the unique keys itself (23505), not only the app pre-check", async () => {
+  const sb = fakeClient({ hearth_votes: [] }, UNIQUE);
+  const row = { proposal_id: "p", voter_id: "fid:1", wallet: A, choice: "yes" };
+  assert.equal((await sb.from("hearth_votes").insert(row)).error, null);
+  assert.equal((await sb.from("hearth_votes").insert({ ...row })).error?.code, "23505");
+  assert.equal((await sb.from("hearth_votes").insert({ ...row, voter_id: "fid:2" })).error?.code, "23505"); // same wallet
 });

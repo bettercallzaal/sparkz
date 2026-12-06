@@ -1,6 +1,6 @@
 // Hearth proposals: the plain rules around the vote (ORD-1743). Pure except publicVoterCode.
 // Counting itself is lib/governance-vote.ts (PR 549); this file never re-counts.
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { tally, type Ballot, type Tally } from "@/lib/governance-vote";
 
 /** The pilot veto is Zaal's alone (ORD-1721), not every admin. Zaal's Farcaster FID. */
@@ -79,9 +79,20 @@ export function timeLeft(closes: string | null, now: Date): string {
   return h === 0 ? `${part(d, "day")} left` : `${part(d, "day")} ${part(h, "hour")} left`;
 }
 
-/** A short code so anyone can match their own vote in the public record without an address. */
-export function publicVoterCode(voterId: string): string {
-  return createHash("sha256").update(`sparkz-hearth-vote:${voterId}`).digest("hex").slice(0, 8);
+/** Server-only secret for ballot codes. No default: while it is unset or short, there are no codes. */
+export function receiptSecret(env: Record<string, string | undefined> = process.env): string | null {
+  const s = env.SPARKZ_VOTE_RECEIPT_SECRET;
+  return s && s.length >= 16 ? s : null;
+}
+
+/**
+ * A receipt code for one voter on one proposal: an HMAC with a server secret, so it cannot
+ * be worked out from a voter id (those can be enumerated) and cannot be tied to a person
+ * without the secret. The voter is shown their own code after voting. Null with no secret.
+ */
+export function publicVoterCode(voterId: string, proposalId: string, secret: string | null = receiptSecret()): string | null {
+  if (!secret) return null;
+  return createHmac("sha256", secret).update(`sparkz-hearth-vote:${proposalId}:${voterId}`).digest("hex").slice(0, 10);
 }
 
 export interface StoredVote {

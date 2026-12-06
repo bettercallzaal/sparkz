@@ -8,7 +8,7 @@ import { personKeys, readBackerSettings } from "@/lib/backer-display";
 
 export const dynamic = "force-dynamic";
 
-// "Show me as a backer" (ORD-1710, migration 0021). For the session identity only; no
+// "Show me as a backer" (ORD-1710, migration 0022). For the session identity only; no
 // body names the person.
 //   GET   -> { show_as_backer: boolean }  the saved choice, or true (the default) when none.
 //   POST  { show_as_backer } -> saves it under every id this person holds (FID, wallet,

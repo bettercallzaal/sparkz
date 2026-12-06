@@ -71,6 +71,11 @@ beforeEach(() => {
       { id: "k2", blocker_id: `fid:${OTHER}`, blocked_id: `fid:${ME}` },
       { id: "k3", blocker_id: WALLET, blocked_id: `fid:${OTHER}` },
     ],
+    follows: [
+      { follower_id: `fid:${ME}`, followee_id: `fid:${OTHER}` },
+      { follower_id: `fid:${OTHER}`, followee_id: `fid:${ME}` },
+      { follower_id: `fid:${OTHER}`, followee_id: `fid:${THIRD}` },
+    ],
   };
   setServiceClientForTests(fakeClient(tables));
   globalThis.fetch = (async (input: string | URL | Request) => {
@@ -199,6 +204,15 @@ test("an FID session: its reports and blocks go; blocks others made of it stay",
   assert.equal(res.status, 200);
   assert.deepEqual(tables.content_reports.map((r) => r.id), ["r2", "r3"]);
   assert.deepEqual(tables.user_blocks.map((b) => b.id), ["k2", "k3"]);
+});
+
+test("an FID session: follows in both directions are removed, unrelated follows stay", async () => {
+  const { POST } = await import("./route");
+  const res = await POST(req({ fid: ME }));
+  assert.equal(res.status, 200);
+  assert.deepEqual(tables.follows, [
+    { follower_id: `fid:${OTHER}`, followee_id: `fid:${THIRD}` },
+  ]);
 });
 
 test("a wallet session: its reports and blocks go", async () => {

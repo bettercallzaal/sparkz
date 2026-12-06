@@ -163,7 +163,9 @@ test("Hearth page: calls the gate and 404s before rendering anything of the Hear
 test("Hearth page metadata: no name, bio or card for a blocked viewer", () => {
   const src = read("../app/c/[slug]/page.tsx");
   assert.match(src, /hearthPageGate\(data as/);
-  assert.match(src, /if \(data && visible && isPublicReview\(/);
+  // The visibility result goes into buildHearthMetadata, which fails closed on !visible and on non-public reviews.
+  assert.match(src, /buildHearthMetadata\(\s*data \?[\s\S]*?visible,/);
+  assert.match(read("hearth-metadata.ts"), /!visible \|\| isDotSlug\(slug\) \|\| !isPublicReview\(/);
 });
 
 test("Home, Search and Lore read the owner-blocked set through the fail-closed viewer helper", () => {

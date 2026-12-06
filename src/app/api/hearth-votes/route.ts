@@ -8,6 +8,7 @@ import { canViewHearth } from "@/lib/hearth-visibility";
 import { ok, badRequest, serverError, zodError, forbidCrossSite } from "@/lib/http";
 import { finalizeIfDue, publicRecord } from "@/lib/hearth-vote-store";
 import { publicVoterCode, type Proposal } from "@/lib/hearth-proposals";
+import { tally } from "@/lib/governance-vote";
 import { weightSource, WeightUnavailableError, ZorNotConfiguredError } from "@/lib/governance-weight";
 
 export const dynamic = "force-dynamic";
@@ -60,6 +61,16 @@ export async function POST(req: NextRequest) {
 
     const weight = await weightSource().read(claims.address);
     if (weight.og <= 0 && weight.zor <= 0) return fail("Only people who hold OG or ZOR can vote.", 403);
+
+    // The count refuses a weight it cannot hold exactly (above the cap, or not a whole number
+    // of millionths) by throwing. Refuse it here, before anything is stored: a stored ballot
+    // like that would make every later tally of this proposal throw, and lose the whole count.
+    try {
+      tally([{ voterId: me, choice: parsed.data.choice, og: weight.og, zor: weight.zor }]);
+    } catch (err) {
+      if (!(err instanceof RangeError)) throw err;
+      return fail("Your OG or ZOR balance is too large to count exactly. Your vote was not recorded.", 422);
+    }
 
     const { error: insErr } = await sb.from("hearth_votes").insert({
       proposal_id: p.id,

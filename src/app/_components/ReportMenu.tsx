@@ -106,7 +106,11 @@ export default function ReportMenu({
         onClick={() => setMode(mode === "closed" ? "menu" : "closed")}
         className="inline-flex h-8 min-w-8 items-center justify-center rounded-md border border-border px-2 text-sm text-muted hover:text-foreground"
       >
-        ...
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <circle cx="5" cy="12" r="1.8" />
+          <circle cx="12" cy="12" r="1.8" />
+          <circle cx="19" cy="12" r="1.8" />
+        </svg>
       </button>
       {mode !== "closed" && (
         <div className="absolute right-0 z-20 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-background p-2 shadow-xl">

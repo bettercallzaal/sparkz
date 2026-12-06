@@ -44,9 +44,10 @@ export interface Tally {
   outcome: Outcome;
 }
 
-// Counting is exact. Each weight is rounded ONCE on intake to SCALE decimal places and held
-// as a BigInt number of millionths; sums and comparisons are BigInt, so nothing rounds
-// afterwards. Weights may be fractional (token balances can be). A bad weight (negative,
+// Counting is exact. Each weight is converted ONCE, per term (never as a float sum), to a
+// BigInt number of millionths; sums and comparisons are BigInt, so nothing rounds afterwards.
+// A weight that is not exactly a whole number of millionths (for example 1e9 - 1e-7, which a
+// double cannot tell from 1e9 after scaling) is refused, never rounded silently. Weights may be fractional (token balances can be). A bad weight (negative,
 // NaN, Infinity) counts as zero rather than throwing, so one malformed read cannot flip a
 // vote. A weight above MAX_WEIGHT is refused, which keeps the intake step exact too.
 const SCALE = 6;
@@ -56,7 +57,10 @@ export const MAX_WEIGHT = 1_000_000_000; // 1e9 units per ballot, per token
 function weight(n: number): bigint {
   if (!Number.isFinite(n) || n <= 0) return 0n;
   if (n > MAX_WEIGHT) throw new RangeError(`weight ${n} is above the cap of ${MAX_WEIGHT}`);
-  return BigInt(Math.round(n * UNIT));
+  const m = Math.round(n * UNIT);
+  // Round trip: n must be exactly the double nearest to m millionths, else it was rounded.
+  if (m / UNIT !== n) throw new RangeError(`weight ${n} is not exactly representable in millionths`);
+  return BigInt(m);
 }
 
 const out = (n: bigint): number => Number(n) / UNIT;

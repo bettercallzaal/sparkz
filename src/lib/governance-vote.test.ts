@@ -116,6 +116,18 @@ test("exact counting: MAX_WEIGHT OG a side plus 0.0625 ZOR on Yes is a pass, not
   assert.equal(t.yes - t.no, 0.0625);
 });
 
+test("regression: default floor, MAX_WEIGHT OG each side, Yes has 0.0625 extra ZOR, Yes wins", () => {
+  const t = tally([b("y", "yes", MAX_WEIGHT, 0.0625), b("n", "no", MAX_WEIGHT, 0)], { floor: DEFAULT_TURNOUT_FLOOR_OG });
+  assert.equal(t.outcome, "passed");
+  assert.ok(t.yes > t.no);
+});
+
+test("precision edge: a weight a double cannot hold in whole millionths is refused, not rounded", () => {
+  assert.throws(() => tally([b("a", "yes", MAX_WEIGHT - 1e-7, 0)]), RangeError);
+  assert.throws(() => tally([b("a", "yes", 0, 0.0000004)]), RangeError);
+  assert.equal(tally([b("a", "yes", 1000, 0.000001), b("b", "no", 1000, 0)]).outcome, "passed");
+});
+
 test("many ballots at the cap still count exactly", () => {
   const votes = [1, 2, 3, 4, 5].map((i) => b(`v${i}`, "yes", MAX_WEIGHT, 0));
   votes.push(b("n", "no", MAX_WEIGHT * 5, 0) as Ballot);

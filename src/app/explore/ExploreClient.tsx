@@ -3,6 +3,7 @@
 import { hearthStatusLabel } from "@/lib/hearth-status";
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import Flame from "@/app/_components/Flame";
 import Avatar from "@/app/_components/Avatar";
 import type { DirectoryItem } from "@/lib/directory";
@@ -18,6 +19,7 @@ const FLAGS = [
   { key: "farcaster", label: "Farcaster" },
   { key: "agent", label: "Agent" },
   { key: "boosts", label: "Has boosts" },
+  { key: "music", label: "Music" },
 ] as const;
 
 function Chip({
@@ -50,7 +52,9 @@ export default function ExploreClient({ items }: { items: DirectoryItem[] }) {
   const [q, setQ] = useState("");
   const [types, setTypes] = useState<Set<string>>(new Set());
   const [statuses, setStatuses] = useState<Set<string>>(new Set());
-  const [flags, setFlags] = useState<Set<string>>(new Set());
+  // /explore?music=1 (the Listen link) opens with the Music filter on.
+  const musicFirst = useSearchParams().get("music") === "1";
+  const [flags, setFlags] = useState<Set<string>>(() => new Set(musicFirst ? ["music"] : []));
   const [sort, setSort] = useState<SortKey>("backers");
   // Phone: filters live behind one button so the list starts near the top.
   // From sm up they stay inline as before.
@@ -77,6 +81,7 @@ export default function ExploreClient({ items }: { items: DirectoryItem[] }) {
         if (f === "farcaster" && !c.farcaster) return false;
         if (f === "agent" && !c.agent) return false;
         if (f === "boosts" && c.boosts === 0) return false;
+        if (f === "music" && !c.music) return false;
       }
       return true;
     });

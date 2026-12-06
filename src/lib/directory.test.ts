@@ -48,3 +48,15 @@ test("loadDirectory applies PUBLIC_REVIEW_FILTER to the hearths read (no drafts 
   assert.equal(or.length, 1);
   assert.deepEqual(or[0].args, [PUBLIC_REVIEW_FILTER]);
 });
+
+test("music is true only for a Hearth with an allowlisted player in metadata.media", () => {
+  const withMeta = (id: string, media: unknown) => ({ ...row(id, 1), metadata: media === undefined ? {} : { media } }) as unknown as Hearth;
+  const card = { url: "https://example.com/a", kind: "card", title: "A" };
+  const player = { url: "https://open.spotify.com/track/abc", kind: "player", provider: "spotify", embedUrl: "https://open.spotify.com/embed/track/abc", title: "Song" };
+  const items = buildDirectory(
+    [withMeta("p", [player]), withMeta("c", [card]), withMeta("n", undefined)],
+    [], [], new Set(), Date.parse("2026-12-05T00:00:00Z"),
+  );
+  const by = Object.fromEntries(items.map((i) => [i.id, i.music]));
+  assert.deepEqual(by, { p: true, c: false, n: false });
+});

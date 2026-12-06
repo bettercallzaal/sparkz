@@ -1,8 +1,9 @@
 "use client";
 
 import { hearthStatusLabel } from "@/lib/hearth-status";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import Flame from "@/app/_components/Flame";
 import Avatar from "@/app/_components/Avatar";
 import type { DirectoryItem } from "@/lib/directory";
@@ -51,16 +52,13 @@ export default function ExploreClient({ items }: { items: DirectoryItem[] }) {
   const [q, setQ] = useState("");
   const [types, setTypes] = useState<Set<string>>(new Set());
   const [statuses, setStatuses] = useState<Set<string>>(new Set());
-  const [flags, setFlags] = useState<Set<string>>(new Set());
+  // /explore?music=1 (the Listen link) opens with the Music filter on.
+  const musicFirst = useSearchParams().get("music") === "1";
+  const [flags, setFlags] = useState<Set<string>>(() => new Set(musicFirst ? ["music"] : []));
   const [sort, setSort] = useState<SortKey>("backers");
   // Phone: filters live behind one button so the list starts near the top.
   // From sm up they stay inline as before.
   const [showFilters, setShowFilters] = useState(false);
-
-  // /explore?music=1 (the Listen link) opens with the Music filter on.
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("music") === "1") setFlags(new Set(["music"]));
-  }, []);
 
   const toggle = (set: Set<string>, v: string, setter: (s: Set<string>) => void) => {
     const n = new Set(set);

@@ -96,6 +96,16 @@ const projects = [
     economic_config: { tokenization_rail: "clanker", launch_via: "empire-builder", graduated: false },
     metadata: { entry_point: "culture", zao: true },
   },
+  {
+    slug: "sparkz",
+    owner_fid: ZAAL_FID,
+    type: "culture",
+    name: "Sparkz",
+    bio: "Where The ZAO's projects live, and where everyone who helps, person or agent, gets fair credit.",
+    status: "spark",
+    economic_config: { tokenization_rail: "clanker", graduated: false },
+    metadata: { entry_point: "culture", zao: true },
+  },
 ];
 
 // Hearths already live whose owner_fid is NULL (read from /api/capsules, 12 Nov 2026):

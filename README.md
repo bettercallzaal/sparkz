@@ -4,6 +4,7 @@
 
 <h1 align="center">Sparkz</h1>
 <p align="center"><em>Where The ZAO's projects live, and where everyone who helps, person or agent, gets fair credit.</em></p>
+<p align="center"><strong>Start with a spark, not a token.</strong></p>
 
 <p align="center">
   <a href="https://trysparkz.com">trysparkz.com</a>

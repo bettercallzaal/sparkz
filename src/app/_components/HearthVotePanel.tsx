@@ -35,7 +35,10 @@ export default function HearthVotePanel({
     try {
       const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const json = await res.json().catch(() => ({}));
-      if (json.ok) router.refresh();
+      if (json.ok) {
+        if (json.data?.receipt) setMsg(`Vote recorded. Your ballot code is ${json.data.receipt}.`);
+        router.refresh();
+      }
       else setMsg(json.error ?? "That did not work. Try again.");
     } catch {
       setMsg("That did not work. Try again.");
@@ -94,13 +97,13 @@ export default function HearthVotePanel({
           <details className="mt-3 text-xs">
             <summary className="cursor-pointer text-muted">Check the count ({proposal.ballots.length} votes)</summary>
             <ul className="mt-2 space-y-1">
-              {proposal.ballots.map((b) => (
-                <li key={b.code}>
-                  {b.code}: {b.choice === "yes" ? "Yes" : "No"}, {b.og.toLocaleString("en-US")} OG, {b.zor.toLocaleString("en-US")} ZOR
+              {proposal.ballots.map((b, i) => (
+                <li key={b.code ?? i}>
+                  {b.code ? `${b.code}: ` : ""}{b.choice === "yes" ? "Yes" : "No"}, {b.og.toLocaleString("en-US")} OG, {b.zor.toLocaleString("en-US")} ZOR
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-muted">Codes stand in for people. Wallet addresses are never shown. The same list is at /api/hearth-votes?hearth_id={hearthId}.</p>
+            <p className="mt-2 text-muted">A code stands in for a person and only its owner can match it (you are shown yours when you vote). Wallet addresses are never shown. The same list is at /api/hearth-votes?hearth_id={hearthId}.</p>
           </details>
         </>
       )}

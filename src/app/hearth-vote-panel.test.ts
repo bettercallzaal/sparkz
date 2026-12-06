@@ -33,3 +33,9 @@ test("the veto button is for Zaal only and needs a reason", () => {
   assert.match(page, /canVeto=\{canVeto\(viewer\?\.fid\)\}/);
   assert.match(panel, /reason\.trim\(\)\.length < 5/);
 });
+
+test("the panel lists ballots with no code when none exists, and shows a voter their own code", () => {
+  assert.ok(panel.includes('b.code ? `${b.code}: ` : ""'));
+  assert.ok(panel.includes("json.data.receipt"));
+  assert.ok(panel.includes("Your ballot code is"));
+});

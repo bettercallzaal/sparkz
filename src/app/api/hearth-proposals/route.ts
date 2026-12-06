@@ -6,10 +6,10 @@ import { viewerIdentity } from "@/lib/moderation";
 import { adminGateFor } from "@/lib/admin-gate";
 import { canViewHearth } from "@/lib/hearth-visibility";
 import { ok, badRequest, serverError, zodError, forbidCrossSite } from "@/lib/http";
-import { canPropose, closesAt } from "@/lib/hearth-proposals";
+import { canPropose, canVeto, closesAt } from "@/lib/hearth-proposals";
 import { DEFAULT_TURNOUT_FLOOR_OG, finalizeIfDue } from "@/lib/hearth-vote-store";
 import type { Proposal } from "@/lib/hearth-proposals";
-import { weightSource, WeightUnavailableError } from "@/lib/governance-weight";
+import { weightSource, WeightUnavailableError, ZorNotConfiguredError } from "@/lib/governance-weight";
 
 export const dynamic = "force-dynamic";
 
@@ -86,7 +86,8 @@ export async function POST(req: NextRequest) {
       return ok({ proposal_id: p.id, status: "voting", closes_at: closesAt(now).toISOString() });
     }
 
-    // veto
+    // veto: Zaal's alone, not every admin.
+    if (!canVeto(claims?.fid)) return fail("Only Zaal can use the pilot veto.", 403);
     if (p.status !== "proposed" && p.status !== "voting" && p.status !== "passed") return fail("This proposal is already decided.", 409);
     const { data, error } = await sb
       .from("hearth_proposals")
@@ -98,6 +99,7 @@ export async function POST(req: NextRequest) {
     if (!(data as unknown[] | null)?.length) return fail("This proposal changed. Reload and try again.", 409);
     return ok({ proposal_id: p.id, status: "vetoed" });
   } catch (err) {
+    if (err instanceof ZorNotConfiguredError) return fail("ZOR weight source not configured", 503);
     if (err instanceof WeightUnavailableError) return fail("Could not read OG and ZOR balances right now. Try again soon.", 503);
     return serverError(err, "hearth-proposals.POST");
   }

@@ -3,6 +3,10 @@
 import { createHash } from "node:crypto";
 import { tally, type Ballot, type Tally } from "@/lib/governance-vote";
 
+/** The pilot veto is Zaal's alone (ORD-1721), not every admin. Zaal's Farcaster FID. */
+export const PILOT_VETO_FID = 19640;
+export const canVeto = (fid: number | null | undefined): boolean => fid === PILOT_VETO_FID;
+
 export const VOTE_DAYS = 7;
 export const VOTE_MS = VOTE_DAYS * 24 * 60 * 60 * 1000;
 

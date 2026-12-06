@@ -8,7 +8,7 @@ import { canViewHearth } from "@/lib/hearth-visibility";
 import { ok, badRequest, serverError, zodError, forbidCrossSite } from "@/lib/http";
 import { finalizeIfDue, publicRecord } from "@/lib/hearth-vote-store";
 import type { Proposal } from "@/lib/hearth-proposals";
-import { weightSource, WeightUnavailableError } from "@/lib/governance-weight";
+import { weightSource, WeightUnavailableError, ZorNotConfiguredError } from "@/lib/governance-weight";
 
 export const dynamic = "force-dynamic";
 const fail = (error: string, status: number) => Response.json({ ok: false, error }, { status });
@@ -73,6 +73,7 @@ export async function POST(req: NextRequest) {
     if (insErr) throw insErr;
     return ok({ recorded: true, choice: parsed.data.choice }, 201);
   } catch (err) {
+    if (err instanceof ZorNotConfiguredError) return fail("ZOR weight source not configured", 503);
     if (err instanceof WeightUnavailableError) return fail("Could not read OG and ZOR balances right now. Your vote was not recorded. Try again soon.", 503);
     return serverError(err, "hearth-votes.POST");
   }

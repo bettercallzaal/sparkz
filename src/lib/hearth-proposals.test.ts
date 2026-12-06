@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { VOTE_MS, canPropose, closesAt, isDue, proposalLabel, publicVoterCode, resultOf, resultWords, timeLeft } from "./hearth-proposals";
-import { OG_TOKEN, ZOR_TOKEN, WeightUnavailableError, ogCallData, optimismWeightSource, unitsToNumber, zorCallData } from "./governance-weight";
+import { OG_TOKEN, WeightUnavailableError, ZorNotConfiguredError, zorConfig, ogCallData, optimismWeightSource, unitsToNumber, zorCallData } from "./governance-weight";
 
 const W = "0x1234567890abcdef1234567890abcdef12345678";
+const ZOR = "0x9999999999999999999999999999999999999999"; // test value, not a real contract
 const NOW = new Date("2026-12-07T12:00:00Z");
 
 test("who can propose: an admin, or any holder of OG or ZOR", () => {
@@ -54,7 +55,7 @@ test("public voter code hides the identity and is stable", () => {
 
 test("weight call data is balanceOf(address) and balanceOf(address,id)", () => {
   assert.equal(ogCallData(W), "0x70a08231" + "0".repeat(24) + W.slice(2));
-  assert.equal(zorCallData(W), "0x00fdd58e" + "0".repeat(24) + W.slice(2) + "0".repeat(64));
+  assert.equal(zorCallData(W, 0n), "0x00fdd58e" + "0".repeat(24) + W.slice(2) + "0".repeat(64));
   assert.equal(unitsToNumber(1_500_000_000_000_000_000n, 18), 1.5);
   assert.equal(unitsToNumber(0n, 18), 0);
 });
@@ -67,16 +68,28 @@ test("the real source reads only with eth_call, to the OG and ZOR contracts, and
     const raw = b.params[0].to === OG_TOKEN ? 2_500_000_000_000_000_000_000n : 7n;
     return { ok: true, json: async () => ({ result: "0x" + raw.toString(16) }) };
   }) as unknown as typeof fetch;
-  const w = await optimismWeightSource({ fetchImpl: f, rpcUrl: "http://rpc.test" }).read(W);
+  const w = await optimismWeightSource({ fetchImpl: f, rpcUrl: "http://rpc.test", zor: { contract: ZOR, tokenId: 0n } }).read(W);
   assert.deepEqual(w, { og: 2500, zor: 7 });
   assert.ok(seen.every((s) => s.method === "eth_call"));
-  assert.deepEqual(seen.map((s) => s.to).sort(), [OG_TOKEN, ZOR_TOKEN].sort());
+  assert.deepEqual(seen.map((s) => s.to).sort(), [OG_TOKEN, ZOR].sort());
 });
 
 test("a failed read throws, it is never a zero weight", async () => {
   const bad = (async () => ({ ok: true, json: async () => ({ error: { code: 3 } }) })) as unknown as typeof fetch;
-  await assert.rejects(optimismWeightSource({ fetchImpl: bad }).read(W), WeightUnavailableError);
+  await assert.rejects(optimismWeightSource({ fetchImpl: bad, zor: { contract: ZOR, tokenId: 0n } }).read(W), WeightUnavailableError);
   const down = (async () => { throw new Error("offline"); }) as unknown as typeof fetch;
-  await assert.rejects(optimismWeightSource({ fetchImpl: down }).read(W), WeightUnavailableError);
-  await assert.rejects(optimismWeightSource({ fetchImpl: bad }).read("not-a-wallet"), WeightUnavailableError);
+  await assert.rejects(optimismWeightSource({ fetchImpl: down, zor: { contract: ZOR, tokenId: 0n } }).read(W), WeightUnavailableError);
+  await assert.rejects(optimismWeightSource({ fetchImpl: bad, zor: { contract: ZOR, tokenId: 0n } }).read("not-a-wallet"), WeightUnavailableError);
+});
+
+test("ZOR config has no default: unset or malformed reads as not configured, and a read then fails loudly", async () => {
+  assert.equal(zorConfig({}), null);
+  assert.equal(zorConfig({ SPARKZ_ZOR_CONTRACT: ZOR }), null); // token id missing
+  assert.equal(zorConfig({ SPARKZ_ZOR_CONTRACT: "0x12", SPARKZ_ZOR_TOKEN_ID: "0" }), null);
+  assert.deepEqual(zorConfig({ SPARKZ_ZOR_CONTRACT: ZOR, SPARKZ_ZOR_TOKEN_ID: "0" }), { contract: ZOR, tokenId: 0n });
+  let calls = 0;
+  const f = (async () => { calls++; return { ok: true, json: async () => ({ result: "0x1" }) }; }) as unknown as typeof fetch;
+  await assert.rejects(optimismWeightSource({ fetchImpl: f, zor: null }).read(W), ZorNotConfiguredError);
+  assert.equal(calls, 0); // no OG-only half answer either
+  assert.match(new ZorNotConfiguredError().message, /ZOR weight source not configured/);
 });

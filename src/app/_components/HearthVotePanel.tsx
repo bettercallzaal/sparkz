@@ -13,12 +13,15 @@ export default function HearthVotePanel({
   proposal,
   signedIn,
   admin,
+  canVeto,
   now,
 }: {
   hearthId: string;
   proposal: PublicProposal | null;
   signedIn: boolean;
   admin: boolean;
+  /** Zaal only: the pilot veto is not for every admin. */
+  canVeto: boolean;
   now: string;
 }) {
   const router = useRouter();
@@ -81,7 +84,7 @@ export default function HearthVotePanel({
           {admin && proposal.status === "proposed" && (
             <button className="btn-spark mb-2 rounded-lg px-4 py-2 text-sm disabled:opacity-50" disabled={busy} onClick={() => call("/api/hearth-proposals", { action: "open", proposal_id: proposal.id })}>Open voting for 7 days</button>
           )}
-          {admin && (live || proposal.status === "passed") && (
+          {canVeto && (live || proposal.status === "passed") && (
             <div className="mt-2 flex flex-col gap-2">
               <label className="text-xs text-muted" htmlFor="veto-reason">Pilot veto reason (shown publicly)</label>
               <input id="veto-reason" className="min-h-11 w-full rounded-lg border border-border bg-background px-3" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />

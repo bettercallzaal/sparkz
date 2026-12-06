@@ -47,6 +47,7 @@ import { unionSets } from "@/lib/blocked-by-owner";
 import { hearthPageGate } from "@/lib/hearth-page-gate";
 import HearthVotePanel from "@/app/_components/HearthVotePanel";
 import { publicRecord } from "@/lib/hearth-vote-store";
+import { canVeto } from "@/lib/hearth-proposals";
 
 export const dynamic = "force-dynamic";
 
@@ -489,6 +490,7 @@ export default async function HearthPage({
         proposal={(await loadVoteRecord(hearth.id))[0] ?? null}
         signedIn={!!viewer}
         admin={admin}
+        canVeto={canVeto(viewer?.fid)}
         now={new Date().toISOString()}
       />
 

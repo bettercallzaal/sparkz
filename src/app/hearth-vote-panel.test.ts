@@ -28,7 +28,8 @@ test("the four statuses read as plain words and no public line carries a percent
   assert.ok(!panel.includes("%"));
 });
 
-test("the veto button is for admins only and needs a reason", () => {
-  assert.match(panel, /admin && \(live \|\| proposal\.status === "passed"\)/);
+test("the veto button is for Zaal only and needs a reason", () => {
+  assert.match(panel, /canVeto && \(live \|\| proposal\.status === "passed"\)/);
+  assert.match(page, /canVeto=\{canVeto\(viewer\?\.fid\)\}/);
   assert.match(panel, /reason\.trim\(\)\.length < 5/);
 });

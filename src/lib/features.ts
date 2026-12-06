@@ -210,7 +210,17 @@ export function featuresMarkdown(): string {
   ].join("\n");
 }
 
-export function llmsTxt(): string {
+export interface LlmsHearth {
+  slug: string;
+  name: string;
+}
+
+// `hearths` is the public Hearth list (published only, from loadPublicHearths), passed in
+// by the route so this list is never hard-coded and cannot go stale.
+export function llmsTxt(hearths: readonly LlmsHearth[] = []): string {
+  const hearthLines = hearths.length
+    ? ["## Hearths", "", ...hearths.map((h) => `- [${h.name.replace(/[\[\]\s]+/g, " ").trim()}](${CANONICAL_URL}/c/${h.slug})`), ""]
+    : [];
   return [
     "# Sparkz",
     "",
@@ -226,6 +236,7 @@ export function llmsTxt(): string {
     `- [README](${RAW}/README.md): What Sparkz is, why, and how to run it`,
     `- [How to contribute](${RAW}/CONTRIBUTING.md): How to help, with or without code`,
     "",
+    ...hearthLines,
     "## Optional",
     "",
     "- [Explore Hearths](explore): The public Hearths on Sparkz",

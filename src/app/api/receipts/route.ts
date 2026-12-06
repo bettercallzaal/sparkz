@@ -1,7 +1,8 @@
 import type { NextRequest } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
 import { ok, badRequest, serverError } from "@/lib/http";
-import { isAdminOrAgent } from "@/lib/auth";
+import { isAdmin, isAdminOrAgent } from "@/lib/auth";
+import { hiddenByReview } from "@/lib/hearth-review-gate";
 import { sessionClaims } from "@/lib/session";
 import { hiddenFromViewerById, privateNoStore } from "@/lib/blocked-by-owner";
 
@@ -29,6 +30,12 @@ export async function GET(req: NextRequest) {
     // answer as a Hearth with no receipts. No exception for an admin session. An agent token carries no viewer identity, so no block
     // applies to it. A failed block read counts as blocked.
     if (await hiddenFromViewerById(sessionClaims(req), hearthId)) {
+      return privateNoStore(ok([]));
+    }
+
+    // A pending or rejected Hearth has no public trail: the same empty answer. An agent
+    // token keeps its operator read.
+    if (!isAdminOrAgent(req) && (await hiddenByReview(sessionClaims(req), isAdmin(req), hearthId))) {
       return privateNoStore(ok([]));
     }
 

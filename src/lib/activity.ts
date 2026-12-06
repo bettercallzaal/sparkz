@@ -29,9 +29,8 @@ export function labelWithNames(backerId: string, names: ReadonlyMap<number, stri
 }
 
 // Zaal, 29 Nov 2026 ("Need this to be usernames asap"): look up each distinct FID's
-// username once (Hypersnap node, cached 5 minutes), then label every row. A node that is
-// down only means the FID shows instead.
-export async function activityLabels(backerIds: string[]): Promise<Map<string, string>> {
+// username once (Hypersnap node, cached 5 minutes). Missing profiles leave the name unset.
+export async function farcasterBackerNames(backerIds: readonly string[]): Promise<Map<number, string>> {
   const fids = [...new Set(backerIds.map(backerFid).filter((f): f is number => f !== null))];
   const names = new Map<number, string>();
   await Promise.all(
@@ -40,5 +39,10 @@ export async function activityLabels(backerIds: string[]): Promise<Map<string, s
       if (p?.username) names.set(fid, p.username);
     }),
   );
+  return names;
+}
+
+export async function activityLabels(backerIds: string[]): Promise<Map<string, string>> {
+  const names = await farcasterBackerNames(backerIds);
   return new Map(backerIds.map((id) => [id, labelWithNames(id, names)]));
 }

@@ -8,6 +8,7 @@ import { ViewAsSwitcher } from "@/app/_components/ViewAs";
 import Flame from "@/app/_components/Flame";
 import YourSparks from "@/app/_components/YourSparks";
 import HypersnapSigner from "@/app/_components/HypersnapSigner";
+import BackerVisibility from "@/app/_components/BackerVisibility";
 import DeleteAccount from "@/app/_components/DeleteAccount";
 import BlockedList from "@/app/_components/BlockedList";
 import FollowLists from "@/app/_components/FollowLists";
@@ -298,6 +299,7 @@ export default function ProfilePage() {
           </SettingsSection>
 
           <SettingsSection title="Privacy and data">
+            {serverFid && <BackerVisibility key={serverFid} />}
             <div className="px-3">
               <BlockedList />
             </div>

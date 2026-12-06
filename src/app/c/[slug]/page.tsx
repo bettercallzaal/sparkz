@@ -11,7 +11,7 @@ import HypersnapProfile from "@/app/_components/HypersnapProfile";
 import CopyButton from "@/app/_components/CopyButton";
 import OwnerBadge from "@/app/_components/OwnerBadge";
 import FollowButton from "@/app/_components/FollowButton";
-import { maskBacker } from "@/lib/sanitize";
+import { loadPublicBackers } from "@/lib/public-backers";
 import HearthActions from "@/app/_components/HearthActions";
 import PendingApprove from "@/app/_components/PendingApprove";
 import Flame from "@/app/_components/Flame";
@@ -94,20 +94,22 @@ interface HearthView {
 
 async function load(slug: string): Promise<HearthView | null> {
   const supabase = getServiceClient();
-  const { data: hearth } = await supabase
+  const { data: hearth, error: hearthError } = await supabase
     .from("hearths")
     .select("*")
     .eq("slug", slug)
     .maybeSingle();
+  if (hearthError) throw hearthError;
   if (!hearth) return null;
 
   const c = hearth as Hearth;
-  const { data: backers } = await supabase
+  const { data: backers, error: backersError } = await supabase
     .from("hearth_backers")
     .select("*")
     .eq("hearth_id", c.id)
     .order("created_at", { ascending: false });
 
+  if (backersError) throw backersError;
   const backersList = (backers as HearthBacker[]) ?? [];
   return {
     hearth: c,
@@ -211,6 +213,7 @@ export default async function HearthPage({
       </main>
     );
   }
+  const publicBackers = await loadPublicBackers(backers, unionSets(blocked, blockedByOwners));
   const oss = hearth.type === "oss" ? (hearth.metadata as OssHearthMetadata) : null;
   const fc = (hearth.metadata as { farcaster?: { fid?: number | null; username?: string | null; channel?: string | null } }).farcaster;
   const econ = (hearth.economic_config ?? {}) as {
@@ -584,24 +587,24 @@ export default async function HearthPage({
           {
             id: "backers",
             label: "Backers",
-            count: backers.length,
+            count: publicBackers.length,
             content: (
               <section>
                 <h2 className="mb-3 text-sm font-medium">Backers</h2>
-                {backers.length === 0 ? (
+                {publicBackers.length === 0 ? (
                   <p className="rounded-lg border border-dashed border-border p-5 text-sm text-muted">
                     No backers yet. Be the first - boost above, no wallet needed.
                   </p>
                 ) : (
                   <ul className="space-y-2">
-                    {backers.map((b) => (
+                    {publicBackers.map((b) => (
                       <li
                         key={b.id}
                         className="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-2.5 text-sm"
                       >
                         <span className="flex items-center gap-2">
                           <span className="h-1.5 w-1.5 rounded-full bg-accent-3" />
-                          {maskBacker(b.backer_id)}
+                          {b.label}
                         </span>
                         <span className="text-xs uppercase tracking-wide text-muted">{b.kind}</span>
                       </li>

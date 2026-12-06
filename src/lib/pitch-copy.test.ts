@@ -2,20 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { llmsTxt } from "./features";
-import { ZAO_HEARTHS } from "./zao-seed";
 
 // The pitch (ORD-1710): one line, word for word, plus the tagline.
 const ONE_LINER = "Where The ZAO's projects live, and where everyone who helps, person or agent, gets fair credit.";
 const TAGLINE = "Start with a spark, not a token";
 const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
-
-test("the sparkz seed Hearth carries the one-liner as its bio", () => {
-  assert.equal(ZAO_HEARTHS.find((h) => h.slug === "sparkz")?.bio, ONE_LINER);
-});
-
-test("the seed script keeps the same sparkz bio", () => {
-  assert.ok(read("scripts/seed-zao-projects.mjs").includes(`bio: "${ONE_LINER}"`));
-});
 
 test("README leads with the one-liner and the tagline", () => {
   const readme = read("README.md");

@@ -18,6 +18,6 @@ Find The ZAO's projects, boost the ones you believe in, and see everyone who hel
 
 ## Rules these follow
 
-- No price, return, token or investment language (App Store 3.1.1, 3.1.3 and the Sparkz brand rules in docs/BRAND.md).
+- No price, return or investment language, and no token offer (App Store 3.1.1, 3.1.3 and docs/BRAND.md). The tagline "Start with a spark, not a token" names a token only to say there is none; it is the approved line and stays in every draft.
 - No emojis, no em dashes.
 - Option 3 says "No wallet needed" because a signed-in Farcaster, Apple, Google, GitHub or email account can boost; check it is still true on the build before using it.

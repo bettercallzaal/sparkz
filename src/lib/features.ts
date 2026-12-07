@@ -224,7 +224,7 @@ export function llmsTxt(hearths: readonly LlmsHearth[] = []): string {
   return [
     "# Sparkz",
     "",
-    "> Sparkz is The ZAO's open-source home for ZAO projects. A Hearth is a project page on Sparkz: a home for the people who back a project, help it and show up for it.",
+    "> Sparkz is where The ZAO's projects live, and where everyone who helps, person or agent, gets fair credit. Start with a spark, not a token. A Hearth is a project page on Sparkz: a home for the people who back a project, help it and show up for it.",
     "",
     `Base URL: ${CANONICAL_URL}/`,
     "",

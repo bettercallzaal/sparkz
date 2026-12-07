@@ -9,6 +9,7 @@ import { boosterId, boosterIds } from "@/lib/boost-state";
 import { ALPHA_CLOSED_MESSAGE, ALPHA_LOCK } from "@/lib/alpha-access";
 import { trackServerEvent } from "@/lib/analytics-server";
 import { isPublicReview } from "@/lib/sanitize";
+import { hiddenFromViewer } from "@/lib/blocked-by-owner";
 
 // POST /api/boost - public "Boost this Hearth" (the boost engine): a free support
 // signal, not a payment. A signed-in backer boosts in one tap: the identity comes from
@@ -56,12 +57,15 @@ export async function POST(req: NextRequest) {
     // Hearth must exist.
     const { data: hearth, error: capErr } = await supabase
       .from("hearths")
-      .select("id, metadata")
+      .select("id, metadata, owner_fid, owner_wallet")
       .eq("id", parsed.data.hearth_id)
       .maybeSingle();
     if (capErr) throw capErr;
     if (!hearth) return badRequest("hearth not found");
     if (!isPublicReview((hearth as { metadata: unknown }).metadata)) {
+      return badRequest("hearth not found");
+    }
+    if (await hiddenFromViewer(claims, hearth as { owner_fid: number | null; owner_wallet: string | null })) {
       return badRequest("hearth not found");
     }
 

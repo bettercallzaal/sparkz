@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { ActivityResponse, ActivityEvent } from "@/app/api/activity/route";
 import FollowButton from "./FollowButton";
@@ -12,8 +12,20 @@ const DOT: Record<ActivityEvent["kind"], string> = {
   receipt: "bg-accent-2",
 };
 
+const eventKey = (e: ActivityEvent) => `${e.kind}:${e.slug}:${e.at}`;
+
 export default function ActivityStrip() {
   const [data, setData] = useState<ActivityResponse | null>(null);
+  // Rows that arrived since the last poll slide in once; the first load shows still.
+  const seen = useRef<Set<string> | null>(null);
+  const [fresh, setFresh] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!data) return;
+    const keys = data.events.map(eventKey);
+    if (seen.current) setFresh(new Set(keys.filter((k) => !seen.current!.has(k))));
+    seen.current = new Set(keys);
+  }, [data]);
 
   useEffect(() => {
     let alive = true;
@@ -60,7 +72,10 @@ export default function ActivityStrip() {
 
         <ul className="mt-3 space-y-2">
           {events.map((e, i) => (
-            <li key={`${e.slug}-${e.at}-${i}`} className="flex items-center gap-2">
+            <li
+              key={`${e.slug}-${e.at}-${i}`}
+              className={`flex items-center gap-2 ${fresh.has(eventKey(e)) ? "feed-in" : ""}`}
+            >
               <Link
                 href={`/c/${e.slug}`}
                 className="flex items-center gap-2.5 text-sm text-muted hover:text-foreground"
@@ -79,9 +94,21 @@ export default function ActivityStrip() {
 }
 
 function Stat({ n, label }: { n: number; label: string }) {
+  // When the number goes up between polls it pops once, so a new backer is felt, not just counted.
+  const prev = useRef(n);
+  const [pop, setPop] = useState(false);
+  useEffect(() => {
+    if (n > prev.current) {
+      setPop(true);
+      const t = setTimeout(() => setPop(false), 600);
+      prev.current = n;
+      return () => clearTimeout(t);
+    }
+    prev.current = n;
+  }, [n]);
   return (
     <span className="flex items-baseline gap-1.5">
-      <span className="spark-text stat-num text-2xl font-bold">{n}</span>
+      <span className={`spark-text stat-num inline-block text-2xl font-bold ${pop ? "flame-pop" : ""}`}>{n}</span>
       <span className="text-xs uppercase tracking-wide text-muted">{label}</span>
     </span>
   );

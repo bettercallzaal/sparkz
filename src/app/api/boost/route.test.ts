@@ -1,7 +1,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
-import { SESSION_COOKIE, mintSession } from "@/lib/session";
+import { SESSION_COOKIE, mintAccountSession, mintAddressSession, mintSession } from "@/lib/session";
 import { setServiceClientForTests } from "@/lib/supabase/server";
 import { fakeClient, type FakeTables } from "@/lib/db/fake-client";
 
@@ -37,7 +37,7 @@ function boostTestClient(testTables: FakeTables) {
 
 beforeEach(() => {
   process.env.SPARKZ_SESSION_SECRET = KEY;
-  tables = { hearths: [{ id: HEARTH, slug: "h", name: "H" }], hearth_backers: [] };
+  tables = { hearths: [{ id: HEARTH, slug: "h", name: "H", owner_fid: 42, owner_wallet: null }], hearth_backers: [], user_blocks: [] };
   setServiceClientForTests(boostTestClient(tables));
 });
 
@@ -85,4 +85,28 @@ test("pending and rejected Hearths cannot be boosted by strangers, owners, or ad
   const res = await POST(req({ hearth_id: HEARTH }, 7));
   assert.equal(res.status, 201);
   assert.equal(tables.hearth_backers.length, 1);
+});
+
+test("a Hearth owner block hides the Hearth from FID, wallet, and account identities", async () => {
+  const { POST } = await import("./route");
+  const address = `0x${"b".repeat(40)}`;
+  const accountId = "22222222-2222-4222-8222-222222222222";
+  tables.user_blocks = [
+    { blocker_id: "fid:42", blocked_id: "fid:7" },
+    { blocker_id: "fid:42", blocked_id: address },
+    { blocker_id: "fid:42", blocked_id: `acct:${accountId}` },
+  ];
+  const sessionCookies = [
+    mintSession(7),
+    mintAddressSession(address),
+    mintAccountSession({ accountId, fid: null, address: null }),
+  ];
+  const responses: Array<{ status: number; body: unknown }> = [];
+  for (const cookie of sessionCookies) {
+    const headers = new Headers({ "content-type": "application/json", origin: "https://trysparkz.com", "sec-fetch-site": "same-origin", cookie: `${SESSION_COOKIE}=${cookie}` });
+    const res = await POST(new NextRequest("https://trysparkz.com/api/boost", { method: "POST", headers, body: JSON.stringify({ hearth_id: HEARTH }) }));
+    responses.push({ status: res.status, body: await res.json() });
+  }
+  assert.deepEqual(responses, Array(3).fill({ status: 400, body: { ok: false, error: "hearth not found" } }));
+  assert.equal(tables.hearth_backers.length, 0);
 });

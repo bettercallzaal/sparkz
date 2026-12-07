@@ -1,7 +1,7 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
-import { SESSION_COOKIE, mintSession, mintAddressSession } from "@/lib/session";
+import { SESSION_COOKIE, mintSession, mintAddressSession, mintAccountSession } from "@/lib/session";
 import { setServiceClientForTests } from "@/lib/supabase/server";
 import { fakeClient, type FakeTables } from "@/lib/db/fake-client";
 
@@ -11,6 +11,7 @@ const ME = 7000;
 const OTHER = 8000;
 const THIRD = 9000;
 const WALLET = "0x" + "ab".repeat(20);
+const ACCOUNT = "44444444-4444-4444-8444-444444444444";
 // ME's own Farcaster record on the Hypersnap node (stubbed fetch below): its username and
 // the primary address it set. team_signups has no fid, so the delete matches through these.
 const MY_USERNAME = "me-name";
@@ -93,7 +94,7 @@ beforeEach(() => {
   }) as typeof fetch;
 });
 
-function req(opts: { fid?: number; address?: string; body?: unknown; crossSite?: boolean } = {}) {
+function req(opts: { fid?: number; address?: string; account?: { accountId: string; fid: number | null; address: string | null }; body?: unknown; crossSite?: boolean } = {}) {
   const h = new Headers({
     "content-type": "application/json",
     origin: opts.crossSite ? "https://evil.example" : "https://trysparkz.com",
@@ -101,6 +102,7 @@ function req(opts: { fid?: number; address?: string; body?: unknown; crossSite?:
   });
   if (opts.fid) h.set("cookie", `${SESSION_COOKIE}=${mintSession(opts.fid)}`);
   if (opts.address) h.set("cookie", `${SESSION_COOKIE}=${mintAddressSession(opts.address)}`);
+  if (opts.account) h.set("cookie", `${SESSION_COOKIE}=${mintAccountSession(opts.account)}`);
   return new NextRequest("https://trysparkz.com/api/account/delete", {
     method: "POST",
     headers: h,
@@ -216,11 +218,31 @@ test("an FID session: follows in both directions are removed, unrelated follows 
 });
 
 test("a wallet session: its reports and blocks go", async () => {
+  tables.follows.push(
+    { follower_id: WALLET, followee_id: `fid:${OTHER}` },
+    { follower_id: `fid:${OTHER}`, followee_id: WALLET },
+  );
   const { POST } = await import("./route");
   const res = await POST(req({ address: WALLET }));
   assert.equal(res.status, 200);
   assert.deepEqual(tables.content_reports.map((r) => r.id), ["r1", "r2"]);
   assert.deepEqual(tables.user_blocks.map((b) => b.id), ["k1", "k2"]);
+  assert.equal(tables.follows.some((row) => row.follower_id === WALLET || row.followee_id === WALLET), false);
+});
+
+test("an account session with FID and wallet removes follows for every identity and leaves unrelated rows", async () => {
+  tables.follows.push(
+    { follower_id: WALLET, followee_id: `fid:${THIRD}` },
+    { follower_id: `fid:${THIRD}`, followee_id: WALLET },
+    { follower_id: `acct:${ACCOUNT}`, followee_id: `fid:${THIRD}` },
+    { follower_id: `fid:${THIRD}`, followee_id: `acct:${ACCOUNT}` },
+  );
+  const { POST } = await import("./route");
+  const res = await POST(req({ account: { accountId: ACCOUNT, fid: ME, address: WALLET } }));
+  assert.equal(res.status, 200);
+  assert.deepEqual(tables.follows, [
+    { follower_id: `fid:${OTHER}`, followee_id: `fid:${THIRD}` },
+  ]);
 });
 
 test("every row survives both deletions, unlinked from the account; money and on-chain columns unchanged", async () => {

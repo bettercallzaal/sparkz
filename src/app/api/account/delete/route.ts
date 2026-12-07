@@ -179,9 +179,18 @@ export async function POST(req: NextRequest) {
       if (repErr) throw repErr;
       const { error: blockErr } = await supabase.from("user_blocks").delete().eq("blocker_id", identity);
       if (blockErr) throw blockErr;
-      const { error: followingErr } = await supabase.from("follows").delete().eq("follower_id", identity);
+    }
+
+    // Linked sessions can carry several identities. Follows are keyed by whichever one
+    // was active when the row was written, so remove each supported form in both directions.
+    const followIdentities = new Set<string>();
+    if (fid) followIdentities.add(`fid:${fid}`);
+    if (address) followIdentities.add(address.toLowerCase());
+    if (claims.accountId) followIdentities.add(`acct:${claims.accountId}`);
+    for (const followIdentity of followIdentities) {
+      const { error: followingErr } = await supabase.from("follows").delete().eq("follower_id", followIdentity);
       if (followingErr) throw followingErr;
-      const { error: followersErr } = await supabase.from("follows").delete().eq("followee_id", identity);
+      const { error: followersErr } = await supabase.from("follows").delete().eq("followee_id", followIdentity);
       if (followersErr) throw followersErr;
     }
 

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
-import { SESSION_COOKIE, mintSession } from "@/lib/session";
+import { SESSION_COOKIE, mintAccountSession, mintAddressSession, mintSession } from "@/lib/session";
 import { joinTeamSchema } from "@/lib/validation/schemas";
 import { setServiceClientForTests } from "@/lib/supabase/server";
 import { fakeClient, type FakeTables } from "@/lib/db/fake-client";
@@ -75,4 +75,34 @@ test("pending and rejected Hearths cannot be joined by strangers, owners, or adm
   const res = await POST(request());
   assert.equal(res.status, 201);
   assert.equal(tables.team_signups.length, 1);
+});
+
+test("a Hearth owner block hides the Hearth from FID, wallet, and account identities", async () => {
+  process.env.SPARKZ_SESSION_SECRET = KEY;
+  const address = `0x${"b".repeat(40)}`;
+  const accountId = "22222222-2222-4222-8222-222222222222";
+  tables = {
+    hearths: [{ id: HEARTH, slug: "sparkz", metadata: { review: "approved" }, owner_fid: 42, owner_wallet: null }],
+    team_signups: [],
+    user_blocks: [
+      { blocker_id: "fid:42", blocked_id: "fid:7" },
+      { blocker_id: "fid:42", blocked_id: address },
+      { blocker_id: "fid:42", blocked_id: `acct:${accountId}` },
+    ],
+  };
+  setServiceClientForTests(teamTestClient(tables));
+  const { POST } = await import("./route");
+  const sessionCookies = [
+    mintSession(7),
+    mintAddressSession(address),
+    mintAccountSession({ accountId, fid: null, address: null }),
+  ];
+  const responses: Array<{ status: number; body: unknown }> = [];
+  for (const cookie of sessionCookies) {
+    const headers = new Headers({ "content-type": "application/json", origin: "https://trysparkz.com", "sec-fetch-site": "same-origin", cookie: `${SESSION_COOKIE}=${cookie}` });
+    const res = await POST(new NextRequest("https://trysparkz.com/api/team", { method: "POST", headers, body: JSON.stringify(base) }));
+    responses.push({ status: res.status, body: await res.json() });
+  }
+  assert.deepEqual(responses, Array(3).fill({ status: 400, body: { ok: false, error: "No Spark with that slug." } }));
+  assert.equal(tables.team_signups.length, 0);
 });

@@ -6,6 +6,7 @@ import { clientIpHash } from "@/lib/rate-limit";
 import { isAdmin, requireAdmin } from "@/lib/auth";
 import { sessionClaims } from "@/lib/session";
 import { ALPHA_CLOSED_MESSAGE, ALPHA_LOCK } from "@/lib/alpha-access";
+import { canViewHearth } from "@/lib/hearth-visibility";
 
 // POST /api/team - "Join the team" on a Spark. Public, insert-only, like /api/waitlist:
 // anyone can put their name and wallet on a Spark's team list. A wallet that is already
@@ -31,11 +32,15 @@ export async function POST(req: NextRequest) {
     const supabase = getServiceClient();
     const { data: hearth, error: hearthError } = await supabase
       .from("hearths")
-      .select("id")
+      .select("id, metadata, owner_fid, owner_wallet")
       .eq("slug", parsed.data.slug)
       .maybeSingle();
     if (hearthError) throw hearthError;
     if (!hearth) return badRequest("No Spark with that slug.");
+    const h = hearth as { id: string; metadata: unknown; owner_fid: number | null; owner_wallet: string | null };
+    if (!canViewHearth(h.metadata, h.owner_fid, sessionClaims(req), isAdmin(req), h.owner_wallet)) {
+      return badRequest("No Spark with that slug.");
+    }
 
     const ipHash = clientIpHash(req);
     const since = new Date(Date.now() - WINDOW_MS).toISOString();
@@ -51,7 +56,7 @@ export async function POST(req: NextRequest) {
     }
 
     const { error } = await supabase.from("team_signups").insert({
-      hearth_id: (hearth as { id: string }).id,
+      hearth_id: h.id,
       name: parsed.data.name,
       wallet: parsed.data.wallet.toLowerCase(),
       handle: parsed.data.handle?.replace(/^@/, "") || null,

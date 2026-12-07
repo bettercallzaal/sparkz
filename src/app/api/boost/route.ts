@@ -8,6 +8,7 @@ import { sessionClaims } from "@/lib/session";
 import { boosterId, boosterIds } from "@/lib/boost-state";
 import { ALPHA_CLOSED_MESSAGE, ALPHA_LOCK } from "@/lib/alpha-access";
 import { trackServerEvent } from "@/lib/analytics-server";
+import { canViewHearth } from "@/lib/hearth-visibility";
 
 // POST /api/boost - public "Boost this Hearth" (the boost engine): a free support
 // signal, not a payment. A signed-in backer boosts in one tap: the identity comes from
@@ -55,11 +56,15 @@ export async function POST(req: NextRequest) {
     // Hearth must exist.
     const { data: hearth, error: capErr } = await supabase
       .from("hearths")
-      .select("id")
+      .select("id, metadata, owner_fid, owner_wallet")
       .eq("id", parsed.data.hearth_id)
       .maybeSingle();
     if (capErr) throw capErr;
     if (!hearth) return badRequest("hearth not found");
+    const h = hearth as { id: string; metadata: unknown; owner_fid: number | null; owner_wallet: string | null };
+    if (!canViewHearth(h.metadata, h.owner_fid, claims, isAdmin(req), h.owner_wallet)) {
+      return badRequest("hearth not found");
+    }
 
     // Dedupe: one boost per backer per Hearth. The unique index from migration 0007 is
     // the real guard; this read only saves an insert in the common case.

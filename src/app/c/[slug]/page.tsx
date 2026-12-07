@@ -26,6 +26,10 @@ import { connectorIntegrations } from "@/lib/hearth-connectors";
 import { hearthLogo } from "@/lib/hearth-logo";
 import HearthContextPanel from "@/app/_components/HearthContextPanel";
 import BoostrPanel from "@/app/_components/BoostrPanel";
+import RespectLeaderboard from "@/app/_components/RespectLeaderboard";
+import { cachedOgRespectSource } from "@/lib/governance-weight";
+import { buildRespectLeaderboard } from "@/lib/respect-leaderboard";
+import { walletsForBackers } from "@/lib/respect-leaderboard-data";
 import { BOOSTR_HEARTHS, fetchBoostrStats } from "@/lib/boostr";
 import { readContext } from "@/lib/hearth-context";
 import MediaEmbed from "@/app/_components/MediaEmbed";
@@ -236,6 +240,28 @@ export default async function HearthPage({
   const emailCount = new Set(
     backers.filter((b) => b.backer_id.includes("@")).map((b) => b.backer_id),
   ).size;
+  // Only rows already shown in this Hearth's public Backers list enter the leaderboard.
+  // Resolve linked wallets and project the existing public label before handing data to UI.
+  let respectData: Awaited<ReturnType<typeof buildRespectLeaderboard>> | null = null;
+  let respectLookupFailed = false;
+  if (hearth.slug === "zabal") {
+    const distinctBackers = [...new Map(backers.map((backer) => [backer.backer_id, backer])).values()];
+    try {
+      const backerIds = distinctBackers.map((backer) => backer.backer_id);
+      const wallets = await walletsForBackers(getServiceClient(), backerIds);
+      respectData = await buildRespectLeaderboard(
+        distinctBackers.map((backer) => ({
+          name: maskBacker(backer.backer_id),
+          wallet: wallets.get(backer.backer_id) ?? null,
+          backerId: backer.backer_id,
+        })),
+        cachedOgRespectSource,
+      );
+    } catch (err) {
+      console.error("[sparkz:respect-leaderboard]", err);
+      respectLookupFailed = true;
+    }
+  }
   // Live connector spokes this Hearth has switched on (fail-soft; [] on any error).
   const connectorCards = await connectorIntegrations(hearth.id);
   const meta = hearth.metadata as {
@@ -610,6 +636,11 @@ export default async function HearthPage({
             count: backers.length,
             content: (
               <section>
+                {hearth.slug === "zabal" && (
+                  <div className="mb-6">
+                    <RespectLeaderboard result={respectData} lookupFailed={respectLookupFailed} />
+                  </div>
+                )}
                 <h2 className="mb-3 text-sm font-medium">Backers</h2>
                 {backers.length === 0 ? (
                   <p className="rounded-lg border border-dashed border-border p-5 text-sm text-muted">

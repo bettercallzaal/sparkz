@@ -15,10 +15,10 @@ import { boosterIds } from "@/lib/boost-state";
 // Hearth's own hat (metadata.hat, set by an operator) instead of the ZAO Member hat.
 //
 // A Hearth's hat follows a boost ("boost a Hearth, claim its hat"). Until the signed-in
-// viewer has boosted that Hearth, boosted is false, canMint is false and claimsHatter is
-// null, so the page has nothing to claim with. This is Sparkz's side only: the claims
-// module on chain lets any wallet claim, and enforcing the boost there needs a Hats
-// eligibility module.
+// viewer has boosted that Hearth, boosted is false and canMint is false, so the page shows
+// "Boost first". claimsHatter is returned to everyone: the hat is free to claim on chain by
+// design (ORD-1703), so the boost is the order Sparkz shows, not a lock. See the note above
+// the response for how to make a hat boosters-only.
 export async function GET(req: NextRequest) {
   try {
     const slug = req.nextUrl.searchParams.get("hearth");

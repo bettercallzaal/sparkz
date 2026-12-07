@@ -437,7 +437,13 @@ export default async function HearthPage({
         <BoostForm hearthId={hearth.id} initialBoosted={alreadyBoosted} boostCount={boostCount} />
       </section>
 
-      {BOOSTR_HEARTHS.has(hearth.slug) && <BoostrPanel stats={await fetchBoostrStats()} />}
+      {BOOSTR_HEARTHS.has(hearth.slug) && <BoostrPanel
+        stats={await fetchBoostrStats()}
+        backerFids={backers.flatMap((backer) => {
+          const match = /^fid:(\d+)$/.exec(backer.backer_id);
+          return match ? [match[1]] : [];
+        })}
+      />}
 
       <HearthContextPanel context={readContext(hearth.metadata)} />
 

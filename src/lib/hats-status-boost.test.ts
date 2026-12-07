@@ -38,17 +38,18 @@ async function ask(fid: number | null) {
   return ((await r.json()) as { data: { boosted: boolean; claimsHatter: string | null; canMint: boolean; hat: string } }).data;
 }
 
-test("hats/status on a Hearth: no claims module until this viewer boosted it", async () => {
+test("hats/status on a Hearth: the button waits for a boost; the claims address is public to all", async () => {
   setServiceClientForTests(db(["fid:7"]));
   const signedOut = await ask(null);
   assert.equal(signedOut.boosted, false);
-  assert.equal(signedOut.claimsHatter, null);
+  assert.equal(signedOut.claimsHatter, HATTER);
   assert.equal(signedOut.canMint, false);
   assert.equal(signedOut.hat, "226.1.1.19.2");
 
   const notBoosted = await ask(8);
   assert.equal(notBoosted.boosted, false);
-  assert.equal(notBoosted.claimsHatter, null);
+  assert.equal(notBoosted.claimsHatter, HATTER);
+  assert.equal(notBoosted.canMint, false);
 
   const boosted = await ask(7);
   assert.equal(boosted.boosted, true);
@@ -62,5 +63,5 @@ test("hats/status on a Hearth: a boost on another Hearth does not count", async 
   }));
   const r = await ask(7);
   assert.equal(r.boosted, false);
-  assert.equal(r.claimsHatter, null);
+  assert.equal(r.canMint, false);
 });

@@ -34,7 +34,7 @@ async function status(address?: string, hearth?: string): Promise<Status | null>
   return j?.ok && j.data ? j.data : null;
 }
 
-// boosted: on a Hearth, the hat follows a boost (Zaal's week focus: "boost a Hearth, claim
+// boosted: on a Hearth, the hat follows a boost (Zaal, ORD-1703: "boost a Hearth, claim
 // its hat"). The page passes it and refreshes after a boost, so the button wakes up on its own.
 type Props = { hearth?: string; hearthName?: string; boosted?: boolean };
 

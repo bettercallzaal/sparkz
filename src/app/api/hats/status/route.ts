@@ -61,12 +61,19 @@ export async function GET(req: NextRequest) {
         ? isWearer(address, cfg).catch((e) => { console.error("[sparkz:hats.status] isWearer:", e); return false; })
         : Promise.resolve(false),
     ]);
+    // A Hearth's member hat is free to claim on chain (ORD-1703: "sign in, boost the
+    // Hearth (free), claim that Hearth's hat"; each member hat is set "Free to claim" on
+    // zao-hats). The boost is the order Sparkz walks people through, not a lock: boosting
+    // is free, and the claims contract is public, so any wallet can claim directly. That
+    // is a choice, not a gap. canMint follows the boost so the button reads "Boost first";
+    // the claims address is returned to everyone because hiding it protects nothing. To
+    // make a hat boosters-only, set its eligibility to an allowlist the Hearth owner keeps.
     return ok({
       configured: true,
       canMint: canMint && boosted,
       hat: prettyHatId(cfg.hatId),
       hatId: cfg.hatId.toString(),
-      claimsHatter: boosted ? cfg.claimsHatter : null,
+      claimsHatter: cfg.claimsHatter,
       supply,
       address,
       worn,

@@ -11,6 +11,10 @@ type Filter = { col: string; op: "eq" | "in" | "ilike" | "lt" | "gt" | "gte"; v:
 
 export type FakeTables = Record<string, Row[]>;
 
+// Optional unique constraints, as column lists per table. An insert that repeats a key answers
+// Postgres' error 23505 (unique_violation) and stores nothing, like the real database.
+export type FakeUnique = Record<string, string[][]>;
+
 // A Postgres ILIKE pattern as a case-insensitive RegExp: % and _ are wildcards, and a
 // backslash makes the next character literal.
 function likeRegex(pattern: string): RegExp {
@@ -26,7 +30,7 @@ function likeRegex(pattern: string): RegExp {
   return new RegExp(`^${out}$`, "is");
 }
 
-class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message: string } }> {
+class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message: string; code?: string } }> {
   private filters: Filter[] = [];
   private mode: "select" | "insert" | "update" | "delete" = "select";
   private payload: Row | null = null;
@@ -38,7 +42,10 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
   private tables: FakeTables;
   private table: string;
 
-  constructor(tables: FakeTables, table: string) {
+  private unique: string[][];
+
+  constructor(tables: FakeTables, table: string, unique: FakeUnique = {}) {
+    this.unique = unique[table] ?? [];
     this.tables = tables;
     this.table = table;
   }
@@ -81,10 +88,12 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
     });
   }
 
-  private run(): { data: unknown; error: null | { message: string }; count?: number } {
+  private run(): { data: unknown; error: null | { message: string; code?: string }; count?: number } {
     const rows = (this.tables[this.table] ??= []);
     let out: Row[];
     if (this.mode === "insert") {
+      const dup = this.unique.some((cols) => rows.some((r) => cols.every((c) => r[c] === (this.payload as Row)[c])));
+      if (dup) return { data: null, error: { message: "duplicate key value violates unique constraint", code: "23505" } };
       const row = { id: crypto.randomUUID(), created_at: new Date().toISOString(), ...this.payload };
       rows.push(row);
       out = [row];
@@ -110,14 +119,14 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
     return { data: out, error: null };
   }
 
-  then<A = { data: unknown; error: null | { message: string } }, B = never>(
-    ok?: ((v: { data: unknown; error: null | { message: string } }) => A | PromiseLike<A>) | null,
+  then<A = { data: unknown; error: null | { message: string; code?: string } }, B = never>(
+    ok?: ((v: { data: unknown; error: null | { message: string; code?: string } }) => A | PromiseLike<A>) | null,
     fail?: ((e: unknown) => B | PromiseLike<B>) | null,
   ): PromiseLike<A | B> {
     return Promise.resolve(this.run()).then(ok, fail);
   }
 }
 
-export function fakeClient(tables: FakeTables) {
-  return { from: (table: string) => new FakeQuery(tables, table) };
+export function fakeClient(tables: FakeTables, unique: FakeUnique = {}) {
+  return { from: (table: string) => new FakeQuery(tables, table, unique) };
 }

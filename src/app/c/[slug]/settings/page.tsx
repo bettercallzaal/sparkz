@@ -8,16 +8,19 @@ import EditHearthForm, { type HearthDetails } from "@/app/_components/EditHearth
 import SleepHearthButton from "@/app/_components/SleepHearthButton";
 import OwnerBackers from "@/app/_components/OwnerBackers";
 import SharePreview from "@/app/_components/SharePreview";
-import OwnerOnly from "@/app/_components/OwnerOnly";
 import { readContext } from "@/lib/hearth-context";
 import SparksPanel from "@/app/_components/SparksPanel";
+import { cookies } from "next/headers";
+import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
+import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
+import { canViewHearth } from "@/lib/hearth-visibility";
+import { canManageHearth } from "@/lib/can-manage";
 
 export const dynamic = "force-dynamic";
 
 // Owner settings for a Hearth: control which integrations show on the public page.
-// Gated at the API layer: the Hearth's owner (verified Farcaster session) or the operator.
-// The page itself shows its forms only to the owner or an admin (OwnerOnly); anyone
-// else who types this address gets a short note instead of forms they cannot save.
+// Hidden Hearths are gated on the server. Settings forms are rendered only for an
+// authenticated owner or admin, so owner_wallet never reaches an unrelated viewer.
 export default async function HearthSettingsPage({
   params,
 }: {
@@ -31,6 +34,15 @@ export default async function HearthSettingsPage({
     .eq("slug", slug)
     .maybeSingle();
   if (!data) notFound();
+  const jar = await cookies();
+  const viewer = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
+  const admin = isAdminFid(viewer?.fid) || isAdminAddress(viewer?.address);
+  if (!canViewHearth(data.metadata, data.owner_fid, viewer, admin, data.owner_wallet)) notFound();
+  const canManage = canManageHearth(
+    { fid: viewer?.fid ?? null, address: viewer?.address ?? null, admin },
+    data.owner_fid,
+    data.owner_wallet,
+  );
   // Only the two empire fields reach the client form, not the whole economic_config.
   const econ = (data.economic_config ?? {}) as {
     empire_id?: string | null;
@@ -43,39 +55,53 @@ export default async function HearthSettingsPage({
         &lt;- {data.name}
       </Link>
       <h1 className="mt-4 text-2xl font-bold tracking-tight">Manage {data.name}</h1>
-      <OwnerOnly ownerFid={data.owner_fid ?? null} ownerWallet={data.owner_wallet ?? null} slug={data.slug} name={data.name}>
-      <p className="mt-2 text-sm text-muted">
-        Choose which integrations show on {data.name}&apos;s public page. Toggle one to
-        Hidden and it disappears from the Hearth; toggle it Visible to bring it back.
-      </p>
-      <div className="mt-6">
-        <SparksPanel slug={data.slug} hearthId={data.id} manage />
-      </div>
-      <EditHearthForm
-        hearthId={data.id}
-        ownerFid={data.owner_fid ?? null} ownerWallet={data.owner_wallet ?? null}
-        current={{ name: data.name, bio: data.bio ?? null, ...pickDetails(data.metadata) }}
-      />
-      <div className="mt-6">
-        <VisibilitySettings hearthId={data.id} slug={data.slug} name={data.name} />
-      </div>
-      <LinkFarcasterForm
-        hearthId={data.id}
-        current={((data.metadata ?? {}) as { farcaster?: FarcasterLink }).farcaster ?? null}
-      />
-      <LinkEmpireForm
-        hearthId={data.id}
-        current={{ empire_id: econ.empire_id ?? null, empire_address: econ.empire_address ?? null }}
-      />
-      <SharePreview
-        slug={data.slug}
-        name={data.name}
-        ownerFid={data.owner_fid ?? null} ownerWallet={data.owner_wallet ?? null}
-        channel={((data.metadata ?? {}) as { farcaster?: { channel?: string | null } }).farcaster?.channel ?? null}
-      />
-      <OwnerBackers hearthId={data.id} ownerFid={data.owner_fid ?? null} ownerWallet={data.owner_wallet ?? null} />
-      <SleepHearthButton hearthId={data.id} ownerFid={data.owner_fid ?? null} ownerWallet={data.owner_wallet ?? null} status={data.status} />
-      </OwnerOnly>
+      {canManage ? (
+      <>
+        <p className="mt-2 text-sm text-muted">
+          Choose which integrations show on {data.name}&apos;s public page. Toggle one to
+          Hidden and it disappears from the Hearth; toggle it Visible to bring it back.
+        </p>
+        <div className="mt-6">
+          <SparksPanel slug={data.slug} hearthId={data.id} manage />
+        </div>
+        <EditHearthForm
+          hearthId={data.id}
+          ownerFid={data.owner_fid ?? null} ownerWallet={data.owner_wallet ?? null}
+          current={{ name: data.name, bio: data.bio ?? null, ...pickDetails(data.metadata) }}
+        />
+        <div className="mt-6">
+          <VisibilitySettings hearthId={data.id} slug={data.slug} name={data.name} />
+        </div>
+        <LinkFarcasterForm
+          hearthId={data.id}
+          current={((data.metadata ?? {}) as { farcaster?: FarcasterLink }).farcaster ?? null}
+        />
+        <LinkEmpireForm
+          hearthId={data.id}
+          current={{ empire_id: econ.empire_id ?? null, empire_address: econ.empire_address ?? null }}
+        />
+        <SharePreview
+          slug={data.slug}
+          name={data.name}
+          ownerFid={data.owner_fid ?? null} ownerWallet={data.owner_wallet ?? null}
+          channel={((data.metadata ?? {}) as { farcaster?: { channel?: string | null } }).farcaster?.channel ?? null}
+        />
+        <OwnerBackers hearthId={data.id} ownerFid={data.owner_fid ?? null} ownerWallet={data.owner_wallet ?? null} />
+        <SleepHearthButton hearthId={data.id} ownerFid={data.owner_fid ?? null} ownerWallet={data.owner_wallet ?? null} status={data.status} />
+      </>
+      ) : (
+        <div className="glass mt-6 p-4 text-sm">
+          <p>Only {data.name}&apos;s owner can manage it.</p>
+          <p className="mt-2 text-muted">
+            {!viewer ? (
+              <>If this is your Hearth, <Link href="/profile" className="underline">sign in</Link> first. </>
+            ) : (
+              <>You are signed in, but this Hearth belongs to someone else. </>
+            )}
+            <Link href={`/c/${data.slug}`} className="underline">Back to {data.name}</Link>
+          </p>
+        </div>
+      )}
     </main>
   );
 }

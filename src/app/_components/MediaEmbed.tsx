@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { MediaSnapshot } from "@/lib/embeds/resolve";
 import { PROVIDERS } from "@/lib/embeds/providers";
+import { allowedMediaUrl } from "@/lib/hearth-media-meta";
 import ShareButton from "./ShareButton";
 
 // One stored media snapshot (doc 2491). A player shows a facade first (cover, title, play
@@ -20,12 +21,18 @@ const isHttps = (u: string | null): u is string => typeof u === "string" && u.st
 // raw media link, so every client shows both cards (doc 2491 PR 3).
 function Footer({ media, sharePath, shareText }: { media: MediaSnapshot; sharePath?: string; shareText?: string }) {
   const name = PROVIDERS.find((p) => p.id === media.provider)?.name;
+  // Only an allowlisted host is linked or put in the second embed; anything else is dropped.
+  const safe = allowedMediaUrl(media.url);
   return (
     <div className="mt-1 flex items-center justify-between gap-3 px-1 text-xs text-muted">
-      <a href={media.url} target="_blank" rel="noopener noreferrer" className="hover:text-accent">
-        {name ? `Open in ${name}` : "Open link"}
-      </a>
-      {sharePath ? <ShareButton path={sharePath} text={shareText ?? media.title ?? "Listen on Sparkz"} extraEmbed={media.url} /> : null}
+      {safe ? (
+        <a href={safe} target="_blank" rel="noopener noreferrer" className="hover:text-accent">
+          {name ? `Open in ${name}` : "Open link"}
+        </a>
+      ) : (
+        <span />
+      )}
+      {sharePath ? <ShareButton path={sharePath} text={shareText ?? media.title ?? "Listen on Sparkz"} extraEmbed={safe ?? undefined} /> : null}
     </div>
   );
 }
@@ -95,11 +102,11 @@ export default function MediaEmbed({
     );
   }
 
+  const cardHref = allowedMediaUrl(media.url);
+  const Card = cardHref ? "a" : "div";
   return (
-    <a
-      href={media.url}
-      target="_blank"
-      rel="noopener noreferrer"
+    <Card
+      {...(cardHref ? { href: cardHref, target: "_blank", rel: "noopener noreferrer" } : {})}
       className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 hover:border-accent"
     >
       {isHttps(media.image) ? (
@@ -109,8 +116,8 @@ export default function MediaEmbed({
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{label}</span>
         {media.description ? <span className="block truncate text-sm text-muted">{media.description}</span> : null}
-        <span className="block truncate text-xs text-muted">{new URL(media.url).hostname}</span>
+        {cardHref ? <span className="block truncate text-xs text-muted">{new URL(cardHref).hostname}</span> : null}
       </span>
-    </a>
+    </Card>
   );
 }

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadPublicHearths, loadPublicHearthsResult } from "./public-hearths";
+import { loadPublicHearths, loadPublicHearthsResult, readPublicHearths } from "./public-hearths";
+import { PUBLIC_REVIEW_FILTER } from "./sanitize";
 
 const quiet = <T>(fn: () => Promise<T>): Promise<T> => {
   const original = console.error;
@@ -48,6 +49,21 @@ test("rows come back through the public field list", async () => {
 });
 
 test("the list wrapper is empty when the read is unavailable", async () => {
-  const list = await quiet(() => loadPublicHearths(async () => ({ data: null, error: { message: "down" } })));
+  const list = await quiet(() => loadPublicHearths(undefined, async () => ({ data: null, error: { message: "down" } })));
   assert.deepEqual(list, []);
+});
+
+test("the llms.txt and home read applies PUBLIC_REVIEW_FILTER to the hearths table", async () => {
+  const calls: { table: string; method: string; args: unknown[] }[] = [];
+  const chain: Record<string, unknown> = { then: (res: (v: unknown) => unknown) => res({ data: [], error: null }) };
+  for (const method of ["select", "or", "order"]) {
+    chain[method] = (...args: unknown[]) => {
+      calls.push({ table: "hearths", method, args });
+      return chain;
+    };
+  }
+  await readPublicHearths({ from: () => chain } as never);
+  const or = calls.filter((c) => c.method === "or");
+  assert.equal(or.length, 1);
+  assert.deepEqual(or[0].args, [PUBLIC_REVIEW_FILTER]);
 });

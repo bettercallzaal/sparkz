@@ -5,9 +5,10 @@ import { ok, badRequest, serverError, zodError, tooManyRequests, forbidCrossSite
 import { clientIpHash, boostCountInWindow, BOOST_LIMIT, BOOST_WINDOW_MS } from "@/lib/rate-limit";
 import { isAdmin } from "@/lib/auth";
 import { sessionClaims } from "@/lib/session";
-import { boosterId } from "@/lib/boost-state";
+import { boosterId, boosterIds } from "@/lib/boost-state";
 import { ALPHA_CLOSED_MESSAGE, ALPHA_LOCK } from "@/lib/alpha-access";
 import { trackServerEvent } from "@/lib/analytics-server";
+import { isPublicReview } from "@/lib/sanitize";
 
 // POST /api/boost - public "Boost this Hearth" (the boost engine): a free support
 // signal, not a payment. A signed-in backer boosts in one tap: the identity comes from
@@ -55,11 +56,14 @@ export async function POST(req: NextRequest) {
     // Hearth must exist.
     const { data: hearth, error: capErr } = await supabase
       .from("hearths")
-      .select("id")
+      .select("id, metadata")
       .eq("id", parsed.data.hearth_id)
       .maybeSingle();
     if (capErr) throw capErr;
     if (!hearth) return badRequest("hearth not found");
+    if (!isPublicReview((hearth as { metadata: unknown }).metadata)) {
+      return badRequest("hearth not found");
+    }
 
     // Dedupe: one boost per backer per Hearth. The unique index from migration 0007 is
     // the real guard; this read only saves an insert in the common case.
@@ -69,7 +73,7 @@ export async function POST(req: NextRequest) {
       .from("hearth_backers")
       .select("id")
       .eq("hearth_id", parsed.data.hearth_id)
-      .eq("backer_id", backerId)
+      .in("backer_id", boosterIds(claims))
       .eq("kind", "boost")
       .limit(1);
     if (dupErr) throw dupErr;

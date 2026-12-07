@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Avatar from "@/app/_components/Avatar";
 import { viewerBlockedOwners } from "@/lib/blocks-viewer";
+import { viewerOwnersWhoBlocked } from "@/lib/blocked-by-owner-viewer";
+import { unionSets } from "@/lib/blocked-by-owner";
 import { hearthLogo } from "@/lib/hearth-logo";
 import { hearthStatusLabel } from "@/lib/hearth-status";
 import { searchHearths, searchQuerySchema, SEARCH_MAX, type HearthSearchResult } from "@/lib/hearth-search";
@@ -29,7 +31,9 @@ async function run(raw: string | string[] | undefined): Promise<Outcome> {
   const parsed = searchQuerySchema.safeParse(value);
   if (!parsed.success) return { kind: "invalid" };
   try {
-    const blocked = await viewerBlockedOwners();
+    // A failed read of who blocked the viewer throws into the catch: an error, never results.
+    const [blockedByMe, blockedBy] = await Promise.all([viewerBlockedOwners(), viewerOwnersWhoBlocked()]);
+    const blocked = unionSets(blockedByMe, blockedBy);
     return { kind: "results", q: parsed.data, items: await searchHearths(parsed.data, blocked) };
   } catch (err: unknown) {
     console.error("[sparkz:search]", err);

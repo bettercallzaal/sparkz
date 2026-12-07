@@ -7,11 +7,14 @@ import type { Hearth } from "@/lib/supabase/types";
 import Avatar from "@/app/_components/Avatar";
 import { hearthLogo } from "@/lib/hearth-logo";
 import { httpsHref } from "@/lib/safe-href";
+import { isPublicReview } from "@/lib/sanitize";
 import { canViewHearth } from "@/lib/hearth-visibility";
 import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
 import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
 import { viewerBlockedOwners } from "@/lib/blocks-viewer";
 import { blockedOwnerOf } from "@/lib/moderation";
+import { hearthPageGate } from "@/lib/hearth-page-gate";
+import { unionSets } from "@/lib/blocked-by-owner";
 import { isTorch, loadLitHearths, torchPartnerId, MAX_LIT } from "@/lib/torches";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +35,11 @@ async function loadHearth(slug: string): Promise<Hearth | null> {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const h = await loadHearth(slug);
-  if (!h || !isTorch(h)) return { title: "Torch" };
+  if (!h || !isTorch(h) || !isPublicReview(h.metadata)) return { title: "Torch" };
+  // The owner blocked this viewer (or the block read failed): the default title, as for a
+  // missing Torch, so the name and bio never reach the page head.
+  const claims = readSessionClaims((await cookies()).get(SESSION_COOKIE)?.value);
+  if (!(await hearthPageGate(h, claims)).visible) return { title: "Torch" };
   const desc = h.bio ?? `${h.name} runs on Sparkz.`;
   return {
     title: `${h.name} Torch`,
@@ -50,10 +57,15 @@ export default async function TorchPage({ params }: { params: Promise<{ slug: st
   const viewer = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
   const admin = isAdminFid(viewer?.fid) || isAdminAddress(viewer?.address);
   if (!canViewHearth(hearth.metadata, hearth.owner_fid, viewer, admin, hearth.owner_wallet)) notFound();
+  // The owner blocked this viewer: answer as for a missing Torch, with no admin exception.
+  // A failed block read is not visible either (hearthPageGate fails closed).
+  const gate = await hearthPageGate(hearth, viewer);
+  if (!gate.visible) notFound();
   const blocked = await viewerBlockedOwners();
   if (blockedOwnerOf(hearth, blocked)) notFound();
 
-  const lit = await loadLitHearths(torchPartnerId(hearth), blocked);
+  // Lit Hearths leave out owners the viewer blocked and owners who blocked the viewer.
+  const lit = await loadLitHearths(torchPartnerId(hearth), unionSets(blocked, gate.blockedBy));
   const meta = hearth.metadata as { links?: { website?: string } };
   const site = httpsHref(meta.links?.website);
 

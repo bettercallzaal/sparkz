@@ -30,6 +30,8 @@ import { BOOSTR_HEARTHS, fetchBoostrStats } from "@/lib/boostr";
 import { readContext } from "@/lib/hearth-context";
 import MediaEmbed from "@/app/_components/MediaEmbed";
 import { readMedia } from "@/lib/embeds/stored";
+import { hearthPath, isDotSlug, playIndex } from "@/lib/hearth-media-meta";
+import { buildHearthMetadata } from "@/lib/hearth-metadata";
 import SparksPanel from "@/app/_components/SparksPanel";
 import { hearthStatusLabel } from "@/lib/hearth-status";
 import ReportMenu from "@/app/_components/ReportMenu";
@@ -43,14 +45,13 @@ import { viewerBoosted } from "@/lib/boost-state";
 import { blockedOwnerOf, hearthOwnerIdentity } from "@/lib/moderation";
 import { loadChildren, loadParent } from "@/lib/hearth-family";
 import { isTorch, litBySlug, loadTorch } from "@/lib/torches";
+import { unionSets } from "@/lib/blocked-by-owner";
+import { hearthPageGate } from "@/lib/hearth-page-gate";
+import HearthVotePanel from "@/app/_components/HearthVotePanel";
+import { publicRecord } from "@/lib/hearth-vote-store";
+import { canVeto } from "@/lib/hearth-proposals";
 
 export const dynamic = "force-dynamic";
-
-// ?play=n: the n-th "Listen and watch" item (0-based), as a whole number under 6.
-function playIndex(v: string | string[] | undefined): number | null {
-  const s = Array.isArray(v) ? v[0] : v;
-  return s !== undefined && /^[0-5]$/.test(s) ? Number(s) : null;
-}
 
 export async function generateMetadata({
   params,
@@ -65,47 +66,23 @@ export async function generateMetadata({
     const supabase = getServiceClient();
     const { data } = await supabase
       .from("hearths")
-      .select("name, bio, metadata")
+      .select("name, bio, metadata, owner_fid, owner_wallet")
       .eq("slug", slug)
       .maybeSingle();
-    if (data) {
-      const c = data as Pick<Hearth, "name" | "bio" | "metadata">;
-      // A shared /c/<slug>?play=n opens that item's player: the button names it and its
-      // launch URL carries the index, so the right player opens with or without the
-      // client passing which embed was tapped (doc 2491 PR 3).
-      const item = play !== null ? readMedia(c.metadata)[play] : undefined;
-      const buttonTitle = item ? `Play ${item.title ?? "on Sparkz"}`.slice(0, 32) : `Open ${c.name}`.slice(0, 32);
-      const launchPath = item ? `/c/${slug}?play=${play}` : `/c/${slug}`;
-      const desc = c.bio ?? "A Sparkz Hearth - back the work, show up.";
-      const origin = canonicalOrigin();
-      const image = `${origin}/api/og?slug=${encodeURIComponent(slug)}`;
-      const embed = JSON.stringify({
-        version: "1",
-        imageUrl: image,
-        button: {
-          title: buttonTitle,
-          action: {
-            type: "launch_miniapp",
-            name: "Sparkz",
-            url: `${origin}${launchPath}`,
-            splashImageUrl: `${origin}/api/icon`,
-            splashBackgroundColor: "#0a0a0a",
-          },
-        },
-      });
-      return {
-        title: c.name,
-        description: desc,
-        openGraph: {
-          title: `${c.name} - Sparkz`,
-          description: desc,
-          type: "website",
-          images: [{ url: image, width: 1200, height: 800 }],
-        },
-        twitter: { card: "summary_large_image", title: `${c.name} - Sparkz`, description: desc, images: [image] },
-        other: { "fc:miniapp": embed, "fc:frame": embed },
-      };
-    }
+    // The owner blocked this viewer: no name, bio or card in the metadata, the same as for
+    // a missing slug. A failed block read throws into the catch below (default title).
+    // Pending and rejected Hearths keep the default title and card too, so their name and bio
+    // never reach a link preview (security review, 3 Dec 2026).
+    const jar = await cookies();
+    const claims = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
+    const visible = data ? (await hearthPageGate(data as Pick<Hearth, "owner_fid" | "owner_wallet">, claims)).visible : false;
+    return buildHearthMetadata(
+      data ? (data as Pick<Hearth, "name" | "bio" | "metadata">) : null,
+      visible,
+      slug,
+      play,
+      canonicalOrigin(),
+    );
   } catch {
     // fall through to default
   }
@@ -189,6 +166,17 @@ function Stat({ label, value }: { label: string; value: string | number }) {
   );
 }
 
+// The newest proposal on this Hearth with its public record. A failed read (for example
+// before migration 0021 is applied) shows no vote panel content rather than breaking the page.
+async function loadVoteRecord(hearthId: string) {
+  try {
+    return await publicRecord(getServiceClient(), hearthId, new Date());
+  } catch (err) {
+    console.error("[sparkz:hearth-vote-panel]", err);
+    return [];
+  }
+}
+
 export default async function HearthPage({
   params,
   searchParams,
@@ -198,6 +186,7 @@ export default async function HearthPage({
 }) {
   const { slug } = await params;
   const play = playIndex((await searchParams).play);
+  if (isDotSlug(slug)) notFound();
   const view = await load(slug);
   if (!view) notFound();
 
@@ -206,6 +195,12 @@ export default async function HearthPage({
   const viewer = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
   const admin = isAdminFid(viewer?.fid) || isAdminAddress(viewer?.address);
   if (!canViewHearth(hearth.metadata, hearth.owner_fid, viewer, admin, hearth.owner_wallet)) notFound();
+  // The owner blocked this viewer: answer exactly as for a missing or hidden Hearth, with no
+  // exception for admins (moderation has /admin/hearths). A failed block read also answers
+  // 404 and logs: failing closed without a 500 that would say the Hearth exists.
+  const gate = await hearthPageGate(hearth, viewer);
+  if (!gate.visible) notFound();
+  const blockedByOwners = gate.blockedBy;
   const ownerIdentity = hearthOwnerIdentity(hearth);
   const alreadyBoosted = viewerBoosted(backers, viewer);
   // The viewer blocked this Hearth's owner (migration 0009): show nothing of theirs, only
@@ -260,10 +255,10 @@ export default async function HearthPage({
   };
   const image = hearthLogo(hearth);
   // The collective this Hearth sits under, and the Hearths under it (doc 2759: ZAO Music).
-  const [parent, children] = await Promise.all([loadParent(hearth.parent_hearth_id), loadChildren(hearth.id, blocked)]);
+  const [parent, children] = await Promise.all([loadParent(hearth.parent_hearth_id, blockedByOwners), loadChildren(hearth.id, unionSets(blocked, blockedByOwners))]);
   // Torches (doc 2764): the app that opened this Hearth, and whether this Hearth is one.
   const litSlug = litBySlug(hearth.metadata);
-  const litBy = litSlug && litSlug !== hearth.slug ? await loadTorch(litSlug) : null;
+  const litBy = litSlug && litSlug !== hearth.slug ? await loadTorch(litSlug, blockedByOwners) : null;
   const torch = isTorch(hearth);
   const pending = meta.review === "pending";
   const isCreator = hearth.type === "creator";
@@ -322,7 +317,7 @@ export default async function HearthPage({
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <CopyButton
-              value={`${canonicalOrigin()}/c/${hearth.slug}`}
+              value={`${canonicalOrigin()}${hearthPath(hearth.slug) ?? "/"}`}
               label="Hearth link copied"
               className="h-8 w-8"
             />
@@ -456,6 +451,15 @@ export default async function HearthPage({
         <BoostForm hearthId={hearth.id} initialBoosted={alreadyBoosted} boostCount={boostCount} />
       </section>
 
+      <HearthVotePanel
+        hearthId={hearth.id}
+        proposal={(await loadVoteRecord(hearth.id))[0] ?? null}
+        signedIn={!!viewer}
+        admin={admin}
+        canVeto={canVeto(viewer?.fid)}
+        now={new Date().toISOString()}
+      />
+
       {BOOSTR_HEARTHS.has(hearth.slug) && <BoostrPanel stats={await fetchBoostrStats()} />}
 
       <HearthContextPanel context={readContext(hearth.metadata)} />
@@ -524,7 +528,7 @@ export default async function HearthPage({
                             <MediaEmbed
                               media={m}
                               autoPlay={play === i}
-                              sharePath={`/c/${slug}?play=${i}`}
+                              sharePath={hearthPath(slug, i) ?? "/"}
                               shareText={`${m.title ?? "Listen"} on ${hearth.name}`}
                             />
                           </div>

@@ -1,6 +1,7 @@
 import { getServiceClient } from "@/lib/supabase/server";
 import { publicHearth, PUBLIC_REVIEW_FILTER, type PublicHearth } from "@/lib/sanitize";
 import type { Hearth } from "@/lib/supabase/types";
+import { withoutBlocked } from "@/lib/moderation";
 
 // The public Hearth list, or "unavailable" when it could not be read. An empty list
 // means the read worked and there are no public Hearths; a caller shows the two
@@ -11,8 +12,10 @@ export type PublicHearthsResult =
 
 type Read = () => Promise<{ data: unknown; error: unknown }>;
 
-const readHearths: Read = async () => {
-  const supabase = getServiceClient();
+// Exported so a test can pass a recording client and prove the public filter is applied.
+export const readPublicHearths = async (
+  supabase: Pick<ReturnType<typeof getServiceClient>, "from"> = getServiceClient(),
+) => {
   return supabase
     .from("hearths")
     .select("*")
@@ -21,17 +24,23 @@ const readHearths: Read = async () => {
     .order("created_at", { ascending: false });
 };
 
+const readHearths: Read = () => readPublicHearths();
+
 // Shared public read of Hearths for the landing surfaces. Server-side, never throws.
 // A query error (data null, no throw) and a thrown error both come back as
 // "unavailable", logged with the [sparkz:*] convention from lib/http.ts.
-export async function loadPublicHearthsResult(read: Read = readHearths): Promise<PublicHearthsResult> {
+//
+// `hide` is a set of owner identities to leave out (a viewer's blocks, in either direction).
+// It is applied to the raw rows, before owner_wallet is stripped, so a wallet-owned Hearth
+// matches too. A failed read is "unavailable" and never lists Hearths, so it fails closed.
+export async function loadPublicHearthsResult(read: Read = readHearths, hide?: ReadonlySet<string>): Promise<PublicHearthsResult> {
   try {
     const { data, error } = await read();
     if (error) {
       console.error("[sparkz:public-hearths]", error);
       return { status: "unavailable", hearths: [] };
     }
-    return { status: "ok", hearths: ((data as Hearth[] | null) ?? []).map(publicHearth) };
+    return { status: "ok", hearths: withoutBlocked((data as Hearth[] | null) ?? [], hide ?? new Set<string>()).map(publicHearth) };
   } catch (err) {
     console.error("[sparkz:public-hearths]", err);
     return { status: "unavailable", hearths: [] };
@@ -40,6 +49,6 @@ export async function loadPublicHearthsResult(read: Read = readHearths): Promise
 
 // The list alone, empty when unavailable. Kept for the home page until it reads
 // loadPublicHearthsResult and shows the unavailable state; new callers use the result.
-export async function loadPublicHearths(read: Read = readHearths): Promise<PublicHearth[]> {
-  return (await loadPublicHearthsResult(read)).hearths;
+export async function loadPublicHearths(hide?: ReadonlySet<string>, read: Read = readHearths): Promise<PublicHearth[]> {
+  return (await loadPublicHearthsResult(read, hide)).hearths;
 }

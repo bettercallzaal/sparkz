@@ -27,6 +27,7 @@ test("each allowlisted provider builds its own player URL", async () => {
     ["https://www.mixcloud.com/someone/a-mix/", "https://www.mixcloud.com/widget/iframe/?feed=%2Fsomeone%2Fa-mix%2F"],
     ["https://music.apple.com/us/album/x/1440857781", "https://embed.music.apple.com/us/album/x/1440857781"],
     ["https://www.tiktok.com/@someone/video/7123456789012345678", "https://www.tiktok.com/player/v1/7123456789012345678"],
+    ["https://dj.thezao.com/lobby/wwa", "https://dj.thezao.com/lobby/wwa"],
   ];
   for (const [url, want] of cases) {
     const snap = await resolveMedia(url, { fetchFn: fakeFetch({}), lookupFn: publicDns });
@@ -54,6 +55,16 @@ test("oEmbed fills title, author and art; Audius takes its player only from its 
   const card = await resolveMedia("https://audius.co/artist/song-123", { fetchFn: evil, lookupFn: publicDns });
   assert.equal(card.kind, "card");
   assert.equal(card.embedUrl, null);
+});
+
+test("DJ ZAO plays only a listener lobby, never the mixer, admin or remote", () => {
+  for (const u of ["https://dj.thezao.com/", "https://dj.thezao.com/admin", "https://dj.thezao.com/stream", "https://dj.thezao.com/lobby/", "https://dj.thezao.com/lobby/a/b", "https://dj.thezao.com/lobby/bad%20name"]) {
+    const hit = providerFor(u);
+    assert.ok(hit, u);
+    assert.equal(hit!.provider.embed(hit!.url), null, u);
+  }
+  const ok = providerFor("https://dj.thezao.com/lobby/wwa");
+  assert.equal(ok!.provider.embed(ok!.url), "https://dj.thezao.com/lobby/wwa");
 });
 
 test("a link off the allowlist becomes an Open Graph card", async () => {
@@ -95,8 +106,70 @@ test("a redirect is not followed: the link stays a bare card", async () => {
 });
 
 test("the address classifier", () => {
-  for (const ip of ["8.8.8.8", "93.184.216.34", "2606:4700::1111"]) assert.equal(isPrivateAddress(ip), false, ip);
-  for (const ip of ["0.0.0.0", "100.64.0.1", "198.18.0.1", "224.0.0.1", "fe80::1", "not-an-ip"]) assert.equal(isPrivateAddress(ip), true, ip);
+  for (const ip of ["8.8.8.8", "93.184.216.34", "2606:4700::1111", "::ffff:8.8.8.8"]) assert.equal(isPrivateAddress(ip), false, ip);
+  for (const ip of ["0.0.0.0", "100.64.0.1", "198.18.0.1", "224.0.0.1", "fe80::1", "fc00::1", "::ffff:127.0.0.1", "::ffff:10.0.0.1", "not-an-ip"]) assert.equal(isPrivateAddress(ip), true, ip);
+});
+
+test("hexadecimal IPv4-mapped IPv6 private targets are refused", async () => {
+  for (const addr of ["::ffff:7f00:1", "::ffff:a9fe:a9fe"]) {
+    assert.equal(isPrivateAddress(addr), true, addr);
+    await assert.rejects(
+      resolveMedia("https://internal.example/x", {
+        fetchFn: fakeFetch({}),
+        lookupFn: async () => [{ address: addr, family: 6 }],
+      }),
+      EmbedError,
+      addr,
+    );
+  }
+});
+
+test("NAT64 extracts the embedded IPv4 address", async () => {
+  for (const addr of ["64:ff9b::7f00:1", "64:ff9b:1::7f00:1"]) {
+    assert.equal(isPrivateAddress(addr), true, addr);
+    await assert.rejects(resolveMedia("https://internal.example/x", {
+      fetchFn: fakeFetch({}),
+      lookupFn: async () => [{ address: addr, family: 6 }],
+    }), EmbedError, addr);
+  }
+  assert.equal(isPrivateAddress("64:ff9b::808:808"), false);
+});
+
+test("6to4 extracts the embedded IPv4 address", async () => {
+  const privateAddress = "2002:7f00:1::";
+  assert.equal(isPrivateAddress(privateAddress), true, privateAddress);
+  await assert.rejects(resolveMedia("https://internal.example/x", {
+    fetchFn: fakeFetch({}),
+    lookupFn: async () => [{ address: privateAddress, family: 6 }],
+  }), EmbedError, privateAddress);
+  assert.equal(isPrivateAddress("2002:808:808::"), false);
+});
+
+test("deprecated IPv4-compatible IPv6 extracts the embedded IPv4 address", async () => {
+  const privateAddress = "::a9fe:a9fe";
+  assert.equal(isPrivateAddress(privateAddress), true, privateAddress);
+  await assert.rejects(resolveMedia("https://internal.example/x", {
+    fetchFn: fakeFetch({}),
+    lookupFn: async () => [{ address: privateAddress, family: 6 }],
+  }), EmbedError, privateAddress);
+});
+
+test("the fetch is pinned to the checked address and retains the original host", async () => {
+  const seen: { url: string; pin?: string; host?: string; servername?: string }[] = [];
+  const fetchFn = (async (url: string, init: { signal: AbortSignal; redirect: "manual"; headers: Record<string, string>; pinnedAddress?: string; servername?: string }) => {
+    seen.push({ url, pin: init.pinnedAddress, host: init.headers.host, servername: init.servername });
+    return new Response("ok", { headers: { "content-type": "text/plain" } });
+  }) as FetchLike;
+  await resolveMedia("https://public.example/path", {
+    fetchFn,
+    lookupFn: async () => [{ address: "93.184.216.34", family: 4 }],
+  });
+  assert.deepEqual(seen, [{
+    url: "https://public.example/path",
+    pin: "93.184.216.34",
+    host: "public.example",
+    servername: "public.example",
+  }]);
 });
 
 test("readMeta ignores non-https images", () => {

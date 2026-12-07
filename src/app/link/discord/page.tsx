@@ -3,12 +3,12 @@ import { DISCORD_ID, LINK_CODE } from "@/lib/discord-link";
 import DiscordLink from "./DiscordLink";
 
 export const metadata: Metadata = {
-  title: "Link Discord - Sparkz",
+  title: "Link Discord",
   description: "Prove your wallet to get your ZAO hat roles in Discord.",
   robots: { index: false, follow: false },
 };
 
-// /link/discord?d=<discord id>&n=<code>, opened from the PlugZ "Verify my hats" button.
+// /link/discord?d=<discord id>&n=<code>, opened from the PlugZ /hats command.
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
   const d = typeof sp.d === "string" ? sp.d : "";
@@ -22,7 +22,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <DiscordLink discordId={d} code={n} />
       ) : (
         <p className="text-sm text-muted">
-          This link is incomplete. Go back to Discord and press Verify my hats again.
+          This link is incomplete. Go back to Discord and use /hats again.
         </p>
       )}
     </main>

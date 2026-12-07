@@ -104,7 +104,7 @@ export async function buildRespectLeaderboard(
     .sort((a, b) => b.person.ogTotal! - a.person.ogTotal! || a.index - b.index);
   const ranks = new Map<number, number>();
   let rank = 0;
-  let previousTotal: number | undefined;
+  let previousTotal: number | null | undefined;
   rankedIndexes.forEach(({ person, index }, sortedIndex) => {
     if (person.ogTotal !== previousTotal) rank = sortedIndex + 1;
     previousTotal = person.ogTotal;

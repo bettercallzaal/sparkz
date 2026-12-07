@@ -7,24 +7,33 @@ export interface RespectLeader extends RespectLeaderInput {
   rank: number;
 }
 
-export const MAX_RESPECT_WALLETS = 50;
+export const MAX_RESPECT_PEOPLE = 50;
+export const MAX_RESPECT_ADDRESSES_PER_PERSON = 3;
 
 export interface RespectCandidate {
   name: string;
-  wallet: string | null;
-  /** Server-only deduplication key. It is deliberately absent from the result. */
-  backerId?: string;
+  /** Null means the verified-address lookup failed; an empty list means no verified address. */
+  addresses: readonly string[] | null;
+  /** Server-only Farcaster identity, deliberately absent from the result. */
+  fid: number;
 }
 
-export interface OgRespectSource {
-  read(wallet: string): Promise<number>;
+export interface RespectBalanceSource {
+  read(wallet: string): Promise<{ og: number; zor?: number }>;
 }
 
 export interface RespectLeaderboardResult {
-  people: { name: string; total: number | null; rank: number | null; status: "available" | "unavailable" }[];
-  noWalletCount: number;
+  people: {
+    name: string;
+    ogTotal: number | null;
+    zorTotal?: number | null;
+    rank: number | null;
+    status: "available" | "unavailable";
+  }[];
+  noAddressCount: number;
   notCheckedCount: number;
   allUnavailable: boolean;
+  includeZor: boolean;
 }
 
 /** Rank by descending total; equal totals share a rank and keep their input order. */
@@ -46,41 +55,72 @@ export function splitRespectLeaderboard(people: readonly RespectLeader[], cap = 
   return { preview: people.slice(0, cap), remaining: people.slice(cap) };
 }
 
-/** Resolve only the capped wallet set; balance failures remain visible as unavailable. */
+/** Read verified addresses in parallel and rank people by the sum of their on-chain balances. */
 export async function buildRespectLeaderboard(
   candidates: readonly RespectCandidate[],
-  source: OgRespectSource,
-  cap = MAX_RESPECT_WALLETS,
+  source: RespectBalanceSource,
+  options: { includeZor: boolean; peopleCap?: number; addressesPerPerson?: number },
 ): Promise<RespectLeaderboardResult> {
-  if (!Number.isInteger(cap) || cap < 0) throw new RangeError("cap must be a non-negative integer");
-
-  const distinct = new Map<string, RespectCandidate>();
-  for (const candidate of candidates) {
-    const key = candidate.wallet?.toLowerCase() ?? candidate.backerId ?? `${candidate.name}:${distinct.size}`;
-    if (!distinct.has(key)) distinct.set(key, candidate);
+  const peopleCap = options.peopleCap ?? MAX_RESPECT_PEOPLE;
+  const addressesPerPerson = options.addressesPerPerson ?? MAX_RESPECT_ADDRESSES_PER_PERSON;
+  if (!Number.isInteger(peopleCap) || peopleCap < 0) throw new RangeError("peopleCap must be a non-negative integer");
+  if (!Number.isInteger(addressesPerPerson) || addressesPerPerson < 0) {
+    throw new RangeError("addressesPerPerson must be a non-negative integer");
   }
-  const people = [...distinct.values()];
-  const withWallet = people.filter((person): person is RespectCandidate & { wallet: string } => Boolean(person.wallet));
-  const readSet = withWallet.slice(0, cap);
-  const settled = await Promise.allSettled(readSet.map((person) => source.read(person.wallet)));
-  const available: RespectLeaderInput[] = [];
-  const unavailable: RespectLeaderboardResult["people"] = [];
 
-  settled.forEach((result, index) => {
-    const person = readSet[index];
-    if (!person) return;
-    if (result.status === "fulfilled" && Number.isFinite(result.value) && result.value >= 0) {
-      available.push({ name: person.name, total: result.value });
-    } else {
-      unavailable.push({ name: person.name, total: null, rank: null, status: "unavailable" });
+  const selected = candidates.slice(0, peopleCap);
+  const noAddressCount = selected.filter((person) => person.addresses?.length === 0).length;
+  const lookupUnavailable = selected
+    .filter((person) => person.addresses === null)
+    .map((person) => ({ name: person.name, ogTotal: null, ...(options.includeZor ? { zorTotal: null } : {}), rank: null, status: "unavailable" as const }));
+  const withAddresses = selected
+    .filter((person): person is RespectCandidate & { addresses: readonly string[] } => person.addresses !== null && person.addresses.length > 0)
+    .map((person) => ({ ...person, addresses: [...new Set(person.addresses)].slice(0, addressesPerPerson) }));
+
+  const outcomes = await Promise.all(withAddresses.map(async (person) => {
+    const balances = await Promise.allSettled(person.addresses.map((address) => source.read(address)));
+    if (balances.some((balance) => balance.status === "rejected")) {
+      return { name: person.name, ogTotal: null, ...(options.includeZor ? { zorTotal: null } : {}), rank: null, status: "unavailable" as const };
     }
-  });
+    const values = balances.map((balance) => (balance as PromiseFulfilledResult<{ og: number; zor?: number }>).value);
+    if (values.some((value) => !Number.isFinite(value.og) || value.og < 0)) {
+      return { name: person.name, ogTotal: null, ...(options.includeZor ? { zorTotal: null } : {}), rank: null, status: "unavailable" as const };
+    }
+    if (options.includeZor && values.some((value) => value.zor === undefined || !Number.isFinite(value.zor) || value.zor < 0)) {
+      return { name: person.name, ogTotal: null, zorTotal: null, rank: null, status: "unavailable" as const };
+    }
+    return {
+      name: person.name,
+      ogTotal: values.reduce((sum, value) => sum + value.og, 0),
+      ...(options.includeZor ? { zorTotal: values.reduce((sum, value) => sum + value.zor!, 0) } : {}),
+      rank: null,
+      status: "available" as const,
+    };
+  }));
 
-  const ranked = rankRespectLeaders(available).map((person) => ({ ...person, status: "available" as const }));
+  const rankedIndexes = outcomes
+    .map((person, index) => ({ person, index }))
+    .filter((entry) => entry.person.status === "available" && entry.person.ogTotal !== null)
+    .sort((a, b) => b.person.ogTotal! - a.person.ogTotal! || a.index - b.index);
+  const ranks = new Map<number, number>();
+  let rank = 0;
+  let previousTotal: number | undefined;
+  rankedIndexes.forEach(({ person, index }, sortedIndex) => {
+    if (person.ogTotal !== previousTotal) rank = sortedIndex + 1;
+    previousTotal = person.ogTotal;
+    ranks.set(index, rank);
+  });
+  const people = outcomes
+    .map((person, index) => person.status === "available" ? { ...person, rank: ranks.get(index) ?? null } : person)
+    .sort((a, b) => (a.status === "available" ? 0 : 1) - (b.status === "available" ? 0 : 1) ||
+      (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER))
+    .concat(lookupUnavailable);
+  const failedCount = people.filter((person) => person.status === "unavailable").length;
   return {
-    people: [...ranked, ...unavailable],
-    noWalletCount: people.filter((person) => !person.wallet).length,
-    notCheckedCount: Math.max(0, withWallet.length - readSet.length),
-    allUnavailable: readSet.length > 0 && unavailable.length === readSet.length,
+    people,
+    noAddressCount,
+    notCheckedCount: Math.max(0, candidates.length - selected.length),
+    allUnavailable: people.length > 0 && failedCount === people.length,
+    includeZor: options.includeZor,
   };
 }

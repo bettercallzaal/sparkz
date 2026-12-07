@@ -192,6 +192,14 @@ export async function getEthAddresses(fid: number): Promise<string[] | null> {
   return [...set];
 }
 
+/** Verified Ethereum addresses only, without the optional primary user-data address. */
+export async function getVerifiedEthAddresses(fid: number): Promise<string[] | null> {
+  if (!Number.isInteger(fid) || fid <= 0) return null;
+  const raw = await nodeGet<{ messages: NodeMessage<VerificationBody>[] }>("/v1/verificationsByFid", { fid });
+  if (!raw) return null;
+  return [...new Set(parseEthVerifications(raw.messages ?? []))];
+}
+
 export async function getFidByName(name: string): Promise<number | null> {
   const clean = name.replace(/^@/, "").trim().toLowerCase();
   if (!/^[a-z0-9][a-z0-9-]{0,15}$/.test(clean)) return null;

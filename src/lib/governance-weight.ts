@@ -117,6 +117,32 @@ export const cachedOgRespectSource = {
   },
 };
 
+const voteWeightCache = new Map<string, { expiresAt: number; value: Promise<Weight> }>();
+
+/** Five-minute cache for the existing OG+ZOR vote read when ZOR is configured. */
+export const cachedVoteWeightSource: WeightSource = {
+  read(wallet: string): Promise<Weight> {
+    const key = wallet.toLowerCase();
+    const now = Date.now();
+    for (const [cachedWallet, entry] of voteWeightCache) {
+      if (entry.expiresAt <= now) voteWeightCache.delete(cachedWallet);
+    }
+    const current = voteWeightCache.get(key);
+    if (current && current.expiresAt > now) return current.value;
+    const value = weightSource().read(key);
+    const entry = { expiresAt: now + OG_RESPECT_CACHE_MS, value };
+    voteWeightCache.set(key, entry);
+    if (voteWeightCache.size > 1000) {
+      const oldest = voteWeightCache.keys().next().value as string | undefined;
+      if (oldest) voteWeightCache.delete(oldest);
+    }
+    void value.catch(() => {
+      if (voteWeightCache.get(key) === entry) voteWeightCache.delete(key);
+    });
+    return value;
+  },
+};
+
 /** Real source: public RPC reads only. Any failure throws, so a failed read is never a zero. */
 export function optimismWeightSource(opts: { rpcUrl?: string; fetchImpl?: Fetch; zor?: { contract: string; tokenId: bigint } | null } = {}): WeightSource {
   const rpc = opts.rpcUrl ?? process.env.SPARKZ_OP_RPC_URL ?? DEFAULT_OP_RPC;

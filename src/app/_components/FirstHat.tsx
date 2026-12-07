@@ -22,21 +22,27 @@ type Status = {
   worn: boolean;
 };
 
-async function status(address?: string): Promise<Status | null> {
-  const r = await fetch(`/api/hats/status${address ? `?address=${address}` : ""}`, { credentials: "include" });
+// hearth: a Hearth slug to claim that Hearth's own hat instead of the ZAO Member hat.
+async function status(address?: string, hearth?: string): Promise<Status | null> {
+  const q = new URLSearchParams();
+  if (address) q.set("address", address);
+  if (hearth) q.set("hearth", hearth);
+  const r = await fetch(`/api/hats/status${q.size ? `?${q}` : ""}`, { credentials: "include" });
   const j = (await r.json().catch(() => null)) as { ok: boolean; data?: Status } | null;
   return j?.ok && j.data ? j.data : null;
 }
 
-export default function FirstHat() {
+type Props = { hearth?: string; hearthName?: string };
+
+export default function FirstHat(props: Props) {
   return (
     <WalletProviders>
-      <FirstHatInner />
+      <FirstHatInner {...props} />
     </WalletProviders>
   );
 }
 
-function FirstHatInner() {
+function FirstHatInner({ hearth, hearthName }: Props) {
   const { address, chainId } = useAccount();
   const { open } = useAppKit();
   const { switchChainAsync } = useSwitchChain();
@@ -48,11 +54,13 @@ function FirstHatInner() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    status(address).then(setState);
-  }, [address]);
+    status(address, hearth).then(setState);
+  }, [address, hearth]);
 
   if (!state) return null;
   if (!state.configured) {
+    // A Hearth without its own hat shows nothing; only the ZAO Member hat has a "soon" line.
+    if (hearth) return null;
     return <p className="text-muted text-sm">Free hats open soon. The ZAO Member hat is being set up on Optimism.</p>;
   }
 
@@ -76,7 +84,7 @@ function FirstHatInner() {
       setBusy("mint");
       await reader?.waitForTransactionReceipt({ hash, timeout: 60_000 });
       setTx(hash);
-      setState(await status(address));
+      setState(await status(address, hearth));
     } catch (e) {
       setError((e as Error).message || "Something went wrong. Try again.");
     } finally {
@@ -89,7 +97,7 @@ function FirstHatInner() {
     <div className="card-solid border border-border rounded-2xl p-5 space-y-4">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <div className="font-bold text-sm text-accent">ZAO Member hat</div>
+          <div className="font-bold text-sm text-accent">{hearth ? `${hearthName ?? "This Hearth"} hat` : "ZAO Member hat"}</div>
           <div className="text-muted text-xs mt-1">
             Hat {state.hat} on Optimism.{" "}
             {state.supply ? `${state.supply.supply} of ${state.supply.max} claimed.` : ""}
@@ -104,13 +112,15 @@ function FirstHatInner() {
             disabled={busy !== null || !state.canMint}
             className="btn-spark rounded-lg px-5 py-2.5 text-sm font-semibold disabled:opacity-60"
           >
-            {busy === "sign" ? "Check your wallet..." : busy === "mint" ? "Minting your hat..." : address ? "Get your first hat" : "Connect wallet"}
+            {busy === "sign" ? "Check your wallet..." : busy === "mint" ? "Minting your hat..." : !address ? "Connect wallet" : hearth ? "Claim the hat" : "Get your first hat"}
           </button>
         )}
       </div>
       {worn && (
         <p className="text-muted text-xs leading-relaxed">
-          Soulbound and free, you only cover a fraction of a cent of network fee. This is your commitment to The ZAO. Project hats come next, per Spark.
+          {hearth
+            ? `Soulbound and free, you only cover a fraction of a cent of network fee. You are part of ${hearthName ?? "this Hearth"} now.`
+            : "Soulbound and free, you only cover a fraction of a cent of network fee. This is your commitment to The ZAO. Project hats come next, per Spark."}
           {tx && (
             <>
               {" "}

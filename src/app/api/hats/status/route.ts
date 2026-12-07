@@ -3,16 +3,25 @@ import type { Address } from "viem";
 import { isAddress } from "viem";
 import { badRequest, ok, serverError } from "@/lib/http";
 import { sessionClaims } from "@/lib/session";
-import { hatSupply, hatsClaimable, hatsConfig, isWearer, prettyHatId } from "@/lib/hats";
+import { hatSupply, hatsClaimable, hatsConfig, hearthHatConfig, isWearer, prettyHatId } from "@/lib/hats";
+import { getServiceClient } from "@/lib/supabase/server";
 
-// GET /api/hats/status[?address=0x...] - is the first free hat switched on, how many are
+// GET /api/hats/status[?address=0x...][&hearth=<slug>] - is the first free hat switched on, how many are
 // out, and does this wallet (the query address, else the signed-in one) wear it. Public
 // reads only; everything here is already visible on chain. The browser claims the hat itself
 // (claimHat on the claims module, from the member's own wallet), so it gets the hat id and
-// module address here. No server key, no server mint.
+// module address here. No server key, no server mint. With hearth=<slug> it answers for that
+// Hearth's own hat (metadata.hat, set by an operator) instead of the ZAO Member hat.
 export async function GET(req: NextRequest) {
   try {
-    const cfg = hatsConfig();
+    const slug = req.nextUrl.searchParams.get("hearth");
+    if (slug !== null && !/^[a-z0-9-]{1,64}$/.test(slug)) return badRequest("Not a Hearth.");
+    let cfg = hatsConfig();
+    if (slug !== null) {
+      const { data, error } = await getServiceClient().from("hearths").select("metadata").eq("slug", slug).maybeSingle();
+      if (error) throw error;
+      cfg = hearthHatConfig((data?.metadata as Record<string, unknown> | undefined) ?? null);
+    }
     if (!cfg) return ok({ configured: false, canMint: false, hat: null, hatId: null, claimsHatter: null, supply: null, address: null, worn: false });
 
     const query = req.nextUrl.searchParams.get("address");

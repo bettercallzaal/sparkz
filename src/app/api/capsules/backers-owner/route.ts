@@ -12,8 +12,8 @@ const LIMIT = 200;
 // GET /api/capsules/backers-owner?hearth_id=... - the Backers view on a Hearth's
 // Manage page: totals plus the newest backers, for the owner or an admin
 // (requireHearthOwner, which refuses a missing or cross-site session before reading the
-// Hearth). Backers show as on the public page (lib/activity.ts): a signed-in backer as
-// their FID, email and wallet ids as "a supporter". Emails and IP hashes never
+// Hearth). Backers are labelled by lib/activity.ts: a Farcaster backer, or an account or
+// wallet backer with a linked Farcaster sign-in, as @username; others as "a supporter". Emails and IP hashes never
 // leave the server.
 export async function GET(req: NextRequest) {
   try {

@@ -457,7 +457,7 @@ export default async function HearthPage({
           its own hat. The member claims it from their own wallet, free, on Optimism. */}
       {!pending && hearthHatConfig(hearth.metadata) && (
         <section className="mb-8">
-          <FirstHat hearth={hearth.slug} hearthName={hearth.name} />
+          <FirstHat hearth={hearth.slug} hearthName={hearth.name} boosted={alreadyBoosted} />
         </section>
       )}
 

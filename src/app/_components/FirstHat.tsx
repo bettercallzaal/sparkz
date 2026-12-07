@@ -32,7 +32,9 @@ async function status(address?: string, hearth?: string): Promise<Status | null>
   return j?.ok && j.data ? j.data : null;
 }
 
-type Props = { hearth?: string; hearthName?: string };
+// boosted: on a Hearth, the hat follows a boost (Zaal's week focus: "boost a Hearth, claim
+// its hat"). The page passes it and refreshes after a boost, so the button wakes up on its own.
+type Props = { hearth?: string; hearthName?: string; boosted?: boolean };
 
 export default function FirstHat(props: Props) {
   return (
@@ -42,7 +44,7 @@ export default function FirstHat(props: Props) {
   );
 }
 
-function FirstHatInner({ hearth, hearthName }: Props) {
+function FirstHatInner({ hearth, hearthName, boosted = true }: Props) {
   const { address, chainId } = useAccount();
   const { open } = useAppKit();
   const { switchChainAsync } = useSwitchChain();
@@ -93,6 +95,7 @@ function FirstHatInner({ hearth, hearthName }: Props) {
   }
 
   const worn = state.worn;
+  const needsBoost = !!hearth && !boosted && !worn;
   return (
     <div className="card-solid border border-border rounded-2xl p-5 space-y-4">
       <div className="flex items-center justify-between gap-4">
@@ -109,10 +112,10 @@ function FirstHatInner({ hearth, hearthName }: Props) {
           <button
             type="button"
             onClick={claim}
-            disabled={busy !== null || !state.canMint}
+            disabled={busy !== null || !state.canMint || needsBoost}
             className="btn-spark rounded-lg px-5 py-2.5 text-sm font-semibold disabled:opacity-60"
           >
-            {busy === "sign" ? "Check your wallet..." : busy === "mint" ? "Minting your hat..." : !address ? "Connect wallet" : hearth ? "Claim the hat" : "Get your first hat"}
+            {busy === "sign" ? "Check your wallet..." : busy === "mint" ? "Minting your hat..." : needsBoost ? "Boost first" : !address ? "Connect wallet" : hearth ? "Claim the hat" : "Get your first hat"}
           </button>
         )}
       </div>
@@ -131,7 +134,8 @@ function FirstHatInner({ hearth, hearthName }: Props) {
           )}
         </p>
       )}
-      {!worn && !state.canMint && <p className="text-muted text-xs">Minting is paused for a moment. Try again shortly.</p>}
+      {needsBoost && <p className="text-muted text-xs">Boost {hearthName ?? "this Hearth"} above, then claim its hat.</p>}
+      {!worn && !needsBoost && !state.canMint && <p className="text-muted text-xs">Minting is paused for a moment. Try again shortly.</p>}
       {error && <p className="text-sm text-red-400">{error}</p>}
     </div>
   );

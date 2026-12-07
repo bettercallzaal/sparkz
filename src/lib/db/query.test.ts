@@ -85,6 +85,16 @@ test("count with head runs one count query and returns no rows", async () => {
   assert.equal(calls[0].text, `SELECT count(*)::int AS count FROM "hearth_backers" WHERE "hearth_id" = $1`);
 });
 
+test("rpc runs one parameterised function call and returns its rows", async () => {
+  const { db, calls } = fake(() => [{ accepted: true }]);
+  const result = await db.rpc("join_waitlist_with_limits", { p_email: "a@example.com", p_ip_hash: "hash" });
+  assert.deepEqual(result, { data: [{ accepted: true }], error: null });
+  assert.deepEqual(calls, [{
+    text: `SELECT * FROM "join_waitlist_with_limits"($1, $2)`,
+    params: ["a@example.com", "hash"],
+  }]);
+});
+
 test("insert JSON-encodes objects and returns the row with select().single()", async () => {
   const { db, calls } = fake(() => [{ id: "u1", slug: "zao-devz" }]);
   const res = await db

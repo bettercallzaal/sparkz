@@ -12,6 +12,7 @@ import {
   onboardingReducer,
   requestOnboarding,
   shouldShowOnboarding,
+  onboardingSkipsPath,
   type SeenStore,
 } from "@/lib/onboarding";
 
@@ -39,7 +40,7 @@ export default function Onboarding() {
   // First visit opens it; the /support button opens it again. Runs after mount, so the server
   // render and the first client render agree (both render nothing).
   useEffect(() => {
-    if (shouldShowOnboarding(browserStore())) dispatch({ type: "open" });
+    if (!onboardingSkipsPath(window.location.pathname) && shouldShowOnboarding(browserStore())) dispatch({ type: "open" });
     return onOnboardingRequest(window, () => dispatch({ type: "open" }));
   }, []);
 

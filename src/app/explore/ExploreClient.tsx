@@ -8,6 +8,7 @@ import Flame from "@/app/_components/Flame";
 import Avatar from "@/app/_components/Avatar";
 import type { DirectoryItem } from "@/lib/directory";
 import { hearthLogo } from "@/lib/hearth-logo";
+import { isMusicOnlyFilterEmpty } from "@/lib/explore-empty-state";
 
 type SortKey = "momentum" | "new" | "backers" | "boosts" | "name";
 
@@ -101,6 +102,13 @@ export default function ExploreClient({ items }: { items: DirectoryItem[] }) {
     setFlags(new Set());
   };
   const anyFilter = q || types.size || statuses.size || flags.size;
+  const musicOnlyEmpty = isMusicOnlyFilterEmpty({
+    music: flags.has("music"),
+    query: q,
+    types: types.size,
+    statuses: statuses.size,
+    otherFlags: [...flags].filter((flag) => flag !== "music").length,
+  });
   const filterCount = types.size + statuses.size + flags.size;
 
   // "Rising": the Hearths with the most new backers this week (the same signal as the
@@ -281,7 +289,9 @@ export default function ExploreClient({ items }: { items: DirectoryItem[] }) {
         ))}
         {filtered.length === 0 && (
           <li className="py-10 text-center text-sm text-muted">
-            {anyFilter ? "No Hearths match those filters - try clearing some." : "No Hearths yet."}
+            {musicOnlyEmpty ? (
+              <>Music coming soon. <Link href="https://dj.thezao.com" className="text-accent hover:underline">DJ ZAO</Link></>
+            ) : anyFilter ? "No Hearths match those filters - try clearing some." : "No Hearths yet."}
           </li>
         )}
       </ul>

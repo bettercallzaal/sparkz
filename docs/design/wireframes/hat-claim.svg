@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2047" height="930" viewBox="0 0 2047 930">
+<defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="context-stroke"/></marker><marker id="arrowhead-start" markerWidth="8" markerHeight="8" refX="1" refY="4" orient="auto"><path d="M8,0 L0,4 L8,8 z" fill="context-stroke"/></marker></defs>
+<rect width="100%" height="100%" fill="#121110"/>
+<rect x="16" y="50" width="410" height="864" rx="8" stroke="#5A5040" stroke-width="1" fill="#1F1B15" opacity="1"/>
+<rect x="26" y="60" width="390" height="844" rx="0" stroke="#2B2418" stroke-width="1" fill="#0A0908" opacity="1"/>
+<text x="26" y="32" fill="#A29A88" font-family="Arial, sans-serif" font-size="16" text-anchor="start" opacity="1"><tspan x="26" dy="0">Sparkz Alpha hat - design draft</tspan></text>
+<text x="42" y="106" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="22" text-anchor="start" opacity="1"><tspan x="42" dy="0">The hat</tspan></text>
+<ellipse cx="221" cy="240" rx="100" ry="100" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<ellipse cx="221" cy="240" rx="60" ry="60" stroke="#E8C66A" stroke-width="1" fill="#0A0908" opacity="1"/>
+<text x="221" y="268" fill="#E8C66A" font-family="Arial, sans-serif" font-size="48" text-anchor="middle" opacity="1"><tspan x="221" dy="0">*</tspan></text>
+<text x="221" y="384" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="24" text-anchor="middle" opacity="1"><tspan x="221" dy="0">Sparkz Alpha</tspan></text>
+<text x="221" y="407" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="middle" opacity="1"><tspan x="221" dy="0">Hats Protocol, Base</tspan></text>
+<rect x="42" y="432" width="358" height="150" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<text x="54" y="457" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="54" dy="0">Worn by the first people to try Sparkz,</tspan></text>
+<text x="54" y="473.25" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="54" dy="0">The ZAO's open-source experiment in</tspan></text>
+<text x="54" y="489.5" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="54" dy="0">crediting contribution. Earned by signing</tspan></text>
+<text x="54" y="505.75" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="54" dy="0">in and boosting the Sparkz Hearth during</tspan></text>
+<text x="54" y="522" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="54" dy="0">the alpha. Free. It cannot be sold or</tspan></text>
+<text x="54" y="538.25" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="54" dy="0">sent on (soulbound).</tspan></text>
+<text x="42" y="617" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="42" dy="0">On your Me tab</tspan></text>
+<rect x="42" y="626" width="358" height="56" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="70" cy="654" rx="18" ry="18" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="98" y="651" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="98" dy="0">Sparkz Alpha</tspan></text>
+<text x="98" y="670" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="98" dy="0">Worn since 2 Dec</tspan></text>
+<polyline points="26,844 416,844" fill="none" stroke="#2B2418" stroke-width="1" opacity="1"/>
+<text x="74.75" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="74.75" dy="0">Home</tspan></text>
+<text x="172.25" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="172.25" dy="0">My Hearths</tspan></text>
+<text x="269.75" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="269.75" dy="0">My Sparkz</tspan></text>
+<text x="367.25" y="878" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="367.25" dy="0">Me</tspan></text>
+<text x="440" y="152" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">IMAGE DRAFT: a gold spark on a</tspan></text>
+<text x="440" y="167" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">dark round badge, Sparkz palette</tspan></text>
+<text x="440" y="182" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">(#E8C66A on #0A0908). 1024 x 1024</tspan></text>
+<text x="440" y="197" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">PNG, pinned to IPFS. A designer</tspan></text>
+<text x="440" y="212" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">makes the real one; this is the</tspan></text>
+<text x="440" y="227" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">brief, not the art.</tspan></text>
+<text x="440" y="444" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Description is the hat's on-chain</tspan></text>
+<text x="440" y="459" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">text. No GitHub star or follow</tspan></text>
+<text x="440" y="474" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">anywhere in it (Zaal, 2 Dec).</tspan></text>
+<text x="440" y="638" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Shows only if the wallet wearing</tspan></text>
+<text x="440" y="653" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">it is linked to this account.</tspan></text>
+<text x="440" y="668" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">The wallet address itself is not</tspan></text>
+<text x="440" y="683" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">shown (privacy wireframe).</tspan></text>
+<rect x="696" y="50" width="410" height="864" rx="8" stroke="#5A5040" stroke-width="1" fill="#1F1B15" opacity="1"/>
+<rect x="706" y="60" width="390" height="844" rx="0" stroke="#2B2418" stroke-width="1" fill="#0A0908" opacity="1"/>
+<text x="706" y="32" fill="#A29A88" font-family="Arial, sans-serif" font-size="16" text-anchor="start" opacity="1"><tspan x="706" dy="0">Claim on the Sparkz Hearth - states</tspan></text>
+<text x="722" y="106" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="22" text-anchor="start" opacity="1"><tspan x="722" dy="0">&lt;  Sparkz</tspan></text>
+<rect x="722" y="124" width="358" height="74" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="748" cy="150" rx="14" ry="14" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="772" y="146" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="772" dy="0">Not ready yet (4pm alpha fallback)</tspan></text>
+<text x="772" y="165" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="772" dy="0">Hats open soon.</tspan></text>
+<rect x="722" y="208" width="358" height="98" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="748" cy="234" rx="14" ry="14" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="772" y="230" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="772" dy="0">Signed out</tspan></text>
+<text x="772" y="249" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="772" dy="0">Sign in and boost Sparkz to earn</tspan></text>
+<text x="772" y="265.25" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="772" dy="0">the Sparkz Alpha hat.</tspan></text>
+<rect x="772" y="270" width="140" height="28" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="842" y="288.8" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="842" dy="0">Sign in</tspan></text>
+<rect x="722" y="316" width="358" height="98" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="748" cy="342" rx="14" ry="14" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="772" y="338" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="772" dy="0">Signed in, not boosted</tspan></text>
+<text x="772" y="357" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="772" dy="0">Boost the Sparkz Hearth to earn it.</tspan></text>
+<rect x="772" y="378" width="140" height="28" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="842" y="396.8" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="842" dy="0">Boost Sparkz</tspan></text>
+<rect x="722" y="424" width="358" height="74" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="748" cy="450" rx="14" ry="14" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="772" y="446" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="772" dy="0">Boosted, waiting for the next batch</tspan></text>
+<text x="772" y="465" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="772" dy="0">You are on the list. Zaal adds the next</tspan></text>
+<text x="772" y="481.25" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="772" dy="0">batch on chain, usually within a day.</tspan></text>
+<rect x="722" y="508" width="358" height="98" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="748" cy="534" rx="14" ry="14" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="772" y="530" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="772" dy="0">On the list</tspan></text>
+<text x="772" y="549" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="772" dy="0">Your Sparkz Alpha hat is ready.</tspan></text>
+<rect x="772" y="570" width="140" height="28" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="842" y="588.8" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="842" dy="0">Claim hat</tspan></text>
+<rect x="722" y="616" width="358" height="98" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="748" cy="642" rx="14" ry="14" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="772" y="638" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="772" dy="0">Worn</tspan></text>
+<text x="772" y="657" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="772" dy="0">You wear the Sparkz Alpha hat.</tspan></text>
+<rect x="772" y="678" width="140" height="28" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="842" y="696.8" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="842" dy="0">View on Hats</tspan></text>
+<polyline points="706,844 1096,844" fill="none" stroke="#2B2418" stroke-width="1" opacity="1"/>
+<text x="754.75" y="878" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="754.75" dy="0">Home</tspan></text>
+<text x="852.25" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="852.25" dy="0">My Hearths</tspan></text>
+<text x="949.75" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="949.75" dy="0">My Sparkz</tspan></text>
+<text x="1047.25" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1047.25" dy="0">Me</tspan></text>
+<text x="1120" y="136" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">Zaal, 2 Dec: the hat does not</tspan></text>
+<text x="1120" y="151" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">block the 4pm alpha. Until the</tspan></text>
+<text x="1120" y="166" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">claim is live the card says</tspan></text>
+<text x="1120" y="181" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">&quot;Hats open soon&quot; (FirstHat.tsx</tspan></text>
+<text x="1120" y="196" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">already has this state).</tspan></text>
+<text x="1120" y="402" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">&quot;Waiting&quot; exists only with the</tspan></text>
+<text x="1120" y="417" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">recommended plan (Zaal signs</tspan></text>
+<text x="1120" y="432" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">allowlist batches). With a server</tspan></text>
+<text x="1120" y="447" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">signer it would be instant.</tspan></text>
+<text x="1120" y="572" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">No GitHub step anywhere in this</tspan></text>
+<text x="1120" y="587" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">flow. A separate, reward-free ask</tspan></text>
+<text x="1120" y="602" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">to star the repo lives elsewhere.</tspan></text>
+<rect x="1376" y="50" width="410" height="864" rx="8" stroke="#5A5040" stroke-width="1" fill="#1F1B15" opacity="1"/>
+<rect x="1386" y="60" width="390" height="844" rx="0" stroke="#2B2418" stroke-width="1" fill="#0A0908" opacity="1"/>
+<text x="1386" y="32" fill="#A29A88" font-family="Arial, sans-serif" font-size="16" text-anchor="start" opacity="1"><tspan x="1386" dy="0">Claim - with a wallet, and with none</tspan></text>
+<text x="1402" y="106" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="22" text-anchor="start" opacity="1"><tspan x="1402" dy="0">Claim your hat</tspan></text>
+<text x="1402" y="141" fill="#E8C66A" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1402" dy="0">A. You have a wallet linked</tspan></text>
+<rect x="1402" y="150" width="358" height="190" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<text x="1414" y="175" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1414" dy="0">1. Connect the wallet that is on the list</tspan></text>
+<text x="1414" y="199" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1414" dy="0">2. Switch to Base (your wallet asks)</tspan></text>
+<text x="1414" y="223" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1414" dy="0">3. Confirm. The network fee is a fraction</tspan></text>
+<text x="1414" y="239.25" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1414" dy="0">    of a cent, paid by you.</tspan></text>
+<rect x="1414" y="260" width="334" height="44" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="1581" y="287.6" fill="#E8C66A" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" opacity="1"><tspan x="1581" dy="0">Connect wallet</tspan></text>
+<text x="1414" y="326" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1414" dy="0">Or: we send it to you, no fee (see note)</tspan></text>
+<text x="1402" y="373" fill="#E8C66A" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1402" dy="0">B. You signed in with email, Apple or GitHub</tspan></text>
+<rect x="1402" y="382" width="358" height="200" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<text x="1414" y="407" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1414" dy="0">A hat lives in a wallet. You do not have</tspan></text>
+<text x="1414" y="423.25" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1414" dy="0">one linked yet, so your spot is saved:</tspan></text>
+<text x="1414" y="449" fill="#E8C66A" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1414" dy="0">Boosted Sparkz on 2 Dec. Hat waiting.</tspan></text>
+<rect x="1414" y="464" width="334" height="44" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="1581" y="491.6" fill="#E8C66A" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" opacity="1"><tspan x="1581" dy="0">Link a wallet</tspan></text>
+<rect x="1414" y="518" width="334" height="44" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="1581" y="545.6" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" opacity="1"><tspan x="1581" dy="0">Later</tspan></text>
+<text x="1402" y="612" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1402" dy="0">Sparkz never makes or holds a wallet</tspan></text>
+<text x="1402" y="627" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1402" dy="0">for you.</tspan></text>
+<polyline points="1386,844 1776,844" fill="none" stroke="#2B2418" stroke-width="1" opacity="1"/>
+<text x="1434.75" y="878" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1434.75" dy="0">Home</tspan></text>
+<text x="1532.25" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1532.25" dy="0">My Hearths</tspan></text>
+<text x="1629.75" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1629.75" dy="0">My Sparkz</tspan></text>
+<text x="1727.25" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1727.25" dy="0">Me</tspan></text>
+<text x="1800" y="162" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">Claim calls claimHat on the claims</tspan></text>
+<text x="1800" y="177" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">hatter from the person's own</tspan></text>
+<text x="1800" y="192" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">wallet. FirstHat.tsx already does</tspan></text>
+<text x="1800" y="207" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">this on Optimism; Base needs the</tspan></text>
+<text x="1800" y="222" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">chain constant and copy changed.</tspan></text>
+<text x="1800" y="312" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">&quot;We send it&quot;: if the hat is set</tspan></text>
+<text x="1800" y="327" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">ClaimableFor, Zaal's batch can also</tspan></text>
+<text x="1800" y="342" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">call claimHatsFor for listed</tspan></text>
+<text x="1800" y="357" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">wallets, so Farcaster users with a</tspan></text>
+<text x="1800" y="372" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">verified address get it with no</tspan></text>
+<text x="1800" y="387" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">fee and no wallet popup.</tspan></text>
+<text x="1800" y="482" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">Link a wallet uses the existing</tspan></text>
+<text x="1800" y="497" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">&quot;Ways you sign in&quot; link flow.</tspan></text>
+<text x="1800" y="512" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">No custodial or embedded wallet:</tspan></text>
+<text x="1800" y="527" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">that means holding keys, which</tspan></text>
+<text x="1800" y="542" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">Zaal ruled out (4 Nov).</tspan></text>
+</svg>

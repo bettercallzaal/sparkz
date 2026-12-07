@@ -25,8 +25,19 @@ test("does not turn an unsuccessful OG RPC response into zero", async () => {
   await assert.rejects(readOgRespect("0x1111111111111111111111111111111111111111", { fetchImpl }), WeightUnavailableError);
 });
 
-test("ZOR config controls whether the existing vote read includes ZOR", async () => {
-  assert.equal(zorConfig({}), null);
+test("ZOR config defaults to the committed public values and allows per-field overrides", async () => {
+  assert.deepEqual(zorConfig({}), { contract: "0x9885CCeEf7E8371Bf8d6f2413723D25917E7445c", tokenId: 0n });
+  assert.deepEqual(zorConfig({ SPARKZ_ZOR_CONTRACT: "0x2222222222222222222222222222222222222222" }), {
+    contract: "0x2222222222222222222222222222222222222222", tokenId: 0n,
+  });
+  assert.deepEqual(zorConfig({ SPARKZ_ZOR_TOKEN_ID: "7" }), {
+    contract: "0x9885CCeEf7E8371Bf8d6f2413723D25917E7445c", tokenId: 7n,
+  });
+  assert.deepEqual(zorConfig({ SPARKZ_ZOR_CONTRACT: " ", SPARKZ_ZOR_TOKEN_ID: "" }), {
+    contract: "0x9885CCeEf7E8371Bf8d6f2413723D25917E7445c", tokenId: 0n,
+  });
+  assert.equal(zorConfig({ SPARKZ_ZOR_CONTRACT: "bad" }), null);
+  assert.equal(zorConfig({ SPARKZ_ZOR_TOKEN_ID: "-1" }), null);
   const configured = zorConfig({ SPARKZ_ZOR_CONTRACT: "0x2222222222222222222222222222222222222222", SPARKZ_ZOR_TOKEN_ID: "0" });
   assert.ok(configured);
   const calls: string[] = [];

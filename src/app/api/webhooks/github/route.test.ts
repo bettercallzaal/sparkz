@@ -27,7 +27,7 @@ function installDb() {
   const from = (table: string) => ({
     select: (columns: string) => {
       if (table === "contribution_records") {
-        assert.equal(columns, "agent, operator, author");
+        assert.equal(columns, "agent, operator, operator_is_author, author");
         const filters: Array<[string, unknown]> = [];
         const chain = {
           eq: (col: string, value: unknown) => {
@@ -170,6 +170,7 @@ test("merged delivery records the contribution once and a redelivery does nothin
   assert.equal(records[0].repo, "bettercallzaal/sparkz");
   assert.equal(records[0].pr_number, 12);
   assert.equal(records[0].operator, "zaal-dev");
+  assert.equal(records[0].operator_is_author, true);
   assert.deepEqual(records[0].closed_issue_numbers, [45]);
   assert.equal(records[0].bounty_status, "unfunded");
   assert.equal(records[0].hearth_id, HEARTH_ID);
@@ -317,6 +318,17 @@ test("an agent is not bound to an operator the PR author is not", async () => {
   const response = await POST(request(value));
   assert.equal(response.status, 200);
   assert.equal(records[0].agent, "New Agent");
+  assert.equal(agents.length, 0);
+});
+
+test("a declared operator who is not the PR author is stored marked unconfirmed", async () => {
+  const value = payload() as { pull_request: Record<string, unknown> };
+  value.pull_request.body = "Operator: Somebody Else\nContribution type: ai\nAgent: New Agent";
+  const response = await POST(request(value));
+  assert.equal(response.status, 200);
+  assert.equal(records[0].operator, "Somebody Else");
+  assert.equal(records[0].author, "zaal-dev");
+  assert.equal(records[0].operator_is_author, false);
   assert.equal(agents.length, 0);
 });
 

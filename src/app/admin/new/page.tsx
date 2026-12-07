@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import type { Hearth, HearthType } from "@/lib/supabase/types";
 import AdminSignIn from "@/app/_components/AdminSignIn";
+import { slugify } from "@/lib/slug";
 
 class ApiError extends Error {
   status: number;
@@ -21,14 +22,6 @@ async function apiPost<T>(url: string, body: unknown): Promise<T> {
   const json = await res.json();
   if (!json.ok) throw new ApiError(res.status, json.error ?? "request failed");
   return json.data as T;
-}
-
-function slugify(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 64);
 }
 
 const TYPES: { value: HearthType; label: string }[] = [
@@ -50,7 +43,7 @@ export default function NewHearth() {
   const [needsAuth, setNeedsAuth] = useState(false);
   const [created, setCreated] = useState<Hearth | null>(null);
 
-  const effectiveSlug = slugTouched ? slug : slugify(name);
+  const effectiveSlug = slugTouched ? slug : slugify(name, { max: 64 });
 
   const create = async () => {
     if (!name.trim() || !effectiveSlug) return;
@@ -150,7 +143,7 @@ export default function NewHearth() {
               value={effectiveSlug}
               onChange={(e) => {
                 setSlugTouched(true);
-                setSlug(slugify(e.target.value));
+                setSlug(slugify(e.target.value, { max: 64 }));
               }}
               placeholder="coc-concertz"
               className="w-full rounded-md border border-border bg-card px-3 py-2 text-sm"

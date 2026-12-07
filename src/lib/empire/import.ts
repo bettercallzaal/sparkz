@@ -1,6 +1,8 @@
 import { getServiceClient } from "@/lib/supabase/server";
 import type { Hearth } from "@/lib/supabase/types";
 import { resolveEmpire } from "./client";
+import { slugify } from "@/lib/slug";
+import { uniqueSlug } from "@/lib/slug-server";
 
 // Import an existing Empire Builder empire AS a Spark - the "bring already-created
 // things into the fold" path. Pulls the empire's identity (name, logo, token type,
@@ -18,32 +20,6 @@ interface RawEmpire {
   logo_uri?: string;
   base_token?: string;
   owner?: string;
-}
-
-function slugify(s: string): string {
-  return s
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48);
-}
-
-async function uniqueSlug(base: string): Promise<string> {
-  const supabase = getServiceClient();
-  const root = base || "empire";
-  for (let i = 0; i < 25; i++) {
-    const candidate = i === 0 ? root : `${root}-${i + 1}`;
-    const { data, error } = await supabase
-      .from("hearths")
-      .select("id")
-      .eq("slug", candidate)
-      .maybeSingle();
-    if (error) throw error; // fail closed - never hand back a slug we couldn't verify
-    if (!data) return candidate;
-  }
-  // Extremely unlikely; keep it collision-proof with a time-free random-ish suffix.
-  return `${root}-${root.length}${base.length}`;
 }
 
 export async function importEmpireAsHearth(empireId: string): Promise<Hearth> {
@@ -65,7 +41,7 @@ export async function importEmpireAsHearth(empireId: string): Promise<Hearth> {
   if (existing) return existing as Hearth;
 
   const name = e.name?.trim() || empireId;
-  const slug = await uniqueSlug(slugify(name));
+  const slug = await uniqueSlug(getServiceClient(), slugify(name, { fallback: "empire" }));
   const hasToken = e.token_type === "clanker" || e.token_type === "token";
 
   const { data, error } = await supabase

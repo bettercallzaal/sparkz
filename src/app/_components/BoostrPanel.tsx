@@ -8,17 +8,14 @@ import { httpsHref } from "@/lib/safe-href";
 // "Turn on ZAO auto-likes" (Zaal, 19 Nov 2026: the Zoostr Hearth's main ask). A link into
 // the Boostr mini app, the trigger words, and live totals plus the crew when Boostr's API
 // answered. When it did not, only the button shows: never a zero or a stale number.
-export default function BoostrPanel({ stats, backerFids = [] }: { stats: BoostrStats | null; backerFids?: string[] }) {
+export default function BoostrPanel({ stats }: { stats: BoostrStats | null }) {
   const [expanded, setExpanded] = useState(false);
   const [sort, setSort] = useState<CrewSort>("likes");
   const [query, setQuery] = useState("");
-  const [backer, setBacker] = useState<"all" | "yes" | "no">("all");
   const crew = useMemo(() => stats ? filterAndSortBoostrCrew(stats.crew, {
     sort,
     query,
-    backer: backer === "all" ? undefined : backer,
-    backerFids: new Set(backerFids),
-  }) : [], [stats, sort, query, backer, backerFids]);
+  }) : [], [stats, sort, query]);
   const visibleCrew = expanded ? crew : crew.slice(0, 10);
   return (
     <section className="glass mb-8 p-4">
@@ -51,13 +48,10 @@ export default function BoostrPanel({ stats, backerFids = [] }: { stats: BoostrS
           </div>
           {stats.crew.length > 0 && (
             <>
-            {expanded && <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            {expanded && <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <input aria-label="Search crew" placeholder="Search name" value={query} onChange={(e) => setQuery(e.target.value)} className="min-h-10 rounded-lg border border-border bg-card px-3 text-sm" />
               <select aria-label="Sort crew" value={sort} onChange={(e) => setSort(e.target.value as CrewSort)} className="min-h-10 rounded-lg border border-border bg-card px-3 text-sm">
                 <option value="likes">Most likes</option><option value="name">Name</option>
-              </select>
-              <select aria-label="Backer filter" value={backer} onChange={(e) => setBacker(e.target.value as typeof backer)} className="min-h-10 rounded-lg border border-border bg-card px-3 text-sm">
-                <option value="all">All</option><option value="yes">Backers</option><option value="no">Not backers</option>
               </select>
             </div>}
             <ol className="mt-4 space-y-1.5 text-sm">

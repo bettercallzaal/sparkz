@@ -17,8 +17,7 @@ function teamTestClient(testTables: FakeTables) {
     ...client,
     from(table: string) {
       const query = client.from(table);
-      let wrapped: typeof query;
-      wrapped = new Proxy(query, {
+      const wrapped: typeof query = new Proxy(query, {
         get(target, property) {
           if (property === "gte") return () => wrapped;
           const value = Reflect.get(target, property, target);

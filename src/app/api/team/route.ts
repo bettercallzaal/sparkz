@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
     if (!isPublicReview((hearth as { metadata: unknown }).metadata)) {
       return badRequest("No Spark with that slug.");
     }
-    if (await hiddenFromViewer(claims, hearth as { owner_fid: number | null; owner_wallet: string | null })) {
+    if (await hiddenFromViewer(claims, hearth as { owner_fid: number | null; owner_wallet: string | null }, parsed.data.wallet)) {
       return badRequest("No Spark with that slug.");
     }
 

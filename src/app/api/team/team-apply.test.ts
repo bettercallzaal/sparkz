@@ -106,3 +106,59 @@ test("a Hearth owner block hides the Hearth from FID, wallet, and account identi
   assert.deepEqual(responses, Array(3).fill({ status: 400, body: { ok: false, error: "No Spark with that slug." } }));
   assert.equal(tables.team_signups.length, 0);
 });
+
+test("a signed-out caller cannot join with a wallet blocked by the Hearth owner", async () => {
+  const blockedWallet = `0x${"c".repeat(40)}`;
+  tables = {
+    hearths: [{ id: HEARTH, slug: "sparkz", metadata: { review: "approved" }, owner_fid: 42, owner_wallet: null }],
+    team_signups: [],
+    user_blocks: [{ blocker_id: "fid:42", blocked_id: blockedWallet }],
+  };
+  setServiceClientForTests(teamTestClient(tables));
+  const { POST } = await import("./route");
+  const headers = new Headers({ "content-type": "application/json", origin: "https://trysparkz.com", "sec-fetch-site": "same-origin" });
+  const res = await POST(new NextRequest("https://trysparkz.com/api/team", {
+    method: "POST", headers, body: JSON.stringify({ ...base, wallet: blockedWallet }),
+  }));
+  assert.deepEqual([res.status, await res.json()], [400, { ok: false, error: "No Spark with that slug." }]);
+  assert.equal(tables.team_signups.length, 0);
+});
+
+test("a signed-in caller cannot join with a wallet blocked by the Hearth owner", async () => {
+  process.env.SPARKZ_SESSION_SECRET = KEY;
+  const blockedWallet = `0x${"c".repeat(40)}`;
+  tables = {
+    hearths: [{ id: HEARTH, slug: "sparkz", metadata: { review: "approved" }, owner_fid: 42, owner_wallet: null }],
+    team_signups: [],
+    user_blocks: [{ blocker_id: "fid:42", blocked_id: blockedWallet }],
+  };
+  setServiceClientForTests(teamTestClient(tables));
+  const { POST } = await import("./route");
+  const headers = new Headers({
+    "content-type": "application/json", origin: "https://trysparkz.com", "sec-fetch-site": "same-origin",
+    cookie: `${SESSION_COOKIE}=${mintSession(7)}`,
+  });
+  const res = await POST(new NextRequest("https://trysparkz.com/api/team", {
+    method: "POST", headers, body: JSON.stringify({ ...base, wallet: blockedWallet }),
+  }));
+  assert.deepEqual([res.status, await res.json()], [400, { ok: false, error: "No Spark with that slug." }]);
+  assert.equal(tables.team_signups.length, 0);
+});
+
+test("a wallet not blocked by the Hearth owner can join", async () => {
+  const allowedWallet = `0x${"d".repeat(40)}`;
+  tables = {
+    hearths: [{ id: HEARTH, slug: "sparkz", metadata: { review: "approved" }, owner_fid: 42, owner_wallet: null }],
+    team_signups: [],
+    user_blocks: [{ blocker_id: "fid:42", blocked_id: `0x${"c".repeat(40)}` }],
+  };
+  setServiceClientForTests(teamTestClient(tables));
+  const { POST } = await import("./route");
+  const headers = new Headers({ "content-type": "application/json", origin: "https://trysparkz.com", "sec-fetch-site": "same-origin" });
+  const res = await POST(new NextRequest("https://trysparkz.com/api/team", {
+    method: "POST", headers, body: JSON.stringify({ ...base, wallet: allowedWallet }),
+  }));
+  assert.equal(res.status, 201);
+  assert.equal(tables.team_signups.length, 1);
+  assert.equal(tables.team_signups[0].wallet, allowedWallet);
+});

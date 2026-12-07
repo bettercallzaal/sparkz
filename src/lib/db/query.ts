@@ -332,5 +332,20 @@ export class Query<T = unknown> implements PromiseLike<DbResult<T>> {
 
 /** The client surface the app uses: .from(table). */
 export function createQueryClient(exec: Exec) {
-  return { from: (table: string) => new Query(table, exec) };
+  return {
+    from: (table: string) => new Query(table, exec),
+    async rpc(name: string, args: Record<string, unknown> = {}) {
+      if (!IDENT.test(name)) throw new Error(`db: bad function name ${JSON.stringify(name)}`);
+      const entries = Object.entries(args);
+      const params = entries.map(([, value]) => toParam(value));
+      const placeholders = params.map((_, i) => `$${i + 1}`).join(", ");
+      try {
+        const { rows } = await exec(`SELECT * FROM ${quoteIdent(name)}(${placeholders})`, params);
+        return { data: rows, error: null };
+      } catch (err) {
+        const e = err as { message?: string; code?: string };
+        return { data: null, error: { message: e.message ?? String(err), code: e.code } };
+      }
+    },
+  };
 }

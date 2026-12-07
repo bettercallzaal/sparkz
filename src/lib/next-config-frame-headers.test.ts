@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import nextConfig from "../../next.config.ts";
+import nextConfig from "../../next.config";
 
 function matches(source: string, pathname: string): boolean {
   if (source === "/:path*") return pathname.startsWith("/");

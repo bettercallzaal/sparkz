@@ -37,5 +37,10 @@ test("the veto button is for Zaal only and needs a reason", () => {
 test("the panel lists ballots with no code when none exists, and shows a voter their own code", () => {
   assert.ok(panel.includes('b.code ? `${b.code}: ` : ""'));
   assert.ok(panel.includes("json.data.receipt"));
-  assert.ok(panel.includes("Your ballot code is"));
+  // The words come from the tested helper, the code gets its own line, and the voter's row is marked.
+  assert.ok(panel.includes("voteRecordedWords(json.data.choice, json.data.receipt)"));
+  assert.ok(panel.includes("Your ballot code:"));
+  assert.ok(panel.includes("(your vote)"));
+  // The code is never saved on the device: a shared browser would show the next person how you voted.
+  assert.ok(!/localStorage|sessionStorage|document\.cookie/.test(panel));
 });

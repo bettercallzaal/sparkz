@@ -69,13 +69,18 @@ test("signed in: the session FID is the backer, and a typed backer in the body i
   assert.deepEqual(tables.hearth_backers.map((b) => b.backer_id), [`fid:${ADMIN}`]);
 });
 
-test("pending and rejected Hearths cannot be boosted, while public Hearths can", async () => {
+test("pending and rejected Hearths cannot be boosted by strangers, owners, or admins", async () => {
   const { POST } = await import("./route");
+  tables.hearths[0].owner_fid = 42;
+  const statuses: Array<{ review: string; caller: string; status: number }> = [];
   for (const review of ["pending", "rejected"]) {
     tables.hearths[0].metadata = { review };
-    const res = await POST(req({ hearth_id: HEARTH }, 7));
-    assert.equal(res.status, 400, `${review} Hearth`);
+    for (const [caller, fid] of [["stranger", 7], ["owner", 42], ["admin", ADMIN]] as const) {
+      const res = await POST(req({ hearth_id: HEARTH }, fid));
+      statuses.push({ review, caller, status: res.status });
+    }
   }
+  assert.deepEqual(statuses, statuses.map(({ review, caller }) => ({ review, caller, status: 400 })));
   tables.hearths[0].metadata = { review: "approved" };
   const res = await POST(req({ hearth_id: HEARTH }, 7));
   assert.equal(res.status, 201);

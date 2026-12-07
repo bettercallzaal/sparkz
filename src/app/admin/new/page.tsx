@@ -5,24 +5,7 @@ import Link from "next/link";
 import type { Hearth, HearthType } from "@/lib/supabase/types";
 import AdminSignIn from "@/app/_components/AdminSignIn";
 import { slugify } from "@/lib/slug";
-
-class ApiError extends Error {
-  status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
-async function apiPost<T>(url: string, body: unknown): Promise<T> {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const json = await res.json();
-  if (!json.ok) throw new ApiError(res.status, json.error ?? "request failed");
-  return json.data as T;
-}
+import { api, ApiError } from "@/lib/api-client";
 
 const TYPES: { value: HearthType; label: string }[] = [
   { value: "creator", label: "Creator" },
@@ -50,7 +33,7 @@ export default function NewHearth() {
     setBusy(true);
     setErr(null);
     try {
-      const hearth = await apiPost<Hearth>("/api/capsules", {
+      const hearth = await api<Hearth>("/api/capsules", {
         slug: effectiveSlug,
         type,
         name: name.trim(),

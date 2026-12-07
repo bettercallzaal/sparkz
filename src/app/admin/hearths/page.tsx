@@ -5,6 +5,7 @@ import Link from "next/link";
 import Avatar from "@/app/_components/Avatar";
 import AdminSignIn from "@/app/_components/AdminSignIn";
 import type { Hearth } from "@/lib/supabase/types";
+import { apiResult as api } from "@/lib/api-client";
 
 // All Hearths, for an admin: every Hearth (pending, rejected, asleep and ownerless
 // included) with its status, review state and owner, and the actions in one place.
@@ -13,14 +14,6 @@ import type { Hearth } from "@/lib/supabase/types";
 //   sleep / light      -> /api/capsules/update        (requireHearthOwner: admin passes)
 //   make me the owner  -> /api/admin/claim-hearth     (requireAdmin, fills an empty owner)
 // The list itself comes from /api/capsules?review=all (requireAdmin).
-
-async function api<T>(url: string, body?: unknown): Promise<{ ok: boolean; status: number; data?: T; error?: string }> {
-  const res = await fetch(url, body
-    ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
-    : undefined);
-  const json = await res.json().catch(() => ({}));
-  return { ok: !!json.ok, status: res.status, data: json.data, error: json.error };
-}
 
 type Filter = "all" | "pending" | "rejected" | "asleep" | "no-owner";
 const FILTERS: { id: Filter; label: string }[] = [

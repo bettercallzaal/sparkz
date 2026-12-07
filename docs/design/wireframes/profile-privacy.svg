@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1367" height="930" viewBox="0 0 1367 930">
+<defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="context-stroke"/></marker><marker id="arrowhead-start" markerWidth="8" markerHeight="8" refX="1" refY="4" orient="auto"><path d="M8,0 L0,4 L8,8 z" fill="context-stroke"/></marker></defs>
+<rect width="100%" height="100%" fill="#121110"/>
+<rect x="16" y="50" width="410" height="864" rx="8" stroke="#5A5040" stroke-width="1" fill="#1F1B15" opacity="1"/>
+<rect x="26" y="60" width="390" height="844" rx="0" stroke="#2B2418" stroke-width="1" fill="#0A0908" opacity="1"/>
+<text x="26" y="32" fill="#A29A88" font-family="Arial, sans-serif" font-size="16" text-anchor="start" opacity="1"><tspan x="26" dy="0">Me - your own profile (new accounts start Private)</tspan></text>
+<text x="42" y="110" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="26" text-anchor="start" opacity="1"><tspan x="42" dy="0">Me</tspan></text>
+<ellipse cx="74" cy="164" rx="32" ry="32" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="122" y="162" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="22" text-anchor="start" opacity="1"><tspan x="122" dy="0">Nova</tspan></text>
+<text x="122" y="183" fill="#E8C66A" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="122" dy="0">@nova</tspan></text>
+<rect x="330" y="138" width="70" height="24" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="340" y="155" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="340" dy="0">Private</tspan></text>
+<text x="42" y="226" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="14" text-anchor="start" opacity="1"><tspan x="42" dy="0">Building the Respect Game Hearth.</tspan></text>
+<text x="42" y="251" fill="#E8C66A" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="42" dy="0">Who sees this profile: only you  &gt;</tspan></text>
+<text x="42" y="287" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="42" dy="0">Friends (you follow each other)</tspan></text>
+<text x="304" y="286" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="304" dy="0">All people  &gt;</tspan></text>
+<ellipse cx="74" cy="322" rx="24" ry="24" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="74" y="364" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="74" dy="0">Ava</tspan></text>
+<ellipse cx="144" cy="322" rx="24" ry="24" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="144" y="364" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="144" dy="0">Kito</tspan></text>
+<ellipse cx="214" cy="322" rx="24" ry="24" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="214" y="364" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="214" dy="0">Rue</tspan></text>
+<ellipse cx="284" cy="322" rx="24" ry="24" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="284" y="364" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="284" dy="0">Jun</tspan></text>
+<ellipse cx="354" cy="322" rx="24" ry="24" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="354" y="364" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="354" dy="0">Sol</tspan></text>
+<text x="42" y="395" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="42" dy="0">Following 12   Followers 10   Friends 9</tspan></text>
+<text x="42" y="429" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="42" dy="0">Top 5 Hearths</tspan></text>
+<rect x="42" y="438" width="358" height="44" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<text x="54" y="466" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="14" text-anchor="start" opacity="1"><tspan x="54" dy="0">1. Sparkz</tspan></text>
+<text x="366.4" y="466" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="366.4" dy="0">lit</tspan></text>
+<rect x="42" y="490" width="358" height="44" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<text x="54" y="518" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="14" text-anchor="start" opacity="1"><tspan x="54" dy="0">2. COC Concertz</tspan></text>
+<text x="366.4" y="518" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="366.4" dy="0">lit</tspan></text>
+<rect x="42" y="542" width="358" height="44" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<text x="54" y="570" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="14" text-anchor="start" opacity="1"><tspan x="54" dy="0">3. ZAOstock</tspan></text>
+<text x="366.4" y="570" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="366.4" dy="0">lit</tspan></text>
+<text x="42" y="613" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="42" dy="0">Settings</tspan></text>
+<rect x="42" y="622" width="358" height="44" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<text x="54" y="650" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="14" text-anchor="start" opacity="1"><tspan x="54" dy="0">Privacy</tspan></text>
+<text x="316" y="650" fill="#E8C66A" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="316" dy="0">Private  &gt;</tspan></text>
+<rect x="42" y="674" width="358" height="44" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<text x="54" y="702" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="14" text-anchor="start" opacity="1"><tspan x="54" dy="0">Ways you sign in</tspan></text>
+<text x="251.2" y="702" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="251.2" dy="0">Farcaster, Email  &gt;</tspan></text>
+<rect x="42" y="726" width="358" height="44" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<text x="54" y="754" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="14" text-anchor="start" opacity="1"><tspan x="54" dy="0">Wallets</tspan></text>
+<text x="251.2" y="754" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="251.2" dy="0">2 linked, hidden  &gt;</tspan></text>
+<polyline points="26,844 416,844" fill="none" stroke="#2B2418" stroke-width="1" opacity="1"/>
+<text x="74.75" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="74.75" dy="0">Home</tspan></text>
+<text x="172.25" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="172.25" dy="0">My Hearths</tspan></text>
+<text x="269.75" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="269.75" dy="0">My Sparkz</tspan></text>
+<text x="367.25" y="878" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="367.25" dy="0">Me</tspan></text>
+<text x="440" y="142" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Nickname shows, never a wallet.</tspan></text>
+<text x="440" y="157" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">The name is the Farcaster display</tspan></text>
+<text x="440" y="172" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">name, or a nickname the person</tspan></text>
+<text x="440" y="187" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">sets (new field, proposed).</tspan></text>
+<text x="440" y="242" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Zaal, 2 Dec: new profiles start</tspan></text>
+<text x="440" y="257" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Private. One line says who can</tspan></text>
+<text x="440" y="272" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">see it; tap opens Privacy.</tspan></text>
+<text x="440" y="334" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Pinned row: up to 5 Friends the</tspan></text>
+<text x="440" y="349" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">owner picks. Friends = mutual</tspan></text>
+<text x="440" y="364" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">follows, no requests.</tspan></text>
+<text x="440" y="379" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">See friends.excalidraw.</tspan></text>
+<text x="440" y="412" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Counts open the lists in</tspan></text>
+<text x="440" y="427" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">friends.excalidraw.</tspan></text>
+<text x="440" y="472" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Top 5 Hearths: proposed in</tspan></text>
+<text x="440" y="487" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">ORD-1038 (my-hearths wireframe).</tspan></text>
+<text x="440" y="692" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">BUILT TODAY: Settings lists</tspan></text>
+<text x="440" y="707" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Custody wallet and Linked wallet</tspan></text>
+<text x="440" y="722" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">rows with short addresses</tspan></text>
+<text x="440" y="737" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">(src/app/profile/page.tsx 278-285).</tspan></text>
+<text x="440" y="752" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">PROPOSED: one Wallets row that</tspan></text>
+<text x="440" y="767" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">opens a list, hidden by default.</tspan></text>
+<rect x="696" y="50" width="410" height="864" rx="8" stroke="#5A5040" stroke-width="1" fill="#1F1B15" opacity="1"/>
+<rect x="706" y="60" width="390" height="844" rx="0" stroke="#2B2418" stroke-width="1" fill="#0A0908" opacity="1"/>
+<text x="706" y="32" fill="#A29A88" font-family="Arial, sans-serif" font-size="16" text-anchor="start" opacity="1"><tspan x="706" dy="0">Privacy - who sees your profile</tspan></text>
+<text x="722" y="106" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="22" text-anchor="start" opacity="1"><tspan x="722" dy="0">&lt;  Privacy</tspan></text>
+<text x="722" y="145" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="722" dy="0">Who sees your profile</tspan></text>
+<rect x="722" y="156" width="358" height="80" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="745" cy="179" rx="9" ry="9" stroke="#A29A88" stroke-width="1" fill="#0A0908" opacity="1"/>
+<text x="766" y="184" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="16" text-anchor="start" opacity="1"><tspan x="766" dy="0">Public</tspan></text>
+<text x="766" y="204" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="766" dy="0">Anyone, signed in or not. Nickname,</tspan></text>
+<text x="766" y="219" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="766" dy="0">bio, Friends, Hearths.</tspan></text>
+<rect x="722" y="248" width="358" height="80" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="745" cy="271" rx="9" ry="9" stroke="#A29A88" stroke-width="1" fill="#0A0908" opacity="1"/>
+<text x="766" y="276" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="16" text-anchor="start" opacity="1"><tspan x="766" dy="0">Friends</tspan></text>
+<text x="766" y="296" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="766" dy="0">People you follow who follow you back.</tspan></text>
+<text x="766" y="311" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="766" dy="0">Everyone else sees your nickname only.</tspan></text>
+<rect x="722" y="340" width="358" height="80" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<ellipse cx="745" cy="363" rx="9" ry="9" stroke="#E8C66A" stroke-width="1" fill="#E8C66A" opacity="1"/>
+<text x="766" y="368" fill="#E8C66A" font-family="Arial, sans-serif" font-size="16" text-anchor="start" opacity="1"><tspan x="766" dy="0">Private</tspan></text>
+<text x="766" y="388" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="766" dy="0">Only you. Others see your nickname</tspan></text>
+<text x="766" y="403" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="766" dy="0">and nothing else. The starting level.</tspan></text>
+<text x="722" y="459" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="722" dy="0">Wallets</tspan></text>
+<rect x="722" y="468" width="358" height="44" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<text x="734" y="496" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="14" text-anchor="start" opacity="1"><tspan x="734" dy="0">Show my wallets</tspan></text>
+<text x="1046.4" y="496" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1046.4" dy="0">Off</tspan></text>
+<text x="722" y="530" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="722" dy="0">Off by default. Following someone never</tspan></text>
+<text x="722" y="545" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="722" dy="0">shows their wallet. A wallet shows only</tspan></text>
+<text x="722" y="560" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="722" dy="0">if its owner turns this on and is Public.</tspan></text>
+<text x="722" y="595" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="722" dy="0">Always public</tspan></text>
+<rect x="722" y="604" width="358" height="96" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<text x="734" y="629" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="734" dy="0">Your nickname, and credit on a Hearth's</tspan></text>
+<text x="734" y="645.25" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="734" dy="0">public record (merged PRs, Respect,</tspan></text>
+<text x="734" y="661.5" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="734" dy="0">backing a Hearth). Hiding your profile</tspan></text>
+<text x="734" y="677.75" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="734" dy="0">does not erase the record.</tspan></text>
+<rect x="722" y="726" width="358" height="44" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="901" y="753.6" fill="#E8C66A" font-family="Arial, sans-serif" font-size="14" text-anchor="middle" opacity="1"><tspan x="901" dy="0">Save</tspan></text>
+<polyline points="706,844 1096,844" fill="none" stroke="#2B2418" stroke-width="1" opacity="1"/>
+<text x="754.75" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="754.75" dy="0">Home</tspan></text>
+<text x="852.25" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="852.25" dy="0">My Hearths</tspan></text>
+<text x="949.75" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="949.75" dy="0">My Sparkz</tspan></text>
+<text x="1047.25" y="878" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1047.25" dy="0">Me</tspan></text>
+<text x="1120" y="168" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">Three levels, one choice.</tspan></text>
+<text x="1120" y="183" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">Private is selected because new</tspan></text>
+<text x="1120" y="198" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">profiles start there (Zaal, 2 Dec).</tspan></text>
+<text x="1120" y="260" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">Friends = mutual follows</tspan></text>
+<text x="1120" y="275" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">(Zaal, 2 Dec). No requests.</tspan></text>
+<text x="1120" y="480" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">Zaal, 2 Dec (ORD-1177): a follow</tspan></text>
+<text x="1120" y="495" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">must never expose a wallet unless</tspan></text>
+<text x="1120" y="510" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">its owner set it Public.</tspan></text>
+<text x="1120" y="525" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">Open: does &quot;on&quot; need the profile</tspan></text>
+<text x="1120" y="540" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">Public too, or does it follow the</tspan></text>
+<text x="1120" y="555" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">level? Drawn: Public only.</tspan></text>
+<text x="1120" y="616" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">Still open: does Private hide your</tspan></text>
+<text x="1120" y="631" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">name on Hearth credit lines?</tspan></text>
+<text x="1120" y="646" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">Drawn: no, the record stays public.</tspan></text>
+</svg>

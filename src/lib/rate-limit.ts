@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
+import { memoryLimitHit } from "@/lib/memory-limit";
 
 // Client IP, hashed so we never store raw addresses. Salted so the hash cannot be
 // reversed by guessing IPs. The salt is a FIXED constant, never the admin token:
@@ -60,6 +61,34 @@ export const WAITLIST_PER_IP_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 export const WAITLIST_SITE_LIMIT = 60;
 export const WAITLIST_SITE_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 
+const MISSING_WAITLIST_LIMITER_CODES = new Set(["42883", "PGRST202"]);
+
+// Temporary until migration 0022 has been applied everywhere. This intentionally mirrors
+// the pre-0022 route: its address cap is per process and its site cap uses count then insert.
+async function joinWaitlistLegacy(
+  supabase: ReturnType<typeof getServiceClient>,
+  input: { email: string; ref: string | null; interest: string | null; ipHash: string },
+): Promise<boolean> {
+  if (memoryLimitHit(`waitlist:${input.ipHash}`, WAITLIST_PER_IP_LIMIT, WAITLIST_PER_IP_WINDOW_MS)) return false;
+
+  const since = new Date(Date.now() - WAITLIST_SITE_WINDOW_MS).toISOString();
+  const { count, error: countError } = await supabase
+    .from("waitlist")
+    .select("id", { count: "exact", head: true })
+    .gte("created_at", since);
+  if (countError) throw countError;
+  if ((count ?? 0) >= WAITLIST_SITE_LIMIT) return false;
+
+  const { error: insertError } = await supabase.from("waitlist").insert({
+    email: input.email,
+    ref: input.ref,
+    interest: input.interest,
+  });
+  // Preserve the old non-enumerating success response for duplicate email addresses.
+  if (insertError && insertError.code !== "23505") throw insertError;
+  return true;
+}
+
 export async function joinWaitlistWithinLimits(input: {
   email: string;
   ref: string | null;
@@ -77,7 +106,13 @@ export async function joinWaitlistWithinLimits(input: {
     p_ip_limit: WAITLIST_PER_IP_LIMIT,
     p_ip_window_seconds: WAITLIST_PER_IP_WINDOW_MS / 1000,
   });
-  if (error) throw error;
+  if (error) {
+    if (MISSING_WAITLIST_LIMITER_CODES.has(error.code ?? "")) {
+      console.warn(`[sparkz:waitlist] atomic limiter unavailable (${error.code}); using temporary legacy limits until migration 0022 is applied`);
+      return joinWaitlistLegacy(supabase, input);
+    }
+    throw error;
+  }
   const result = Array.isArray(data) ? data[0] : data;
   if (!result || typeof result !== "object" || typeof (result as { accepted?: unknown }).accepted !== "boolean") {
     throw new Error("waitlist limiter returned an invalid result");

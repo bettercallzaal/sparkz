@@ -53,25 +53,36 @@ export const SELF_SERVE_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 // social proof) and spam rows. Same DB-backed, no-KV pattern as create-spark;
 // the ip_hash is stored on hearth_backers.metadata at insert time. IP rotation
 // can bypass it, so pair with a verified-identity requirement for real defense.
-// Waitlist joins (security review, 3 Dec 2026: "/api/waitlist has no rate limit, a script can
-// flood the list with junk emails"). The waitlist table keeps no ip_hash, so per IP is the
-// in-memory limit in the route, and this is a site-wide ceiling counted in Postgres: past it,
-// joins pause for everyone until the window rolls. Real sign-ups come nowhere near it.
+// Waitlist joins use a database function so both quotas are shared across instances and the
+// site-wide count plus insert happen under one transaction lock.
 export const WAITLIST_PER_IP_LIMIT = 5;
 export const WAITLIST_PER_IP_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 export const WAITLIST_SITE_LIMIT = 60;
 export const WAITLIST_SITE_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
 
-export async function waitlistCountInWindow(windowMs: number): Promise<number> {
+export async function joinWaitlistWithinLimits(input: {
+  email: string;
+  ref: string | null;
+  interest: string | null;
+  ipHash: string;
+}): Promise<boolean> {
   const supabase = getServiceClient();
-  const since = new Date(Date.now() - windowMs).toISOString();
-  const { count, error } = await supabase
-    .from("waitlist")
-    .select("id", { count: "exact", head: true })
-    .gte("created_at", since);
-  // Fail CLOSED (see selfServeCountInWindow).
+  const { data, error } = await supabase.rpc("join_waitlist_with_limits", {
+    p_email: input.email,
+    p_ref: input.ref,
+    p_interest: input.interest,
+    p_ip_hash: input.ipHash,
+    p_site_limit: WAITLIST_SITE_LIMIT,
+    p_site_window_seconds: WAITLIST_SITE_WINDOW_MS / 1000,
+    p_ip_limit: WAITLIST_PER_IP_LIMIT,
+    p_ip_window_seconds: WAITLIST_PER_IP_WINDOW_MS / 1000,
+  });
   if (error) throw error;
-  return count ?? 0;
+  const result = Array.isArray(data) ? data[0] : data;
+  if (!result || typeof result !== "object" || typeof (result as { accepted?: unknown }).accepted !== "boolean") {
+    throw new Error("waitlist limiter returned an invalid result");
+  }
+  return (result as { accepted: boolean }).accepted;
 }
 
 export const BOOST_LIMIT = 20;

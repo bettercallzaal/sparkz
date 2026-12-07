@@ -128,5 +128,33 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
 }
 
 export function fakeClient(tables: FakeTables, unique: FakeUnique = {}) {
-  return { from: (table: string) => new FakeQuery(tables, table, unique) };
+  return {
+    from: (table: string) => new FakeQuery(tables, table, unique),
+    async rpc(name: string, args: Record<string, unknown>) {
+      if (name !== "join_waitlist_with_limits") throw new Error(`unsupported fake rpc ${name}`);
+      const rows = (tables.waitlist ??= []);
+      const now = Date.now();
+      const countSince = (seconds: number, ipHash?: string) =>
+        rows.filter((row) => {
+          const createdAt = Date.parse(String(row.created_at));
+          return createdAt >= now - seconds * 1000 && (ipHash === undefined || row.ip_hash === ipHash);
+        }).length;
+      if (
+        countSince(Number(args.p_site_window_seconds)) >= Number(args.p_site_limit) ||
+        countSince(Number(args.p_ip_window_seconds), String(args.p_ip_hash)) >= Number(args.p_ip_limit)
+      ) return { data: [{ accepted: false }], error: null };
+      const email = String(args.p_email).trim().toLowerCase();
+      if (!rows.some((row) => row.email === email)) {
+        rows.push({
+          id: crypto.randomUUID(),
+          email,
+          ref: args.p_ref,
+          interest: args.p_interest,
+          ip_hash: args.p_ip_hash,
+          created_at: new Date(now).toISOString(),
+        });
+      }
+      return { data: [{ accepted: true }], error: null };
+    },
+  };
 }

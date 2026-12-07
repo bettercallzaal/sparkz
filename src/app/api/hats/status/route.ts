@@ -5,6 +5,7 @@ import { badRequest, ok, serverError } from "@/lib/http";
 import { sessionClaims } from "@/lib/session";
 import { hatSupply, hatsClaimable, hatsConfig, hearthHatConfig, isWearer, prettyHatId } from "@/lib/hats";
 import { getServiceClient } from "@/lib/supabase/server";
+import { boosterIds } from "@/lib/boost-state";
 
 // GET /api/hats/status[?address=0x...][&hearth=<slug>] - is the first free hat switched on, how many are
 // out, and does this wallet (the query address, else the signed-in one) wear it. Public
@@ -12,17 +13,38 @@ import { getServiceClient } from "@/lib/supabase/server";
 // (claimHat on the claims module, from the member's own wallet), so it gets the hat id and
 // module address here. No server key, no server mint. With hearth=<slug> it answers for that
 // Hearth's own hat (metadata.hat, set by an operator) instead of the ZAO Member hat.
+//
+// A Hearth's hat follows a boost ("boost a Hearth, claim its hat"). Until the signed-in
+// viewer has boosted that Hearth, boosted is false, canMint is false and claimsHatter is
+// null, so the page has nothing to claim with. This is Sparkz's side only: the claims
+// module on chain lets any wallet claim, and enforcing the boost there needs a Hats
+// eligibility module.
 export async function GET(req: NextRequest) {
   try {
     const slug = req.nextUrl.searchParams.get("hearth");
     if (slug !== null && !/^[a-z0-9-]{1,64}$/.test(slug)) return badRequest("Not a Hearth.");
     let cfg = hatsConfig();
+    let boosted = true; // the ZAO Member hat needs no boost
     if (slug !== null) {
-      const { data, error } = await getServiceClient().from("hearths").select("metadata").eq("slug", slug).maybeSingle();
+      const db = getServiceClient();
+      const { data, error } = await db.from("hearths").select("id, metadata").eq("slug", slug).maybeSingle();
       if (error) throw error;
       cfg = hearthHatConfig((data?.metadata as Record<string, unknown> | undefined) ?? null);
+      const ids = boosterIds(sessionClaims(req));
+      boosted = false;
+      if (cfg && data?.id && ids.length > 0) {
+        const { data: rows, error: boostErr } = await db
+          .from("hearth_backers")
+          .select("id")
+          .eq("hearth_id", data.id)
+          .in("backer_id", ids)
+          .eq("kind", "boost")
+          .limit(1);
+        if (boostErr) throw boostErr;
+        boosted = Array.isArray(rows) && rows.length > 0;
+      }
     }
-    if (!cfg) return ok({ configured: false, canMint: false, hat: null, hatId: null, claimsHatter: null, supply: null, address: null, worn: false });
+    if (!cfg) return ok({ configured: false, canMint: false, hat: null, hatId: null, claimsHatter: null, supply: null, address: null, worn: false, boosted: false });
 
     const query = req.nextUrl.searchParams.get("address");
     if (query && !isAddress(query)) return badRequest("Not an address.");
@@ -39,7 +61,17 @@ export async function GET(req: NextRequest) {
         ? isWearer(address, cfg).catch((e) => { console.error("[sparkz:hats.status] isWearer:", e); return false; })
         : Promise.resolve(false),
     ]);
-    return ok({ configured: true, canMint, hat: prettyHatId(cfg.hatId), hatId: cfg.hatId.toString(), claimsHatter: cfg.claimsHatter, supply, address, worn });
+    return ok({
+      configured: true,
+      canMint: canMint && boosted,
+      hat: prettyHatId(cfg.hatId),
+      hatId: cfg.hatId.toString(),
+      claimsHatter: boosted ? cfg.claimsHatter : null,
+      supply,
+      address,
+      worn,
+      boosted,
+    });
   } catch (err) {
     return serverError(err, "hats.status.GET");
   }

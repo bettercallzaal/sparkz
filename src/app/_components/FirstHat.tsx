@@ -20,6 +20,8 @@ type Status = {
   supply: { supply: number; max: number } | null;
   address: string | null;
   worn: boolean;
+  // Hearth hats: the server's own check that this viewer boosted the Hearth.
+  boosted?: boolean;
 };
 
 // hearth: a Hearth slug to claim that Hearth's own hat instead of the ZAO Member hat.
@@ -57,7 +59,7 @@ function FirstHatInner({ hearth, hearthName, boosted = true }: Props) {
 
   useEffect(() => {
     status(address, hearth).then(setState);
-  }, [address, hearth]);
+  }, [address, hearth, boosted]);
 
   if (!state) return null;
   if (!state.configured) {
@@ -95,7 +97,7 @@ function FirstHatInner({ hearth, hearthName, boosted = true }: Props) {
   }
 
   const worn = state.worn;
-  const needsBoost = !!hearth && !boosted && !worn;
+  const needsBoost = !!hearth && !(boosted && state.boosted !== false) && !worn;
   return (
     <div className="card-solid border border-border rounded-2xl p-5 space-y-4">
       <div className="flex items-center justify-between gap-4">

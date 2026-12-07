@@ -102,9 +102,11 @@ test("a failed read throws, it is never a zero weight", async () => {
   await assert.rejects(optimismWeightSource({ fetchImpl: bad, zor: { contract: ZOR, tokenId: 0n } }).read("not-a-wallet"), WeightUnavailableError);
 });
 
-test("ZOR config has no default: unset or malformed reads as not configured, and a read then fails loudly", async () => {
-  assert.equal(zorConfig({}), null);
-  assert.equal(zorConfig({ SPARKZ_ZOR_CONTRACT: ZOR }), null); // token id missing
+test("ZOR config defaults publicly, permits field overrides, and rejects malformed overrides", async () => {
+  assert.deepEqual(zorConfig({}), { contract: "0x9885CCeEf7E8371Bf8d6f2413723D25917E7445c", tokenId: 0n });
+  assert.deepEqual(zorConfig({ SPARKZ_ZOR_CONTRACT: ZOR }), { contract: ZOR, tokenId: 0n });
+  assert.deepEqual(zorConfig({ SPARKZ_ZOR_TOKEN_ID: "8" }), { contract: "0x9885CCeEf7E8371Bf8d6f2413723D25917E7445c", tokenId: 8n });
+  assert.equal(zorConfig({ SPARKZ_ZOR_TOKEN_ID: "not-an-id" }), null);
   assert.equal(zorConfig({ SPARKZ_ZOR_CONTRACT: "0x12", SPARKZ_ZOR_TOKEN_ID: "0" }), null);
   assert.deepEqual(zorConfig({ SPARKZ_ZOR_CONTRACT: ZOR, SPARKZ_ZOR_TOKEN_ID: "0" }), { contract: ZOR, tokenId: 0n });
   let calls = 0;

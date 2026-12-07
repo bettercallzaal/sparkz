@@ -5,10 +5,11 @@
 // Contract addresses (Optimism, chain 10). Checked read-only on 2026-12-05:
 //   OG  0x34cE89baA7E4a4B00E17F7E4C0cb97105C216957 - name() "ZAO RESPECT TOKEN", symbol() "ZAO",
 //       decimals() 18. VERIFIED by an eth_call.
-//   ZOR has NO default. The contract and token id come from config only: SPARKZ_ZOR_CONTRACT
-//       (an ERC-1155 address on Optimism) and SPARKZ_ZOR_TOKEN_ID (default none). While the
-//       contract is unset, read() throws ZorNotConfiguredError; ZOR is never counted as 0.
+//   ZOR defaults to the public ERC-1155 contract and token id in zor-config.ts. The optional
+//       SPARKZ_ZOR_CONTRACT and SPARKZ_ZOR_TOKEN_ID environment values override each field.
 // The balance is read at the latest block when the vote is cast, not at a snapshot block.
+
+import { ZOR_CONTRACT, ZOR_TOKEN_ID } from "./zor-config";
 
 export interface Weight {
   og: number;
@@ -27,11 +28,13 @@ export class ZorNotConfiguredError extends WeightUnavailableError {
   }
 }
 
-/** The configured ZOR contract and token id, or null while unset or malformed. */
+/** The committed public ZOR values with per-field env overrides, or null if an override is malformed. */
 export function zorConfig(env: Record<string, string | undefined> = process.env): { contract: string; tokenId: bigint } | null {
-  const contract = env.SPARKZ_ZOR_CONTRACT?.trim();
-  const id = env.SPARKZ_ZOR_TOKEN_ID?.trim();
-  if (!contract || !WALLET.test(contract) || !id || !/^\d{1,30}$/.test(id)) return null;
+  const contractOverride = env.SPARKZ_ZOR_CONTRACT?.trim();
+  const idOverride = env.SPARKZ_ZOR_TOKEN_ID?.trim();
+  const contract = contractOverride || ZOR_CONTRACT;
+  const id = idOverride || String(ZOR_TOKEN_ID);
+  if (!WALLET.test(contract) || !/^\d{1,30}$/.test(id)) return null;
   return { contract, tokenId: BigInt(id) };
 }
 

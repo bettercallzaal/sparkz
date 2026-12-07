@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { VOTE_MS, canPropose, closesAt, isDue, proposalLabel, publicVoterCode, receiptSecret, resultOf, resultWords, timeLeft } from "./hearth-proposals";
+import { VOTE_MS, canPropose, closesAt, isDue, proposalLabel, publicVoterCode, receiptSecret, resultOf, resultWords, timeLeft, voteRecordedWords } from "./hearth-proposals";
 import { OG_TOKEN, WeightUnavailableError, ZorNotConfiguredError, zorConfig, ogCallData, optimismWeightSource, unitsToNumber, zorCallData } from "./governance-weight";
 
 const W = "0x1234567890abcdef1234567890abcdef12345678";
@@ -71,6 +71,23 @@ test("with no secret set (or a short one) there is no code at all", () => {
   assert.equal(receiptSecret({ SPARKZ_VOTE_RECEIPT_SECRET: "short" }), null);
   assert.equal(receiptSecret({ SPARKZ_VOTE_RECEIPT_SECRET: SECRET }), SECRET);
   assert.equal(publicVoterCode("fid:19640", P1, null), null);
+});
+
+test("after a vote the voter is told what happened, with the code only when it is a real one", () => {
+  const withCode = voteRecordedWords("yes", "0123456789");
+  assert.equal(withCode.code, "0123456789");
+  assert.match(withCode.text, /^Vote recorded\. You voted Yes\./);
+  assert.match(withCode.text, /Keep your ballot code/);
+  // No secret on the server: the vote still counts, and the voter is told so instead of nothing.
+  const none = voteRecordedWords("no", null);
+  assert.equal(none.code, null);
+  assert.match(none.text, /^Vote recorded\. You voted No\./);
+  assert.match(none.text, /not switched on yet/);
+  // Anything that is not a 10 character hex code is never shown as a code.
+  for (const bad of ["", "short", "0123456789ab", "<b>0123456</b>", 12345, undefined, {}]) {
+    assert.equal(voteRecordedWords("yes", bad).code, null);
+  }
+  assert.equal(voteRecordedWords("maybe", "0123456789").text.includes("You voted"), false);
 });
 
 test("weight call data is balanceOf(address) and balanceOf(address,id)", () => {

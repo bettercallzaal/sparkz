@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { PublicProposal } from "@/lib/hearth-vote-store";
-import { proposalLabel, resultWords, timeLeft } from "@/lib/hearth-proposals";
+import { proposalLabel, resultWords, timeLeft, voteRecordedWords } from "@/lib/hearth-proposals";
 
 // The Hearth's approval vote (ORD-1743): status, tally, time left, and the actions the
 // viewer can take. Plain words, counts only, no percentages. The server decides who may
@@ -28,6 +28,9 @@ export default function HearthVotePanel({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [reason, setReason] = useState("");
+  // The voter's own ballot code, kept on screen for this visit only. It is not stored on
+  // the device: on a shared browser a saved code would show the next person how you voted.
+  const [myCode, setMyCode] = useState<string | null>(null);
 
   async function call(path: string, body: unknown) {
     setBusy(true);
@@ -36,7 +39,11 @@ export default function HearthVotePanel({
       const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const json = await res.json().catch(() => ({}));
       if (json.ok) {
-        if (json.data?.receipt) setMsg(`Vote recorded. Your ballot code is ${json.data.receipt}.`);
+        if (json.data?.recorded) {
+          const told = voteRecordedWords(json.data.choice, json.data.receipt);
+          setMyCode(told.code);
+          setMsg(told.text);
+        }
         router.refresh();
       }
       else setMsg(json.error ?? "That did not work. Try again.");
@@ -98,8 +105,9 @@ export default function HearthVotePanel({
             <summary className="cursor-pointer text-muted">Check the count ({proposal.ballots.length} votes)</summary>
             <ul className="mt-2 space-y-1">
               {proposal.ballots.map((b, i) => (
-                <li key={b.code ?? i}>
+                <li key={b.code ?? i} className={myCode && b.code === myCode ? "font-medium" : undefined}>
                   {b.code ? `${b.code}: ` : ""}{b.choice === "yes" ? "Yes" : "No"}, {b.og.toLocaleString("en-US")} OG, {b.zor.toLocaleString("en-US")} ZOR
+                  {myCode && b.code === myCode ? " (your vote)" : ""}
                 </li>
               ))}
             </ul>
@@ -108,6 +116,11 @@ export default function HearthVotePanel({
         </>
       )}
       {msg && <p className="mt-2 text-xs" role="alert">{msg}</p>}
+      {myCode && (
+        <p className="mt-2 rounded-lg border border-border px-3 py-2 text-sm">
+          Your ballot code: <code className="select-all font-mono text-base">{myCode}</code>
+        </p>
+      )}
     </section>
   );
 }

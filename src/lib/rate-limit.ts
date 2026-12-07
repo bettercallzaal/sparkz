@@ -10,11 +10,14 @@ import { getServiceClient } from "@/lib/supabase/server";
 const RATE_SALT = "sparkz-v1-rate-salt-immutable";
 
 export function clientIpHash(req: NextRequest): string {
-  const xff = req.headers.get("x-forwarded-for") ?? "";
+  // Vercel sets these headers at the edge; do not trust caller-controlled XFF.
   const ip =
-    xff.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
+    req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    req.headers.get("x-real-ip") ||
+    "unknown";
+  const salt = process.env.RATE_LIMIT_SALT || RATE_SALT;
   return createHash("sha256")
-    .update(`${RATE_SALT}:${ip}`)
+    .update(`${salt}:${ip}`)
     .digest("hex")
     .slice(0, 32);
 }

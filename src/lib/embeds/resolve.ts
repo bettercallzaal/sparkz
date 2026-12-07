@@ -1,5 +1,7 @@
 import { lookup as dnsLookup } from "node:dns/promises";
+import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
+import { Readable } from "node:stream";
 import { providerFor, type ProviderId } from "./providers";
 
 // Turns a link into a media snapshot (research doc 2491, PR 1). Resolved once, when an owner
@@ -26,7 +28,7 @@ export type MediaSnapshot = {
   referrerPolicy: string | null;
 };
 
-export type FetchLike = (url: string, init: { signal: AbortSignal; redirect: "manual"; headers: Record<string, string> }) => Promise<Response>;
+export type FetchLike = (url: string, init: { signal: AbortSignal; redirect: "manual"; headers: Record<string, string>; pinnedAddress?: string; servername?: string }) => Promise<Response>;
 export type LookupLike = (host: string) => Promise<{ address: string; family: number }[]>;
 
 export interface ResolveDeps {
@@ -56,14 +58,76 @@ export function isPrivateAddress(ip: string): boolean {
     );
   }
   if (v === 6) {
-    const x = ip.toLowerCase();
-    if (x === "::" || x === "::1") return true;
-    const mapped = x.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-    if (mapped) return isPrivateAddress(mapped[1]);
-    return /^(fc|fd|fe8|fe9|fea|feb|ff)/.test(x.replace(/^0+/, ""));
+    const words = expandIpv6(ip);
+    if (!words) return true;
+    const embedded = (first: number, second: number) => isPrivateAddress(ipv4FromWords(first, second));
+    if (words.slice(0, 5).every((n) => n === 0) && words[5] === 0xffff) return embedded(words[6], words[7]);
+    if (words[0] === 0x0064 && words[1] === 0xff9b) {
+      if (words[2] === 1) return true; // local-use NAT64 prefix 64:ff9b:1::/48
+      if (words.slice(2, 6).every((n) => n === 0)) return embedded(words[6], words[7]);
+    }
+    if (words[0] === 0x2002) return embedded(words[1], words[2]); // 6to4
+    if (words[0] === 0x2001 && words[1] === 0) return true; // Teredo
+    if (words.slice(0, 6).every((n) => n === 0) && (words[6] !== 0 || words[7] > 1)) return embedded(words[6], words[7]); // IPv4-compatible
+    return words.every((n) => n === 0) ||
+      (words.slice(0, 7).every((n) => n === 0) && words[7] === 1) ||
+      (words[0] & 0xfe00) === 0xfc00 || // unique-local
+      (words[0] & 0xffc0) === 0xfe80 || // link-local
+      (words[0] & 0xff00) === 0xff00; // multicast
   }
   return true; // not an IP at all: refuse
 }
+
+function ipv4FromWords(high: number, low: number): string {
+  return `${high >>> 8}.${high & 255}.${low >>> 8}.${low & 255}`;
+}
+
+function expandIpv6(ip: string): number[] | null {
+  const lower = ip.toLowerCase();
+  const dotted = lower.match(/(\d+\.\d+\.\d+\.\d+)$/);
+  let input = lower;
+  if (dotted) {
+    const octets = dotted[1].split(".").map(Number);
+    if (octets.some((n) => n > 255)) return null;
+    input = `${lower.slice(0, -dotted[1].length)}${((octets[0] << 8) | octets[1]).toString(16)}:${((octets[2] << 8) | octets[3]).toString(16)}`;
+  }
+  const halves = input.split("::");
+  if (halves.length > 2) return null;
+  const left = halves[0] ? halves[0].split(":").map((x) => Number.parseInt(x, 16)) : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(":").map((x) => Number.parseInt(x, 16)) : [];
+  const missing = 8 - left.length - right.length;
+  if (missing < (halves.length === 2 ? 1 : 0) || [...left, ...right].some((n) => !Number.isInteger(n) || n < 0 || n > 0xffff)) return null;
+  return [...left, ...Array(missing).fill(0), ...right];
+}
+
+const pinnedFetch: FetchLike = (url, init) => new Promise((resolve, reject) => {
+  const u = new URL(url);
+  const host = u.hostname.replace(/^\[|\]$/g, "");
+  const address = init.pinnedAddress;
+  if (!address) return reject(new EmbedError("missing pinned address"));
+  const family = isIP(address);
+  const req = httpsRequest(u, {
+    method: "GET",
+    signal: init.signal,
+    headers: init.headers,
+    servername: init.servername ?? (isIP(host) ? undefined : host),
+    lookup: (_hostname, options, callback) => {
+      if (options && typeof options === "object" && "all" in options) {
+        (callback as (err: null, addresses: { address: string; family: number }[]) => void)(null, [{ address, family }]);
+      } else {
+        (callback as (err: null, address: string, family: number) => void)(null, address, family);
+      }
+    },
+  }, (res) => {
+    const body = res.statusCode === 204 || res.statusCode === 304 ? null : Readable.toWeb(res) as ReadableStream;
+    resolve(new Response(body, {
+      status: res.statusCode ?? 502,
+      headers: res.headers as HeadersInit,
+    }));
+  });
+  req.once("error", reject);
+  req.end();
+});
 
 const defaultLookup: LookupLike = async (host) => dnsLookup(host, { all: true, verbatim: true });
 
@@ -79,12 +143,15 @@ export async function safeGet(raw: string, deps: ResolveDeps = {}): Promise<{ st
   const host = u.hostname.replace(/^\[|\]$/g, "");
   const addrs = isIP(host) ? [{ address: host, family: isIP(host) }] : await (deps.lookupFn ?? defaultLookup)(host);
   if (!addrs.length || addrs.some((a) => isPrivateAddress(a.address))) throw new EmbedError("that host is not public");
+  const address = addrs[0].address;
 
   const signal = AbortSignal.timeout(TIMEOUT_MS);
-  const res = await (deps.fetchFn ?? (fetch as unknown as FetchLike))(u.toString(), {
+  const res = await (deps.fetchFn ?? pinnedFetch)(u.toString(), {
     signal,
     redirect: "manual",
-    headers: { "user-agent": UA, accept: "text/html,application/json;q=0.9,*/*;q=0.5" },
+    headers: { "user-agent": UA, accept: "text/html,application/json;q=0.9,*/*;q=0.5", host },
+    pinnedAddress: address,
+    servername: isIP(host) ? undefined : host,
   });
   const type = res.headers.get("content-type") ?? "";
   if (!res.body) return { status: res.status, type, body: "" };

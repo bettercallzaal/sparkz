@@ -11,7 +11,7 @@ const HEARTH_ID = "11111111-1111-4111-8111-111111111111";
 const savedSecret = process.env.GITHUB_WEBHOOK_SECRET;
 let records: Record<string, unknown>[];
 let agents: Record<string, unknown>[];
-let hearths: Array<{ id: string; metadata: Record<string, string> }>;
+let hearths: Array<{ id: string; slug: string; metadata: Record<string, string> }>;
 let writeAttempts = 0;
 let agentInsertError = false;
 let hearthLookupError = false;
@@ -53,7 +53,7 @@ function installDb() {
         };
       }
       assert.equal(table, "hearths");
-      assert.equal(columns, "id");
+      assert.equal(columns, "id, slug");
       const filters: Array<[string, string]> = [];
       const chain = {
         ilike: (col: string, pattern: string) => {
@@ -64,7 +64,7 @@ function installDb() {
           if (hearthLookupError) return Promise.resolve({ data: null, error: { message: "failed" } });
           const data = hearths
             .filter((h) => filters.every(([key, pattern]) => likeMatch(pattern, h.metadata[key])))
-            .map(({ id }) => ({ id }));
+            .map(({ id, slug }) => ({ id, slug }));
           return Promise.resolve({ data, error: null });
         },
       };
@@ -127,7 +127,7 @@ beforeEach(() => {
   process.env.GITHUB_WEBHOOK_SECRET = SECRET;
   records = [];
   agents = [];
-  hearths = [{ id: HEARTH_ID, metadata: { repo_owner: "BetterCallZaal", repo_name: "sparkz" } }];
+  hearths = [{ id: HEARTH_ID, slug: "sparkz", metadata: { repo_owner: "BetterCallZaal", repo_name: "sparkz" } }];
   writeAttempts = 0;
   agentInsertError = false;
   hearthLookupError = false;
@@ -259,17 +259,31 @@ test("a repository with no mapped Hearth is ignored", async () => {
 });
 
 test("repository name with like wildcards matches only itself", async () => {
-  hearths = [{ id: HEARTH_ID, metadata: { repo_owner: "org", repo_name: "a_b" } }];
+  hearths = [{ id: HEARTH_ID, slug: "sparkz", metadata: { repo_owner: "org", repo_name: "a_b" } }];
   const response = await POST(request(payload({ repository: { full_name: "org/axb" } })));
   assert.deepEqual(await response.json(), { ok: true, ignored: true });
   assert.equal(records.length, 0);
 });
 
 test("a repository mapped to two Hearths is ignored", async () => {
-  hearths.push({ id: "33333333-3333-4333-8333-333333333333", metadata: { repo_owner: "bettercallzaal", repo_name: "sparkz" } });
+  hearths.push({ id: "33333333-3333-4333-8333-333333333333", slug: "sparkz", metadata: { repo_owner: "bettercallzaal", repo_name: "sparkz" } });
   const response = await POST(request(payload()));
   assert.deepEqual(await response.json(), { ok: true, ignored: true });
   assert.equal(records.length, 0);
+});
+
+test("a repository mapped in the database but not configured in source is ignored", async () => {
+  hearths = [{ id: HEARTH_ID, slug: "other", metadata: { repo_owner: "other", repo_name: "repo" } }];
+  const response = await POST(request(payload({ repository: { full_name: "other/repo" } })));
+  assert.deepEqual(await response.json(), { ok: true, ignored: true });
+  assert.equal(writeAttempts, 0);
+});
+
+test("a Hearth slug that disagrees with the source mapping links no Hearth", async () => {
+  hearths = [{ id: HEARTH_ID, slug: "not-sparkz", metadata: { repo_owner: "bettercallzaal", repo_name: "sparkz" } }];
+  const response = await POST(request(payload()));
+  assert.deepEqual(await response.json(), { ok: true, ignored: true });
+  assert.equal(writeAttempts, 0);
 });
 
 test("Hearth lookup failure returns 500 before any write", async () => {

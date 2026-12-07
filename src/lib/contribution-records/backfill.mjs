@@ -1,3 +1,5 @@
+import { hearthSlugForRepo } from "./repo-map.mjs";
+
 export function field(body, label) {
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const value = body?.match(new RegExp(`^[\\t ]*${escaped}[\\t ]*:[\\t ]*([^\\r\\n]*)$`, "im"))?.[1]?.trim();
@@ -59,13 +61,17 @@ export function uniqueLinkedWallet(rows) {
 
 export async function hearthForRepo(sql, repo) {
   const parts = parseRepo(repo);
-  if (!parts) return null;
+  // Only repositories configured in the source-controlled mapping link a Hearth,
+  // and the database row must carry the slug the mapping names.
+  const slug = hearthSlugForRepo(repo);
+  if (!parts || !slug) return null;
   const rows = await sql`
-    SELECT id FROM hearths
+    SELECT id, slug FROM hearths
     WHERE lower(metadata->>'repo_owner') = lower(${parts.owner})
       AND lower(metadata->>'repo_name') = lower(${parts.name})
   `;
-  return uniqueHearthId(rows);
+  const id = uniqueHearthId(rows);
+  return id && rows[0]?.slug === slug ? id : null;
 }
 
 export async function linkedWalletForGithubUser(sql, githubUserId) {

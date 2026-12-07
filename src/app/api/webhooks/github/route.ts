@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getServiceClient } from "@/lib/supabase/server";
 import { field, parseRepo, toRecord, uniqueHearthId } from "@/lib/contribution-records/backfill.mjs";
+import { hearthSlugForRepo } from "@/lib/contribution-records/repo-map.mjs";
 
 export const dynamic = "force-dynamic";
 
@@ -42,19 +43,25 @@ type Db = ReturnType<typeof getServiceClient>;
 
 const isDuplicate = (error: { code?: string } | null) => error?.code === "23505";
 
-// The Hearth comes from the repository the PR merged into, matched against Hearth repo
-// metadata. Zero or several matches link no Hearth.
+// The Hearth comes from the repository the PR merged into. The repository must be
+// configured in the source-controlled mapping (repo-map.mjs), and the single Hearth
+// whose repo metadata matches must carry the slug the mapping names. A repository
+// that is not configured, or whose database row disagrees with the mapping, links
+// no Hearth.
 async function hearthIdForRepo(db: Db, repo: string): Promise<{ id: string | null; failed: boolean }> {
   const parts = parseRepo(repo);
-  if (!parts) return { id: null, failed: false };
+  const slug = hearthSlugForRepo(repo);
+  if (!parts || !slug) return { id: null, failed: false };
   const { data, error } = await db
     .from("hearths")
-    .select("id")
+    .select("id, slug")
     .ilike("metadata->>repo_owner", likeLiteral(parts.owner))
     .ilike("metadata->>repo_name", likeLiteral(parts.name))
     .limit(2);
   if (error) return { id: null, failed: true };
-  return { id: uniqueHearthId((data ?? []) as Array<{ id?: unknown }>), failed: false };
+  const rows = (data ?? []) as Array<{ id?: unknown; slug?: unknown }>;
+  const id = uniqueHearthId(rows);
+  return { id: id && rows[0]?.slug === slug ? id : null, failed: false };
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {

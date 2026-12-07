@@ -18,11 +18,31 @@ const nextConfig: NextConfig = {
       "@x402/svm/exact/client": x402Stub,
     },
   },
-  // Baseline security headers (backend review, 2026-11-19). frame-ancestors / X-Frame-Options
-  // are left out on purpose: Farcaster clients embed Sparkz as a mini app in a frame, and
-  // their exact origins have to be listed before framing can be restricted.
+  // Admin pages and their sign-in screen cannot be framed. The public app, including
+  // profile and mini-app routes, stays frameable while Farcaster client origins remain undecided.
   async headers() {
     return [
+      {
+        source: "/admin",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+        ],
+      },
+      {
+        source: "/admin/:path*",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+        ],
+      },
+      {
+        source: "/admin-sign-in",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+        ],
+      },
       {
         source: "/:path*",
         headers: [

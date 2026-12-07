@@ -25,9 +25,9 @@ test("the crew is ranked by likes given, not followers, and idle members are lef
   assert.equal(s.activeContributors, 76);
 });
 
-test("the Respect leaderboard Hearth is explicitly included in Boostr", () => {
+test("the Respect leaderboard Hearth does not show the Boostr card", () => {
   assert.equal(RESPECT_LEADERBOARD_HEARTH_SLUG, "zao-fractal");
-  assert.equal(BOOSTR_HEARTHS.has(RESPECT_LEADERBOARD_HEARTH_SLUG), true);
+  assert.equal(BOOSTR_HEARTHS.has(RESPECT_LEADERBOARD_HEARTH_SLUG), false);
 });
 
 test("all active crew members are available to the view-all list", () => {

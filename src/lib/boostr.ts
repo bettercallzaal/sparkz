@@ -9,7 +9,7 @@ export const BOOSTR_STATS_URL = `${BOOSTR_URL}/api/zabal/stats`;
 export const BOOSTR_TRIGGER_WORDS = ["zabal", "zao", "wavewarz", "sparkz", "zoostr"] as const;
 export const RESPECT_LEADERBOARD_HEARTH_SLUG = "zao-fractal";
 // Hearths that show the auto-likes block.
-export const BOOSTR_HEARTHS: ReadonlySet<string> = new Set(["zoostr", RESPECT_LEADERBOARD_HEARTH_SLUG]);
+export const BOOSTR_HEARTHS: ReadonlySet<string> = new Set(["zoostr"]);
 
 const userSchema = z.object({
   fid: z.number(),

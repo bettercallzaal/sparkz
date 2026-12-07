@@ -241,8 +241,8 @@ export default async function HearthPage({
     backers.filter((b) => b.backer_id.includes("@")).map((b) => b.backer_id),
   ).size;
   const showBoostr = BOOSTR_HEARTHS.has(hearth.slug);
-  const boostrStats = showBoostr ? await fetchBoostrStats() : null;
-  const showRespectLeaderboard = showBoostr && hearth.slug === RESPECT_LEADERBOARD_HEARTH_SLUG;
+  const showRespectLeaderboard = hearth.slug === RESPECT_LEADERBOARD_HEARTH_SLUG;
+  const boostrStats = showBoostr || showRespectLeaderboard ? await fetchBoostrStats() : null;
   let respectData: Awaited<ReturnType<typeof buildRespectLeaderboard>> | null = null;
   let respectDataUnavailable = false;
   if (showRespectLeaderboard) {

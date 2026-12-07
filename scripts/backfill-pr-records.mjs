@@ -81,11 +81,12 @@ for (const row of records) {
   const { githubUserId, walletLookupGithubId, operatorIsAuthor, ...contribution } = row;
   const hearthId = hearthByRepo.get(row.repo) ?? null;
   await sql`INSERT INTO contribution_records
-    (repo, pr_number, title, url, merged_at, operator, author, contribution_type, agent,
+    (repo, pr_number, title, url, merged_at, operator, operator_is_author, author,
+     contribution_type, agent,
      hearth_id, closed_issue_numbers, bounty_url, bounty_status, models, process_and_skills,
      shareable_outputs, provenance_missing)
     VALUES (${contribution.repo}, ${contribution.pr_number}, ${contribution.title}, ${contribution.url},
-     ${contribution.merged_at}, ${contribution.operator}, ${contribution.author},
+     ${contribution.merged_at}, ${contribution.operator}, ${operatorIsAuthor}, ${contribution.author},
      ${contribution.contribution_type}, ${contribution.agent}, ${hearthId},
      ${contribution.closed_issue_numbers}, ${contribution.bounty_url}, ${contribution.bounty_status},
      ${contribution.models}, ${contribution.process_and_skills}, ${contribution.shareable_outputs},

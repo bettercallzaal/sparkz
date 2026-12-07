@@ -11,7 +11,7 @@ const HEARTH_ID = "11111111-1111-4111-8111-111111111111";
 const savedSecret = process.env.GITHUB_WEBHOOK_SECRET;
 let records: Record<string, unknown>[];
 let agents: Record<string, unknown>[];
-let hearths: Array<{ id: string; metadata: Record<string, string> }>;
+let hearths: Array<{ id: string; slug: string; metadata: Record<string, string> }>;
 let writeAttempts = 0;
 let agentInsertError = false;
 let hearthLookupError = false;
@@ -26,34 +26,8 @@ function likeMatch(pattern: string, value: unknown): boolean {
 function installDb() {
   const from = (table: string) => ({
     select: (columns: string) => {
-      if (table === "contribution_records") {
-        assert.equal(columns, "agent, operator, author");
-        const filters: Array<[string, unknown]> = [];
-        const chain = {
-          eq: (col: string, value: unknown) => {
-            filters.push([col, value]);
-            return chain;
-          },
-          maybeSingle: () => Promise.resolve({
-            data: records.find((r) => filters.every(([col, value]) => r[col] === value)) ?? null,
-            error: null,
-          }),
-        };
-        return chain;
-      }
-      if (table === "github_webhook_deliveries") {
-        assert.equal(columns, "delivery_id");
-        return {
-          eq: (col: string, value: unknown) => ({
-            maybeSingle: () => {
-              if (deliveryLookupError) return Promise.resolve({ data: null, error: { message: "failed" } });
-              return Promise.resolve({ data: deliveries.find((d) => d[col] === value) ?? null, error: null });
-            },
-          }),
-        };
-      }
       assert.equal(table, "hearths");
-      assert.equal(columns, "id");
+      assert.equal(columns, "id, slug");
       const filters: Array<[string, string]> = [];
       const chain = {
         ilike: (col: string, pattern: string) => {
@@ -64,31 +38,59 @@ function installDb() {
           if (hearthLookupError) return Promise.resolve({ data: null, error: { message: "failed" } });
           const data = hearths
             .filter((h) => filters.every(([key, pattern]) => likeMatch(pattern, h.metadata[key])))
-            .map(({ id }) => ({ id }));
+            .map(({ id, slug }) => ({ id, slug }));
           return Promise.resolve({ data, error: null });
         },
       };
       return chain;
     },
-    insert: (row: Record<string, unknown>) => {
-      writeAttempts++;
-      const duplicate = Promise.resolve({ data: null, error: { message: "duplicate", code: "23505" } });
-      if (table === "contribution_records") {
-        if (records.some((r) => r.repo === row.repo && r.pr_number === row.pr_number)) return duplicate;
-        records.push(row);
-      } else if (table === "github_webhook_deliveries") {
-        if (deliveries.some((d) => d.delivery_id === row.delivery_id)) return duplicate;
-        deliveries.push(row);
-      } else {
-        assert.equal(table, "agents");
-        if (agentInsertError) return Promise.resolve({ data: null, error: { message: "failed", code: "XX000" } });
-        if (agents.some((r) => r.name === row.name)) return duplicate;
-        agents.push(row);
-      }
-      return Promise.resolve({ data: null, error: null });
-    },
   });
-  setServiceClientForTests({ from });
+  // Mirrors the record_github_delivery transaction (migration 0026): the delivery
+  // log, record, and agent row land together or not at all. A handled delivery id
+  // is a duplicate no-op; a failure writes nothing.
+  const rpc = (name: string, args: Record<string, unknown>) => {
+    assert.equal(name, "record_github_delivery");
+    if (deliveryLookupError || agentInsertError) {
+      return Promise.resolve({ data: null, error: { message: "failed", code: "XX000" } });
+    }
+    if (deliveries.some((d) => d.delivery_id === args.p_delivery_id)) {
+      return Promise.resolve({ data: [{ status: "duplicate" }], error: null });
+    }
+    deliveries.push({ delivery_id: args.p_delivery_id, repo: args.p_repo, pr_number: args.p_pr_number });
+    writeAttempts++;
+    let stored = records.find((r) => r.repo === args.p_repo && r.pr_number === args.p_pr_number);
+    if (!stored) {
+      stored = {
+        repo: args.p_repo,
+        pr_number: args.p_pr_number,
+        title: args.p_title,
+        url: args.p_url,
+        merged_at: args.p_merged_at,
+        operator: args.p_operator,
+        operator_is_author: args.p_operator_is_author,
+        author: args.p_author,
+        contribution_type: args.p_contribution_type,
+        agent: args.p_agent,
+        hearth_id: args.p_hearth_id,
+        closed_issue_numbers: args.p_closed_issue_numbers,
+        bounty_url: args.p_bounty_url,
+        bounty_status: args.p_bounty_status,
+        models: args.p_models,
+        process_and_skills: args.p_process_and_skills,
+        shareable_outputs: args.p_shareable_outputs,
+        provenance_missing: args.p_provenance_missing,
+        delivery_id: args.p_delivery_id,
+      };
+      records.push(stored);
+      writeAttempts++;
+    }
+    if (stored.agent && stored.operator_is_author && !agents.some((r) => r.name === stored.agent)) {
+      agents.push({ name: stored.agent, operator: stored.operator });
+      writeAttempts++;
+    }
+    return Promise.resolve({ data: [{ status: "recorded" }], error: null });
+  };
+  setServiceClientForTests({ from, rpc });
 }
 
 function payload(overrides: Record<string, unknown> = {}) {
@@ -127,7 +129,7 @@ beforeEach(() => {
   process.env.GITHUB_WEBHOOK_SECRET = SECRET;
   records = [];
   agents = [];
-  hearths = [{ id: HEARTH_ID, metadata: { repo_owner: "BetterCallZaal", repo_name: "sparkz" } }];
+  hearths = [{ id: HEARTH_ID, slug: "sparkz", metadata: { repo_owner: "BetterCallZaal", repo_name: "sparkz" } }];
   writeAttempts = 0;
   agentInsertError = false;
   hearthLookupError = false;
@@ -170,6 +172,7 @@ test("merged delivery records the contribution once and a redelivery does nothin
   assert.equal(records[0].repo, "bettercallzaal/sparkz");
   assert.equal(records[0].pr_number, 12);
   assert.equal(records[0].operator, "zaal-dev");
+  assert.equal(records[0].operator_is_author, true);
   assert.deepEqual(records[0].closed_issue_numbers, [45]);
   assert.equal(records[0].bounty_status, "unfunded");
   assert.equal(records[0].hearth_id, HEARTH_ID);
@@ -204,29 +207,28 @@ test("a later delivery cannot add an agent the first record did not name", async
   assert.equal(agents.length, 0);
 });
 
-test("a retry after a failed agent write completes it from the stored record, not the new body", async () => {
+test("a failed delivery writes nothing and its redelivery records it whole", async () => {
   agentInsertError = true;
   assert.equal((await POST(request(payload()))).status, 500);
+  assert.equal(records.length, 0);
+  assert.equal(deliveries.length, 0);
+  assert.equal(agents.length, 0);
   agentInsertError = false;
+  const response = await POST(request(payload()));
+  assert.equal(response.status, 200);
+  assert.equal(records.length, 1);
+  assert.deepEqual(agents, [{ name: "Claude Code", operator: "zaal-dev" }]);
+  assert.equal(deliveries.length, 1);
+});
+
+test("a later delivery cannot rename the agent on the stored record", async () => {
+  await POST(request(payload()));
   const edited = payload() as { pull_request: Record<string, unknown> };
   edited.pull_request.body = "Operator: zaal-dev\nAgent: Other Agent";
   const response = await POST(request(edited, { deliveryId: "delivery-test-002" }));
   assert.equal(response.status, 200);
+  assert.equal(records[0].agent, "Claude Code");
   assert.deepEqual(agents, [{ name: "Claude Code", operator: "zaal-dev" }]);
-});
-
-test("a delivery that failed part way is retried in full and stays one record", async () => {
-  agentInsertError = true;
-  const failed = await POST(request(payload()));
-  assert.equal(failed.status, 500);
-  assert.equal(records.length, 1);
-  assert.equal(deliveries.length, 0);
-  agentInsertError = false;
-  const retried = await POST(request(payload()));
-  assert.equal(retried.status, 200);
-  assert.equal(records.length, 1);
-  assert.deepEqual(agents, [{ name: "Claude Code", operator: "zaal-dev" }]);
-  assert.equal(deliveries.length, 1);
 });
 
 test("a delivery without a delivery id is rejected before any write", async () => {
@@ -235,7 +237,7 @@ test("a delivery without a delivery id is rejected before any write", async () =
   assert.equal(writeAttempts, 0);
 });
 
-test("delivery lookup failure returns 500 before any write", async () => {
+test("delivery write failure returns 500 and writes nothing", async () => {
   deliveryLookupError = true;
   const response = await POST(request(payload()));
   assert.equal(response.status, 500);
@@ -259,17 +261,31 @@ test("a repository with no mapped Hearth is ignored", async () => {
 });
 
 test("repository name with like wildcards matches only itself", async () => {
-  hearths = [{ id: HEARTH_ID, metadata: { repo_owner: "org", repo_name: "a_b" } }];
+  hearths = [{ id: HEARTH_ID, slug: "sparkz", metadata: { repo_owner: "org", repo_name: "a_b" } }];
   const response = await POST(request(payload({ repository: { full_name: "org/axb" } })));
   assert.deepEqual(await response.json(), { ok: true, ignored: true });
   assert.equal(records.length, 0);
 });
 
 test("a repository mapped to two Hearths is ignored", async () => {
-  hearths.push({ id: "33333333-3333-4333-8333-333333333333", metadata: { repo_owner: "bettercallzaal", repo_name: "sparkz" } });
+  hearths.push({ id: "33333333-3333-4333-8333-333333333333", slug: "sparkz", metadata: { repo_owner: "bettercallzaal", repo_name: "sparkz" } });
   const response = await POST(request(payload()));
   assert.deepEqual(await response.json(), { ok: true, ignored: true });
   assert.equal(records.length, 0);
+});
+
+test("a repository mapped in the database but not configured in source is ignored", async () => {
+  hearths = [{ id: HEARTH_ID, slug: "other", metadata: { repo_owner: "other", repo_name: "repo" } }];
+  const response = await POST(request(payload({ repository: { full_name: "other/repo" } })));
+  assert.deepEqual(await response.json(), { ok: true, ignored: true });
+  assert.equal(writeAttempts, 0);
+});
+
+test("a Hearth slug that disagrees with the source mapping links no Hearth", async () => {
+  hearths = [{ id: HEARTH_ID, slug: "not-sparkz", metadata: { repo_owner: "bettercallzaal", repo_name: "sparkz" } }];
+  const response = await POST(request(payload()));
+  assert.deepEqual(await response.json(), { ok: true, ignored: true });
+  assert.equal(writeAttempts, 0);
 });
 
 test("Hearth lookup failure returns 500 before any write", async () => {
@@ -317,6 +333,17 @@ test("an agent is not bound to an operator the PR author is not", async () => {
   const response = await POST(request(value));
   assert.equal(response.status, 200);
   assert.equal(records[0].agent, "New Agent");
+  assert.equal(agents.length, 0);
+});
+
+test("a declared operator who is not the PR author is stored marked unconfirmed", async () => {
+  const value = payload() as { pull_request: Record<string, unknown> };
+  value.pull_request.body = "Operator: Somebody Else\nContribution type: ai\nAgent: New Agent";
+  const response = await POST(request(value));
+  assert.equal(response.status, 200);
+  assert.equal(records[0].operator, "Somebody Else");
+  assert.equal(records[0].author, "zaal-dev");
+  assert.equal(records[0].operator_is_author, false);
   assert.equal(agents.length, 0);
 });
 

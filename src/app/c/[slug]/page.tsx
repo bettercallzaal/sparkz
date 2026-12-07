@@ -26,7 +26,11 @@ import { connectorIntegrations } from "@/lib/hearth-connectors";
 import { hearthLogo } from "@/lib/hearth-logo";
 import HearthContextPanel from "@/app/_components/HearthContextPanel";
 import BoostrPanel from "@/app/_components/BoostrPanel";
-import { BOOSTR_HEARTHS, fetchBoostrStats } from "@/lib/boostr";
+import RespectLeaderboard from "@/app/_components/RespectLeaderboard";
+import { cachedOgRespectSource, cachedVoteWeightSource, zorConfig } from "@/lib/governance-weight";
+import { buildRespectLeaderboard, MAX_RESPECT_PEOPLE } from "@/lib/respect-leaderboard";
+import { BOOSTR_HEARTHS, fetchBoostrStats, RESPECT_LEADERBOARD_HEARTH_SLUG } from "@/lib/boostr";
+import { getVerifiedEthAddresses } from "@/lib/hypersnap";
 import { readContext } from "@/lib/hearth-context";
 import MediaEmbed from "@/app/_components/MediaEmbed";
 import { readMedia } from "@/lib/embeds/stored";
@@ -236,6 +240,37 @@ export default async function HearthPage({
   const emailCount = new Set(
     backers.filter((b) => b.backer_id.includes("@")).map((b) => b.backer_id),
   ).size;
+  const showBoostr = BOOSTR_HEARTHS.has(hearth.slug);
+  const showRespectLeaderboard = hearth.slug === RESPECT_LEADERBOARD_HEARTH_SLUG;
+  const boostrStats = showBoostr || showRespectLeaderboard ? await fetchBoostrStats() : null;
+  let respectData: Awaited<ReturnType<typeof buildRespectLeaderboard>> | null = null;
+  let respectDataUnavailable = false;
+  if (showRespectLeaderboard) {
+    if (!boostrStats) {
+      respectDataUnavailable = true;
+    } else {
+      const crewToResolve = boostrStats.crew.slice(0, MAX_RESPECT_PEOPLE);
+      const zorIncluded = zorConfig() !== null;
+      const balanceSource = zorIncluded
+        ? cachedVoteWeightSource
+        : { read: async (wallet: string) => ({ og: await cachedOgRespectSource.read(wallet) }) };
+      try {
+        const addresses = await Promise.all(crewToResolve.map((member) => getVerifiedEthAddresses(member.fid)));
+        respectData = await buildRespectLeaderboard(
+          boostrStats.crew.map((member, index) => ({
+            name: member.username,
+            fid: member.fid,
+            addresses: index < crewToResolve.length ? addresses[index] ?? null : null,
+          })),
+          balanceSource,
+          { includeZor: zorIncluded },
+        );
+      } catch (err) {
+        console.error("[sparkz:respect-leaderboard]", err);
+        respectDataUnavailable = true;
+      }
+    }
+  }
   // Live connector spokes this Hearth has switched on (fail-soft; [] on any error).
   const connectorCards = await connectorIntegrations(hearth.id);
   const meta = hearth.metadata as {
@@ -460,7 +495,7 @@ export default async function HearthPage({
         now={new Date().toISOString()}
       />
 
-      {BOOSTR_HEARTHS.has(hearth.slug) && <BoostrPanel stats={await fetchBoostrStats()} />}
+      {showBoostr && <BoostrPanel stats={boostrStats} />}
 
       <HearthContextPanel context={readContext(hearth.metadata)} />
 
@@ -610,6 +645,11 @@ export default async function HearthPage({
             count: backers.length,
             content: (
               <section>
+                {showRespectLeaderboard && (
+                  <div className="mb-6">
+                    <RespectLeaderboard result={respectData} dataUnavailable={respectDataUnavailable} />
+                  </div>
+                )}
                 <h2 className="mb-3 text-sm font-medium">Backers</h2>
                 {backers.length === 0 ? (
                   <p className="rounded-lg border border-dashed border-border p-5 text-sm text-muted">

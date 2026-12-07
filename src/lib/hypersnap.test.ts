@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseProfile, parseEthVerifications, parseCast, parseInfo, toIso, nodeUrl, getNodeInfo, getFidByName, DEFAULT_NODE_URL, NODE_TIMEOUT_MS } from "./hypersnap";
+import { parseProfile, parseEthVerifications, parseCast, parseInfo, toIso, nodeUrl, getNodeInfo, getFidByName, getVerifiedEthAddresses, DEFAULT_NODE_URL, NODE_TIMEOUT_MS } from "./hypersnap";
 
 const msg = (type: string, value: string) => ({
   hash: "0x1",
@@ -116,4 +116,19 @@ test("parseEthVerifications keeps Ethereum addresses only, lowercased", () => {
     v({ verificationAddEthAddressBody: { address: "0x00000000000000000000000000000000000000AA" } }),
   ]);
   assert.deepEqual(out, ["0xabcdef0000000000000000000000000000000001", "0x00000000000000000000000000000000000000aa"]);
+});
+
+test("getVerifiedEthAddresses reads verified Ethereum addresses without the primary profile address", async () => {
+  const requested: string[] = [];
+  const fake: typeof fetch = async (input) => {
+    const url = new URL(String(input));
+    requested.push(url.pathname);
+    return new Response(JSON.stringify({ messages: [
+      { hash: "0x1", data: { type: "MESSAGE_TYPE_VERIFICATION_ADD_ETH_ADDRESS", fid: 7, timestamp: 1, network: "x", verificationAddEthAddressBody: { address: "0xabcdef0000000000000000000000000000000001" } } },
+    ] }), { status: 200, headers: { "content-type": "application/json" } });
+  };
+  await withFetch(fake, async () => {
+    assert.deepEqual(await getVerifiedEthAddresses(7), ["0xabcdef0000000000000000000000000000000001"]);
+  });
+  assert.deepEqual(requested, ["/v1/verificationsByFid"]);
 });

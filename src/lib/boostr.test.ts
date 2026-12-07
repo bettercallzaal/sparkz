@@ -25,6 +25,13 @@ test("the crew is ranked by likes given, not followers, and idle members are lef
   assert.equal(s.activeContributors, 76);
 });
 
+test("all active crew members are available to the view-all list", () => {
+  const many = { ...body, stats: { ...body.stats, zabalUsers: Array.from({ length: 11 }, (_, i) => ({
+    fid: i + 1, username: `member${i}`, pfp_url: null, zabalLikesCount: 20 - i,
+  })) } };
+  assert.equal(parseBoostrStats(many)?.crew.length, 11);
+});
+
 test("one bad row (a null username) is skipped; the totals and the other rows still show", () => {
   const withBadRow = {
     ...body,

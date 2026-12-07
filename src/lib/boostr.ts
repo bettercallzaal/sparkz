@@ -40,7 +40,7 @@ export interface BoostrStats {
 
 // Parse Boostr's /api/zabal/stats body. Anything unexpected is null, so the page hides the
 // numbers instead of showing a wrong or zero count.
-export function parseBoostrStats(body: unknown, crewSize = 10): BoostrStats | null {
+export function parseBoostrStats(body: unknown): BoostrStats | null {
   const parsed = statsSchema.safeParse(body);
   if (!parsed.success) return null;
   const s = parsed.data.stats;
@@ -51,7 +51,6 @@ export function parseBoostrStats(body: unknown, crewSize = 10): BoostrStats | nu
   const crew = users
     .filter((u) => u.zabalLikesCount > 0)
     .sort((a, b) => b.zabalLikesCount - a.zabalLikesCount)
-    .slice(0, crewSize)
     .map((u) => ({ fid: u.fid, username: u.username, pfp: u.pfp_url ?? null, likes: u.zabalLikesCount }));
   return {
     totalCastsLiked: s.totalCastsLiked,

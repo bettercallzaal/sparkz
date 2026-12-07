@@ -52,8 +52,9 @@ export async function ownersWhoBlocked(claims: SessionClaims | null): Promise<Se
 export async function blockedByHearthOwner(
   claims: SessionClaims | null,
   hearth: { owner_fid?: number | null; owner_wallet?: string | null },
+  requestWallet?: string,
 ): Promise<boolean> {
-  const me = viewerIdentities(claims);
+  const me = [...new Set([...viewerIdentities(claims), ...(requestWallet ? [requestWallet.toLowerCase()] : [])])];
   const owner = hearthOwnerIdentity(hearth);
   if (me.length === 0 || !owner) return false;
   const { data, error } = await getServiceClient()
@@ -102,9 +103,10 @@ export function unionSets(a: ReadonlySet<string>, b: ReadonlySet<string>): Set<s
 export async function hiddenFromViewer(
   claims: SessionClaims | null,
   hearth: { owner_fid?: number | null; owner_wallet?: string | null },
+  requestWallet?: string,
 ): Promise<boolean> {
   try {
-    return await blockedByHearthOwner(claims, hearth);
+    return await blockedByHearthOwner(claims, hearth, requestWallet);
   } catch (err) {
     console.error("[sparkz:blocked-by-owner]", err);
     return true;

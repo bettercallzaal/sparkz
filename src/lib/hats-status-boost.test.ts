@@ -6,8 +6,8 @@ import { setServiceClientForTests } from "@/lib/supabase/server";
 import { SESSION_COOKIE, mintSession } from "@/lib/session";
 import { GET } from "@/app/api/hats/status/route";
 
-// A Hearth's hat follows a boost: the status API itself gives no claims module and no
-// canMint until the signed-in viewer has boosted that Hearth (ORD-1812 grade on #567).
+// A Hearth's hat follows a boost: the status API gives the claims address to everyone (it is
+// public on chain), and canMint stays false until the signed-in viewer has boosted that Hearth.
 
 const KEY = "test-only-session-secret-0123456789abcdef"; // throwaway, never a real secret
 const HEARTH = "11111111-2222-4333-8444-555555555555";

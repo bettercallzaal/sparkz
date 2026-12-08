@@ -15,6 +15,7 @@ const WALLET = "0x" + "cd".repeat(20);
 const HEARTH = "11111111-1111-4111-8111-111111111111";
 const MY_HEARTH = "22222222-2222-4222-8222-222222222222";
 const NO_OWNER = "33333333-3333-4333-8333-333333333333";
+const WALLET_HEARTH = "66666666-6666-4666-8666-666666666666";
 const SPARK = "44444444-4444-4444-8444-444444444444";
 const MISSING = "55555555-5555-4555-8555-555555555555";
 
@@ -179,4 +180,27 @@ test("unblock: removes only the caller's own block", async () => {
   const res = await DELETE(req("blocks", "DELETE", { fid: ME, body: { blocked_id: `fid:${OWNER}` } }));
   assert.equal(res.status, 200);
   assert.deepEqual(tables.user_blocks.map((b) => b.id), ["u2"]);
+});
+
+test("unblock by hearth_id: the server resolves a wallet owner and never echoes it", async () => {
+  tables.hearths.push({ id: WALLET_HEARTH, slug: "walleted", owner_fid: null, owner_wallet: WALLET.toUpperCase().replace("0X", "0x") });
+  tables.user_blocks.push(
+    { id: "w1", blocker_id: `fid:${ME}`, blocked_id: WALLET },
+    { id: "w2", blocker_id: "fid:9999", blocked_id: WALLET },
+  );
+  const { DELETE } = await import("../blocks/route");
+  assert.equal((await DELETE(req("blocks", "DELETE", { body: { hearth_id: WALLET_HEARTH } }))).status, 401);
+  assert.equal((await DELETE(req("blocks", "DELETE", { fid: ME, body: { hearth_id: "nope" } }))).status, 400);
+  assert.equal((await DELETE(req("blocks", "DELETE", { fid: ME, body: { hearth_id: MISSING } }))).status, 400);
+  assert.equal((await DELETE(req("blocks", "DELETE", { fid: ME, body: { hearth_id: NO_OWNER } }))).status, 400);
+  // Exactly one handle: both at once is refused.
+  assert.equal(
+    (await DELETE(req("blocks", "DELETE", { fid: ME, body: { hearth_id: WALLET_HEARTH, blocked_id: WALLET } }))).status,
+    400,
+  );
+  assert.equal(tables.user_blocks.length, 2);
+  const res = await DELETE(req("blocks", "DELETE", { fid: ME, body: { hearth_id: WALLET_HEARTH } }));
+  assert.equal(res.status, 200);
+  assert.equal((await res.text()).includes(WALLET), false);
+  assert.deepEqual(tables.user_blocks.map((b) => b.id), ["w2"]);
 });

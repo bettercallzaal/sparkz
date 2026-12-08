@@ -223,7 +223,7 @@ export default async function HearthPage({
   // a way to unblock.
   const blocked = await viewerBlockedOwners();
   const blockedOwner = blockedOwnerOf(hearth, blocked);
-  if (blockedOwner) {
+  if (blockedOwner !== null) {
     return (
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
         <Link href="/explore" className="text-sm text-muted hover:text-foreground">
@@ -235,7 +235,7 @@ export default async function HearthPage({
             Their Hearths and Sparks are hidden from you. Unblock to see this Hearth again.
           </p>
           <div className="mt-4">
-            <UnblockButton blockedId={blockedOwner} />
+            <UnblockButton hearthId={hearth.id} />
           </div>
         </section>
       </main>

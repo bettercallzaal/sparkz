@@ -16,7 +16,7 @@ const PAGE = process.env.HEARTH_PAGE_AGAINST ?? join(DIR, "page.tsx");
 const CAN_MANAGE = pathToFileURL(join(process.cwd(), "src", "lib", "can-manage.ts")).href;
 const OWNER_WALLET = "0xabcdef0123456789abcdef0123456789abcdef01";
 
-const G = globalThis as unknown as { __hp: { hearth: unknown; viewer: unknown; admin: boolean } };
+const G = globalThis as unknown as { __hp: { hearth: unknown; viewer: unknown; admin: boolean; blocked?: string[] } };
 
 // Return values for the lib functions the page calls while rendering.
 const LIB_DEFAULTS: Record<string, string> = {
@@ -29,8 +29,10 @@ const LIB_DEFAULTS: Record<string, string> = {
   isAdminAddress: "() => false",
   canViewHearth: "() => true",
   hearthPageGate: "async () => ({ visible: true, blockedBy: new Set() })",
-  viewerBlockedOwners: "async () => new Set()",
-  blockedOwnerOf: "() => null",
+  viewerBlockedOwners: "async () => new Set(globalThis.__hp.blocked ?? [])",
+  // Same logic as lib/moderation.blockedOwnerOf, so the blocked-viewer case runs the real path.
+  blockedOwnerOf:
+    "(h, blocked) => { const o = h.owner_fid ? 'fid:' + h.owner_fid : h.owner_wallet ? h.owner_wallet.toLowerCase() : null; return o !== null && blocked.has(o) ? o : null; }",
   viewerBoosted: "() => false",
   hearthOwnerIdentity: "(h) => (h.owner_fid ? 'fid:' + h.owner_fid : h.owner_wallet ? h.owner_wallet.toLowerCase() : null)",
   loadParent: "async () => null",
@@ -62,8 +64,8 @@ const LIB_DEFAULTS: Record<string, string> = {
   MAX_RESPECT_PEOPLE: "10",
 };
 
-function runTest(hearth: Record<string, unknown>, viewer: unknown, admin = false) {
-  G.__hp = { hearth, viewer, admin };
+function runTest(hearth: Record<string, unknown>, viewer: unknown, admin = false, blocked: string[] = []) {
+  G.__hp = { hearth, viewer, admin, blocked };
 }
 
 test("HearthPage withholds owner_wallet from client component props for non-owners", async (t) => {
@@ -124,6 +126,17 @@ test("HearthPage withholds owner_wallet from client component props for non-owne
     await t.test("signed-in non-owner: owner_wallet is not in the tree", async () => {
       runTest(baseHearth(), { fid: 7, address: "0x1111111111111111111111111111111111111111" });
       assert.equal((await payload()).includes(OWNER_WALLET), false);
+    });
+
+    await t.test("signed-in viewer who blocked a wallet-only owner: wallet is not in the tree", async () => {
+      runTest(baseHearth({ owner_fid: null }), { fid: 7, address: "0x1111111111111111111111111111111111111111" }, false, [
+        OWNER_WALLET,
+      ]);
+      const out = await payload();
+      assert.equal(out.includes(OWNER_WALLET), false);
+      // The blocked-creator screen rendered (not the normal page), and carries only the Hearth id.
+      assert.equal(out.includes("You blocked this creator"), true);
+      assert.equal(out.includes("hearth-1"), true);
     });
 
     await t.test("owner by wallet still receives owner_wallet for the owner-only controls", async () => {

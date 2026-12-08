@@ -13,7 +13,8 @@ export const dynamic = "force-dynamic";
 // only; no body names the blocker.
 //   GET    /api/blocks  the identities this person has blocked, newest first.
 //   POST   /api/blocks  { hearth_id }: block the owner of that Hearth. A repeat is deduped.
-//   DELETE /api/blocks  { blocked_id }: unblock.
+//   DELETE /api/blocks  { blocked_id } or { hearth_id }: unblock. By hearth_id the owner identity
+//                       is resolved here and not echoed back.
 const SIGN_IN_TO_BLOCK = "Sign in to block";
 const LIST_LIMIT = 500;
 
@@ -86,13 +87,32 @@ export async function DELETE(req: NextRequest) {
     if (!parsed.success) return zodError(parsed.error);
 
     const supabase = getServiceClient();
+    let blockedId: string;
+    let byHearth = false;
+    if ("hearth_id" in parsed.data) {
+      // Resolve the owner identity here, never in the page: it may be a wallet.
+      byHearth = true;
+      const { data: hearth, error: hErr } = await supabase
+        .from("hearths")
+        .select("owner_fid, owner_wallet")
+        .eq("id", parsed.data.hearth_id)
+        .maybeSingle();
+      if (hErr) throw hErr;
+      if (!hearth) return badRequest("No Hearth with that id.");
+      const owner = hearthOwnerIdentity(hearth as { owner_fid: number | null; owner_wallet: string | null });
+      if (!owner) return badRequest("This Hearth has no owner to unblock.");
+      blockedId = owner;
+    } else {
+      blockedId = parsed.data.blocked_id;
+    }
     const { error } = await supabase
       .from("user_blocks")
       .delete()
       .eq("blocker_id", me)
-      .eq("blocked_id", parsed.data.blocked_id);
+      .eq("blocked_id", blockedId);
     if (error) throw error;
-    return ok({ unblocked: parsed.data.blocked_id });
+    // A Hearth-based call never echoes the identity back.
+    return ok({ unblocked: byHearth ? true : blockedId });
   } catch (err) {
     return serverError(err, "blocks.DELETE");
   }

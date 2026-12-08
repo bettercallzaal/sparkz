@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
-import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { safeEqual } from "@/lib/safe-equal";
 
 // SONGCHAINN as a Sparkz partner (Zaal, 2 Dec 2026: "Making hearths also available as
 // sparkz is great", "Very modular"). songchainn.xyz's server sends SPARKZ_SONGCHAINN_TOKEN
@@ -19,13 +19,6 @@ import { z } from "zod";
 
 export const PARTNER_TOKEN_HEADER = "x-sparkz-partner-token";
 export const SONGCHAINN_PARTNER = "songchainn";
-
-function safeEqual(a: string, b: string): boolean {
-  const ab = Buffer.from(a);
-  const bb = Buffer.from(b);
-  if (ab.length !== bb.length) return false;
-  return timingSafeEqual(ab, bb);
-}
 
 /** True only when SPARKZ_SONGCHAINN_TOKEN is set and the header matches it exactly. */
 export function hasSongchainnToken(req: NextRequest): boolean {

@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
 import { badRequest, forbidCrossSite, ok, serverError, zodError } from "@/lib/http";
 import { hasSongchainnToken, partnerHearthSchema, SONGCHAINN_PARTNER, zaoMusicHearthSlug } from "@/lib/partner-songchainn";
+import { slugify } from "@/lib/slug";
+import { uniqueSlug } from "@/lib/slug-server";
 
 // POST /api/partners/songchainn/hearths - songchainn.xyz opens a creator Hearth for an
 // artist it verified. Partner token only (lib/partner-songchainn.ts), never a session.
@@ -17,14 +19,6 @@ import { hasSongchainnToken, partnerHearthSchema, SONGCHAINN_PARTNER, zaoMusicHe
 // parent_hearth_id from migration 0020). It only fills an empty parent: one an admin set
 // or cleared by hand is never overwritten. No parent Hearth yet means no link, not an error.
 
-function slugify(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48);
-}
-
 async function collectiveParentId(
   supabase: ReturnType<typeof getServiceClient>,
   collective: "zao-music" | undefined,
@@ -33,16 +27,6 @@ async function collectiveParentId(
   const { data, error } = await supabase.from("hearths").select("id").eq("slug", zaoMusicHearthSlug()).maybeSingle();
   if (error) throw error;
   return (data as { id: string } | null)?.id ?? null;
-}
-
-async function uniqueSlug(supabase: ReturnType<typeof getServiceClient>, base: string): Promise<string> {
-  for (let n = 0; n < 50; n++) {
-    const candidate = n === 0 ? base : `${base}-${n + 1}`;
-    const { data, error } = await supabase.from("hearths").select("id").eq("slug", candidate).maybeSingle();
-    if (error) throw error;
-    if (!data) return candidate;
-  }
-  throw new Error("could not find a free slug");
 }
 
 export async function POST(req: NextRequest) {

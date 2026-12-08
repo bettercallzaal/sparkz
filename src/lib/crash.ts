@@ -1,3 +1,5 @@
+import { stripUrl } from "./analytics";
+
 // Crash reports for Sparkz (ORD-1045 item 4), sent to Sentry.
 //
 // Off unless a DSN is set: NEXT_PUBLIC_SPARKZ_SENTRY_DSN in the browser, SPARKZ_SENTRY_DSN on
@@ -28,16 +30,8 @@ export function serverDsn(): string | undefined {
 }
 
 // URLs go out without the query string or hash, which can carry a code or a token.
-export function stripUrl(url: string): string {
-  try {
-    const u = new URL(url);
-    u.search = "";
-    u.hash = "";
-    return u.toString();
-  } catch {
-    return url.split(/[?#]/)[0];
-  }
-}
+// One copy lives in analytics.ts, shared with usage analytics.
+export { stripUrl };
 
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
 const WALLET = /0x[0-9a-fA-F]{40}/g;

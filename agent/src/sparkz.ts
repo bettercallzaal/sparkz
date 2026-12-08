@@ -23,7 +23,7 @@ export interface Draft {
 
 export interface Signal {
   id: string;
-  capsule_id: string;
+  hearth_id: string;
   text: string;
   why_it_matched: string | null;
   status: "flagged" | "drafted" | "approved" | "published" | "rejected";
@@ -32,7 +32,7 @@ export interface Signal {
 
 export interface Receipt {
   id: string;
-  capsule_id: string;
+  hearth_id: string;
   signal_id: string | null;
 }
 
@@ -81,12 +81,12 @@ export class SparkzClient {
     return found;
   }
 
-  listSignals(capsuleId: string): Promise<Signal[]> {
-    return this.call<Signal[]>(`/api/signals?capsule_id=${encodeURIComponent(capsuleId)}`);
+  listSignals(hearthId: string): Promise<Signal[]> {
+    return this.call<Signal[]>(`/api/signals?hearth_id=${encodeURIComponent(hearthId)}`);
   }
 
   flagSignal(input: {
-    capsule_id: string;
+    hearth_id: string;
     text: string;
     why_it_matched?: string;
     source?: string;
@@ -105,8 +105,8 @@ export class SparkzClient {
     return this.call("/api/signals/approve", { method: "POST", body: JSON.stringify(input) });
   }
 
-  listReceipts(capsuleId: string): Promise<Receipt[]> {
-    return this.call<Receipt[]>(`/api/receipts?capsule_id=${encodeURIComponent(capsuleId)}`);
+  listReceipts(hearthId: string): Promise<Receipt[]> {
+    return this.call<Receipt[]>(`/api/receipts?hearth_id=${encodeURIComponent(hearthId)}`);
   }
 }
 

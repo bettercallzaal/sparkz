@@ -15,6 +15,8 @@ import { maskBacker } from "@/lib/sanitize";
 import HearthActions from "@/app/_components/HearthActions";
 import PendingApprove from "@/app/_components/PendingApprove";
 import Flame from "@/app/_components/Flame";
+import FirstHat from "@/app/_components/FirstHat";
+import { hearthHatConfig } from "@/lib/hats";
 import SparkLit from "@/app/_components/SparkLit";
 import HearthViewEvent from "@/app/_components/HearthViewEvent";
 import EmpireLeaderboard from "@/app/_components/EmpireLeaderboard";
@@ -485,6 +487,14 @@ export default async function HearthPage({
         <p className="mb-3 text-xs text-muted">Back the work with a free boost.</p>
         <BoostForm hearthId={hearth.id} initialBoosted={alreadyBoosted} boostCount={boostCount} />
       </section>
+
+      {/* Per-Hearth hat (Zaal, week focus 5 Dec): shown only when an operator gave this Hearth
+          its own hat. The member claims it from their own wallet, free, on Optimism. */}
+      {!pending && hearthHatConfig(hearth.metadata) && (
+        <section className="mb-8">
+          <FirstHat hearth={hearth.slug} hearthName={hearth.name} boosted={alreadyBoosted} />
+        </section>
+      )}
 
       <HearthVotePanel
         hearthId={hearth.id}

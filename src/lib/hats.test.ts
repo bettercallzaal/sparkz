@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseHatId, prettyHatId } from "./hats";
+import { hearthHatConfig, parseHatId, prettyHatId, treeOf } from "./hats";
 
 const B = BigInt;
 // The ZAO top hat: tree 226 in the top 32 bits, nothing below.
@@ -26,4 +26,23 @@ test("pretty id round-trips", () => {
   for (const id of ["226", "226.1.2", "226.1.1.13", "226.1.1.1.1.4"]) {
     assert.equal(prettyHatId(parseHatId(id)!), id);
   }
+});
+
+test("a Hearth's own hat: only a valid id in the ZAO tree counts", () => {
+  assert.equal(treeOf(parseHatId("226.1.1.13")!), 226);
+  assert.equal(hearthHatConfig({ hat: "226.1.1.13.1" })?.hatId, parseHatId("226.1.1.13.1"));
+  assert.equal(hearthHatConfig({ hat: "227.1.1" }), null);
+  assert.equal(hearthHatConfig({ hat: "not a hat" }), null);
+  assert.equal(hearthHatConfig({}), null);
+  assert.equal(hearthHatConfig(null), null);
+  assert.equal(hearthHatConfig({ hat: 226 }), null);
+});
+
+test("a Hearth's claims module overrides the shared one only when it is an address", () => {
+  const mod = "0x1111111111111111111111111111111111111111";
+  assert.equal(hearthHatConfig({ hat: "226.1.1.13.1", hat_claims_hatter: mod })?.claimsHatter, mod);
+  const before = process.env.NEXT_PUBLIC_HATS_CLAIMS_HATTER;
+  delete process.env.NEXT_PUBLIC_HATS_CLAIMS_HATTER;
+  assert.equal(hearthHatConfig({ hat: "226.1.1.13.1", hat_claims_hatter: "nope" })?.claimsHatter, null);
+  if (before !== undefined) process.env.NEXT_PUBLIC_HATS_CLAIMS_HATTER = before;
 });

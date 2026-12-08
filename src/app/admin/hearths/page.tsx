@@ -32,6 +32,8 @@ export default function AllHearths() {
   const [filter, setFilter] = useState<Filter>("all");
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  // Per-Hearth hat drafts, keyed by Hearth id (what the operator typed, before Save).
+  const [hatDraft, setHatDraft] = useState<Record<string, string>>({});
 
   const load = useCallback(() => {
     api<Hearth[]>("/api/capsules?review=all").then((r) => {
@@ -161,6 +163,25 @@ export default function AllHearths() {
                   Manage
                 </Link>
               </div>
+              {/* The Hearth's own hat: an id from the ZAO tree, like 226.1.1.13.1. Empty clears it. */}
+              <form
+                className="mt-2 flex flex-wrap items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const hat = (hatDraft[h.id] ?? currentHat(h)).trim();
+                  act(h, "/api/capsules/hat", { hearth_id: h.id, hat: hat || null }, hat ? `hat set to ${hat}` : "hat removed");
+                }}
+              >
+                <label htmlFor={`hat-${h.id}`} className="text-xs text-muted">Hat</label>
+                <input
+                  id={`hat-${h.id}`}
+                  value={hatDraft[h.id] ?? currentHat(h)}
+                  onChange={(e) => setHatDraft((d) => ({ ...d, [h.id]: e.target.value }))}
+                  placeholder="226.1.1.13.1"
+                  className="w-40 rounded-md border border-border bg-card px-2 py-1 font-mono text-xs"
+                />
+                <button type="submit" disabled={busy === h.id} className={btn}>Save hat</button>
+              </form>
             </li>
           );
         })}
@@ -170,4 +191,9 @@ export default function AllHearths() {
       </ul>
     </main>
   );
+}
+
+function currentHat(h: Hearth): string {
+  const hat = (h.metadata as { hat?: unknown } | null)?.hat;
+  return typeof hat === "string" ? hat : "";
 }

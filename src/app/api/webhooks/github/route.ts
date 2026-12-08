@@ -112,6 +112,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       url: record.url,
       merged_at: record.merged_at,
       operator: record.operator,
+      // The operator is declared in the PR body. Store whether the declaration names
+      // the PR author, so readers never have to treat a declared name as confirmed.
+      operator_is_author: record.operatorIsAuthor,
       author: record.author,
       contribution_type: record.contribution_type,
       agent: record.agent,
@@ -138,7 +141,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (error) {
       const { data: stored, error: storedError } = await db
         .from("contribution_records")
-        .select("agent, operator, author")
+        .select("agent, operator, operator_is_author, author")
         .eq("repo", repo)
         .eq("pr_number", record.pr_number)
         .maybeSingle();
@@ -146,10 +149,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         console.error("[sparkz:github.webhook] contribution lookup failed");
         return NextResponse.json({ error: "Internal error" }, { status: 500 });
       }
-      const row = stored as { agent: string | null; operator: string; author: string };
+      const row = stored as {
+        agent: string | null;
+        operator: string;
+        operator_is_author: boolean | null;
+        author: string;
+      };
       agentName = row.agent;
       agentOperator = row.operator;
-      operatorIsAuthor = row.operator.toLowerCase() === row.author.toLowerCase();
+      // Rows written before the flag existed carry null; derive it the same way the
+      // migration backfills it.
+      operatorIsAuthor = row.operator_is_author ?? row.operator.toLowerCase() === row.author.toLowerCase();
     }
     // An agent row is created only when the operator is the PR author, and an existing
     // agent row is never changed here: no operator, no payout wallet. Wallets come only

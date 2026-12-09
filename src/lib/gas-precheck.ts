@@ -41,6 +41,6 @@ export function checkGas(input: {
 }
 
 // Sign stays disabled only on a measured shortfall.
-export function gasBlocksSign(c: GasCheck | null): boolean {
+export function gasBlocksSign(c: GasCheck | null): c is Extract<GasCheck, { state: "short" }> {
   return c?.state === "short";
 }

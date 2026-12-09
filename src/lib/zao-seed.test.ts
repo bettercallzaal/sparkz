@@ -27,3 +27,10 @@ test("IMan owns his own Hearth", () => {
   const iman = ZAO_HEARTHS.find((h) => h.slug === "iman-afrikah");
   assert.ok(iman && ALPHA_FIDS.has(iman.owner_fid));
 });
+
+test("ZAO Builders is seeded once, owned by IMan, and leaves ZAO DEVZ untouched", () => {
+  const builders = ZAO_HEARTHS.filter((h) => h.slug === "zao-builders");
+  assert.equal(builders.length, 1);
+  assert.ok(ALPHA_FIDS.has(builders[0].owner_fid));
+  assert.ok(ZAO_HEARTHS.some((h) => h.slug === "zao-devz" && h.name === "ZAO DEVZ"));
+});

@@ -5,22 +5,29 @@ import Link from "next/link";
 import { base } from "viem/chains";
 import { useAppKit } from "@reown/appkit/react";
 import { useAccount, useChainId, usePublicClient, useSwitchChain, useWalletClient } from "wagmi";
-import { Clanker } from "clanker-sdk/v4";
+import { Clanker, SEND_UNCERTAIN } from "clanker-sdk/v5";
 import type { Hearth } from "@/lib/supabase/types";
 import AdminSignIn from "@/app/_components/AdminSignIn";
 import {
   BASE_CHAIN_ID,
   EMPIRE_FEE_WALLET,
+  FALLBACK_PROTOCOL_FEE,
   summarizeTokenConfig,
   tokenFromReceipt,
+  type LaunchExtras,
   type LaunchSummary,
+  type ProtocolFee,
+  type TradeSplit,
 } from "@/lib/empire/launch-summary";
 
-// Graduation: launch a Hearth's coin through Empire Builder (Clanker v4 on Base).
+// Graduation: launch a Hearth's coin through Empire Builder (Clanker V5 on Base).
+// Clanker v4 no longer takes new launches. A V5 coin charges a tax on every buy and sell
+// instead of LP fees; Clanker keeps its cut and the rest splits between Empire (a fixed
+// 20%), any burn or holder share, and the creator side (optionally split with other wallets).
 // 1. Preview (the dry run): /api/empire/token-config builds the Clanker config (API key
-//    stays server-side). The page shows every fee recipient, the vault and the exact
+//    stays server-side). The page shows every share of the tax, the dev buy and the exact
 //    contract call, and simulates it on Base. Nothing is signed or sent.
-// 2. Sign: the owner's wallet deploys THAT config with the Clanker SDK (wallet pays gas).
+// 2. Sign: the owner's wallet deploys THAT config with clanker-sdk/v5 (wallet pays gas).
 //    The tx hash is saved on the Hearth (/api/empire/token-pending) before waiting.
 // 3. /api/empire/register-token: Empire checks the deploy tx and creates the empire.
 // A retry after step 2 finishes the same coin; it never deploys a second one.
@@ -37,14 +44,47 @@ const STEP_TEXT: Record<Step, string> = {
 };
 
 type DeployInput = Parameters<Clanker["deploy"]>[0];
+type DeployOptions = { devBuySlippagePercent?: number; deadlineSeconds?: number };
+
+// Empire's JSON carries the holder minimum as a base-unit string; the SDK wants a bigint.
+function toDeployInput(config: unknown): DeployInput {
+  const c = { ...(config as Record<string, unknown>) };
+  const div = c.dividends as { share?: unknown; minimumHolding?: unknown } | undefined;
+  if (div) c.dividends = { ...div, minimumHolding: BigInt(String(div.minimumHolding)) };
+  return c as unknown as DeployInput;
+}
+
+// Only the deploy options this page understands, from Empire's deployOptions.
+function toDeployOptions(o: Record<string, unknown> | null): DeployOptions {
+  const out: DeployOptions = {};
+  if (o && typeof o.devBuySlippagePercent === "number") out.devBuySlippagePercent = o.devBuySlippagePercent;
+  if (o && typeof o.deadlineSeconds === "number") out.deadlineSeconds = o.deadlineSeconds;
+  return out;
+}
+
+// Clanker's cut as the V5 factory states it now (rates are in 1e6 = 1%).
+async function readProtocolFee(clanker: Clanker): Promise<ProtocolFee> {
+  try {
+    const p = (await clanker.taxPolicy()).protocolFeeConfiguration;
+    return {
+      taxSharePct: p.protocolTaxShare / 1e6,
+      minTradePct: p.minimumProtocolFeeRate / 1e6,
+      maxTradePct: p.maximumProtocolFeeRate / 1e6,
+      live: true,
+    };
+  } catch {
+    return FALLBACK_PROTOCOL_FEE;
+  }
+}
 
 interface Preview {
   tokenConfig: unknown;
+  deployOptions: DeployOptions;
   summary: LaunchSummary;
+  protocolFee: ProtocolFee;
   factory: string;
   functionName: string;
   valueWei: string;
-  expectedAddress: string | null;
   simulated: string | null; // null = the simulation passed
   readAt: string; // when Empire's config was read for this review (ISO)
 }
@@ -57,6 +97,9 @@ interface PendingLaunch {
 }
 
 const pendingKey = (hearthId: string) => `sparkz.pendingLaunch.${hearthId}`;
+// V5 tax is 1% to 10%, in steps of 0.01; shares are whole percents here.
+const clampTax = (n: number) => (Number.isFinite(n) ? Math.max(1, Math.min(10, Math.round(n * 100) / 100)) : 1);
+const clampShare = (n: number, max: number) => (Number.isFinite(n) ? Math.max(0, Math.min(max, Math.round(n))) : 0);
 const short = (a: string) => (a.length > 12 ? `${a.slice(0, 6)}...${a.slice(-4)}` : a);
 
 export default function EmpireCoinPage() {
@@ -66,8 +109,14 @@ export default function EmpireCoinPage() {
   const [symbol, setSymbol] = useState("");
   const [logoUri, setLogoUri] = useState("");
   const [bio, setBio] = useState("");
-  const [vaultPct, setVaultPct] = useState(30);
-  const [vaultDays, setVaultDays] = useState(30);
+  const [buyFee, setBuyFee] = useState(2);
+  const [sellFee, setSellFee] = useState(2);
+  const [holderPct, setHolderPct] = useState(0);
+  const [burnPct, setBurnPct] = useState(0);
+  const [slotWallet, setSlotWallet] = useState("");
+  const [slotPct, setSlotPct] = useState(0);
+  const [devBuyEth, setDevBuyEth] = useState("");
+  const [devBuyTo, setDevBuyTo] = useState("");
   const [website, setWebsite] = useState("");
   const [twitter, setTwitter] = useState("");
   const [farcaster, setFarcaster] = useState("");
@@ -75,6 +124,7 @@ export default function EmpireCoinPage() {
   const [step, setStep] = useState<Step>("idle");
   const [uploading, setUploading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const [needsAuth, setNeedsAuth] = useState(false);
   const [result, setResult] = useState<{ token: string; treasury: string | null; tx: string } | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -92,7 +142,7 @@ export default function EmpireCoinPage() {
 
   // Hearths: the admin list first (includes Hearths the public list hides, like a
   // tokenless one under review), the public list if this session is not an admin.
-  // A launch link can pre-fill the form: ?hearth=<slug>&symbol=&vault=&days=&logo=
+  // A launch link can pre-fill the form: ?hearth=<slug>&symbol=&buy=&sell=&holders=&logo=
   const loadHearths = () => {
     const q = new URLSearchParams(window.location.search);
     const want = q.get("hearth");
@@ -117,10 +167,14 @@ export default function EmpireCoinPage() {
         // The rest of the launch link, applied once the Hearth is known.
         const sym = q.get("symbol");
         if (sym) setSymbol(sym.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12));
-        const v = Number(q.get("vault"));
-        if (q.has("vault") && Number.isFinite(v)) setVaultPct(Math.max(0, Math.min(90, Math.round(v))));
-        const dd = Number(q.get("days"));
-        if (q.has("days") && Number.isFinite(dd)) setVaultDays(Math.max(7, Math.round(dd)));
+        const tax = (k: string, set: (n: number) => void) => {
+          const n = Number(q.get(k));
+          if (q.has(k) && Number.isFinite(n)) set(clampTax(n));
+        };
+        tax("buy", setBuyFee);
+        tax("sell", setSellFee);
+        const h2 = Number(q.get("holders"));
+        if (q.has("holders") && Number.isFinite(h2)) setHolderPct(Math.max(0, Math.min(80, Math.round(h2))));
         const logo = q.get("logo");
         if (logo && logo.startsWith("https://")) setLogoUri(logo);
       });
@@ -195,6 +249,16 @@ export default function EmpireCoinPage() {
     farcaster_url: farcaster.trim() || undefined,
   });
 
+  // What the launcher asked for beyond Empire's defaults, as the server will check it.
+  const extrasAsked = (): LaunchExtras => {
+    const eth = Number(devBuyEth);
+    return {
+      slots: slotWallet.trim() && slotPct > 0 ? [{ recipient: slotWallet.trim(), bps: Math.round(slotPct * 100) }] : undefined,
+      devBuyEth: eth > 0 ? eth : undefined,
+      devBuyRecipient: eth > 0 && devBuyTo.trim() ? devBuyTo.trim() : undefined,
+    };
+  };
+
   // The dry run: everything the wallet would be asked to sign, and nothing sent.
   const runPreview = async () => {
     setErr(null);
@@ -203,28 +267,38 @@ export default function EmpireCoinPage() {
     try {
       if (!walletClient || !publicClient || !owner) throw new Error("Connect a wallet first");
       setStep("config");
-      const { tokenConfig } = await post("/api/empire/token-config", {
+      const asked = extrasAsked();
+      const { tokenConfig, deployOptions } = await post("/api/empire/token-config", {
         hearth_id: hearthId,
         name: name.trim(),
         symbol: symbol.trim(),
         image_url: logoUri,
         creator: owner,
-        vault_percentage: vaultPct || undefined,
-        vault_days: vaultPct ? vaultDays : undefined,
+        buy_fee: buyFee,
+        sell_fee: sellFee,
+        dividend_percent: holderPct || undefined,
+        burn_percent: burnPct || undefined,
+        reward_slots: asked.slots,
+        dev_buy_eth: asked.devBuyEth,
+        dev_buy_recipient: asked.devBuyRecipient,
         description: bio.trim() || undefined,
         ...socials(),
       });
-      const summary = summarizeTokenConfig(tokenConfig, { creator: owner });
-      const clanker = new Clanker({ wallet: walletClient, publicClient });
-      const tx = await clanker.getDeployTransaction(tokenConfig as DeployInput);
-      const sim = await clanker.deploySimulate(tokenConfig as DeployInput, walletClient.account);
+      const clanker = new Clanker({ wallet: walletClient, publicClient, chainId: base.id });
+      const protocolFee = await readProtocolFee(clanker);
+      const summary = summarizeTokenConfig(tokenConfig, { creator: owner, extras: asked, protocolFee });
+      const opts = toDeployOptions(deployOptions);
+      const input = toDeployInput(tokenConfig);
+      const tx = await clanker.getDeployTransaction(input, { ...opts, account: owner as `0x${string}` });
+      const sim = await clanker.deploySimulate(input, { ...opts, account: owner as `0x${string}` });
       setPreview({
         tokenConfig,
+        deployOptions: opts,
         summary,
+        protocolFee,
         factory: tx.address,
         functionName: String(tx.functionName),
         valueWei: (tx.value ?? BigInt(0)).toString(),
-        expectedAddress: tx.expectedAddress ?? null,
         simulated: sim.error ? sim.error.message : null,
         readAt: new Date().toISOString(),
       });
@@ -271,9 +345,17 @@ export default function EmpireCoinPage() {
       if (chainId !== base.id) await switchChainAsync({ chainId: base.id });
 
       setStep("deploy");
-      const clanker = new Clanker({ wallet: walletClient, publicClient });
-      const sent = await clanker.deploy(preview.tokenConfig as DeployInput);
-      if (sent.error) throw sent.error;
+      const clanker = new Clanker({ wallet: walletClient, publicClient, chainId: base.id });
+      const sent = await clanker.deploy(toDeployInput(preview.tokenConfig), preview.deployOptions);
+      if (sent.error) {
+        // The wallet or RPC failed after the checks passed: the launch may be on the network.
+        if (sent.error.data?.rawName === SEND_UNCERTAIN) {
+          throw new Error(
+            "The launch may have been sent even though the wallet reported an error. Do not launch again: check the wallet's recent transactions first, and send the tx hash to the operator if there is one.",
+          );
+        }
+        throw sent.error;
+      }
 
       // Saved before anything else can fail, so a retry finishes this coin.
       const p = { tx: sent.txHash, name: name.trim(), symbol: symbol.trim(), logo: logoUri };
@@ -293,6 +375,13 @@ export default function EmpireCoinPage() {
       setStep("confirm");
       const mined = await sent.waitForTransaction();
       if (mined.error) throw mined.error;
+      // The coin exists. A dev buy to another wallet is a second transaction; if that one
+      // failed, the bought coins are still in the launching wallet. Say so, and register anyway.
+      if (sent.transferError) {
+        setNote(
+          `The coin launched, but moving the dev buy to ${short(preview.summary.devBuy?.recipient ?? "")} failed. The bought coins are in your wallet: send them on by hand.`,
+        );
+      }
       setPreview(null);
       await register(sent.txHash, mined.address, p);
     } catch (e) {
@@ -328,7 +417,11 @@ export default function EmpireCoinPage() {
   };
 
   const busy = step !== "idle";
-  const ready = owner && name.trim() && /^[A-Za-z0-9]{1,12}$/.test(symbol.trim()) && logoUri && hearthId;
+  const isAddr = (a: string) => /^0x[0-9a-fA-F]{40}$/.test(a);
+  const slotOk = !slotWallet && !slotPct ? true : isAddr(slotWallet) && slotPct > 0 && slotWallet.toLowerCase() !== owner.toLowerCase();
+  const devBuyOk = devBuyEth === "" || Number(devBuyEth) === 0 || (Number(devBuyEth) > 0 && Number(devBuyEth) <= 10 && (!devBuyTo || isAddr(devBuyTo)));
+  const ready =
+    owner && name.trim() && /^[A-Za-z0-9]{1,12}$/.test(symbol.trim()) && logoUri && hearthId && slotOk && devBuyOk;
   const canSign = Boolean(
     ready && understood && preview && !preview.simulated && preview.summary.problems.length === 0 && !dryRun && !pending,
   );
@@ -368,6 +461,12 @@ export default function EmpireCoinPage() {
       {err && (
         <div className="mb-4 rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">
           {err}
+        </div>
+      )}
+
+      {note && (
+        <div className="mb-4 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200">
+          {note}
         </div>
       )}
 
@@ -486,31 +585,124 @@ export default function EmpireCoinPage() {
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className={label}>Community vault % of supply</label>
+              <label className={label}>Tax on buys %</label>
               <input
                 type="number"
-                min={0}
-                max={90}
-                value={vaultPct}
-                onChange={(e) => edit(setVaultPct)(Math.max(0, Math.min(90, Number(e.target.value) || 0)))}
+                min={1}
+                max={10}
+                step={0.5}
+                value={buyFee}
+                onChange={(e) => edit(setBuyFee)(clampTax(Number(e.target.value)))}
                 className={input}
               />
             </div>
             <div>
-              <label className={label}>Community vault lock (days)</label>
+              <label className={label}>Tax on sells %</label>
               <input
                 type="number"
-                min={7}
-                value={vaultDays}
-                onChange={(e) => edit(setVaultDays)(Math.max(7, Number(e.target.value) || 7))}
-                disabled={!vaultPct}
-                className={`${input} disabled:opacity-40`}
+                min={1}
+                max={10}
+                step={0.5}
+                value={sellFee}
+                onChange={(e) => edit(setSellFee)(clampTax(Number(e.target.value)))}
+                className={input}
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={label}>Holders share %</label>
+              <input
+                type="number"
+                min={0}
+                max={80}
+                value={holderPct}
+                onChange={(e) => edit(setHolderPct)(clampShare(Number(e.target.value), 80 - burnPct))}
+                className={input}
+              />
+            </div>
+            <div>
+              <label className={label}>Burn share %</label>
+              <input
+                type="number"
+                min={0}
+                max={80}
+                value={burnPct}
+                onChange={(e) => edit(setBurnPct)(clampShare(Number(e.target.value), 80 - holderPct))}
+                className={input}
               />
             </div>
           </div>
           <p className="-mt-2 text-xs text-muted">
-            The community vault holds this share of supply in the launching wallet (yours),
-            locked for these days. Coins in the vault cannot go into a pool until the lock ends.
+            Every buy and sell pays the tax. Clanker keeps its cut first. Of the rest, Empire
+            Builder takes a fixed 20%, holders and burn take the shares set here, and the creator
+            side gets the remainder. Holders need at least 10,000 coins to earn their share.
+          </p>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div className="col-span-2">
+              <label className={label}>Extra reward wallet (optional)</label>
+              <input
+                value={slotWallet}
+                onChange={(e) => edit(setSlotWallet)(e.target.value.trim())}
+                placeholder="0x..."
+                className={`${input} font-mono`}
+              />
+            </div>
+            <div>
+              <label className={label}>Its % of creator side</label>
+              <input
+                type="number"
+                min={0}
+                max={99}
+                value={slotPct}
+                onChange={(e) => edit(setSlotPct)(clampShare(Number(e.target.value), 99))}
+                className={input}
+              />
+            </div>
+          </div>
+          <p className="-mt-2 text-xs text-muted">
+            Splits the creator side with one more wallet, for example a community pool. That
+            wallet controls its own slot. You keep the rest.
+          </p>
+          {!slotOk && (
+            <p className="-mt-2 text-xs text-red-300">
+              The extra reward wallet needs a full 0x address that is not yours, and a share above 0.
+            </p>
+          )}
+          {!devBuyOk && (
+            <p className="-mt-2 text-xs text-red-300">
+              A dev buy is up to 10 ETH, and the wallet it goes to needs a full 0x address.
+            </p>
+          )}
+
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className={label}>Dev buy (ETH)</label>
+              <input
+                type="number"
+                min={0}
+                step={0.001}
+                value={devBuyEth}
+                onChange={(e) => edit(setDevBuyEth)(e.target.value)}
+                placeholder="0"
+                className={input}
+              />
+            </div>
+            <div className="col-span-2">
+              <label className={label}>Bought coins go to</label>
+              <input
+                value={devBuyTo}
+                onChange={(e) => edit(setDevBuyTo)(e.target.value.trim())}
+                placeholder="Your wallet"
+                disabled={!(Number(devBuyEth) > 0)}
+                className={`${input} font-mono disabled:opacity-40`}
+              />
+            </div>
+          </div>
+          <p className="-mt-2 text-xs text-muted">
+            Optional. Your wallet pays this ETH at launch to buy the first coins, then sends them
+            to the wallet named here. Leave it empty for no dev buy.
           </p>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -581,46 +773,63 @@ function Row({ k, v, mono }: { k: string; v: string; mono?: boolean }) {
 function LaunchReview({ p, owner }: { p: Preview; owner: string }) {
   const s = p.summary;
   const me = owner.toLowerCase();
-  const who = (addr: string, bps: number) =>
-    addr.toLowerCase() === me ? "You" : addr.toLowerCase() === EMPIRE_FEE_WALLET.toLowerCase() && bps === 2000 ? "Empire Builder" : "Unknown";
-  const vault = s.vaultPct
-    ? `${s.vaultPct}% of supply, held in your launching wallet, locked ${s.vaultLockDays} days${s.vaultVestDays ? `, then vests over ${s.vaultVestDays} days` : ""}`
-    : "None";
+  const who = (addr: string) =>
+    addr.toLowerCase() === me ? "You" : addr.toLowerCase() === EMPIRE_FEE_WALLET.toLowerCase() ? "Empire Builder" : short(addr);
+  const fee = p.protocolFee;
+  const creatorSlot = s.slots.find((x) => x.recipient.toLowerCase() === me);
+  const creatorKeeps = creatorSlot ? creatorSlot.bps / 100 : 100;
   return (
     <section className="rounded-xl border border-border bg-card p-4 text-sm">
       <p className="mb-2 font-semibold">What you will sign</p>
       <Row k="Chain" v={`Base mainnet (${BASE_CHAIN_ID})`} />
-      <Row k="Contract" v={`Clanker v4 factory ${p.factory}`} mono />
+      <Row k="Contract" v={`Clanker V5 factory ${p.factory}`} mono />
       <Row k="Call" v={p.functionName} mono />
-      <Row k="ETH sent with it" v={p.valueWei === "0" ? "0, gas only" : `${p.valueWei} wei`} />
-      {p.expectedAddress && <Row k="Coin address" v={p.expectedAddress} mono />}
+      <Row
+        k="ETH sent with it"
+        v={p.valueWei === "0" ? "0, gas only" : `${Number(BigInt(p.valueWei)) / 1e18} ETH (the dev buy)`}
+      />
       <Row k="Name and symbol" v={`${s.name} (${s.symbol})`} />
-      <Row k="Supply" v={`${s.supply.toLocaleString("en-US")}, fixed, minted once`} />
+      <Row k="Supply" v="Fixed, minted once, all of it into the Uniswap v4 pool" />
       <Row k="Coin admin" v={short(s.tokenAdmin)} mono />
-      <Row k="Community vault" v={vault} />
-      <Row k="Rest of supply" v={`${100 - s.vaultPct}% into the Uniswap v4 pool`} />
-      <Row k="Swap fee" v={s.feeText} />
-      <Row k="Sniper fee at launch" v={s.sniperFees ? "On: high for the first seconds, then it drops" : "Off"} />
-      <Row k="Coins bought at launch" v={s.devBuy ? "Yes" : "None"} />
+      <Row k="Tax on buys" v={`${s.buyFee}%`} />
+      <Row k="Tax on sells" v={`${s.sellFee}%`} />
+      <Row k="Launch protection" v={s.antiSnipe ? "On: a high fee for the first seconds, then the tax above" : "Off"} />
+      <Row
+        k="Dev buy"
+        v={s.devBuy ? `${s.devBuy.ethAmount} ETH, coins sent to ${who(s.devBuy.recipient)}` : "None"}
+      />
 
-      <p className="mb-1 mt-4 font-semibold">Who gets the trading fees</p>
-      <Row k="Clanker protocol (a value set in Sparkz)" v={`${s.clankerPct}%`} />
-      {s.recipients.map((r) => (
-        <Row key={r.recipient + r.bps} k={`${who(r.recipient, r.bps)} ${short(r.recipient)}`} v={`${r.pctOfTradingFees}%`} />
-      ))}
-      <p className="mt-2 text-xs text-muted">
-        Shares of every swap fee. Clanker takes its {s.clankerPct}% first and the recipients above split the rest.
-      </p>
+      <p className="mb-1 mt-4 font-semibold">Who gets the tax</p>
+      <Row k="Clanker protocol" v={`${fee.taxSharePct}% of the tax, kept between ${fee.minTradePct}% and ${fee.maxTradePct}% of a trade`} />
+      <Row k={`Empire Builder ${short(s.integrator || "?")}`} v={`${s.integratorShare}% of the rest`} />
+      {s.holderShare > 0 && (
+        <Row k="Holders" v={`${s.holderShare}% of the rest, for wallets holding ${s.holderMinTokens?.toLocaleString("en-US") ?? "?"}+ coins`} />
+      )}
+      {s.burnShare > 0 && <Row k="Burned" v={`${s.burnShare}% of the rest`} />}
+      <Row k="Creator side" v={`${s.creatorShare}% of the rest`} />
+      {s.slots.length > 0 && (
+        <>
+          <Row k="  You (creator slot)" v={`${creatorKeeps}% of the creator side`} />
+          {s.slots
+            .filter((x) => x.recipient.toLowerCase() !== me)
+            .map((x) => (
+              <Row key={x.recipient} k={`  ${who(x.recipient)}`} v={`${x.bps / 100}% of the creator side`} />
+            ))}
+        </>
+      )}
+
+      <p className="mb-1 mt-4 font-semibold">Out of every trade</p>
+      <SplitRows label="Buy" t={s.buy} />
+      <SplitRows label="Sell" t={s.sell} />
       <div className="mt-2 space-y-1 text-xs text-muted">
         <p>Where these numbers come from:</p>
         <p>
-          Clanker {s.clankerPct}%: a configured value in Sparkz (CLANKER_PROTOCOL_BPS in
-          launch-summary.ts), not a live read from Base.
+          Clanker&apos;s cut: {fee.live ? "read from the V5 factory on Base for this preview" : "Base could not be read, so these are the values Sparkz last read (9 Dec 2026)"}.
         </p>
         <p>
-          The recipient shares: the coin setup Empire Builder returned for this launch, read{" "}
-          {new Date(p.readAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}. Empire
-          Builder&apos;s docs set its share at 2000 basis points of the recipients&apos; part.
+          The shares: the coin setup Empire Builder returned for this launch, read{" "}
+          {new Date(p.readAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}, plus the
+          reward wallet and dev buy you set. Empire Builder&apos;s docs set its share at a fixed 20%.
         </p>
         <p>
           These are settings of the Clanker and Empire Builder protocols, and they can change them. Sparkz
@@ -630,9 +839,9 @@ function LaunchReview({ p, owner }: { p: Preview; owner: string }) {
 
       <p className="mb-1 mt-4 font-semibold">Can it be undone?</p>
       <p className="text-xs text-muted">
-        No. The coin, its supply, the pool and the locked liquidity are permanent. Later the
-        coin admin can change only the image and description, and each fee recipient&apos;s
-        admin can point that share at a new address.
+        No. The coin, its supply, the pool and the tax are permanent. Later the coin admin can
+        change only the image and description, and each reward slot&apos;s admin can point that
+        slot at a new address.
       </p>
 
       {(s.problems.length > 0 || p.simulated) && (
@@ -649,4 +858,16 @@ function LaunchReview({ p, owner }: { p: Preview; owner: string }) {
       )}
     </section>
   );
+}
+
+function SplitRows({ label, t }: { label: string; t: TradeSplit }) {
+  const pct = (n: number) => `${Number(n.toFixed(4))}%`;
+  const parts = [
+    `Clanker ${pct(t.clanker)}`,
+    `Empire ${pct(t.empire)}`,
+    ...(t.holders > 0 ? [`holders ${pct(t.holders)}`] : []),
+    ...(t.burn > 0 ? [`burned ${pct(t.burn)}`] : []),
+    `creator side ${pct(t.creatorSide)}`,
+  ];
+  return <Row k={`${label} (${t.taxPct}% tax)`} v={parts.join(", ")} />;
 }

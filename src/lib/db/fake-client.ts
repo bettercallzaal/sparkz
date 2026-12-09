@@ -7,7 +7,7 @@
 // update here is atomic the way one UPDATE statement is in Postgres. Results are
 // { data, error } like the real client.
 type Row = Record<string, unknown>;
-type Filter = { col: string; op: "eq" | "in" | "ilike" | "lt" | "gt" | "gte"; v: unknown };
+type Filter = { col: string; op: "eq" | "in" | "ilike" | "lt" | "gt" | "gte" | "is"; v: unknown };
 
 export type FakeTables = Record<string, Row[]>;
 
@@ -64,6 +64,8 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
   gt(col: string, v: unknown): this { this.filters.push({ col, op: "gt", v }); return this; }
   gte(col: string, v: unknown): this { this.filters.push({ col, op: "gte", v }); return this; }
   in(col: string, v: unknown[]): this { this.filters.push({ col, op: "in", v }); return this; }
+  // .is(col, null): a missing key counts as null, as an absent column value would.
+  is(col: string, v: null | boolean): this { this.filters.push({ col, op: "is", v }); return this; }
   ilike(col: string, pattern: string): this { this.filters.push({ col, op: "ilike", v: likeRegex(pattern) }); return this; }
   // .or() (the public-review filter) is not modelled: every row passes. Tests that need it
   // filtered seed only rows that pass.
@@ -80,6 +82,7 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
       const raw = path.length === 2 ? (r[path[0]] as Row | null | undefined)?.[path[1]] : r[f.col];
       const v = path.length === 2 && raw !== undefined && raw !== null ? String(raw) : raw;
       if (f.op === "eq") return v === f.v;
+      if (f.op === "is") return (v ?? null) === f.v;
       if (f.op === "lt") return (v as number | string) < (f.v as number | string);
       if (f.op === "gt") return (v as number | string) > (f.v as number | string);
       if (f.op === "gte") return (v as number | string) >= (f.v as number | string);

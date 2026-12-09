@@ -295,21 +295,55 @@ export const unblockSchema = z.union([
   z.object({ hearth_id: z.string().uuid() }).strict(),
 ]);
 
-// Token launch through Empire (Clanker v4). Step 1: ask Empire for the tokenConfig.
-export const empireTokenConfigSchema = z.object({
-  hearth_id: z.string().uuid(),
-  name: z.string().min(1).max(100),
-  symbol: z.string().regex(/^[A-Za-z0-9]{1,12}$/),
-  image_url: httpsUrl,
-  creator: z.string().regex(/^0x[a-fA-F0-9]{40}$/),
-  vault_percentage: z.number().int().min(0).max(90).optional(),
-  vault_days: z.number().int().min(7).max(3650).optional(),
-  description: z.string().max(2000).optional(),
-  twitter_url: httpsUrl.optional(),
-  farcaster_url: httpsUrl.optional(),
-  website_url: httpsUrl.optional(),
-  telegram_url: httpsUrl.optional(),
-});
+// Token launch through Empire (Clanker V5). Step 1: ask Empire for the tokenConfig.
+// Shares are percent of the tax left after Clanker's cut; Empire takes a fixed 20%, so burn
+// plus holders is at most 80. Reward slots split the creator side with other wallets, in
+// bps of that side; the creator keeps the rest. V5 allows 7 slots, so 6 besides the creator.
+const evmAddress = z.string().regex(/^0x[a-fA-F0-9]{40}$/);
+const twoDecimals = (n: number) => Math.abs(n * 100 - Math.round(n * 100)) < 1e-9;
+export const empireTokenConfigSchema = z
+  .object({
+    hearth_id: z.string().uuid(),
+    name: z.string().min(1).max(100),
+    symbol: z.string().regex(/^[A-Za-z0-9]{1,12}$/),
+    image_url: httpsUrl,
+    creator: evmAddress,
+    buy_fee: z.number().min(1).max(10).refine(twoDecimals, "at most two decimals"),
+    sell_fee: z.number().min(1).max(10).refine(twoDecimals, "at most two decimals"),
+    burn_percent: z.number().min(0).max(80).refine(twoDecimals, "at most two decimals").optional(),
+    dividend_percent: z.number().min(0).max(80).refine(twoDecimals, "at most two decimals").optional(),
+    reward_slots: z
+      .array(z.object({ recipient: evmAddress, bps: z.number().int().min(1).max(9999) }).strict())
+      .max(6)
+      .optional(),
+    dev_buy_eth: z.number().positive().max(10).optional(),
+    dev_buy_recipient: evmAddress.optional(),
+    description: z.string().max(2000).optional(),
+    twitter_url: httpsUrl.optional(),
+    farcaster_url: httpsUrl.optional(),
+    website_url: httpsUrl.optional(),
+    telegram_url: httpsUrl.optional(),
+  })
+  .superRefine((d, ctx) => {
+    if ((d.burn_percent ?? 0) + (d.dividend_percent ?? 0) > 80) {
+      ctx.addIssue({ code: "custom", path: ["dividend_percent"], message: "burn plus holders is at most 80 (Empire takes 20)" });
+    }
+    if (d.dev_buy_recipient && !d.dev_buy_eth) {
+      ctx.addIssue({ code: "custom", path: ["dev_buy_recipient"], message: "a dev buy recipient needs a dev buy amount" });
+    }
+    const slots = d.reward_slots ?? [];
+    if (slots.reduce((s, x) => s + x.bps, 0) >= 10000) {
+      ctx.addIssue({ code: "custom", path: ["reward_slots"], message: "the creator must keep part of the creator side" });
+    }
+    const seen = new Set<string>();
+    for (const s of slots) {
+      const a = s.recipient.toLowerCase();
+      if (a === d.creator.toLowerCase() || seen.has(a)) {
+        ctx.addIssue({ code: "custom", path: ["reward_slots"], message: "each slot needs its own wallet, not the creator's" });
+      }
+      seen.add(a);
+    }
+  });
 
 // Step 3: after the owner's wallet deployed the token, register its empire.
 export const empireRegisterTokenSchema = z.object({

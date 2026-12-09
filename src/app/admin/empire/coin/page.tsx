@@ -203,7 +203,7 @@ export default function EmpireCoinPage() {
     try {
       if (!walletClient || !publicClient || !owner) throw new Error("Connect a wallet first");
       setStep("config");
-      const { tokenConfig } = await post("/api/empire/token-config", {
+      const { tokenConfig, partner } = await post("/api/empire/token-config", {
         hearth_id: hearthId,
         name: name.trim(),
         symbol: symbol.trim(),
@@ -214,7 +214,8 @@ export default function EmpireCoinPage() {
         description: bio.trim() || undefined,
         ...socials(),
       });
-      const summary = summarizeTokenConfig(tokenConfig, { creator: owner });
+      // A SONGCHAINN Hearth's fan pool and $ONGCHAINN buyer, as the server applied them.
+      const summary = summarizeTokenConfig(tokenConfig, { creator: owner, partner: partner ?? null });
       const clanker = new Clanker({ wallet: walletClient, publicClient });
       const tx = await clanker.getDeployTransaction(tokenConfig as DeployInput);
       const sim = await clanker.deploySimulate(tokenConfig as DeployInput, walletClient.account);

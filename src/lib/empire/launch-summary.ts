@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { PartnerSplit } from "./partner-split";
 
 // Turns the Clanker v4 tokenConfig that Empire returns into plain facts the owner reads
 // BEFORE signing: who gets which share of trading fees, the vault, the supply. Nothing
@@ -65,7 +66,7 @@ const pct = (bps: unknown): string => {
 
 export function summarizeTokenConfig(
   config: unknown,
-  expect: { creator: string; empireWallet?: string },
+  expect: { creator: string; empireWallet?: string; partner?: PartnerSplit | null },
 ): LaunchSummary {
   // Always checked against Empire's real wallet unless a caller names another (tests).
   const empireWallet = (expect.empireWallet ?? EMPIRE_FEE_WALLET).toLowerCase();
@@ -100,8 +101,27 @@ export function summarizeTokenConfig(
   if (!recipients.some((r) => r.recipient.toLowerCase() === creator)) {
     problems.push("Your wallet is not one of the fee recipients");
   }
+  // A SONGCHAINN Hearth may also pay its fan pool and $ONGCHAINN buyer (partner-split.ts).
+  // Those two wallets are the only extras ever accepted, each at most once, and together at
+  // most the configured share of what the creator would otherwise get.
+  const partner = expect.partner ?? null;
+  const partnerWallets = partner ? [partner.fanPool.toLowerCase(), partner.converter.toLowerCase()] : [];
+  const isPartner = (r: FeeRecipient) => partnerWallets.includes(r.recipient.toLowerCase());
+  if (partner) {
+    for (const w of partnerWallets) {
+      if (recipients.filter((r) => r.recipient.toLowerCase() === w).length > 1) {
+        problems.push("A SONGCHAINN partner wallet appears more than once");
+      }
+    }
+    const creatorBps = recipients
+      .filter((r) => r.recipient.toLowerCase() === creator)
+      .reduce((s, r) => s + r.bps, 0);
+    const partnerBps = recipients.filter(isPartner).reduce((s, r) => s + r.bps, 0);
+    const cap = Math.ceil(((creatorBps + partnerBps) * (partner.fanBps + partner.converterBps)) / 10000);
+    if (partnerBps > cap) problems.push("SONGCHAINN's partner shares are larger than agreed");
+  }
   const unknown = recipients.filter(
-    (r) => r.recipient.toLowerCase() !== creator && r.recipient.toLowerCase() !== empireWallet,
+    (r) => r.recipient.toLowerCase() !== creator && r.recipient.toLowerCase() !== empireWallet && !isPartner(r),
   );
   if (unknown.length > 0) {
     problems.push(`${unknown.length} fee recipient(s) are neither you nor Empire`);
@@ -112,7 +132,7 @@ export function summarizeTokenConfig(
   }
   // Empire's deploy-empire check requires exactly 2000 bps to its own wallet. Any other
   // non-creator share is unexplained, so it blocks the launch.
-  const others = recipients.filter((r) => r.recipient.toLowerCase() !== creator);
+  const others = recipients.filter((r) => r.recipient.toLowerCase() !== creator && !isPartner(r));
   if (others.length > 1 || others.some((r) => r.bps !== 2000)) {
     problems.push("A fee share goes somewhere other than you and Empire's 20%");
   }
@@ -177,8 +197,8 @@ export const clankerTokenConfigSchema = z
 
 // Server-side gate on Empire's answer: the schema, then every check the preview shows.
 // Returns the reasons to refuse (empty = safe to hand to the owner's wallet).
-export function tokenConfigRefusals(config: unknown, creator: string): string[] {
+export function tokenConfigRefusals(config: unknown, creator: string, partner?: PartnerSplit | null): string[] {
   const parsed = clankerTokenConfigSchema.safeParse(config);
   if (!parsed.success) return ["Empire's launch config is not in the expected shape"];
-  return summarizeTokenConfig(config, { creator }).problems;
+  return summarizeTokenConfig(config, { creator, partner }).problems;
 }

@@ -5,6 +5,7 @@ import { ok, badRequest, serverError, zodError, forbidCrossSite } from "@/lib/ht
 import { launchLockRefusal, pendingDeployTx, tokenLaunchRefusal } from "@/lib/empire/deploy-guard";
 import { tokenConfigRefusals } from "@/lib/empire/launch-summary";
 import { launchDeps as deps } from "@/lib/empire/launch-deps";
+import { applyPartnerSplit, songchainnSplitFor } from "@/lib/empire/partner-split";
 import type { Hearth } from "@/lib/supabase/types";
 
 // Step 1 of a token launch (graduation): Empire builds the Clanker v4 tokenConfig with
@@ -118,7 +119,11 @@ export async function POST(req: NextRequest) {
 
     // Check Empire's answer here, not only in the browser (round 2, item 2): shape, no dev
     // buy, no airdrop, shares that add up, only you and Empire's own wallet paid.
-    const problems = tokenConfigRefusals(tokenConfig, d.creator);
+    // A SONGCHAINN Hearth re-splits the creator's share: 90% artist, 5% fan pool, 5% to the
+    // $ONGCHAINN buyer. Off unless both partner wallets are set (partner-split.ts).
+    const partner = songchainnSplitFor(hearth as Hearth);
+    if (partner) tokenConfig = applyPartnerSplit(tokenConfig, d.creator, partner);
+    const problems = tokenConfigRefusals(tokenConfig, d.creator, partner);
     if (problems.length > 0) {
       console.error("[sparkz:empire.token-config] refused config:", problems);
       await releaseLock();
@@ -127,7 +132,7 @@ export async function POST(req: NextRequest) {
         { status: 502 },
       );
     }
-    return ok({ tokenConfig });
+    return ok({ tokenConfig, partner });
   } catch (err) {
     return serverError(err, "empire.token-config.POST");
   }

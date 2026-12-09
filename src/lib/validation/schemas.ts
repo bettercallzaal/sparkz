@@ -287,9 +287,13 @@ export const reviewReportSchema = z
 
 export const blockSchema = z.object({ hearth_id: z.string().uuid() }).strict();
 
-export const unblockSchema = z
-  .object({ blocked_id: z.string().regex(IDENTITY_PATTERN, "not a Sparkz identity") })
-  .strict();
+// Unblock by identity (the Blocked creators list, where the viewer already holds it) or by
+// Hearth id (the blocked Hearth page, which must not carry the owner's identity: for a
+// wallet-owned Hearth that is the wallet). Exactly one of the two.
+export const unblockSchema = z.union([
+  z.object({ blocked_id: z.string().regex(IDENTITY_PATTERN, "not a Sparkz identity") }).strict(),
+  z.object({ hearth_id: z.string().uuid() }).strict(),
+]);
 
 // Token launch through Empire (Clanker v4). Step 1: ask Empire for the tokenConfig.
 export const empireTokenConfigSchema = z.object({

@@ -47,6 +47,7 @@ import { cookies } from "next/headers";
 import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
 import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
 import { canViewHearth } from "@/lib/hearth-visibility";
+import { canManageHearth } from "@/lib/can-manage";
 import { viewerBoosted } from "@/lib/boost-state";
 import { blockedOwnerOf, hearthOwnerIdentity } from "@/lib/moderation";
 import { loadChildren, loadParent } from "@/lib/hearth-family";
@@ -208,12 +209,21 @@ export default async function HearthPage({
   if (!gate.visible) notFound();
   const blockedByOwners = gate.blockedBy;
   const ownerIdentity = hearthOwnerIdentity(hearth);
+  // The owner wallet reaches client components only for the owner or an admin, who need it to
+  // show owner-only controls. Everyone else gets null, so it is not in their page payload.
+  const ownerWalletForViewer = canManageHearth(
+    { fid: viewer?.fid ?? null, address: viewer?.address ?? null, admin },
+    hearth.owner_fid,
+    hearth.owner_wallet,
+  )
+    ? hearth.owner_wallet
+    : null;
   const alreadyBoosted = viewerBoosted(backers, viewer);
   // The viewer blocked this Hearth's owner (migration 0009): show nothing of theirs, only
   // a way to unblock.
   const blocked = await viewerBlockedOwners();
   const blockedOwner = blockedOwnerOf(hearth, blocked);
-  if (blockedOwner) {
+  if (blockedOwner !== null) {
     return (
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
         <Link href="/explore" className="text-sm text-muted hover:text-foreground">
@@ -225,7 +235,7 @@ export default async function HearthPage({
             Their Hearths and Sparks are hidden from you. Unblock to see this Hearth again.
           </p>
           <div className="mt-4">
-            <UnblockButton blockedId={blockedOwner} />
+            <UnblockButton hearthId={hearth.id} />
           </div>
         </section>
       </main>
@@ -348,7 +358,7 @@ export default async function HearthPage({
               <span className="rounded-md bg-accent/20 px-2 py-0.5 text-[10px] uppercase tracking-wide text-accent">
                 {hearthStatusLabel(hearth.status)}
               </span>
-              <OwnerBadge ownerFid={hearth.owner_fid} ownerWallet={hearth.owner_wallet} />
+              <OwnerBadge ownerFid={hearth.owner_fid} ownerWallet={ownerWalletForViewer} />
               <FollowButton fid={hearth.owner_fid} />
             </div>
           </div>
@@ -363,7 +373,7 @@ export default async function HearthPage({
               targetId={hearth.id}
               hearthId={hearth.id}
               ownerFid={hearth.owner_fid}
-              ownerWallet={hearth.owner_wallet}
+              ownerWallet={ownerWalletForViewer}
               hasOwner={ownerIdentity !== null}
             />
           </div>
@@ -372,7 +382,7 @@ export default async function HearthPage({
           slug={hearth.slug}
           name={hearth.name}
           ownerFid={hearth.owner_fid}
-          ownerWallet={hearth.owner_wallet}
+          ownerWallet={ownerWalletForViewer}
           channel={fc?.channel ?? undefined}
         />
         {parent && (
@@ -632,7 +642,7 @@ export default async function HearthPage({
                 hearthId={hearth.id}
                 counts={{ backers: backers.length, boosts: boostCount }}
                 ownerFid={hearth.owner_fid}
-                ownerWallet={hearth.owner_wallet}
+                ownerWallet={ownerWalletForViewer}
                 hasOwner={ownerIdentity !== null}
               />
             ),
@@ -645,7 +655,7 @@ export default async function HearthPage({
                 hearthId={hearth.id}
                 hearthName={hearth.name}
                 ownerFid={hearth.owner_fid == null ? null : Number(hearth.owner_fid)}
-                ownerWallet={hearth.owner_wallet}
+                ownerWallet={ownerWalletForViewer}
               />
             ),
           },

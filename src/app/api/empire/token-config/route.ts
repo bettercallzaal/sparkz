@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
     // Check Empire's answer here, not only in the browser (round 2, item 2): shape, no dev
     // buy, no airdrop, shares that add up, only you and Empire's own wallet paid.
     // A SONGCHAINN Hearth re-splits the creator's share: 90% artist, 5% fan pool, 5% to the
-    // $ONGCHAINN buyer. Off unless both partner wallets are set (partner-split.ts).
+    // $SONGCHAINN buyer. Off unless both partner wallets are set (partner-split.ts).
     const partner = songchainnSplitFor(hearth as Hearth);
     if (partner) tokenConfig = applyPartnerSplit(tokenConfig, d.creator, partner);
     const problems = tokenConfigRefusals(tokenConfig, d.creator, partner);

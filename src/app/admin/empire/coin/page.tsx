@@ -214,7 +214,7 @@ export default function EmpireCoinPage() {
         description: bio.trim() || undefined,
         ...socials(),
       });
-      // A SONGCHAINN Hearth's fan pool and $ONGCHAINN buyer, as the server applied them.
+      // A SONGCHAINN Hearth's fan pool and $SONGCHAINN buyer, as the server applied them.
       const summary = summarizeTokenConfig(tokenConfig, { creator: owner, partner: partner ?? null });
       const clanker = new Clanker({ wallet: walletClient, publicClient });
       const tx = await clanker.getDeployTransaction(tokenConfig as DeployInput);

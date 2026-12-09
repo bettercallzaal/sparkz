@@ -5,7 +5,7 @@
 // "songchainn"), the creator's 8000 is re-split before the owner signs:
 //   artist (the creator)        90% of 8000 = 7200 bps
 //   SONGCHAINN fan pool          5% of 8000 =  400 bps  paid out to the song's holders
-//   SONGCHAINN $ONGCHAINN buyer  5% of 8000 =  400 bps  swapped into $ONGCHAINN for the artist
+//   SONGCHAINN $SONGCHAINN buyer  5% of 8000 =  400 bps  swapped into $SONGCHAINN for the artist
 // Empire's 2000 bps is never touched, so Empire's deploy-empire check still passes.
 //
 // Off unless both partner wallets are configured. The two wallets are the ONLY extra

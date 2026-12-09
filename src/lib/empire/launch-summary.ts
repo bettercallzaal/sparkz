@@ -101,7 +101,7 @@ export function summarizeTokenConfig(
   if (!recipients.some((r) => r.recipient.toLowerCase() === creator)) {
     problems.push("Your wallet is not one of the fee recipients");
   }
-  // A SONGCHAINN Hearth may also pay its fan pool and $ONGCHAINN buyer (partner-split.ts).
+  // A SONGCHAINN Hearth may also pay its fan pool and $SONGCHAINN buyer (partner-split.ts).
   // Those two wallets are the only extras ever accepted, each at most once, and together at
   // most the configured share of what the creator would otherwise get.
   const partner = expect.partner ?? null;

@@ -60,3 +60,10 @@ test("music is true only for a Hearth with an allowlisted player in metadata.med
   const by = Object.fromEntries(items.map((i) => [i.id, i.music]));
   assert.deepEqual(by, { p: true, c: false, n: false });
 });
+
+test("a Hearth under a listed parent is left to its parent's page, not Explore", () => {
+  const child = (id: string, parent: string) => ({ ...row(id, 9), parent_hearth_id: parent }) as unknown as Hearth;
+  const items = buildDirectory([row("songchainn", 1), child("sammie", "songchainn"), child("orphan", "gone")], [], [], new Set());
+  // sammie sits under songchainn, which is listed; orphan's parent is not, so it stays.
+  assert.deepEqual(items.map((i) => i.id), ["songchainn", "orphan"]);
+});

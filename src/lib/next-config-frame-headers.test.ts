@@ -4,11 +4,13 @@ import nextConfig from "../../next.config";
 
 function matches(source: string, pathname: string): boolean {
   if (source === "/:path*") return pathname.startsWith("/");
-  if (source.endsWith(":path*")) {
-    const prefix = source.slice(0, -":path*".length);
-    return pathname === prefix.slice(0, -1) || pathname.startsWith(prefix);
-  }
-  return pathname === source;
+  // Named params such as :slug match exactly one path segment; a trailing :path*
+  // matches zero or more further segments.
+  const wildcard = source.endsWith("/:path*");
+  const base = wildcard ? source.slice(0, -"/:path*".length) : source;
+  const pattern = base.replace(/:\w+/g, "[^/]+");
+  const tail = wildcard ? "(?:/.*)?" : "";
+  return new RegExp(`^${pattern}${tail}$`).test(pathname);
 }
 
 async function headersFor(pathname: string) {
@@ -23,14 +25,14 @@ async function headersFor(pathname: string) {
     }, {});
 }
 
-test("admin pages and sign-in cannot be framed, while public pages remain frameable", async () => {
-  for (const path of ["/admin", "/admin/settings", "/admin/empire/coin", "/admin-sign-in"]) {
+test("admin pages, sign-in and Hearth settings cannot be framed, while public pages remain frameable", async () => {
+  for (const path of ["/admin", "/admin/settings", "/admin/empire/coin", "/admin-sign-in", "/c/example/settings", "/c/my-hearth/settings/extra"]) {
     const headers = await headersFor(path);
     assert.equal(headers["content-security-policy"], "frame-ancestors 'none'", path);
     assert.equal(headers["x-frame-options"], "DENY", path);
   }
 
-  for (const path of ["/", "/profile", "/c/example/settings", "/explore"]) {
+  for (const path of ["/", "/profile", "/c/example", "/c/example/hat", "/explore"]) {
     const headers = await headersFor(path);
     assert.equal(headers["content-security-policy"], undefined, path);
     assert.equal(headers["x-frame-options"], undefined, path);

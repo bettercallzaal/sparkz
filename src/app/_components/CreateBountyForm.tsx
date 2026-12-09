@@ -10,6 +10,7 @@ import { useViewer } from "@/lib/view-as";
 import { canManageHearth } from "@/lib/can-manage";
 import { poidhAbi, POIDH_CHAIN_ID, POIDH_CONTRACT_ADDRESS } from "@/lib/poidh/abi";
 import { parseEthToWei, formatEth } from "@/lib/poidh/vote-state";
+import { checkImagePick, descriptionWithImages, MAX_BOUNTY_IMAGES } from "@/lib/poidh/bounty-images";
 import { createBountyFormSchema } from "@/lib/poidh/schemas";
 import { browserStore, clearPendingTx, isPermanentLinkError, loadPendingTx, savePendingTx } from "@/lib/poidh/pending-tx";
 
@@ -53,6 +54,9 @@ function Inner({ hearthId }: { hearthId: string }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [eth, setEth] = useState("0.002");
+  // Album: image links already uploaded to Sparkz storage (see lib/poidh/bounty-images.ts).
+  const [images, setImages] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState<"check" | "sign" | "save" | null>(null);
   const [note, setNote] = useState<string | null>(() =>
     pending ? `A bounty you sent (${pending}) is not linked to this Hearth yet. Press Retry linking; it will not send again.` : null,
@@ -68,12 +72,47 @@ function Inner({ hearthId }: { hearthId: string }) {
       setError("Enter the reward in ETH, like 0.002.");
       return null;
     }
-    const parsed = createBountyFormSchema.safeParse({ name, description, reward_wei: wei.toString() });
+    const fullDescription = descriptionWithImages(description, images);
+    if (fullDescription === null) {
+      setError("The description plus the image links is too long. Shorten the description or remove an image.");
+      return null;
+    }
+    const parsed = createBountyFormSchema.safeParse({ name, description: fullDescription, reward_wei: wei.toString() });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Check the form.");
       return null;
     }
     return { ...parsed.data, wei };
+  }
+
+  // Uploads each picked image through the existing owner-only /api/upload (nothing is sent on chain).
+  async function addImages(list: FileList | null) {
+    const files = Array.from(list ?? []);
+    if (files.length === 0) return;
+    setError(null);
+    const bad = checkImagePick(files, images.length);
+    if (bad) {
+      setError(bad);
+      return;
+    }
+    setUploading(true);
+    try {
+      const urls: string[] = [];
+      for (const file of files) {
+        const form = new FormData();
+        form.set("hearth_id", hearthId);
+        form.set("file", file);
+        const res = await fetch("/api/upload", { method: "POST", credentials: "include", body: form });
+        const json = await res.json().catch(() => ({ ok: false }));
+        if (!res.ok || !json.ok || typeof json.data?.url !== "string") throw new Error(json.error ?? "upload failed");
+        urls.push(json.data.url);
+      }
+      setImages((cur) => [...cur, ...urls]);
+    } catch (e) {
+      setError(`Image upload failed: ${e instanceof Error ? e.message : "try again"}. Nothing was sent.`);
+    } finally {
+      setUploading(false);
+    }
   }
 
   async function ensureWallet(): Promise<boolean> {
@@ -210,6 +249,42 @@ function Inner({ hearthId }: { hearthId: string }) {
         value={description}
         onChange={(e) => setDescription(e.target.value)}
       />
+      <div className="text-xs text-muted">
+        <label className="block">
+          Images (optional, up to {MAX_BOUNTY_IMAGES}, 2 MB each; listed under the description like an album)
+          <input
+            type="file"
+            multiple
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            disabled={uploading || busy !== null || images.length >= MAX_BOUNTY_IMAGES}
+            onChange={(e) => {
+              void addImages(e.target.files);
+              e.target.value = "";
+            }}
+            className="mt-1 block w-full text-sm"
+          />
+        </label>
+        {uploading && <p className="mt-1">Uploading...</p>}
+        {images.length > 0 && (
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {images.map((u) => (
+              <li key={u} className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={u} alt="Bounty image" className="h-16 w-16 rounded-lg border border-border object-cover" />
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => setImages((cur) => cur.filter((x) => x !== u))}
+                  className="absolute -right-1 -top-1 rounded-full bg-card px-1 text-xs"
+                  aria-label="Remove image"
+                >
+                  x
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       <label className="block text-xs text-muted">
         Reward in ETH (on Base)
         <input

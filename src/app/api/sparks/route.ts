@@ -13,7 +13,7 @@ import type { Spark } from "@/lib/supabase/types";
 
 // Sparks: an event on a Hearth (migration 0008; plan in vault
 // notes/sparkz-sparks-table-plan-2026-11-19.md).
-//   GET   /api/sparks?slug=<hearth>  public, newest first. Visitors see live and ended
+//   GET   /api/sparks?slug=<hearth>  public, newest first by occurred_at (migration 0026). Visitors see live and ended
 //                                    Sparks; the owner and admins also see planned and
 //                                    cancelled ones. Empty for a viewer who blocked the
 //                                    Hearth's owner (migration 0009).
@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
       .from("sparks")
       .select("*")
       .eq("hearth_id", h.id)
-      .order("created_at", { ascending: false })
+      .order("occurred_at", { ascending: false })
       .limit(LIST_LIMIT);
     if (!manager) query = query.in("status", PUBLIC_STATUSES);
     const { data, error } = await query;
@@ -84,6 +84,8 @@ export async function POST(req: NextRequest) {
         title: input.title,
         body: input.body ?? null,
         status: input.status ?? "planned",
+        // May be in the past: a retroactive Spark.
+        occurred_at: input.occurred_at ?? new Date().toISOString(),
         goal_metric: input.goal_metric ?? null,
         goal_target: input.goal_target ?? null,
         starts_at: input.starts_at ?? null,

@@ -4,19 +4,22 @@ import { getServiceClient } from "@/lib/supabase/server";
 import { memoryLimitHit } from "@/lib/memory-limit";
 
 // Client IP, hashed so we never store raw addresses. Salted so the hash cannot be
-// reversed by guessing IPs. The salt is a FIXED constant, never the admin token:
-// coupling it to SPARKZ_ADMIN_TOKEN meant rotating the token silently changed every
-// hash, so all existing rate-limit rows stopped matching and every actor got a fresh
-// quota (a bypass). Keep this value immutable post-launch.
-const RATE_SALT = "sparkz-v1-rate-salt-immutable";
-
+// reversed by guessing IPs. The salt comes ONLY from the RATE_LIMIT_SALT env var:
+// a salt committed to a public repo protects nothing, so there is no built-in
+// fallback. If it is unset or empty we fail CLOSED (throw) rather than hash with a
+// guessable value. Callers run inside try/catch and turn the throw into a 500.
+// Never log or echo the value. Changing the salt changes every hash, so existing
+// rate-limit rows stop matching once; keep the value stable after it is set.
 export function clientIpHash(req: NextRequest): string {
   // Vercel sets these headers at the edge; do not trust caller-controlled XFF.
   const ip =
     req.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
     req.headers.get("x-real-ip") ||
     "unknown";
-  const salt = process.env.RATE_LIMIT_SALT || RATE_SALT;
+  const salt = process.env.RATE_LIMIT_SALT;
+  if (!salt) {
+    throw new Error("RATE_LIMIT_SALT is not set; refusing to hash client IPs without a salt");
+  }
   return createHash("sha256")
     .update(`${salt}:${ip}`)
     .digest("hex")

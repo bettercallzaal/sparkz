@@ -44,3 +44,7 @@ test("the panel lists ballots with no code when none exists, and shows a voter t
   // The code is never saved on the device: a shared browser would show the next person how you voted.
   assert.ok(!/localStorage|sessionStorage|document\.cookie/.test(panel));
 });
+
+test("the check-the-count list shows choice and code only, never per-ballot OG or ZOR weights", () => {
+  assert.ok(!/b\.og|b\.zor/.test(panel));
+});

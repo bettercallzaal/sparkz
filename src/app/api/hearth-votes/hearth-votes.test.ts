@@ -194,7 +194,7 @@ test("with the receipt secret set the voter gets a code, and the public record s
   assert.ok(text.includes(receipt));
   assert.ok(!text.includes(A));
   const mine = JSON.parse(text).data.proposals[0].ballots[0];
-  assert.deepEqual([mine.code, mine.choice, mine.og, mine.zor], [receipt, "yes", 1200, 5]); // weight stays, so anyone can recount
+  assert.deepEqual(mine, { code: receipt, choice: "yes" }); // no per-ballot weight: an exact OG and ZOR pair would match one wallet (ORD-2054)
 });
 
 test("race: two votes from one voter at once, the second is stopped by the database unique key", async () => {

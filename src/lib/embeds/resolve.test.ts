@@ -175,3 +175,22 @@ test("the fetch is pinned to the checked address and retains the original host",
 test("readMeta ignores non-https images", () => {
   assert.equal(readMeta('<meta property="og:image" content="http://x.example/a.png">').image, null);
 });
+
+test("a SONGCHAINN song link plays: the player page and the song page, on both hosts", () => {
+  for (const [page, player] of [
+    ["https://www.songchainn.xyz/embed/n3m3sis/block-is-hot", "https://www.songchainn.xyz/embed/n3m3sis/block-is-hot"],
+    ["https://songchainn.xyz/embed/n3m3sis/block-is-hot", "https://www.songchainn.xyz/embed/n3m3sis/block-is-hot"],
+    ["https://songchainn.xyz/n3m3sis/block-is-hot", "https://www.songchainn.xyz/embed/n3m3sis/block-is-hot"],
+  ]) {
+    const hit = providerFor(page);
+    assert.equal(hit?.provider.id, "songchainn", page);
+    assert.equal(hit!.provider.embed(hit!.url), player, page);
+  }
+});
+
+test("SONGCHAINN pages that are not one song never become a player", () => {
+  for (const u of ["https://songchainn.xyz/", "https://songchainn.xyz/n3m3sis", "https://songchainn.xyz/feed/n3m3sis.json", "https://songchainn.xyz/admin/tokens", "https://songchainn.xyz/embed/n3m3sis", "https://songchainn.xyz/N3M3SIS/Block"]) {
+    const hit = providerFor(u);
+    assert.equal(hit ? hit.provider.embed(hit.url) : null, null, u);
+  }
+});

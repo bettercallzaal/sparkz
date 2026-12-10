@@ -14,6 +14,7 @@ import FollowLists from "@/app/_components/FollowLists";
 import TermsNote from "@/app/_components/TermsNote";
 import ReviewCodeBox from "@/app/_components/ReviewCodeBox";
 import OtherSignIn from "@/app/_components/OtherSignIn";
+import WalletSignIn from "@/app/_components/WalletSignIn";
 import { signInResultIsError, signInResultMessage } from "@/lib/sign-in-results";
 import { REVIEW_ADDRESS } from "@/lib/review-address";
 import pkg from "../../../package.json";
@@ -166,44 +167,61 @@ export default function ProfilePage() {
             {serverAddress?.slice(0, 6)}...{serverAddress?.slice(-4)}
           </div>
           <p className="mt-4 text-sm text-muted">
-            You can browse and boost Hearths. Opening a Hearth needs a Farcaster account.
+            You can browse and boost Hearths. Opening a Hearth is invite-only while Sparkz is in beta.
           </p>
         </section>
       ) : accountSession ? (
         <section className="glass p-5">
           <div className="text-lg font-semibold">Signed in</div>
           <p className="mt-4 text-sm text-muted">
-            You can browse, boost, report and block. Opening a Hearth needs a Farcaster account.
+            You can browse, boost, report and block. Opening a Hearth is invite-only while Sparkz is in beta.
           </p>
         </section>
       ) : !isAuthenticated ? (
         <section className="glass p-5">
-          <p className="mb-4 text-sm text-muted">
-            Connect your Farcaster account. Free, protocol-native - no wallet gas,
-            no email. This is the identity your Hearths and casts hang off of.
-          </p>
           {miniApp ? (
-            <button
-              type="button"
-              onClick={onMiniAppSignIn}
-              className="btn-spark rounded-lg px-5 py-2.5 text-sm font-semibold"
-            >
-              Sign in with Farcaster
-            </button>
+            // Inside a Farcaster client the account is already there: one tap.
+            <>
+              <p className="mb-4 text-sm text-muted">Sign in with the Farcaster account you are using.</p>
+              <button
+                type="button"
+                onClick={onMiniAppSignIn}
+                className="btn-spark rounded-lg px-5 py-2.5 text-sm font-semibold"
+              >
+                Sign in with Farcaster
+              </button>
+            </>
           ) : (
-            <SignInButton
-              nonce={fetchNonce}
-              onSuccess={async (res) => {
-                setSignInError(null);
-                if (!res.message || !res.signature) return;
-                const verified = await exchangeSiwf(res.message, res.signature);
-                setServerFid(verified);
-                if (!verified) setSignInError("Sign-in could not be verified. Try again.");
-              }}
-            />
+            // On the web: wallet first, then Apple, Google or GitHub for people without a
+            // wallet, and Farcaster as an optional extra (Zaal, 10 Dec 2026).
+            <>
+              <p className="mb-4 text-sm text-muted">Sign in with your wallet. No wallet? Use Apple, Google or GitHub below.</p>
+              <WalletSignIn
+                onSignedIn={() => {
+                  currentAddress().then(setServerAddress).catch(() => setServerAddress(null));
+                }}
+              />
+            </>
           )}
           {signInError && <p className="mt-3 text-sm text-red-400">{signInError}</p>}
           <OtherSignIn mode="signin" />
+          {!miniApp && (
+            <details className="mt-4 text-sm">
+              <summary className="cursor-pointer text-muted">Or sign in with Farcaster</summary>
+              <div className="mt-3">
+                <SignInButton
+                  nonce={fetchNonce}
+                  onSuccess={async (res) => {
+                    setSignInError(null);
+                    if (!res.message || !res.signature) return;
+                    const verified = await exchangeSiwf(res.message, res.signature);
+                    setServerFid(verified);
+                    if (!verified) setSignInError("Sign-in could not be verified. Try again.");
+                  }}
+                />
+              </div>
+            </details>
+          )}
           <TermsNote action="signing in" />
           {reviewOn && (
             <ReviewCodeBox

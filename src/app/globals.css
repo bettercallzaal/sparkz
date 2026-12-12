@@ -402,6 +402,42 @@ main {
   animation: skeleton-pulse 1.4s ease-in-out infinite;
 }
 
+/* SONGCHAINN's signal (IMan, 13 Dec 2026): a Hearth whose artist is in today's top 10
+   glows, a fresh moment sends out a spark, and the top three songs carry a slow ember. */
+@keyframes spark-breathe {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(232, 198, 106, 0.35), 0 0 18px -6px rgba(255, 183, 0, 0.35); }
+  50% { box-shadow: 0 0 0 1px rgba(255, 215, 0, 0.7), 0 0 34px -4px rgba(255, 183, 0, 0.55); }
+}
+.spark-glow {
+  animation: spark-breathe 3.2s ease-in-out infinite;
+}
+@keyframes spark-ember {
+  0%, 100% { background-color: rgba(232, 198, 106, 0); }
+  50% { background-color: rgba(232, 198, 106, 0.07); }
+}
+.spark-row {
+  border-radius: 0.5rem;
+  animation: spark-ember 4s ease-in-out infinite;
+}
+@keyframes spark-send {
+  0% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0.75); }
+  100% { box-shadow: 0 0 0 9px rgba(255, 215, 0, 0); }
+}
+.spark-dot {
+  display: inline-block;
+  height: 0.5rem;
+  width: 0.5rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: var(--accent-2);
+  animation: spark-send 1.6s ease-out infinite;
+}
+.spark-dot-still {
+  background: var(--accent);
+  opacity: 0.55;
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 0.001ms !important;

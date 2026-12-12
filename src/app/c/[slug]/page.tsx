@@ -494,7 +494,7 @@ export default async function HearthPage({
       </header>
 
       {scProfile ? <SongchainnProfile artist={scProfile.artist} songs={scProfile.songs} glowing={scGlowing} /> : null}
-      {scHome && scSignal ? <SongchainnSignal signal={scSignal} now={Date.now()} /> : null}
+      {scHome && scSignal ? <SongchainnSignal signal={scSignal} /> : null}
 
       {/* Stats only once there is something to count; an all-zero row is noise. */}
       {backers.length + boostCount > 0 && (

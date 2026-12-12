@@ -79,6 +79,7 @@ const listOf = <T extends z.ZodTypeAny>(item: T) =>
 export const artistsFeedSchema = z.object({ artists: listOf(artistSchema) });
 export const artistFeedSchema = z.object({ artist: artistSchema.nullable(), songs: listOf(songSchema) });
 export const signalFeedSchema = z.object({
+  updated_at: z.string().datetime({ offset: true }),
   top10: listOf(topSchema),
   moments: listOf(momentSchema),
   plays_week: count,

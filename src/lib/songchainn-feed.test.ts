@@ -95,6 +95,7 @@ test("the Hearths of today's top 10 artists glow", async () => {
         { ...song, id: "57", rank: 2, plays_week: 3, hearth_slug: null },
       ],
       moments: [{ kind: "release", at: "2026-12-12T10:00:00.000Z", text: "FAITH released NO SEATS", artist_slug: "faith", hearth_slug: "faith" }],
+      updated_at: "2026-12-12T22:23:36.719Z",
       plays_week: 108,
       plays_total: 268318,
       live_battle: null,

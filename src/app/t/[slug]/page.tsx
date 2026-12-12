@@ -72,11 +72,8 @@ export default async function TorchPage({ params }: { params: Promise<{ slug: st
   const partner = torchPartnerId(hearth);
   // SONGCHAINN's Torch carries its live signal, and its artists' real pictures and streams.
   const songchainn = partner === SONGCHAINN_PARTNER;
-  const [litRaw, scArtists, signal] = await Promise.all([
-    loadLitHearths(partner, unionSets(blocked, gate.blockedBy)),
-    songchainn ? loadScArtists() : Promise.resolve(null),
-    songchainn ? loadScSignal() : Promise.resolve(null),
-  ]);
+  const litRaw = await loadLitHearths(torchPartnerId(hearth), unionSets(blocked, gate.blockedBy));
+  const [scArtists, signal] = songchainn ? await Promise.all([loadScArtists(), loadScSignal()]) : [null, null];
   const glowing = glowingHearths(signal);
   const byHearth = new Map((scArtists ?? []).map((a) => [a.hearth_slug, a] as const));
   // Most streamed first when SONGCHAINN says so; otherwise the name order the Torch always had.
@@ -116,7 +113,7 @@ export default async function TorchPage({ params }: { params: Promise<{ slug: st
         </div>
       </header>
 
-      {signal ? <SongchainnSignal signal={signal} now={Date.now()} /> : null}
+      {signal ? <SongchainnSignal signal={signal} /> : null}
 
       <section className="glass p-4">
         <h2 className="text-lg font-semibold">

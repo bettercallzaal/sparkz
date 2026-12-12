@@ -15,7 +15,9 @@ function ago(iso: string, now: number): string {
   return `${Math.round(s / 86_400)}d ago`;
 }
 
-export default function SongchainnSignal({ signal, now }: { signal: ScSignal; now: number }) {
+export default function SongchainnSignal({ signal }: { signal: ScSignal }) {
+  // Measured from when SONGCHAINN wrote the feed, so the page renders the same every time.
+  const now = Date.parse(signal.updated_at);
   const top: SongRow[] = signal.top10.map((s) => ({
     id: s.id,
     title: s.title,

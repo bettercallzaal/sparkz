@@ -195,7 +195,7 @@ export default function ProfilePage() {
             // On the web: wallet first, then Apple, Google or GitHub for people without a
             // wallet, and Farcaster as an optional extra (Zaal, 10 Dec 2026).
             <>
-              <p className="mb-4 text-sm text-muted">Sign in with your wallet. No wallet? Use Apple, Google or GitHub below.</p>
+              <p className="mb-4 text-sm text-muted">Sign in with your wallet. No wallet? Pick another way below.</p>
               <WalletSignIn
                 onSignedIn={() => {
                   currentAddress().then(setServerAddress).catch(() => setServerAddress(null));

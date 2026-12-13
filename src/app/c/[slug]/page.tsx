@@ -23,6 +23,7 @@ import EmpireLeaderboard from "@/app/_components/EmpireLeaderboard";
 import HearthTabs from "@/app/_components/HearthTabs";
 import HearthBountiesTab from "@/app/_components/HearthBountiesTab";
 import { canonicalOrigin } from "@/lib/origin";
+import { feedbackIssueUrl } from "@/app/_components/feedback-url";
 import { hearthIntegrations, hiddenIntegrations } from "@/lib/hearth-integrations";
 import { connectorIntegrations } from "@/lib/hearth-connectors";
 import { hearthLogo } from "@/lib/hearth-logo";
@@ -696,6 +697,19 @@ export default async function HearthPage({
           },
         ]}
       />
+      <p className="mt-10 text-center text-xs text-muted">
+        <a
+          href={feedbackIssueUrl({
+            hearthName: hearth.name,
+            pageUrl: `${canonicalOrigin()}${hearthPath(hearth.slug) ?? "/"}`,
+          })}
+          target="_blank"
+          rel="noreferrer"
+          className="hover:text-foreground hover:underline"
+        >
+          Feedback on this Hearth
+        </a>
+      </p>
     </main>
   );
 }

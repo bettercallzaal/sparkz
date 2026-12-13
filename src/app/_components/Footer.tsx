@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Flame from "./Flame";
+import { feedbackIssueUrl } from "./feedback-url";
 
 // Global footer - on every page via the root layout, so no page is a dead end. Kept to one
 // row (design pass, Zaal 14 Nov 2026).
@@ -33,6 +34,14 @@ export default function Footer() {
           <Link href="/help" className="hover:text-foreground">
             Help
           </Link>
+          <a
+            href={feedbackIssueUrl()}
+            target="_blank"
+            rel="noreferrer"
+            className="hover:text-foreground"
+          >
+            Feedback
+          </a>
           <a
             href="https://github.com/bettercallzaal/sparkz"
             target="_blank"

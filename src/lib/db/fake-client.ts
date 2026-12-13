@@ -134,6 +134,16 @@ export function fakeClient(tables: FakeTables, unique: FakeUnique = {}) {
   return {
     from: (table: string) => new FakeQuery(tables, table, unique),
     async rpc(name: string, args: Record<string, unknown>) {
+      if (name === "rate_limit_hit") {
+        const hits = (tables.rate_limit_hits ??= []);
+        const key = String(args.p_key);
+        const since = Date.now() - Number(args.p_window_seconds) * 1000;
+        tables.rate_limit_hits = hits.filter((h) => h.key !== key || Number(h.at) > since);
+        const live = tables.rate_limit_hits.filter((h) => h.key === key).length;
+        if (live >= Number(args.p_limit)) return { data: [{ limited: true }], error: null };
+        tables.rate_limit_hits.push({ key, at: Date.now() });
+        return { data: [{ limited: false }], error: null };
+      }
       if (name !== "join_waitlist_with_limits") throw new Error(`unsupported fake rpc ${name}`);
       const rows = (tables.waitlist ??= []);
       const now = Date.now();

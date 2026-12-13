@@ -2,16 +2,15 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { badRequest, serverError, tooManyRequests } from "@/lib/http";
 import { nodeUrl } from "@/lib/hypersnap";
-import { clientIpHash } from "@/lib/rate-limit";
-import { memoryLimitHit } from "@/lib/memory-limit";
+import { clientIpHash, durableLimitHit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 // POST /api/hypersnap/submit: public, no session, relay only. A signed protocol message
 // (bytes) from the browser, forwarded to the node's /v1/submitMessage. The browser signs; this route only relays, so the node
 // URL stays server-side and the browser needs no CORS from the node. Sparkz never sees a
-// key: the message carries a signature and a public key, nothing else. Capped per IP (in
-// memory, per server instance) and at 8 KB (a KEY_ADD is about 600 bytes, a long cast
+// key: the message carries a signature and a public key, nothing else. Capped per IP (durable,
+// shared across instances) and at 8 KB (a KEY_ADD is about 600 bytes, a long cast
 // under 2 KB). The node's own error text is logged here, never returned to the caller.
 const MAX_BYTES = 8 * 1024;
 const SUBMIT_LIMIT = 20;
@@ -20,7 +19,7 @@ const NODE_SUBMIT_TIMEOUT_MS = 10_000;
 
 export async function POST(req: NextRequest) {
   try {
-    if (memoryLimitHit(`hypersnap-submit:${clientIpHash(req)}`, SUBMIT_LIMIT, SUBMIT_WINDOW_MS)) {
+    if (await durableLimitHit(`hypersnap-submit:${clientIpHash(req)}`, SUBMIT_LIMIT, SUBMIT_WINDOW_MS)) {
       return tooManyRequests("too many submissions, try again in a minute");
     }
     if (!(req.headers.get("content-type") ?? "").startsWith("application/octet-stream")) {

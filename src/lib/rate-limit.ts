@@ -123,6 +123,33 @@ export async function joinWaitlistWithinLimits(input: {
   return (result as { accepted: boolean }).accepted;
 }
 
+// Shared durable sliding window (migration 0027, rate_limit_hit). True when the caller is
+// over the limit; a refused call is not counted. Fails CLOSED like the other durable
+// limiters: a database error throws, and the route turns it into a 500 rather than letting
+// an un-counted call through. The one exception mirrors the waitlist: while migration 0027
+// is not applied yet (function missing), it falls back to the per-process window and logs a
+// warning, so deploying the code before the migration does not take the route down.
+export async function durableLimitHit(key: string, limit: number, windowMs: number): Promise<boolean> {
+  const supabase = getServiceClient();
+  const { data, error } = await supabase.rpc("rate_limit_hit", {
+    p_key: key,
+    p_limit: limit,
+    p_window_seconds: Math.ceil(windowMs / 1000),
+  });
+  if (error) {
+    if (MISSING_WAITLIST_LIMITER_CODES.has(error.code ?? "")) {
+      console.warn(`[sparkz:rate-limit] durable limiter unavailable (${error.code}); using per-process limits until migration 0027 is applied`);
+      return memoryLimitHit(key, limit, windowMs);
+    }
+    throw error;
+  }
+  const result = Array.isArray(data) ? data[0] : data;
+  if (!result || typeof result !== "object" || typeof (result as { limited?: unknown }).limited !== "boolean") {
+    throw new Error("rate limiter returned an invalid result");
+  }
+  return (result as { limited: boolean }).limited;
+}
+
 export const BOOST_LIMIT = 20;
 export const BOOST_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 

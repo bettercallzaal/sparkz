@@ -3,7 +3,7 @@
 ## What exists
 A Spark has kind (moment, token, nft, bounty, event) and status (planned, live, ended, cancelled). Only a Hearth owner or admin lights one: POST /api/sparks, gated by requireHearthOwner. The list was ordered by created_at.
 
-## Field change (migration 0026, not applied by this PR)
+## Field change (migration 0027, applied to Production when this PR merges: .github/workflows/db.yml)
 - sparks.occurred_at timestamptz not null, default now(). Existing rows are set to created_at, so their order does not change.
 - Index sparks(hearth_id, occurred_at desc).
 - POST and PATCH accept occurred_at (ISO datetime). It may be in the past. Omitted on POST: now.
@@ -22,4 +22,4 @@ Create "ZAO Newsletter" through the existing flow, owned by Zaal. Not part of th
 - Source: Paragraph public API for publication thezao, paged by cursor. Title, slug, publish date only.
 - Keeps posts titled "Year of the ZABAL ...". Each becomes kind moment, status ended, link https://paragraph.com/@thezao/<slug>, occurred_at = publish date.
 - Default is a dry run: prints the list, writes nothing, needs no env.
-- `--apply --slug=<hearth-slug>` inserts, skipping links already on the Hearth (idempotent). Run only on Zaal's go, after migration 0026 is applied.
+- `--apply --slug=<hearth-slug>` inserts, skipping links already on the Hearth (idempotent). Writes to the production Neon database (SPARKZ_DATABASE_URL, the same variable scripts/backfill-pr-records.mjs uses). Run only on Zaal's go, after migration 0027 is applied.

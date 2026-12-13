@@ -13,7 +13,7 @@ import type { Spark } from "@/lib/supabase/types";
 
 // Sparks: an event on a Hearth (migration 0008; plan in vault
 // notes/sparkz-sparks-table-plan-2026-11-19.md).
-//   GET   /api/sparks?slug=<hearth>  public, newest first by occurred_at (migration 0026). Visitors see live and ended
+//   GET   /api/sparks?slug=<hearth>  public, newest first by occurred_at (migration 0027). Visitors see live and ended
 //                                    Sparks; the owner and admins also see planned and
 //                                    cancelled ones. Empty for a viewer who blocked the
 //                                    Hearth's owner (migration 0009).

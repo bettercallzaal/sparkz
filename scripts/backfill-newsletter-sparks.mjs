@@ -5,7 +5,10 @@
 //                                                          public feed and prints what it would add.
 //                                                          Touches no database, needs no env.
 //   node --env-file=.env.local scripts/backfill-newsletter-sparks.mjs --apply --slug=<hearth-slug>
-//                                                          writes. Run only on Zaal's go.
+//                                                          writes to the production Neon database
+//                                                          (SPARKZ_DATABASE_URL, as in
+//                                                          scripts/backfill-pr-records.mjs). Run only
+//                                                          on Zaal's go, after migration 0027 is applied.
 // Idempotent: a Spark whose link is already on the Hearth is skipped.
 
 import { editionsFromItems, fetchAllPosts } from "./lib/paragraph-editions.mjs";
@@ -27,32 +30,43 @@ if (!slug) {
   console.error("--apply needs --slug=<hearth-slug>.");
   process.exit(1);
 }
-const { createClient } = await import("@supabase/supabase-js");
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-if (!url || !key) {
-  console.error("Missing NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY.");
+
+// Production runs on Neon (SPARKZ_DB=neon; README, docs/STACK.md), so write there and not
+// to the older Supabase project.
+const databaseUrl = process.env.SPARKZ_DATABASE_URL;
+if (!databaseUrl) {
+  console.error("--apply requires SPARKZ_DATABASE_URL; nothing was written.");
   process.exit(1);
 }
-const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+let databaseHost = "";
+try {
+  databaseHost = new URL(databaseUrl).hostname;
+} catch {
+  // An unparseable URL leaves the host empty and fails the check below.
+}
+if (!databaseHost.endsWith(".neon.tech")) {
+  console.error("SPARKZ_DATABASE_URL must point at a Neon host; nothing was written.");
+  process.exit(1);
+}
+const { neon } = await import("@neondatabase/serverless");
+const sql = neon(databaseUrl);
 
-const { data: hearth, error: hErr } = await db.from("hearths").select("id").eq("slug", slug).maybeSingle();
-if (hErr || !hearth) {
+const hearths = await sql`SELECT id FROM hearths WHERE slug = ${slug} LIMIT 1`;
+if (hearths.length === 0) {
   console.error(`No Hearth with slug ${slug}.`);
   process.exit(1);
 }
-const { data: have, error: sErr } = await db.from("sparks").select("link").eq("hearth_id", hearth.id);
-if (sErr) {
-  console.error("Could not read existing Sparks.");
-  process.exit(1);
-}
-const known = new Set((have ?? []).map((r) => r.link));
-const rows = editions.filter((e) => !known.has(e.link)).map((e) => ({ ...e, hearth_id: hearth.id }));
+const hearthId = hearths[0].id;
+const have = await sql`SELECT link FROM sparks WHERE hearth_id = ${hearthId}`;
+const known = new Set(have.map((r) => r.link));
+const rows = editions.filter((e) => !known.has(e.link));
 console.log(`${rows.length} new, ${editions.length - rows.length} already on the Hearth.`);
-for (let i = 0; i < rows.length; i += 100) {
-  const { error } = await db.from("sparks").insert(rows.slice(i, i + 100));
-  if (error) {
-    console.error(`Insert failed at row ${i}: ${error.message}`);
+for (const [i, e] of rows.entries()) {
+  try {
+    await sql`INSERT INTO sparks (hearth_id, kind, status, title, link, occurred_at)
+      VALUES (${hearthId}, ${e.kind}, ${e.status}, ${e.title}, ${e.link}, ${e.occurred_at})`;
+  } catch (err) {
+    console.error(`Insert failed at row ${i} (${e.link}): ${err instanceof Error ? err.message : "unknown error"}`);
     process.exit(1);
   }
 }

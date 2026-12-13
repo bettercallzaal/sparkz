@@ -43,7 +43,7 @@ const RETURNS = ["Revenue share", "Data", "IP rights"];
 
 // The ZAO's Hearths (scripts/seed-zao-projects.mjs creates them).
 const PROJECTS = [
-  { slug: "zao-devz", name: "ZAO DEVZ", body: "The builders. Open-source tools for artists." },
+  { slug: "zao-devz", name: "ZAO Creatorz", body: "The builders and creators. Open-source tools for artists." },
   { slug: "iman-afrikah", name: "IMan Afrikah", body: "Zambian artist and DJ. Back the music, catch the next set." },
   { slug: "zabal", name: "ZABAL", body: "The ZABAL community. Boost, climb, share the pool." },
   { slug: "coc-concertz", name: "COC Concertz", body: "The concert series. Back the next show before the lineup drops." },

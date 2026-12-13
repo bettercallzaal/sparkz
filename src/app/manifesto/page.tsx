@@ -6,7 +6,7 @@ const BASE = canonicalOrigin();
 const OG = `${BASE}/api/og?title=${encodeURIComponent("The Sparkz Manifesto")}&subtitle=${encodeURIComponent("Generative, not extractive. Symbiotic, not parasitic.")}`;
 
 export const metadata: Metadata = {
-  title: "Manifesto - Sparkz",
+  title: "Manifesto",
   description:
     "The Sparkz cultural manifesto: light a Hearth, grow it with sparks. Generative, not extractive. Symbiotic, not parasitic. Culture first.",
   openGraph: {

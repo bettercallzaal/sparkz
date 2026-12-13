@@ -11,7 +11,7 @@ import { searchHearths, searchQuerySchema, SEARCH_MAX, type HearthSearchResult }
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Search Hearths - Sparkz",
+  title: "Search Hearths",
   description: "Search ZAO Hearths by name and description.",
 };
 

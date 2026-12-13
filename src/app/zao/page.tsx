@@ -11,7 +11,7 @@ const DESCRIPTION =
   "Sparkz is part of The ZAO - ZTalent Artist Organization - a decentralized impact network bringing revenue share, data, and IP rights back to artists. Music first.";
 
 export const metadata: Metadata = {
-  title: "The ZAO - Sparkz",
+  title: "The ZAO",
   description: DESCRIPTION,
   openGraph: {
     title: "The ZAO - Sparkz",

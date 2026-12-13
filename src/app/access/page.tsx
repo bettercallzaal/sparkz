@@ -5,7 +5,7 @@ import { canonicalOrigin } from "@/lib/origin";
 const BASE = canonicalOrigin();
 
 export const metadata: Metadata = {
-  title: "What you can do - Sparkz",
+  title: "What you can do",
   description: "What you can do on Sparkz signed out, with an email, with a wallet, or with Farcaster.",
   alternates: { canonical: `${BASE}/access` },
 };

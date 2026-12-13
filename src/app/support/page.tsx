@@ -6,7 +6,7 @@ import { OnboardingReopen } from "@/app/_components/Onboarding";
 const BASE = canonicalOrigin();
 
 export const metadata: Metadata = {
-  title: "Support - Sparkz",
+  title: "Support",
   description: "How to report content, block a person, delete your data, and reach the Sparkz team.",
   alternates: { canonical: `${BASE}/support` },
 };

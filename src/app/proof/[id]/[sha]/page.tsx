@@ -8,7 +8,7 @@ import { getApprovedReceipt, viewerUrl } from "@/lib/zao-mcp/proof";
 // link never moves to a newer record. A closed record is a 404.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Contribution proof - Sparkz", robots: { index: false } };
+export const metadata: Metadata = { title: "Contribution proof", robots: { index: false } };
 
 export default async function ProofPage({ params }: { params: Promise<{ id: string; sha: string }> }) {
   const { id, sha } = await params;

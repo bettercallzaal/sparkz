@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ community: string }> }): Promise<Metadata> {
   const config = getCommunityConfig((await params).community);
-  return config ? { title: `${config.name} Rewindz - Sparkz`, description: `${config.name} recap, ${config.period.label}.` } : {};
+  return config ? { title: `${config.name} Rewindz`, description: `${config.name} recap, ${config.period.label}.` } : {};
 }
 
 function Header({ config }: { config: CommunityConfig }) {

@@ -13,7 +13,7 @@ import {
 const BASE = canonicalOrigin();
 
 export const metadata: Metadata = {
-  title: "Features - Sparkz",
+  title: "Features",
   description: FEATURES_INTRO,
   alternates: {
     canonical: `${BASE}/features`,

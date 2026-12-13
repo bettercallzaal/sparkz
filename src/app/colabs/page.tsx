@@ -5,7 +5,7 @@ import { canonicalOrigin } from "@/lib/origin";
 const BASE = canonicalOrigin();
 
 export const metadata: Metadata = {
-  title: "Permissionless colabs - Sparkz",
+  title: "Permissionless colabs",
   description: "Open protocols Sparkz builds on, what each one does on a Hearth today, and where to start building with them.",
   alternates: { canonical: `${BASE}/colabs` },
 };

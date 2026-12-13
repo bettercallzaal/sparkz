@@ -6,7 +6,7 @@ const BASE = canonicalOrigin();
 const UPDATED = "2 December 2026";
 
 export const metadata: Metadata = {
-  title: "Privacy - Sparkz",
+  title: "Privacy",
   description: "What Sparkz collects, why, who else handles it, and how to have it removed.",
   alternates: { canonical: `${BASE}/privacy` },
 };

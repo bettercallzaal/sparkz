@@ -6,7 +6,7 @@ const BASE = canonicalOrigin();
 const UPDATED = "25 November 2026";
 
 export const metadata: Metadata = {
-  title: "Terms of Use - Sparkz",
+  title: "Terms of Use",
   description: "The rules for using Sparkz: what you may post, zero tolerance for objectionable content, and how reports work.",
   alternates: { canonical: `${BASE}/terms` },
 };

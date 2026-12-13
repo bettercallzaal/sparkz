@@ -152,6 +152,36 @@ export async function loadScArtist(artistSlug: string, fetcher: Fetcher = fetch)
   return feed?.artist ? { artist: feed.artist, songs: feed.songs } : null;
 }
 
+/** How many of one artist's songs Listen shows; the rest are on their Hearth. */
+export const LISTEN_PER_ARTIST = 8;
+
+export type ListenSong = ScSong & { hearth_slug: string };
+
+/**
+ * The songs for Listen (/explore?music=1): the most streamed songs of every SONGCHAINN artist
+ * whose Hearth is in `openHearths`, most streamed first. The artists' Hearths sit under
+ * SONGCHAINN's, so Explore's own list never showed them and Listen came up empty (Zaal,
+ * 13 Dec 2026: "where are the songs"). An artist whose feed fails is left out; null means
+ * nothing could be read at all.
+ */
+export async function loadListenSongs(openHearths: ReadonlySet<string>, fetcher: Fetcher = fetch): Promise<ListenSong[] | null> {
+  const artists = await loadScArtists(fetcher);
+  if (!artists) return null;
+  const open = artists.flatMap((a) => (a.hearth_slug && openHearths.has(a.hearth_slug) ? [{ slug: a.slug, hearth: a.hearth_slug }] : []));
+  const feeds = await Promise.all(open.map((a) => loadScArtist(a.slug, fetcher)));
+  if (open.length > 0 && feeds.every((f) => f === null)) return null;
+  const seen = new Set<string>();
+  return feeds
+    .flatMap((f, i) =>
+      [...(f?.songs ?? [])]
+        .sort((a, b) => b.plays - a.plays)
+        .slice(0, LISTEN_PER_ARTIST)
+        .map((s) => ({ ...s, hearth_slug: open[i].hearth })),
+    )
+    .sort((a, b) => b.plays - a.plays)
+    .filter((s) => !seen.has(s.id) && seen.add(s.id));
+}
+
 export async function loadScSignal(fetcher: Fetcher = fetch): Promise<ScSignal | null> {
   return readFeed("/feed/signal.json", signalFeedSchema, fetcher);
 }

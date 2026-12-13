@@ -4,6 +4,7 @@ import { PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
 import type { Hearth, HearthBacker, MemeReceipt } from "@/lib/supabase/types";
 import { hearthConnections } from "@/lib/hearth-connections";
 import { readMedia } from "@/lib/embeds/stored";
+import { songchainnHearthSlug } from "@/lib/partner-songchainn";
 import { hearthLogo } from "@/lib/hearth-logo";
 
 export interface DirectoryItem {
@@ -80,7 +81,8 @@ export function buildDirectory(
         empire: Boolean(econ.empire_address || econ.empire_id || econ.empire),
         token: Boolean(econ.token_address),
         agent: Boolean(econ.agent),
-        music: readMedia(meta).some((m) => m.kind === "player"),
+        // SONGCHAINN's songs are read live from its feed, never stored in metadata.media.
+        music: c.slug === songchainnHearthSlug() || readMedia(meta).some((m) => m.kind === "player"),
         connections: hearthConnections(c),
         farcaster: fc
           ? fc.channel

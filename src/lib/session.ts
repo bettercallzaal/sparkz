@@ -192,19 +192,8 @@ export function readNonceCookie(value: string | undefined): string | null {
   return nonce;
 }
 
-// Single-use: a nonce is accepted once. The signed cookie alone bounds replay to
-// NONCE_MAX_AGE; this closes the window inside one server instance. Entries expire
-// with the nonce, so the set stays small. (Across separate serverless instances a
-// replay inside the 10 minutes is still possible; a shared store would close that.)
-const usedNonces = new Map<string, number>();
-
-export function consumeNonce(nonce: string): boolean {
-  const now = Date.now();
-  for (const [n, until] of usedNonces) if (until < now) usedNonces.delete(n);
-  if (usedNonces.has(nonce)) return false;
-  usedNonces.set(nonce, now + NONCE_MAX_AGE * 1000);
-  return true;
-}
+// Single use is enforced across instances by lib/web-nonce.ts (a shared store); this
+// cookie alone only bounds a nonce to NONCE_MAX_AGE.
 
 // A short-lived signed value (the OAuth sign-in state cookie, lib/sign-in-providers.ts):
 // `${base64url(json)}.${mac}`, with its own expiry, signed with the session secret so a

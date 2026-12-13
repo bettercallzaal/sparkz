@@ -4,6 +4,7 @@ import { ok, serverError, tooManyRequests } from "@/lib/http";
 import { memoryLimitHit, SIGN_IN_LIMIT, SIGN_IN_WINDOW_MS } from "@/lib/memory-limit";
 import { clientIpHash } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
+import { storeWebNonce } from "@/lib/web-nonce";
 import { crossSiteCookie, mintNonceCookie, NONCE_COOKIE, NONCE_MAX_AGE } from "@/lib/session";
 
 // GET /api/auth/nonce - a fresh server-issued nonce for the web (SIWF) door. auth-kit
@@ -18,6 +19,13 @@ export async function GET(req: NextRequest) {
     const nonce = randomBytes(16).toString("hex");
     const cookie = mintNonceCookie(nonce);
     if (!cookie) {
+      return NextResponse.json(
+        { ok: false, error: "Sign-in not configured (set SPARKZ_SESSION_SECRET)" },
+        { status: 503 },
+      );
+    }
+    // Fails closed: if the shared store cannot take the nonce, this throws and answers 500.
+    if (!(await storeWebNonce(nonce))) {
       return NextResponse.json(
         { ok: false, error: "Sign-in not configured (set SPARKZ_SESSION_SECRET)" },
         { status: 503 },

@@ -7,13 +7,13 @@ import { clientIpHash } from "@/lib/rate-limit";
 import { ALPHA_CLOSED_MESSAGE, isAlphaAllowed } from "@/lib/alpha-access";
 import { verifySiwf } from "@/lib/farcaster-auth";
 import {
-  consumeNonce,
   crossSiteCookie,
   mintSession,
   NONCE_COOKIE,
   readNonceCookie,
   setSessionCookie,
 } from "@/lib/session";
+import { consumeWebNonce } from "@/lib/web-nonce";
 
 const schema = z.object({
   message: z.string().min(1).max(4000),
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
       return denied;
     }
     // Single use: spend the nonce only after a valid signature.
-    if (!consumeNonce(nonce)) {
+    if (!(await consumeWebNonce(nonce))) {
       console.warn("[sparkz:auth.siwf] rejected: nonce already used");
       return denied;
     }

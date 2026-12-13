@@ -9,13 +9,13 @@ import { verifySiweLogin } from "@/lib/siwe";
 import { isAdminAddress } from "@/lib/admin-identities";
 import { CANONICAL_HOST } from "@/lib/origin";
 import {
-  consumeNonce,
   crossSiteCookie,
   mintAddressSession,
   NONCE_COOKIE,
   readNonceCookie,
   setSessionCookie,
 } from "@/lib/session";
+import { consumeWebNonce } from "@/lib/web-nonce";
 
 const schema = z.object({
   message: z.string().min(1).max(4000),
@@ -63,7 +63,7 @@ export async function POST(req: NextRequest) {
     }
     // Spend the nonce only after a valid signature, so a junk request cannot burn
     // the real user's nonce.
-    if (!consumeNonce(nonce)) {
+    if (!(await consumeWebNonce(nonce))) {
       console.warn("[sparkz:auth.siwe] rejected: nonce already used");
       return denied;
     }

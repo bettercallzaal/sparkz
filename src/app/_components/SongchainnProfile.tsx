@@ -1,5 +1,6 @@
 import SongchainnSongs, { type SongRow } from "./SongchainnSongs";
 import Flame from "./Flame";
+import SparkCount from "./SparkCount";
 import { artistPageUrl, formatCount, songEmbedUrl, songPageUrl, type ScArtist, type ScSong } from "@/lib/songchainn-feed";
 
 // A SONGCHAINN artist's Hearth looks like their SONGCHAINN profile (IMan, 13 Dec 2026: "it
@@ -54,8 +55,9 @@ export default function SongchainnProfile({
                 </svg>
               ) : null}
             </h2>
+            <SparkCount n={artist.plays} className="text-base" />
             <p className="text-xs text-muted">
-              {formatCount(artist.plays)} streams · {artist.songs} {artist.songs === 1 ? "Spark" : "Sparks"} · {formatCount(artist.supporters)} {artist.supporters === 1 ? "backer" : "backers"}
+              {artist.songs} {artist.songs === 1 ? "song" : "songs"} · {formatCount(artist.supporters)} {artist.supporters === 1 ? "backer" : "backers"}
             </p>
           </div>
           <a
@@ -75,9 +77,9 @@ export default function SongchainnProfile({
         {artist.bio ? <p className="mt-3 whitespace-pre-line text-sm text-muted">{artist.bio}</p> : null}
         {rows.length > 0 ? (
           <div className="mt-4">
-            <h3 className="mb-1 text-sm font-medium">Sparks</h3>
-            <p className="mb-2 text-xs text-muted">Every song is a Spark. Tap a cover to play it. Back it and it counts on SONGCHAINN too.</p>
-            <SongchainnSongs songs={rows} label={`Sparks by ${artist.name}`} />
+            <h3 className="mb-1 text-sm font-medium">Songs</h3>
+            <p className="mb-2 text-xs text-muted">Every stream is a spark. Tap a cover to play. Back a song and it counts on SONGCHAINN too.</p>
+            <SongchainnSongs songs={rows} label={`Songs by ${artist.name}`} />
           </div>
         ) : null}
       </div>

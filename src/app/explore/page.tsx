@@ -43,6 +43,7 @@ async function loadListen(hidden: ReadonlySet<string>): Promise<ListenData | nul
       name: a.name,
       href: `/c/${a.hearth_slug}`,
       image: a.image,
+      plays: a.plays,
       songs: a.songs.map((s) => toRow(s, a.hearth_slug)),
     })),
   };

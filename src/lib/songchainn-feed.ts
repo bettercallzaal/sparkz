@@ -159,6 +159,7 @@ export interface ListenArtist {
   name: string;
   hearth_slug: string;
   image: string | null;
+  plays: number;
   songs: ScSong[];
 }
 
@@ -184,7 +185,7 @@ export async function loadListenArtists(openHearths: ReadonlySet<string>, fetche
       .sort((x, y) => y.plays - x.plays)
       .filter((s) => !seen.has(s.id) && seen.add(s.id))
       .slice(0, LISTEN_PER_ARTIST);
-    return songs.length > 0 ? [{ name: a.name, hearth_slug: a.hearth_slug, image: a.image, songs }] : [];
+    return songs.length > 0 ? [{ name: a.name, hearth_slug: a.hearth_slug, image: a.image, plays: a.plays, songs }] : [];
   });
 }
 

@@ -32,3 +32,8 @@ html[data-native-chrome] .tab-bar {
 html[data-native-chrome] body {
   padding-bottom: var(--cap-native-navigation-bottom, env(safe-area-inset-bottom));
 }
+
+/* Listen's player sits above the iPhone tab bar, not under it. */
+html[data-shell="ios"] .listen-player {
+  bottom: calc(3.5rem + env(safe-area-inset-bottom));
+}

@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import Flame from "@/app/_components/Flame";
 import Avatar from "@/app/_components/Avatar";
-import SongchainnSongs, { type SongRow } from "@/app/_components/SongchainnSongs";
 import type { DirectoryItem } from "@/lib/directory";
 import { isMusicOnlyFilterEmpty } from "@/lib/explore-empty-state";
 
@@ -47,7 +46,7 @@ function Chip({
   );
 }
 
-export default function ExploreClient({ items, songs = [] }: { items: DirectoryItem[]; songs?: SongRow[] }) {
+export default function ExploreClient({ items }: { items: DirectoryItem[] }) {
   // The list arrives rendered from the server; there is no client loading state.
   const loading = false;
   const [q, setQ] = useState("");
@@ -109,11 +108,6 @@ export default function ExploreClient({ items, songs = [] }: { items: DirectoryI
     statuses: statuses.size,
     otherFlags: [...flags].filter((flag) => flag !== "music").length,
   });
-  // Songs show on Listen, narrowed by the search box (title or artist).
-  const term = q.trim().toLowerCase();
-  const listenSongs = flags.has("music")
-    ? songs.filter((s) => !term || s.title.toLowerCase().includes(term) || s.artist.toLowerCase().includes(term))
-    : [];
   const filterCount = types.size + statuses.size + flags.size;
 
   // "Rising": the Hearths with the most new backers this week (the same signal as the
@@ -218,15 +212,6 @@ export default function ExploreClient({ items, songs = [] }: { items: DirectoryI
               </li>
             ))}
           </ul>
-        </section>
-      )}
-
-      {/* Songs, first on Listen */}
-      {listenSongs.length > 0 && (
-        <section className="glass mb-5 p-4" aria-labelledby="listen-songs">
-          <h2 id="listen-songs" className="text-lg font-semibold">Songs</h2>
-          <p className="mb-2 text-xs text-muted">Tap a cover to play. Back a song and it counts on SONGCHAINN too.</p>
-          <SongchainnSongs songs={listenSongs} label="Songs on Sparkz" />
         </section>
       )}
 

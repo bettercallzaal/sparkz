@@ -5,7 +5,7 @@ import {
   formatCount,
   glowingHearths,
   LISTEN_PER_ARTIST,
-  loadListenSongs,
+  loadListenArtists,
   loadScArtist,
   loadScArtists,
   loadScSignal,
@@ -122,32 +122,36 @@ const listenFetcher = (feeds: Record<string, unknown>) => async (url: string) =>
   return body ? new Response(JSON.stringify(body)) : new Response("", { status: 500 });
 };
 
-test("listen: songs of open Hearths only, most streamed first, each once, capped per artist", async () => {
+test("listen: open Hearths only, most streamed artist first, each song once, capped per artist", async () => {
   const many = Array.from({ length: LISTEN_PER_ARTIST + 3 }, (_, i) => ({ ...song, id: `f${i}`, plays: i }));
   const collab = { ...song, id: "collab", plays: 999 };
-  const songs = await loadListenSongs(
+  const rows = await loadListenArtists(
     new Set(["faith", "prp"]),
     listenFetcher({
-      "/feed/artists.json": { artists: [artist, { ...artist, id: "9", slug: "prp", hearth_slug: "prp" }, { ...artist, id: "10", slug: "nope", hearth_slug: "nope" }] },
+      "/feed/artists.json": {
+        artists: [
+          { ...artist, plays: 10 },
+          { ...artist, id: "9", name: "PRP", slug: "prp", hearth_slug: "prp", plays: 90 },
+          { ...artist, id: "10", slug: "nope", hearth_slug: "nope", plays: 5000 },
+        ],
+      },
       "/feed/faith.json": { artist, songs: [...many, collab] },
-      "/feed/prp.json": { artist: { ...artist, slug: "prp" }, songs: [collab, { ...song, id: "p1", plays: 50 }] },
+      "/feed/prp.json": { artist: { ...artist, slug: "prp" }, songs: [{ ...song, id: "p1", plays: 50 }, collab] },
       "/feed/nope.json": { artist, songs: [{ ...song, id: "hidden", plays: 5000 }] },
     }),
   );
-  assert.ok(songs);
-  const ids = songs.map((s) => s.id);
-  assert.deepEqual(ids.slice(0, 2), ["collab", "p1"]);
-  assert.equal(new Set(ids).size, ids.length);
-  assert.equal(ids.includes("hidden"), false);
-  assert.equal(ids.filter((i) => i.startsWith("f")).length, LISTEN_PER_ARTIST - 1);
-  assert.equal(songs.find((s) => s.id === "p1")?.hearth_slug, "prp");
+  assert.deepEqual(rows?.map((r) => r.hearth_slug), ["prp", "faith"]);
+  assert.deepEqual(rows?.[0].songs.map((s) => s.id), ["collab", "p1"]);
+  assert.equal(rows?.[1].songs.length, LISTEN_PER_ARTIST);
+  assert.equal(rows?.[1].songs.some((s) => s.id === "collab"), false);
+  assert.equal(rows?.[1].songs[0].id, `f${LISTEN_PER_ARTIST + 2}`);
 });
 
 test("listen: one failed artist is left out; a failed list is null", async () => {
-  const one = await loadListenSongs(
+  const one = await loadListenArtists(
     new Set(["faith", "prp"]),
     listenFetcher({ "/feed/artists.json": { artists: [artist, { ...artist, slug: "prp", hearth_slug: "prp" }] }, "/feed/faith.json": { artist, songs: [song] } }),
   );
-  assert.deepEqual(one?.map((s) => s.id), [song.id]);
-  assert.equal(await loadListenSongs(new Set(["faith"]), listenFetcher({})), null);
+  assert.deepEqual(one?.map((r) => r.hearth_slug), ["faith"]);
+  assert.equal(await loadListenArtists(new Set(["faith"]), listenFetcher({})), null);
 });

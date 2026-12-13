@@ -61,6 +61,11 @@ test("music is true only for a Hearth with an allowlisted player in metadata.med
   assert.deepEqual(by, { p: true, c: false, n: false });
 });
 
+test("SONGCHAINN counts as music: its songs are read live, not stored in metadata.media", () => {
+  const items = buildDirectory([{ ...row("songchainn", 1), slug: "songchainn" } as unknown as Hearth], [], [], new Set());
+  assert.equal(items[0].music, true);
+});
+
 test("a Hearth under a listed parent is left to its parent's page, not Explore", () => {
   const child = (id: string, parent: string) => ({ ...row(id, 9), parent_hearth_id: parent }) as unknown as Hearth;
   const items = buildDirectory([row("songchainn", 1), child("sammie", "songchainn"), child("orphan", "gone")], [], [], new Set());

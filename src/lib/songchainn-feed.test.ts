@@ -4,6 +4,8 @@ import {
   artistForHearth,
   formatCount,
   glowingHearths,
+  LISTEN_PER_ARTIST,
+  loadListenSongs,
   loadScArtist,
   loadScArtists,
   loadScSignal,
@@ -112,4 +114,40 @@ test("streams read the way SONGCHAINN shows them", () => {
   assert.equal(formatCount(30251), "30K");
   assert.equal(formatCount(268318), "268K");
   assert.equal(formatCount(1_200_000), "1.2M");
+});
+
+// Zaal, 13 Dec 2026: "where are the songs" (Listen was empty).
+const listenFetcher = (feeds: Record<string, unknown>) => async (url: string) => {
+  const body = feeds[new URL(url).pathname];
+  return body ? new Response(JSON.stringify(body)) : new Response("", { status: 500 });
+};
+
+test("listen: songs of open Hearths only, most streamed first, each once, capped per artist", async () => {
+  const many = Array.from({ length: LISTEN_PER_ARTIST + 3 }, (_, i) => ({ ...song, id: `f${i}`, plays: i }));
+  const collab = { ...song, id: "collab", plays: 999 };
+  const songs = await loadListenSongs(
+    new Set(["faith", "prp"]),
+    listenFetcher({
+      "/feed/artists.json": { artists: [artist, { ...artist, id: "9", slug: "prp", hearth_slug: "prp" }, { ...artist, id: "10", slug: "nope", hearth_slug: "nope" }] },
+      "/feed/faith.json": { artist, songs: [...many, collab] },
+      "/feed/prp.json": { artist: { ...artist, slug: "prp" }, songs: [collab, { ...song, id: "p1", plays: 50 }] },
+      "/feed/nope.json": { artist, songs: [{ ...song, id: "hidden", plays: 5000 }] },
+    }),
+  );
+  assert.ok(songs);
+  const ids = songs.map((s) => s.id);
+  assert.deepEqual(ids.slice(0, 2), ["collab", "p1"]);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.equal(ids.includes("hidden"), false);
+  assert.equal(ids.filter((i) => i.startsWith("f")).length, LISTEN_PER_ARTIST - 1);
+  assert.equal(songs.find((s) => s.id === "p1")?.hearth_slug, "prp");
+});
+
+test("listen: one failed artist is left out; a failed list is null", async () => {
+  const one = await loadListenSongs(
+    new Set(["faith", "prp"]),
+    listenFetcher({ "/feed/artists.json": { artists: [artist, { ...artist, slug: "prp", hearth_slug: "prp" }] }, "/feed/faith.json": { artist, songs: [song] } }),
+  );
+  assert.deepEqual(one?.map((s) => s.id), [song.id]);
+  assert.equal(await loadListenSongs(new Set(["faith"]), listenFetcher({})), null);
 });

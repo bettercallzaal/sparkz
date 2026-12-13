@@ -9,8 +9,10 @@ import type { DirectoryItem } from "@/lib/directory";
 
 // Listen (/explore?music=1), laid out the way SONGCHAINN's Discover page is: covers in rows
 // that scroll sideways, each row with a name, never one long list (IMan, 14 Dec 2026). Top 10
-// today, the artists, then a row per artist. One player, held at the bottom of the screen, is
-// SONGCHAINN's own (sandboxed, loaded only on a tap), so streams count there.
+// today, the Hearths, then a row per Hearth. One player, held at the bottom of the screen, is
+// SONGCHAINN's own (sandboxed, loaded only on a tap). Plays in it do not add to SONGCHAINN's
+// stream counts. The words are Sparkz's own (IMan, 14 Dec 2026): a song is a Spark, an
+// artist's page is a Hearth, SONGCHAINN is the Torch that lit them.
 
 export interface ListenArtistRow {
   name: string;
@@ -39,8 +41,8 @@ function Shelf({ title, note, href, children }: { title: string; note?: string; 
           {note ? <p className="text-xs text-muted">{note}</p> : null}
         </div>
         {href ? (
-          <Link href={href} aria-label={`See all of ${title}`} className="shrink-0 px-1 py-2 text-xs text-accent hover:underline">
-            See all
+          <Link href={href} aria-label={`Open the ${title} Hearth`} className="shrink-0 px-1 py-2 text-xs text-accent hover:underline">
+            Open Hearth
           </Link>
         ) : null}
         <button type="button" onClick={() => move(-1)} aria-label={`Scroll ${title} back`} className={arrow}>&lsaquo;</button>
@@ -103,22 +105,22 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
         <Flame className="h-7 w-7 flame-live" />
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Listen</h1>
-          <p className="text-sm text-muted">Songs from the artists on Sparkz. Tap a cover to play.</p>
+          <p className="text-sm text-muted">Every song here is a Spark. Tap a cover to play it, then back it.</p>
         </div>
       </div>
       <input
         type="search"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Search a song or an artist"
-        aria-label="Search a song or an artist"
+        placeholder="Search a Spark or a Hearth"
+        aria-label="Search a Spark or a Hearth"
         className="mb-8 min-h-11 w-full rounded-md border border-border bg-background px-3 py-2 text-base sm:text-sm"
       />
 
       {term ? (
         <section aria-label="Search results">
           <p role="status" className="mb-3 text-sm text-muted">
-            {found.length === 0 ? "No songs match that. Try another name." : `${found.length} ${found.length === 1 ? "song" : "songs"}`}
+            {found.length === 0 ? "No Sparks match that. Try another name." : `${found.length} ${found.length === 1 ? "Spark" : "Sparks"}`}
           </p>
           <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-5">
             {found.map((s) => <li key={s.id} className="min-w-0">{card(s)}</li>)}
@@ -126,8 +128,8 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
         </section>
       ) : (
         <>
-          {top.length > 0 ? <Shelf title="Top 10 today" note="Most streamed on SONGCHAINN in the last seven days.">{row(top)}</Shelf> : null}
-          <Shelf title="Artists">
+          {top.length > 0 ? <Shelf title="Hottest Sparks today" note="The signal from the SONGCHAINN Torch: most streamed in the last seven days.">{row(top)}</Shelf> : null}
+          <Shelf title="Spark signals" note="Hearths lit by the SONGCHAINN Torch.">
             {artists.map((a) => (
               <li key={a.href} className="w-24 shrink-0 snap-start sm:w-28">
                 <Link href={a.href} className="group block text-center">
@@ -138,7 +140,7 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
             ))}
           </Shelf>
           {own.map((a) => <Shelf key={a.href} title={a.name} href={a.href}>{row(a.songs)}</Shelf>)}
-          {shared.length > 0 ? <Shelf title="More artists">{row(shared)}</Shelf> : null}
+          {shared.length > 0 ? <Shelf title="More Sparks">{row(shared)}</Shelf> : null}
           {hearths.length > 0 ? (
             <Shelf title="Music Hearths">
               {hearths.map((h) => (
@@ -162,7 +164,7 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
           <div className="mx-auto max-w-5xl">
             <div className="flex items-center justify-between gap-3">
               <a href={now.pageUrl} target="_blank" rel="noopener noreferrer" className="min-w-0 truncate text-sm hover:text-accent">
-                {now.title} by {now.artist}
+                {now.title} <span className="text-muted">a Spark by {now.artist}</span>
               </a>
               <div className="flex shrink-0 items-center gap-2">
                 <BackButton key={now.id} songId={now.id} title={now.title} />

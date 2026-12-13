@@ -138,7 +138,7 @@ export default async function TorchPage({ params }: { params: Promise<{ slug: st
                     <span className="block truncate font-medium">{h.name}</span>
                     {h.sc ? (
                       <span className="block truncate text-xs text-muted">
-                        {formatCount(h.sc.plays)} streams · {h.sc.songs} {h.sc.songs === 1 ? "song" : "songs"}
+                        {formatCount(h.sc.plays)} streams · {h.sc.songs} {h.sc.songs === 1 ? "Spark" : "Sparks"}
                       </span>
                     ) : null}
                   </span>

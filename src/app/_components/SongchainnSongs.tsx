@@ -46,7 +46,7 @@ export function BackButton({ songId, title }: { songId: string; title: string })
       const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; data?: { counted?: boolean } } | null;
       if (res.status === 401) {
         setState("signin");
-        setNote("Sign in to back this song.");
+        setNote("Sign in to back this Spark.");
         return;
       }
       if (!res.ok || !json?.ok) {
@@ -55,7 +55,7 @@ export function BackButton({ songId, title }: { songId: string; title: string })
         return;
       }
       setState("done");
-      setNote(json.data?.counted ? `You are backing ${title}. It counts on SONGCHAINN too.` : "You already back this song. Once per person.");
+      setNote(json.data?.counted ? `You are backing ${title}. It counts on SONGCHAINN too.` : "You already back this Spark. Once per person.");
     } catch {
       setState("error");
       setNote("Could not back it. Try again.");

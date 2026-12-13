@@ -15,7 +15,11 @@ import { viewerBlockedOwners } from "@/lib/blocks-viewer";
 import { blockedOwnerOf } from "@/lib/moderation";
 import { hearthPageGate } from "@/lib/hearth-page-gate";
 import { unionSets } from "@/lib/blocked-by-owner";
-import { isTorch, loadLitHearths, torchPartnerId, MAX_LIT } from "@/lib/torches";
+import { isTorch, loadLitHearths, torchPartnerId, MAX_LIT, type TorchRelative } from "@/lib/torches";
+import { SONGCHAINN_PARTNER } from "@/lib/partner-songchainn";
+import { formatCount, glowingHearths, loadScArtists, loadScSignal, type ScArtist } from "@/lib/songchainn-feed";
+import SongchainnSignal from "@/app/_components/SongchainnSignal";
+import Flame from "@/app/_components/Flame";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +69,17 @@ export default async function TorchPage({ params }: { params: Promise<{ slug: st
   if (blockedOwnerOf(hearth, blocked)) notFound();
 
   // Lit Hearths leave out owners the viewer blocked and owners who blocked the viewer.
-  const lit = await loadLitHearths(torchPartnerId(hearth), unionSets(blocked, gate.blockedBy));
+  const partner = torchPartnerId(hearth);
+  // SONGCHAINN's Torch carries its live signal, and its artists' real pictures and streams.
+  const songchainn = partner === SONGCHAINN_PARTNER;
+  const litRaw = await loadLitHearths(torchPartnerId(hearth), unionSets(blocked, gate.blockedBy));
+  const [scArtists, signal] = songchainn ? await Promise.all([loadScArtists(), loadScSignal()]) : [null, null];
+  const glowing = glowingHearths(signal);
+  const byHearth = new Map((scArtists ?? []).map((a) => [a.hearth_slug, a] as const));
+  // Most streamed first when SONGCHAINN says so; otherwise the name order the Torch always had.
+  const lit: (TorchRelative & { sc: ScArtist | null })[] = litRaw
+    .map((h) => ({ ...h, sc: byHearth.get(h.slug) ?? null }))
+    .sort((a, b) => (b.sc?.plays ?? -1) - (a.sc?.plays ?? -1));
   const meta = hearth.metadata as { links?: { website?: string } };
   const site = httpsHref(meta.links?.website);
 
@@ -99,6 +113,8 @@ export default async function TorchPage({ params }: { params: Promise<{ slug: st
         </div>
       </header>
 
+      {signal ? <SongchainnSignal signal={signal} /> : null}
+
       <section className="glass p-4">
         <h2 className="text-lg font-semibold">
           Hearths lit by {hearth.name}{" "}
@@ -113,9 +129,20 @@ export default async function TorchPage({ params }: { params: Promise<{ slug: st
           <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {lit.map((h) => (
               <li key={h.slug}>
-                <Link href={`/c/${h.slug}`} className="glass glass-hover flex items-center gap-3 p-3">
-                  <Avatar name={h.name} image={h.image} className="h-10 w-10 text-base" />
-                  <span className="truncate font-medium">{h.name}</span>
+                <Link
+                  href={`/c/${h.slug}`}
+                  className={`glass glass-hover flex items-center gap-3 p-3 ${glowing.has(h.slug) ? "spark-glow" : ""}`}
+                >
+                  <Avatar name={h.name} image={h.image ?? h.sc?.image ?? null} className="h-10 w-10 text-base" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{h.name}</span>
+                    {h.sc ? (
+                      <span className="block truncate text-xs text-muted">
+                        {formatCount(h.sc.plays)} streams · {h.sc.songs} {h.sc.songs === 1 ? "song" : "songs"}
+                      </span>
+                    ) : null}
+                  </span>
+                  {glowing.has(h.slug) ? <Flame className="h-4 w-4 shrink-0 flame-live" /> : null}
                 </Link>
               </li>
             ))}

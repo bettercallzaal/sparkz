@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAppKit } from "@reown/appkit/react";
 import { parseAbi } from "viem";
@@ -10,6 +10,7 @@ import { useViewer } from "@/lib/view-as";
 import { canManageHearth } from "@/lib/can-manage";
 import { poidhAbi, POIDH_CHAIN_ID, POIDH_CONTRACT_ADDRESS } from "@/lib/poidh/abi";
 import { parseEthToWei, formatEth } from "@/lib/poidh/vote-state";
+import { usdForEth } from "@/lib/eth-usd";
 import { createBountyFormSchema } from "@/lib/poidh/schemas";
 import { browserStore, clearPendingTx, isPermanentLinkError, loadPendingTx, savePendingTx } from "@/lib/poidh/pending-tx";
 
@@ -53,6 +54,23 @@ function Inner({ hearthId }: { hearthId: string }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [eth, setEth] = useState("0.002");
+  // Live ETH to USD, display only. null (loading or failed) hides the USD line; the form never waits on it.
+  const [ethUsd, setEthUsd] = useState<number | null>(null);
+  useEffect(() => {
+    if (!show) return;
+    let live = true;
+    fetch("/api/eth-price")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const usd = j?.data?.usd;
+        if (live && typeof usd === "number") setEthUsd(usd);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [show]);
+  const usdText = usdForEth(eth, ethUsd);
   const [busy, setBusy] = useState<"check" | "sign" | "save" | null>(null);
   const [note, setNote] = useState<string | null>(() =>
     pending ? `A bounty you sent (${pending}) is not linked to this Hearth yet. Press Retry linking; it will not send again.` : null,
@@ -218,6 +236,7 @@ function Inner({ hearthId }: { hearthId: string }) {
           value={eth}
           onChange={(e) => setEth(e.target.value)}
         />
+        {usdText && <span className="mt-1 block text-xs text-muted">{usdText} at the current price. Display only; the reward sent is the ETH amount.</span>}
       </label>
       <p className="text-xs text-muted">
         Your own wallet signs this and pays the reward plus gas. Use a regular wallet, not a smart-contract wallet.

@@ -2,7 +2,13 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
 import { badRequest, forbidCrossSite, ok, serverError, zodError } from "@/lib/http";
-import { hasSongchainnToken, partnerHearthSchema, SONGCHAINN_PARTNER, zaoMusicHearthSlug } from "@/lib/partner-songchainn";
+import {
+  hasSongchainnToken,
+  partnerHearthSchema,
+  SONGCHAINN_PARTNER,
+  songchainnHearthSlug,
+  zaoMusicHearthSlug,
+} from "@/lib/partner-songchainn";
 import { slugify } from "@/lib/slug";
 import { uniqueSlug } from "@/lib/slug-server";
 
@@ -15,16 +21,18 @@ import { uniqueSlug } from "@/lib/slug-server";
 // New Hearths open as review "pending": hidden from the public lists until an admin
 // approves them (Zaal approves who opens a Hearth), visible to their owner.
 //
-// collective "zao-music" puts the Hearth under the ZAO Music parent Hearth (doc 2759,
-// parent_hearth_id from migration 0020). It only fills an empty parent: one an admin set
-// or cleared by hand is never overwritten. No parent Hearth yet means no link, not an error.
+// Every Hearth it opens sits under a parent (parent_hearth_id, migration 0020): collective
+// "zao-music" under the ZAO Music Hearth (doc 2759), every other artist under the
+// SONGCHAINN Hearth (Zaal, 9 Dec: the SONGCHAINN artists sit under SONGCHAINN). It only
+// fills an empty parent: one an admin set or cleared by hand is never overwritten. No
+// parent Hearth yet means no link, not an error.
 
 async function collectiveParentId(
   supabase: ReturnType<typeof getServiceClient>,
   collective: "zao-music" | undefined,
 ): Promise<string | null> {
-  if (collective !== "zao-music") return null;
-  const { data, error } = await supabase.from("hearths").select("id").eq("slug", zaoMusicHearthSlug()).maybeSingle();
+  const slug = collective === "zao-music" ? zaoMusicHearthSlug() : songchainnHearthSlug();
+  const { data, error } = await supabase.from("hearths").select("id").eq("slug", slug).maybeSingle();
   if (error) throw error;
   return (data as { id: string } | null)?.id ?? null;
 }

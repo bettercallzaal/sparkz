@@ -22,6 +22,7 @@ let backerReads = 0;
 beforeEach(() => {
   process.env.SPARKZ_SESSION_SECRET = KEY;
   process.env.HYPERSNAP_NODE_URL = "http://127.0.0.1:9"; // no node: names fall back to the FID label
+  process.env.HYPERSNAP_FALLBACK_URL = "off"; // and no second node either (lib/hypersnap.ts fallbackUrl)
   backerReads = 0;
   const base = fakeClient({
     hearths: [{ id: HEARTH, slug: "h", owner_fid: OWNER_FID, owner_wallet: OWNER_WALLET }],
@@ -45,6 +46,7 @@ afterEach(() => {
   setServiceClientForTests(null);
   delete process.env.SPARKZ_SESSION_SECRET;
   delete process.env.HYPERSNAP_NODE_URL;
+  delete process.env.HYPERSNAP_FALLBACK_URL;
 });
 
 function req(session: string | null, hearth = HEARTH) {

@@ -19,6 +19,7 @@ import {
   type ProtocolFee,
   type TradeSplit,
 } from "@/lib/empire/launch-summary";
+import { checkGas, gasBlocksSign, type GasCheck } from "@/lib/gas-precheck";
 
 // Graduation: launch a Hearth's coin through Empire Builder (Clanker V5 on Base).
 // Clanker v4 no longer takes new launches. A V5 coin charges a tax on every buy and sell
@@ -331,6 +332,34 @@ export default function EmpireCoinPage() {
     setResult({ token, treasury: data.empire_address ?? null, tx });
   };
 
+  // Gas pre-check (read only): the connected wallet's Base ETH against the launch's value plus
+  // gas. Runs when a preview exists and the wallet is known; a measured shortfall disables Sign.
+  const [gas, setGas] = useState<GasCheck | null>(null);
+  const readGas = async (): Promise<GasCheck | null> => {
+    if (!preview || !publicClient || !address) return null;
+    let balanceWei: bigint | null = null;
+    let maxFeePerGasWei: bigint | null = null;
+    try {
+      balanceWei = await publicClient.getBalance({ address });
+      const fees = await publicClient.estimateFeesPerGas();
+      maxFeePerGasWei = fees.maxFeePerGas ?? (await publicClient.getGasPrice());
+    } catch {
+      // Leave null: checkGas reports "unknown", which never blocks Sign.
+    }
+    return checkGas({ balanceWei, maxFeePerGasWei, valueWei: BigInt(preview.valueWei) });
+  };
+  useEffect(() => {
+    let live = true;
+    if (!preview || !address) return;
+    readGas().then((g) => {
+      if (live) setGas(g);
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preview, address, publicClient]);
+
   // Signs exactly the config shown in the preview. No second fetch, so no second coin.
   // A second click before React re-renders the disabled button would open a second
   // wallet prompt (ORD-713, M4); the ref blocks it within the same frame.
@@ -343,6 +372,11 @@ export default function EmpireCoinPage() {
     try {
       if (!walletClient || !publicClient) throw new Error("Connect a wallet first");
       if (chainId !== base.id) await switchChainAsync({ chainId: base.id });
+
+      // Read the balance again right before the wallet prompt; stop here if it is short.
+      const fresh = await readGas();
+      setGas(fresh);
+      if (fresh && gasBlocksSign(fresh)) throw new Error(fresh.message);
 
       setStep("deploy");
       const clanker = new Clanker({ wallet: walletClient, publicClient, chainId: base.id });
@@ -423,7 +457,7 @@ export default function EmpireCoinPage() {
   const ready =
     owner && name.trim() && /^[A-Za-z0-9]{1,12}$/.test(symbol.trim()) && logoUri && hearthId && slotOk && devBuyOk;
   const canSign = Boolean(
-    ready && understood && preview && !preview.simulated && preview.summary.problems.length === 0 && !dryRun && !pending,
+    ready && understood && preview && !preview.simulated && preview.summary.problems.length === 0 && !dryRun && !pending && !gasBlocksSign(gas),
   );
   const input = "w-full rounded-md border border-border bg-card px-3 py-2.5 text-sm";
   const label = "mb-1 block text-xs uppercase tracking-wide text-muted";
@@ -744,6 +778,9 @@ export default function EmpireCoinPage() {
               <p className="text-xs text-muted">
                 Use a plain wallet, not a smart wallet or a Safe. Sparkz can only record a launch sent from the connected wallet itself.
               </p>
+              {gas && gas.state !== "ok" && (
+                <p className={`text-xs ${gas.state === "short" ? "text-red-400" : "text-muted"}`}>{gas.message}</p>
+              )}
               <button
                 onClick={sign}
                 disabled={busy || !canSign}

@@ -106,7 +106,7 @@ export default function HearthVotePanel({
             <ul className="mt-2 space-y-1">
               {proposal.ballots.map((b, i) => (
                 <li key={b.code ?? i} className={myCode && b.code === myCode ? "font-medium" : undefined}>
-                  {b.code ? `${b.code}: ` : ""}{b.choice === "yes" ? "Yes" : "No"}, {b.og.toLocaleString("en-US")} OG, {b.zor.toLocaleString("en-US")} ZOR
+                  {b.code ? `${b.code}: ` : ""}{b.choice === "yes" ? "Yes" : "No"}
                   {myCode && b.code === myCode ? " (your vote)" : ""}
                 </li>
               ))}

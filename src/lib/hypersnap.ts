@@ -17,6 +17,20 @@ export function nodeUrl(): string {
   return (raw || DEFAULT_NODE_URL).replace(/\/+$/, "");
 }
 
+// The second node, asked only when the first has nothing for an account (ZAOresearch 2781).
+// Since the Hypersnap/Snapchain split (~12 Nov 2026) haatz has added no new FID: on 10 Dec it
+// still counted 3,358,375 registrations against 3,360,152 on Farcaster's own node, so anyone
+// who joined Farcaster after ~19 Nov read as "no such user". Profile, name and address reads
+// retry here when the first node comes back empty. HYPERSNAP_FALLBACK_URL="off" turns it off.
+export const DEFAULT_FALLBACK_URL = "https://snap.farcaster.xyz:3381";
+
+export function fallbackUrl(): string | null {
+  const raw = (process.env.HYPERSNAP_FALLBACK_URL ?? "").trim();
+  if (raw.toLowerCase() === "off") return null;
+  const url = (raw || DEFAULT_FALLBACK_URL).replace(/\/+$/, "");
+  return url === nodeUrl() ? null : url;
+}
+
 // --- the shapes the node returns (the parts Sparkz reads) ---
 
 export type NodeMessage<T = Record<string, unknown>> = {
@@ -126,8 +140,8 @@ export function parseInfo(raw: {
 
 // --- the node ---
 
-async function nodeGet<T>(path: string, params: Record<string, string | number>, fresh = false): Promise<T | null> {
-  const u = new URL(nodeUrl() + path);
+async function nodeGet<T>(path: string, params: Record<string, string | number>, fresh = false, base = nodeUrl()): Promise<T | null> {
+  const u = new URL(base + path);
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, String(v));
   try {
     const res = await fetch(u, {
@@ -143,6 +157,24 @@ async function nodeGet<T>(path: string, params: Record<string, string | number>,
   }
 }
 
+// Ask the first node; when it has nothing for this account (`empty`), ask the fallback node.
+// A first node that is down also falls through, so a read only fails when both do.
+export async function nodeGetOrFallback<T>(
+  path: string,
+  params: Record<string, string | number>,
+  empty: (r: T) => boolean,
+  get: typeof nodeGet = nodeGet,
+): Promise<T | null> {
+  const first = await get<T>(path, params);
+  if (first && !empty(first)) return first;
+  const fb = fallbackUrl();
+  if (!fb) return first;
+  const second = await get<T>(path, params, false, fb);
+  return second && !empty(second) ? second : first ?? second;
+}
+
+const noMessages = (r: { messages?: unknown[] }) => !r.messages || r.messages.length === 0;
+
 export async function getNodeInfo(): Promise<NodeInfo | null> {
   const raw = await nodeGet<Parameters<typeof parseInfo>[0]>("/v1/info", {});
   return raw ? parseInfo(raw) : null;
@@ -150,7 +182,7 @@ export async function getNodeInfo(): Promise<NodeInfo | null> {
 
 export async function getProfile(fid: number): Promise<HypersnapProfile | null> {
   if (!Number.isInteger(fid) || fid <= 0) return null;
-  const raw = await nodeGet<{ messages: NodeMessage<UserDataBody>[] }>("/v1/userDataByFid", { fid });
+  const raw = await nodeGetOrFallback<{ messages: NodeMessage<UserDataBody>[] }>("/v1/userDataByFid", { fid }, noMessages);
   if (!raw) return null;
   const p = parseProfile(fid, raw.messages ?? []);
   return p.username || p.display || p.pfp ? p : null;
@@ -182,8 +214,8 @@ export function parseEthVerifications(messages: NodeMessage<VerificationBody>[])
 export async function getEthAddresses(fid: number): Promise<string[] | null> {
   if (!Number.isInteger(fid) || fid <= 0) return null;
   const [user, verifications] = await Promise.all([
-    nodeGet<{ messages: NodeMessage<UserDataBody>[] }>("/v1/userDataByFid", { fid }),
-    nodeGet<{ messages: NodeMessage<VerificationBody>[] }>("/v1/verificationsByFid", { fid }),
+    nodeGetOrFallback<{ messages: NodeMessage<UserDataBody>[] }>("/v1/userDataByFid", { fid }, noMessages),
+    nodeGetOrFallback<{ messages: NodeMessage<VerificationBody>[] }>("/v1/verificationsByFid", { fid }, noMessages),
   ]);
   if (!user || !verifications) return null;
   const set = new Set(parseEthVerifications(verifications.messages ?? []));
@@ -195,7 +227,7 @@ export async function getEthAddresses(fid: number): Promise<string[] | null> {
 /** Verified Ethereum addresses only, without the optional primary user-data address. */
 export async function getVerifiedEthAddresses(fid: number): Promise<string[] | null> {
   if (!Number.isInteger(fid) || fid <= 0) return null;
-  const raw = await nodeGet<{ messages: NodeMessage<VerificationBody>[] }>("/v1/verificationsByFid", { fid });
+  const raw = await nodeGetOrFallback<{ messages: NodeMessage<VerificationBody>[] }>("/v1/verificationsByFid", { fid }, noMessages);
   if (!raw) return null;
   return [...new Set(parseEthVerifications(raw.messages ?? []))];
 }
@@ -205,7 +237,7 @@ export async function getFidByName(name: string): Promise<number | null> {
   if (!/^[a-z0-9][a-z0-9-]{0,15}$/.test(clean)) return null;
   // Native Hypersnap accounts have fids from 2^32 up and the node sends those as JSON
   // strings, so coerce before checking. They fit in a JS number.
-  const raw = await nodeGet<{ fid?: number | string }>("/v1/userNameProofByName", { name: clean });
+  const raw = await nodeGetOrFallback<{ fid?: number | string }>("/v1/userNameProofByName", { name: clean }, (r) => !(Number(r?.fid) > 0));
   const fid = Number(raw?.fid);
   return Number.isSafeInteger(fid) && fid > 0 ? fid : null;
 }

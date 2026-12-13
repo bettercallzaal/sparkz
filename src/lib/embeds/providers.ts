@@ -6,7 +6,7 @@
 // Copyright (c) 2025-2026 Rain On Me Productions, MIT License: the URL-to-embed patterns,
 // the iframe allow string and the per-host referrer policy. Rewritten as a hostname table.
 
-export type ProviderId = "youtube" | "spotify" | "soundcloud" | "audius" | "vimeo" | "mixcloud" | "apple-music" | "tiktok" | "djzao";
+export type ProviderId = "youtube" | "spotify" | "soundcloud" | "audius" | "vimeo" | "mixcloud" | "apple-music" | "tiktok" | "djzao" | "songchainn";
 
 export interface Provider {
   id: ProviderId;
@@ -151,6 +151,25 @@ export const PROVIDERS: Provider[] = [
     allow: "autoplay; encrypted-media; fullscreen",
     referrerPolicy: "strict-origin-when-cross-origin",
   },
+  {
+    // SONGCHAINN (songchainn.xyz), the ZAO artists' music home. A song's player page
+    // (/embed/<artist>/<song>) and its song page (/<artist>/<song>) both play here; SONGCHAINN
+    // lets any site frame the player (frame-ancestors *). Licence (IMan, 10 Dec 2026): IMan and
+    // Zaal play free as marketing; anyone else streaming must hold 10,000 of that song's coin,
+    // stated in songchainn.xyz/feed.json. No coin is live yet, so nothing is checked here.
+    id: "songchainn",
+    name: "SONGCHAINN",
+    hosts: ["songchainn.xyz", "www.songchainn.xyz"],
+    embed: (u) => {
+      const m = u.pathname.match(/^\/(?:embed\/)?([a-z0-9-]{1,60})\/([a-z0-9-]{1,80})\/?$/);
+      if (!m || ["feed", "embed", "api", "admin"].includes(m[1])) return null;
+      return `https://www.songchainn.xyz/embed/${m[1]}/${m[2]}`;
+    },
+    oembed: null, // title and art from the page's Open Graph tags
+    height: 200,
+    allow: "autoplay; encrypted-media",
+    referrerPolicy: "strict-origin-when-cross-origin",
+  },
 ];
 
 /** The provider for this URL by exact hostname, or null. https only. */
@@ -178,4 +197,5 @@ export const PLAYER_HOSTS = [
   "https://embed.music.apple.com",
   "https://www.tiktok.com",
   "https://dj.thezao.com",
+  "https://www.songchainn.xyz",
 ];

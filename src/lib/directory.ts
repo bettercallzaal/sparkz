@@ -35,6 +35,11 @@ type ReceiptRow = Pick<MemeReceipt, "hearth_id" | "created_at">;
 // Pure shaping step shared by GET /api/directory and the server-rendered /explore page.
 // `hearths` must already be the public set (PUBLIC_REVIEW_FILTER); owners in `blocked`
 // are dropped here.
+//
+// A Hearth that sits under a parent (parent_hearth_id, migration 0020) is listed on its
+// parent's page (hearth-family.ts), not here, so Explore shows SONGCHAINN once instead of
+// every artist beside it (Zaal, 9 Dec). Only while that parent is itself listed: a child
+// whose parent is pending, blocked or gone stays on Explore rather than vanishing.
 export function buildDirectory(
   hearths: Hearth[],
   b: BackerRow[],
@@ -43,7 +48,9 @@ export function buildDirectory(
   now: number = Date.now(),
 ): DirectoryItem[] {
   const weekAgo = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
-  const visible = hearths.filter((c) => !isBlockedHearth(c, blocked));
+  const listed = hearths.filter((c) => !isBlockedHearth(c, blocked));
+  const listedIds = new Set(listed.map((c) => c.id));
+  const visible = listed.filter((c) => !(c.parent_hearth_id && listedIds.has(c.parent_hearth_id)));
   return visible.map((c) => {
       const mine = b.filter((x) => x.hearth_id === c.id);
       const econ = (c.economic_config ?? {}) as Record<string, unknown>;

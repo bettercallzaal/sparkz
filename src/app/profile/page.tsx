@@ -16,6 +16,7 @@ import ReviewCodeBox from "@/app/_components/ReviewCodeBox";
 import OtherSignIn from "@/app/_components/OtherSignIn";
 import WalletSignIn from "@/app/_components/WalletSignIn";
 import { signInResultIsError, signInResultMessage } from "@/lib/sign-in-results";
+import { farcasterSignInErrorText } from "@/lib/farcaster-sign-in-error";
 import { REVIEW_ADDRESS } from "@/lib/review-address";
 import pkg from "../../../package.json";
 import {
@@ -218,6 +219,7 @@ export default function ProfilePage() {
                     setServerFid(verified);
                     if (!verified) setSignInError("Sign-in could not be verified. Try again.");
                   }}
+                  onError={(err) => setSignInError(farcasterSignInErrorText(err))}
                 />
               </div>
             </details>

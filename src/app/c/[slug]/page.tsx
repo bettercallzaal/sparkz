@@ -358,7 +358,7 @@ export default async function HearthPage({
               <span className="rounded-md bg-accent/20 px-2 py-0.5 text-[10px] uppercase tracking-wide text-accent">
                 {hearthStatusLabel(hearth.status)}
               </span>
-              <OwnerBadge ownerFid={hearth.owner_fid} ownerWallet={ownerWalletForViewer} />
+              <OwnerBadge slug={hearth.slug} ownerFid={hearth.owner_fid} ownerWallet={ownerWalletForViewer} />
               <FollowButton fid={hearth.owner_fid} />
             </div>
           </div>

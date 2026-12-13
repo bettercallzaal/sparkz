@@ -12,7 +12,6 @@ export const BUILT_IN_LOGOS: Readonly<Record<string, string>> = {
   "zao-festivals": "/hearths/zao-festivals.png",
   "zao-devz": "/hearths/zao-devz.png",
   sparkz: "/brand/sparkz-logo.png",
-  songchainn: "/hearths/songchainn.png",
 };
 
 // Only a web address or a path on this site counts; anything else (javascript:, data:,

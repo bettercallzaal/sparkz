@@ -4,6 +4,7 @@ import { PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
 import type { Hearth, HearthBacker, MemeReceipt } from "@/lib/supabase/types";
 import { hearthConnections } from "@/lib/hearth-connections";
 import { readMedia } from "@/lib/embeds/stored";
+import { hearthLogo } from "@/lib/hearth-logo";
 
 export interface DirectoryItem {
   id: string;
@@ -12,6 +13,8 @@ export interface DirectoryItem {
   type: string;
   status: string;
   bio: string | null;
+  /** The picture its page shows (hearthLogo); null draws the initial. */
+  image: string | null;
   backers: number;
   boosts: number;
   emails: number;
@@ -65,6 +68,7 @@ export function buildDirectory(
         type: c.type,
         status: c.status,
         bio: c.bio,
+        image: hearthLogo(c),
         backers: mine.length,
         boosts: mine.filter((x) => x.kind === "boost").length,
         emails: new Set(mine.filter((x) => x.backer_id.includes("@")).map((x) => x.backer_id))

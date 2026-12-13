@@ -56,15 +56,15 @@ export default function SongchainnSignal({ signal }: { signal: ScSignal }) {
 
       {top.length > 0 ? (
         <div className="mt-4">
-          <h3 className="text-sm font-medium">Top 10 today</h3>
-          <p className="mb-1 text-xs text-muted">Most streamed on SONGCHAINN in the last seven days. A new list every midnight.</p>
-          <SongchainnSongs songs={top} label="SONGCHAINN top 10 today" />
+          <h3 className="text-sm font-medium">Hottest Sparks today</h3>
+          <p className="mb-1 text-xs text-muted">The 10 most streamed Sparks on this Torch in the last seven days. A new list every midnight.</p>
+          <SongchainnSongs songs={top} label="Hottest Sparks today" />
         </div>
       ) : null}
 
       {signal.moments.length > 0 ? (
         <div className="mt-4">
-          <h3 className="mb-2 text-sm font-medium">Just now</h3>
+          <h3 className="mb-2 text-sm font-medium">Latest from the Torch</h3>
           <ul className="space-y-1.5">
             {signal.moments.slice(0, 8).map((m, i) => (
               <li key={`${m.at}-${i}`} className="flex items-center gap-2 text-sm" style={{ animationDelay: `${i * 90}ms` }}>

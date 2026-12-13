@@ -97,6 +97,7 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
   const row = (songs: SongRow[]) => songs.map((s) => <li key={s.id} className="w-36 shrink-0 snap-start sm:w-44">{card(s)}</li>);
 
   return (
+    <>
     <main className={`mx-auto w-full max-w-5xl flex-1 px-4 py-8 ${now ? "pb-56" : ""}`}>
       <div className="mb-5 flex items-center gap-2">
         <Flame className="h-7 w-7 flame-live" />
@@ -152,7 +153,10 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
           ) : null}
         </>
       )}
+    </main>
 
+      {/* Outside <main>: main carries a transform (page fade-in), which would pin this to the
+          end of the page instead of the screen. */}
       {now ? (
         <section aria-label="Player" className="listen-player fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background px-4 pb-3 pt-2">
           <div className="mx-auto max-w-5xl">
@@ -179,6 +183,6 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
           </div>
         </section>
       ) : null}
-    </main>
+    </>
   );
 }

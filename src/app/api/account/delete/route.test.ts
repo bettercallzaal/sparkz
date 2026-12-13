@@ -27,10 +27,16 @@ const PERSONAL = ["ip_hash", "owner_email", "email", "fid", "username", "fc_user
 let tables: FakeTables;
 const realFetch = globalThis.fetch;
 let nodeDown = false;
+// The node answers, but with an error status (a 5xx from both nodes).
+let nodeStatus = 200;
+// ME's record carries only the primary address: no username, display name or picture.
+let addressOnly = false;
 
 afterEach(() => {
   globalThis.fetch = realFetch;
   nodeDown = false;
+  nodeStatus = 200;
+  addressOnly = false;
 });
 
 beforeEach(() => {
@@ -82,12 +88,13 @@ beforeEach(() => {
   setServiceClientForTests(fakeClient(tables));
   globalThis.fetch = (async (input: string | URL | Request) => {
     if (nodeDown) throw new Error("node down");
+    if (nodeStatus !== 200) return new Response("unavailable", { status: nodeStatus });
     const u = new URL(String(input instanceof Request ? input.url : input));
     const fid = Number(u.searchParams.get("fid"));
     const messages =
       u.pathname.endsWith("/v1/userDataByFid") && fid === ME
         ? [
-            { hash: "0x1", data: { type: "MESSAGE_TYPE_USER_DATA_ADD", fid, timestamp: 1, network: "x", userDataBody: { type: "USER_DATA_TYPE_USERNAME", value: MY_USERNAME } } },
+            ...(addressOnly ? [] : [{ hash: "0x1", data: { type: "MESSAGE_TYPE_USER_DATA_ADD", fid, timestamp: 1, network: "x", userDataBody: { type: "USER_DATA_TYPE_USERNAME", value: MY_USERNAME } } }]),
             { hash: "0x2", data: { type: "MESSAGE_TYPE_USER_DATA_ADD", fid, timestamp: 1, network: "x", userDataBody: { type: "USER_DATA_PRIMARY_ADDRESS_ETHEREUM", value: MY_PRIMARY.toUpperCase().replace("0X", "0x") } } },
           ]
         : [];
@@ -193,13 +200,63 @@ test("an FID session (no wallet): team sign-ups on its Farcaster primary address
   assert.equal(tables.team_signups.find((t) => t.id === "t2")?.handle, "Me-Name");
 });
 
-test("an FID session with the Farcaster node down: the rest of the delete still runs", async () => {
+// ORD-2340: if the Farcaster record cannot be read, the delete must change nothing. Deleting
+// the rest would end the session, and a retry could then never find the team sign-ups keyed
+// by the primary address, so personal data would stay behind.
+function assertNothingChanged(before: FakeTables, res: Response) {
+  assert.equal(res.status, 503);
+  assert.equal(res.headers.get("retry-after"), "60");
+  // Every fixture table is exactly as it was (a read can add an empty table to the fake).
+  for (const name of Object.keys(before)) assert.deepEqual(tables[name], before[name], name);
+  for (const name of Object.keys(tables)) if (!(name in before)) assert.deepEqual(tables[name], [], name);
+  // The session is kept so the person can press delete again.
+  assert.equal(res.headers.get("set-cookie"), null);
+}
+
+test("an FID session with the Farcaster node down: 503, nothing is deleted or changed", async () => {
   nodeDown = true;
+  const before = structuredClone(tables);
+  const { POST } = await import("./route");
+  const res = await POST(req({ fid: ME }));
+  assertNothingChanged(before, res);
+  const body = await res.json();
+  assert.equal(body.ok, false);
+  assert.match(body.error, /Nothing was deleted/);
+});
+
+test("an FID session with the Farcaster node answering 503: 503, nothing is deleted or changed", async () => {
+  nodeStatus = 503;
+  const before = structuredClone(tables);
+  const { POST } = await import("./route");
+  const res = await POST(req({ fid: ME }));
+  assertNothingChanged(before, res);
+});
+
+test("after a 503, the retry with the node back finishes the delete, team sign-up included", async () => {
+  nodeDown = true;
+  const { POST } = await import("./route");
+  assert.equal((await POST(req({ fid: ME }))).status, 503);
+  nodeDown = false;
+  const res = await POST(req({ fid: ME }));
+  assert.equal(res.status, 200);
+  assert.deepEqual(tables.team_signups.map((t) => t.id), ["t1", "t2", "t4"]);
+  assert.equal(tables.hearth_backers.find((b) => b.id === "b1")?.backer_id, "deleted:b1");
+});
+
+test("a Farcaster record with only a primary address (no name or picture) still matches its team sign-up", async () => {
+  addressOnly = true;
   const { POST } = await import("./route");
   const res = await POST(req({ fid: ME }));
   assert.equal(res.status, 200);
-  assert.equal(tables.team_signups.length, 4);
-  assert.equal(tables.hearth_backers.find((b) => b.id === "b1")?.backer_id, "deleted:b1");
+  assert.equal(tables.team_signups.some((t) => t.id === "t3"), false);
+});
+
+test("a wallet session never reads the Farcaster node, so a node outage does not block it", async () => {
+  nodeDown = true;
+  const { POST } = await import("./route");
+  const res = await POST(req({ address: WALLET }));
+  assert.equal(res.status, 200);
+  assert.equal(tables.team_signups.some((t) => t.id === "t1"), false);
 });
 
 test("an FID session: its reports and blocks go; blocks others made of it stay", async () => {

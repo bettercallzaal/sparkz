@@ -188,6 +188,20 @@ export async function getProfile(fid: number): Promise<HypersnapProfile | null> 
   return p.username || p.display || p.pfp ? p : null;
 }
 
+// The primary Ethereum address a FID set on its Farcaster record, read straight from its
+// user data, so a record with no name or picture still counts (getProfile returns null
+// for those). Three answers, so a caller can tell "none" from "could not check":
+//   { address: "0x..." }  the record has a valid primary address (lower-cased);
+//   { address: null }     the record was read and has none;
+//   null                  the read failed on both nodes.
+export async function getPrimaryAddress(fid: number): Promise<{ address: string | null } | null> {
+  if (!Number.isInteger(fid) || fid <= 0) return { address: null };
+  const raw = await nodeGetOrFallback<{ messages: NodeMessage<UserDataBody>[] }>("/v1/userDataByFid", { fid }, noMessages);
+  if (!raw) return null;
+  const primary = parseProfile(fid, raw.messages ?? []).address?.trim().toLowerCase();
+  return { address: primary && /^0x[0-9a-f]{40}$/.test(primary) ? primary : null };
+}
+
 type VerificationBody = {
   verificationAddAddressBody?: { address?: string; protocol?: string };
   verificationAddEthAddressBody?: { address?: string };

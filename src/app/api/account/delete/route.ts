@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getServiceClient } from "@/lib/supabase/server";
 import { ok, serverError, forbidCrossSite, zodError } from "@/lib/http";
 import { sessionClaims, clearSessionCookie } from "@/lib/session";
-import { getProfile } from "@/lib/hypersnap";
+import { getPrimaryAddress } from "@/lib/hypersnap";
 import { deleteAccounts, resolveIdentities } from "@/lib/accounts";
 
 export const dynamic = "force-dynamic";
@@ -28,8 +28,10 @@ export const dynamic = "force-dynamic";
 //   - team_signups rows whose wallet is one of the person's wallets. team_signups has no
 //     fid column, so for an FID the rows are matched through the account's own Farcaster
 //     record (the Hypersnap node): the wallet equal to its primary address. The handle
-//     is free text anyone can type, so it is never matched. A node that is down matches
-//     nothing there; the rest of the delete still runs;
+//     is free text anyone can type, so it is never matched. That record is read before
+//     any write, and if it cannot be read the delete stops with a 503 and changes
+//     nothing: deleting the rest would end the session and leave no way for a retry to
+//     find those sign-ups, so personal data would stay behind (ORD-2340);
 //   - content_reports they filed, user_blocks they made (migration 0009), and follows in
 //     either direction (migration 0016). Blocks other people made of them stay: those are
 //     the other person's choice;
@@ -144,6 +146,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Team sign-ups are matched on the wallet, the one stable id the table has: every
+    // wallet linked to the account, and the primary address on each FID's Farcaster
+    // record (the Hypersnap node). The free-text handle is not an identity, so it is never
+    // matched. The records are read here, before any write: if one cannot be read, stop
+    // with nothing changed, so the person can try again and every sign-up is still found.
+    const teamWallets = new Set(addresses);
+    for (const fid of fids) {
+      const record = await getPrimaryAddress(fid);
+      if (!record) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "We could not reach Farcaster to find everything tied to your account. Nothing was deleted. Please try again in a minute.",
+          },
+          { status: 503, headers: { "retry-after": "60" } },
+        );
+      }
+      if (record.address) teamWallets.add(record.address);
+    }
+
     // Every step below is safe to run again: it matches rows by the keys above, and a row
     // already handled no longer matches (or is rewritten to the same values). Nothing that
     // the keys are found through (the account and its sign-in identities) goes until the
@@ -171,16 +193,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Team sign-ups are matched on the wallet, the one stable id the table has: every
-    // wallet linked to the account, and the primary address on each FID's Farcaster
-    // record (the Hypersnap node; a node that is down adds nothing). The free-text handle
-    // is not an identity, so it is never matched.
-    const teamWallets = new Set(addresses);
-    for (const fid of fids) {
-      const profile = await getProfile(fid);
-      const primary = profile?.address?.trim().toLowerCase();
-      if (primary && /^0x[0-9a-f]{40}$/.test(primary)) teamWallets.add(primary);
-    }
+    // Team sign-ups, by the wallets gathered above.
     if (teamWallets.size > 0) {
       const { error } = await supabase.from("team_signups").delete().in("wallet", [...teamWallets]);
       if (error) throw error;

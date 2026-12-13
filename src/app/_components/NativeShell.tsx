@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { Capacitor } from "@capacitor/core";
+import { PushNotifications } from "@capacitor/push-notifications";
 
 // Marks <html data-shell="ios"> when Sparkz runs inside the iPhone app (the Capacitor
 // shell that loads trysparkz.com). CSS in shell.css then hides the web-only chrome
@@ -35,6 +36,35 @@ export function isShell(): boolean {
 export default function NativeShell() {
   useEffect(() => {
     if (isShell()) document.documentElement.dataset.shell = "ios";
+    if (!Capacitor.isNativePlatform()) return;
+    let stopped = false;
+    let registered = false;
+    const platform = Capacitor.getPlatform();
+    if (platform !== "ios" && platform !== "android") return;
+    const tryRegister = async () => {
+      if (registered || stopped) return;
+      try {
+        const auth = await fetch("/api/auth/me", { credentials: "include" });
+        if (!auth.ok) return;
+        const session = await auth.json() as { data?: { fid?: number | null; address?: string | null; accountId?: string | null } };
+        if (!session.data?.fid && !session.data?.address && !session.data?.accountId) return;
+        const configResponse = await fetch("/api/push/config", { credentials: "include" });
+        const config = await configResponse.json() as { data?: { ios?: boolean; android?: boolean } };
+        if (!config.data?.[platform]) return;
+        const permission = await PushNotifications.checkPermissions();
+        const granted = permission.receive === "granted" ? permission : await PushNotifications.requestPermissions();
+        if (granted.receive !== "granted") { registered = true; return; }
+        await PushNotifications.addListener("registration", async ({ value }) => {
+          await fetch("/api/push/device", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: value, platform }) }).catch(() => null);
+        });
+        await PushNotifications.addListener("registrationError", () => { /* notification setup is optional */ });
+        await PushNotifications.register();
+        registered = true;
+      } catch { /* push is optional; sign-in and the shell keep working */ }
+    };
+    void tryRegister();
+    const timer = window.setInterval(() => { void tryRegister(); }, 5000);
+    return () => { stopped = true; window.clearInterval(timer); };
   }, []);
   return null;
 }

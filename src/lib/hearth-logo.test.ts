@@ -16,6 +16,7 @@ test("an Empire token logo is used when there is no upload (ZABAL, ZABAL Gamez)"
 test("a ZAO Hearth with no picture gets its bundled logo, even with no metadata loaded", () => {
   assert.equal(hearthLogo({ slug: "coc-concertz", metadata: {} }), "/hearths/coc-concertz.jpeg");
   assert.equal(hearthLogo({ slug: "zao-festivals" }), "/hearths/zao-festivals.png");
+  assert.equal(hearthLogo({ slug: "songchainn", metadata: {} }), "/hearths/songchainn.png");
 });
 
 test("an unknown Hearth with no picture gets none, so Avatar draws the initial", () => {

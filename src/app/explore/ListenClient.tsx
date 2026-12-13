@@ -1,0 +1,188 @@
+"use client";
+
+import { useRef, useState } from "react";
+import Link from "next/link";
+import Avatar from "@/app/_components/Avatar";
+import Flame from "@/app/_components/Flame";
+import { BackButton, SANDBOX, type SongRow } from "@/app/_components/SongchainnSongs";
+import type { DirectoryItem } from "@/lib/directory";
+
+// Listen (/explore?music=1), laid out the way SONGCHAINN's Discover page is: covers in rows
+// that scroll sideways, each row with a name, never one long list (IMan, 14 Dec 2026). Top 10
+// today, the artists, then a row per artist. One player, held at the bottom of the screen, is
+// SONGCHAINN's own (sandboxed, loaded only on a tap), so streams count there.
+
+export interface ListenArtistRow {
+  name: string;
+  href: string;
+  image: string | null;
+  songs: SongRow[];
+}
+
+export interface ListenData {
+  top: SongRow[];
+  artists: ListenArtistRow[];
+}
+
+/** Artists with fewer songs than this share one row, so no row holds a single cover. */
+const OWN_ROW = 3;
+
+function Shelf({ title, note, href, children }: { title: string; note?: string; href?: string; children: React.ReactNode }) {
+  const list = useRef<HTMLUListElement>(null);
+  const move = (dir: 1 | -1) => list.current?.scrollBy({ left: dir * list.current.clientWidth * 0.8, behavior: "smooth" });
+  const arrow = "hidden h-8 w-8 place-items-center rounded-full border border-border text-muted hover:border-accent hover:text-foreground sm:grid";
+  return (
+    <section className="mb-8" aria-label={title}>
+      <div className="mb-3 flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-lg font-semibold">{title}</h2>
+          {note ? <p className="text-xs text-muted">{note}</p> : null}
+        </div>
+        {href ? (
+          <Link href={href} aria-label={`See all of ${title}`} className="shrink-0 px-1 py-2 text-xs text-accent hover:underline">
+            See all
+          </Link>
+        ) : null}
+        <button type="button" onClick={() => move(-1)} aria-label={`Scroll ${title} back`} className={arrow}>&lsaquo;</button>
+        <button type="button" onClick={() => move(1)} aria-label={`Scroll ${title} forward`} className={arrow}>&rsaquo;</button>
+      </div>
+      <ul ref={list} className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
+        {children}
+      </ul>
+    </section>
+  );
+}
+
+function SongCard({ song, playing, onPlay }: { song: SongRow; playing: boolean; onPlay: (s: SongRow) => void }) {
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => onPlay(song)}
+        aria-label={`Play ${song.title} by ${song.artist}`}
+        aria-pressed={playing}
+        className={`group relative block aspect-square w-full overflow-hidden rounded-xl border bg-card ${playing ? "spark-glow border-accent" : "border-border"}`}
+      >
+        {song.artwork ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={song.artwork} alt="" loading="lazy" className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+        ) : null}
+        {song.rank ? (
+          <span className="absolute left-2 top-2 grid h-7 min-w-7 place-items-center rounded-full bg-black/75 px-1.5 text-sm font-bold text-accent">{song.rank}</span>
+        ) : null}
+        <span className="absolute bottom-2 right-2 grid h-9 w-9 place-items-center rounded-full bg-accent text-black shadow-lg">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></svg>
+        </span>
+      </button>
+      <p className="mt-2 truncate text-sm font-medium">{song.title}</p>
+      <p className="truncate text-xs text-muted">
+        {song.hearthHref ? <Link href={song.hearthHref} className="hover:text-foreground">{song.artist}</Link> : song.artist}
+        {" · "}{song.playsLabel}
+      </p>
+    </>
+  );
+}
+
+export default function ListenClient({ top, artists, hearths }: ListenData & { hearths: DirectoryItem[] }) {
+  const [q, setQ] = useState("");
+  const [now, setNow] = useState<SongRow | null>(null);
+
+  const own = artists.filter((a) => a.songs.length >= OWN_ROW);
+  const shared = artists.filter((a) => a.songs.length < OWN_ROW).flatMap((a) => a.songs);
+  const term = q.trim().toLowerCase();
+  const found = term
+    ? artists.flatMap((a) => a.songs.filter((s) => `${s.title} ${s.artist} ${a.name}`.toLowerCase().includes(term)))
+    : [];
+  const card = (s: SongRow) => <SongCard song={s} playing={now?.id === s.id} onPlay={setNow} />;
+  const row = (songs: SongRow[]) => songs.map((s) => <li key={s.id} className="w-36 shrink-0 snap-start sm:w-44">{card(s)}</li>);
+
+  return (
+    <>
+    <main className={`mx-auto w-full max-w-5xl flex-1 px-4 py-8 ${now ? "pb-56" : ""}`}>
+      <div className="mb-5 flex items-center gap-2">
+        <Flame className="h-7 w-7 flame-live" />
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Listen</h1>
+          <p className="text-sm text-muted">Songs from the artists on Sparkz. Tap a cover to play.</p>
+        </div>
+      </div>
+      <input
+        type="search"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="Search a song or an artist"
+        aria-label="Search a song or an artist"
+        className="mb-8 min-h-11 w-full rounded-md border border-border bg-background px-3 py-2 text-base sm:text-sm"
+      />
+
+      {term ? (
+        <section aria-label="Search results">
+          <p role="status" className="mb-3 text-sm text-muted">
+            {found.length === 0 ? "No songs match that. Try another name." : `${found.length} ${found.length === 1 ? "song" : "songs"}`}
+          </p>
+          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-5">
+            {found.map((s) => <li key={s.id} className="min-w-0">{card(s)}</li>)}
+          </ul>
+        </section>
+      ) : (
+        <>
+          {top.length > 0 ? <Shelf title="Top 10 today" note="Most streamed on SONGCHAINN in the last seven days.">{row(top)}</Shelf> : null}
+          <Shelf title="Artists">
+            {artists.map((a) => (
+              <li key={a.href} className="w-24 shrink-0 snap-start sm:w-28">
+                <Link href={a.href} className="group block text-center">
+                  <Avatar name={a.name} image={a.image} className="aspect-square h-auto w-full !rounded-full text-2xl" />
+                  <span className="mt-2 block truncate text-sm font-medium group-hover:text-accent">{a.name}</span>
+                </Link>
+              </li>
+            ))}
+          </Shelf>
+          {own.map((a) => <Shelf key={a.href} title={a.name} href={a.href}>{row(a.songs)}</Shelf>)}
+          {shared.length > 0 ? <Shelf title="More artists">{row(shared)}</Shelf> : null}
+          {hearths.length > 0 ? (
+            <Shelf title="Music Hearths">
+              {hearths.map((h) => (
+                <li key={h.id} className="w-44 shrink-0 snap-start">
+                  <Link href={`/c/${h.slug}`} className="glass glass-hover flex h-full items-center gap-3 p-3">
+                    <Avatar name={h.name} image={h.image} className="h-10 w-10 text-sm" />
+                    <span className="line-clamp-2 min-w-0 text-sm font-medium">{h.name}</span>
+                  </Link>
+                </li>
+              ))}
+            </Shelf>
+          ) : null}
+        </>
+      )}
+    </main>
+
+      {/* Outside <main>: main carries a transform (page fade-in), which would pin this to the
+          end of the page instead of the screen. */}
+      {now ? (
+        <section aria-label="Player" className="listen-player fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background px-4 pb-3 pt-2">
+          <div className="mx-auto max-w-5xl">
+            <div className="flex items-center justify-between gap-3">
+              <a href={now.pageUrl} target="_blank" rel="noopener noreferrer" className="min-w-0 truncate text-sm hover:text-accent">
+                {now.title} by {now.artist}
+              </a>
+              <div className="flex shrink-0 items-center gap-2">
+                <BackButton key={now.id} songId={now.id} title={now.title} />
+                <button type="button" onClick={() => setNow(null)} aria-label="Close the player" className="grid h-9 w-9 place-items-center rounded-full border border-border text-muted hover:text-foreground">&times;</button>
+              </div>
+            </div>
+            {/* autoplay=1 asks SONGCHAINN's player to start on the tap that opened it. */}
+            <iframe
+              key={now.id}
+              src={`${now.embedUrl}?autoplay=1`}
+              title={`${now.title} by ${now.artist}`}
+              height={122}
+              className="mt-2 block w-full rounded-lg"
+              sandbox={SANDBOX}
+              allow="autoplay; encrypted-media"
+              referrerPolicy="strict-origin-when-cross-origin"
+            />
+          </div>
+        </section>
+      ) : null}
+    </>
+  );
+}

@@ -9,7 +9,7 @@ import Flame from "./Flame";
 // "Back" is a free support signal sent through /api/partners/songchainn/support, and it
 // counts on SONGCHAINN too. Every address here was built on the server from checked slugs.
 
-const SANDBOX = "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation";
+export const SANDBOX = "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation";
 
 export interface SongRow {
   id: string;
@@ -31,7 +31,7 @@ export interface SongRow {
 
 type BackState = "idle" | "busy" | "done" | "signin" | "error";
 
-function BackButton({ songId, title }: { songId: string; title: string }) {
+export function BackButton({ songId, title }: { songId: string; title: string }) {
   const [state, setState] = useState<BackState>("idle");
   const [note, setNote] = useState<string | null>(null);
 

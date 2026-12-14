@@ -17,11 +17,20 @@
 // the legacy grader line "VERDICT: NEEDS_WORK at <sha>". Only the first verdict word after
 // the sha counts, so a CLEAN line that mentions an earlier NEEDS_WORK does not block. Loose
 // reading only ever blocks; CLEAN still needs the exact form. Only a new head clears it.
+//
+// The verdict word must end there: "CLEANED" or "CLEAN_X" is not CLEAN (Codex, d3b448d9).
+//
+// Sticky (Codex, d3b448d9): every NEEDS_WORK failure this gate publishes starts its status
+// description with "NEEDS_WORK at". On each run the gate reads its own earlier statuses on the
+// head SHA, and if one of them recorded a NEEDS_WORK it fails again. So editing or deleting the
+// blocking comment cannot let an older CLEAN pass at the same SHA; only a new head clears it.
 
 const WINDOW = 400;
 const SHA40 = /^[0-9a-f]{40}$/;
-const FORM = /^(?:Seat evaluator (?:re-)?verdict|\[[^\]\n]+\] grader)[^\n]*?, head ([0-9a-f]{40}): \**(CLEAN|NEEDS_WORK)\**([^\n]*)/;
+const FORM = /^(?:Seat evaluator (?:re-)?verdict|\[[^\]\n]+\] grader)[^\n]*?, head ([0-9a-f]{40}): \**(CLEAN|NEEDS_WORK)(?![A-Za-z0-9_])\**([^\n]*)/;
 const ALLOWED_ASSOC = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
+const CONTEXT = "graded-clean-at-head";
+const STATUS_BOT = "github-actions[bot]";
 const NEAR_FORM = /^[^\n]*?(?:Seat evaluator (?:re-)?verdict\b|\[[^\]\n]+\] grader\b)[^\n]*?\bhead ([0-9a-f]{7,40})\b[^\n]*?\b(CLEAN|NEEDS_WORK)\b/i;
 const LEGACY_FORM = /^[\s>*_#`]*VERDICT:[\s*_`]*(CLEAN|NEEDS_WORK)\b[\s*_`]*at\s+([0-9a-f]{7,40})\b/i;
 
@@ -45,12 +54,22 @@ export function needsWorkAt(headSha, comments) {
   return out;
 }
 
-export function evaluate(headSha, comments) {
+// True when this gate already published a NEEDS_WORK failure on this SHA (statuses are per SHA).
+export function needsWorkRecorded(statuses) {
+  return (statuses || []).some(
+    (s) => s && s.context === CONTEXT && s.state === "failure" && typeof s.description === "string" &&
+      s.description.startsWith("NEEDS_WORK at") && (!s.creator || s.creator.login === STATUS_BOT),
+  );
+}
+
+export function evaluate(headSha, comments, priorStatuses = []) {
   if (!SHA40.test(headSha)) return fail("cannot read the PR head SHA");
   const short = headSha.slice(0, 8);
+  if (needsWorkRecorded(priorStatuses))
+    return fail(`NEEDS_WORK at ${short} was recorded; editing or deleting the comment does not lift it, only a new head`);
   const ok = comments.filter((c) => ALLOWED_ASSOC.has(c.author_association) && typeof c.body === "string");
   const blocks = needsWorkAt(headSha, ok);
-  if (blocks.length) return fail(`${blocks.length} NEEDS_WORK at ${short}; a later CLEAN does not lift it, only a new head`);
+  if (blocks.length) return fail(`NEEDS_WORK at ${short} (${blocks.length} found); a later CLEAN does not lift it, only a new head`);
   const naming = ok.filter((c) => c.body.slice(0, WINDOW).includes(headSha));
   if (naming.length === 0) {
     const stale = ok.some((c) => {
@@ -97,14 +116,20 @@ async function main() {
     comments.push(...batch);
     if (batch.length < 100) break;
   }
-  const result = evaluate(headSha, comments);
+  const statuses = [];
+  for (let page = 1; ; page++) {
+    const batch = await api(`/repos/${repo}/commits/${headSha}/statuses?per_page=100&page=${page}`);
+    statuses.push(...batch);
+    if (batch.length < 100) break;
+  }
+  const result = evaluate(headSha, comments, statuses);
   console.log(`${result.ok ? "PASS" : "FAIL"}: ${result.reason}`);
   // A commit status on the head SHA works for both triggers and can be required by name.
   await api(`/repos/${repo}/statuses/${headSha}`, {
     method: "POST",
     body: JSON.stringify({
       state: result.ok ? "success" : "failure",
-      context: "graded-clean-at-head",
+      context: CONTEXT,
       description: result.reason.slice(0, 140),
     }),
   });

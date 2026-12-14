@@ -1,6 +1,6 @@
 // Run locally: node .github/scripts/grade-gate.test.mjs
 import assert from "node:assert/strict";
-import { evaluate } from "./grade-gate.mjs";
+import { evaluate, needsWorkRecorded } from "./grade-gate.mjs";
 
 const HEAD = "a".repeat(40);
 const OLD = "b".repeat(40);
@@ -63,4 +63,28 @@ t("a 6-hex prefix is too short to read as this head",
   evaluate(H, [c(`VERDICT: NEEDS_WORK at ${H.slice(0, 6)}`), c(seat(H, "**CLEAN**"))]), true);
 t("legacy 'VERDICT: CLEAN at <8-hex>' alone still does not pass (CLEAN needs the exact form)",
   evaluate(H, [c(`VERDICT: CLEAN at ${H.slice(0, 8)}`)]), false, /no verdict/);
+
+// Codex at d3b448d9: the verdict word must end there.
+t("'CLEANED' is not CLEAN", evaluate(H, [c(seat(H, "**CLEANED**"))]), false, /no verdict line/);
+t("unbolded 'CLEANED up' is not CLEAN", evaluate(H, [c(seat(H, "CLEANED up"))]), false, /no verdict line/);
+t("'CLEAN_X' is not CLEAN", evaluate(H, [c(seat(H, "CLEAN_X"))]), false, /no verdict line/);
+t("'**CLEAN**, ok' still passes", evaluate(H, [c(seat(H, "**CLEAN**, ok"))]), true);
+
+// Codex at d3b448d9: a NEEDS_WORK this gate recorded on the SHA sticks, even after the comment is edited away.
+const st = (state, description, login = "github-actions[bot]") =>
+  ({ context: "graded-clean-at-head", state, description, creator: { login } });
+const nwStatus = st("failure", `NEEDS_WORK at ${H.slice(0, 8)} (1 found); a later CLEAN does not lift it, only a new head`);
+t("NEEDS_WORK comment edited away, older CLEAN left: a recorded NEEDS_WORK still fails",
+  evaluate(H, [c(seat(H, "**CLEAN**")), c("(edited: verdict removed)")], [nwStatus]), false, /NEEDS_WORK at 01234567 was recorded/);
+t("NEEDS_WORK comment deleted, CLEAN left: still fails",
+  evaluate(H, [c(seat(H, "**CLEAN**"))], [st("success", "CLEAN at 01234567"), nwStatus]), false, /only a new head/);
+t("a recorded 'no verdict' failure does not stick", evaluate(H, [c(seat(H, "**CLEAN**"))], [st("failure", "no verdict comment for head 01234567")]), true);
+t("a NEEDS_WORK status from another account does not count",
+  evaluate(H, [c(seat(H, "**CLEAN**"))], [st("failure", "NEEDS_WORK at 01234567", "someone")]), true);
+t("a NEEDS_WORK status under another context does not count",
+  evaluate(H, [c(seat(H, "**CLEAN**"))], [{ ...nwStatus, context: "ci" }]), true);
+t("the failure this gate publishes for a NEEDS_WORK is itself sticky",
+  { ok: needsWorkRecorded([st("failure", evaluate(H, [c(seat(H, "**NEEDS_WORK**"))]).reason)]) === false, reason: "recorded" }, false);
+t("the single-form NEEDS_WORK failure is sticky too",
+  { ok: !needsWorkRecorded([st("failure", evaluate(H, [c(seat(H, "**CLEAN**")), c(`Seat evaluator verdict (x), head ${H}: **NEEDS_WORK**`)]).reason)]), reason: "recorded" }, false);
 console.log(`all ${n} passed`);

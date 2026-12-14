@@ -24,6 +24,7 @@ export default function SongchainnSignal({ signal }: { signal: ScSignal }) {
     artist: s.artist,
     artwork: s.artwork,
     embedUrl: songEmbedUrl(s),
+    audioUrl: s.audio_url,
     pageUrl: songPageUrl(s),
     plays: s.plays,
     playsLabel: formatCount(s.plays),

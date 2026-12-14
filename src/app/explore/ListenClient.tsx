@@ -11,8 +11,8 @@ import type { DirectoryItem } from "@/lib/directory";
 // Listen (/explore?music=1), laid out the way SONGCHAINN's Discover page is: covers in rows
 // that scroll sideways, each row with a name, never one long list (IMan, 14 Dec 2026). Top 10
 // today, the Hearths, then a row per Hearth. One player, held at the bottom of the screen, is
-// SONGCHAINN's own (sandboxed, loaded only on a tap). Plays in it do not add to SONGCHAINN's
-// stream counts. The words are Sparkz's own (IMan, 14 Dec 2026): a stream is a
+// SONGCHAINN's own (sandboxed, loaded only on a tap). It reports a play to
+// SONGCHAINN after 30 seconds heard, so listening here adds a spark. The words are Sparkz's own (IMan, 14 Dec 2026): a stream is a
 // spark and every count burns, an artist's page is a Hearth, SONGCHAINN is the Torch.
 
 export interface ListenArtistRow {

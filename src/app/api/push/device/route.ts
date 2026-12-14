@@ -18,8 +18,17 @@ export async function POST(req: NextRequest) {
     const parsed = schema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return zodError(parsed.error);
     if (!pushConfigured(parsed.data.platform)) return ok({ registered: false, disabled: true });
-    const { error } = await getServiceClient().from("push_device_tokens").upsert({ user_id: userId, token: parsed.data.token, platform: parsed.data.platform, updated_at: new Date().toISOString() }, { onConflict: "token" });
+    const { token, platform } = parsed.data;
+    const updatedAt = new Date().toISOString();
+    const db = getServiceClient();
+    // A token is only ever refreshed by the user it already belongs to. An upsert on token
+    // would let a signed-in user who posts someone else's token take that row over.
+    const { error: insertError } = await db.from("push_device_tokens").insert({ user_id: userId, token, platform, updated_at: updatedAt });
+    if (!insertError) return ok({ registered: true });
+    if (insertError.code !== "23505") throw insertError;
+    const { data, error } = await db.from("push_device_tokens").update({ platform, updated_at: updatedAt }).eq("token", token).eq("user_id", userId).select();
     if (error) throw error;
+    if (!data || (data as unknown[]).length === 0) return NextResponse.json({ ok: false, error: "This device is registered to another account" }, { status: 409 });
     return ok({ registered: true });
   } catch (err) { return serverError(err, "push.device.POST"); }
 }

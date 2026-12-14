@@ -1,4 +1,5 @@
 import { test, beforeEach, after } from "node:test";
+import { generateKeyPairSync } from "node:crypto";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { encodeEventTopics, encodeAbiParameters, parseAbi, type Hex } from "viem";
@@ -125,6 +126,40 @@ test("the owner records a real bounty once; a repeat is deduped", async () => {
   const again = await POST(post({ fid: OWNER }));
   assert.equal(again.status, 200);
   assert.equal(tables.hearth_bounties.length, 1);
+});
+
+test("a failed push to backers does not fail the bounty POST", async () => {
+  const names = ["FIREBASE_PROJECT_ID", "FIREBASE_CLIENT_EMAIL", "FIREBASE_PRIVATE_KEY"] as const;
+  const previous = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  process.env.FIREBASE_PROJECT_ID = "sparkz-test";
+  process.env.FIREBASE_CLIENT_EMAIL = "push-test@example.invalid";
+  process.env.FIREBASE_PRIVATE_KEY = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+  // Its own Hearth, so this extra POST does not use up the per-Hearth throttle the other tests share.
+  const PUSH_HEARTH = "22222222-2222-4222-8222-222222222222";
+  tables.hearths.push({ id: PUSH_HEARTH, slug: "push-test", name: "Push test", owner_fid: OWNER });
+  tables.hearth_backers = [{ id: "b1", hearth_id: PUSH_HEARTH, backer_id: "fid:7", kind: "backing" }];
+  tables.push_device_tokens = [{ id: "t1", user_id: "fid:7", token: "backer-device", platform: "ios" }];
+  const nodeFetch = globalThis.fetch;
+  let pushCalls = 0;
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url.includes("googleapis.com")) { pushCalls++; throw new Error("push provider down"); }
+    return nodeFetch(input, init);
+  }) as typeof fetch;
+  const oldError = console.error;
+  console.error = (() => {}) as typeof console.error;
+  try {
+    const { POST } = await import("./route");
+    const response = await POST(post({ fid: OWNER, body: { hearth_id: PUSH_HEARTH, tx_hash: HASH } }));
+    assert.equal(response.status, 201);
+    assert.equal(tables.hearth_bounties.length, 1);
+    assert.ok(pushCalls > 0, "the push path ran and failed");
+  } finally {
+    console.error = oldError;
+    globalThis.fetch = nodeFetch;
+    for (const name of names) { if (previous[name] === undefined) delete process.env[name]; else process.env[name] = previous[name]; }
+  }
 });
 
 // The bounty must come from a wallet the Hearth owner controls, not just any wallet: the

@@ -27,11 +27,15 @@ export async function reserveHearthUpload(hearthId: string): Promise<UploadReser
     p_window_seconds: HEARTH_UPLOAD_WINDOW_MS / 1000,
   });
   if (error) throw error;
-  const row = (Array.isArray(data) ? data[0] : data) as { id?: unknown; retry_after_seconds?: unknown } | null | undefined;
+  // The function returns a table, so exactly one row must come back: none, or several,
+  // means the result cannot be trusted and fails closed.
+  if (!Array.isArray(data) || data.length !== 1) throw new Error("reserve_hearth_upload returned an invalid result");
+  const row = data[0] as { id?: unknown; retry_after_seconds?: unknown } | null | undefined;
   // A yes carries an id and no retry time; a row with both is malformed and fails closed.
   if (row && typeof row.id === "string" && row.id && row.retry_after_seconds == null) return { ok: true, id: row.id };
-  const retry = Number(row?.retry_after_seconds);
-  if (row && row.id == null && Number.isFinite(retry) && retry >= 1) {
+  // A no carries a numeric retry time of at least a second and no id.
+  const retry = row?.retry_after_seconds;
+  if (row && row.id == null && typeof retry === "number" && Number.isFinite(retry) && retry >= 1) {
     return { ok: false, retryAfterSeconds: Math.ceil(retry) };
   }
   throw new Error("reserve_hearth_upload returned an invalid result");

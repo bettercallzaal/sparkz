@@ -74,6 +74,31 @@ test("a failed store gives the slot back", async () => {
   assert.equal(tables.hearth_uploads.length, 0);
 });
 
+test("a failed reservation call is 500 and stores nothing", async () => {
+  const { POST } = await import("./route");
+  const base = fakeClient(tables);
+  setServiceClientForTests({
+    ...base,
+    rpc: async (name: string, args: Record<string, unknown>) =>
+      name === "reserve_hearth_upload" ? { data: null, error: { message: "db down", code: "08006" } } : base.rpc(name, args),
+    storage: {
+      from: () => ({
+        upload: async (key: string) => { stored.push(key); return { error: null }; },
+        getPublicUrl: (key: string) => ({ data: { publicUrl: `https://storage.example/${key}` } }),
+      }),
+    },
+  });
+  const oldError = console.error;
+  console.error = (() => {}) as typeof console.error;
+  try {
+    assert.equal((await POST(upload(OWNER))).status, 500);
+  } finally {
+    console.error = oldError;
+  }
+  assert.equal(stored.length, 0);
+  assert.equal(tables.hearth_uploads.length, 0);
+});
+
 test("a signed-in non-owner is refused before anything is counted or stored", async () => {
   const { POST } = await import("./route");
   const res = await POST(upload(777777));

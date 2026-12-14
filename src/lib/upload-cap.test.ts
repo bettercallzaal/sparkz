@@ -99,6 +99,9 @@ for (const [name, data] of [
   ["a non-numeric retry time", [{ id: null, retry_after_seconds: "soon" }]],
   ["an empty id", [{ id: "", retry_after_seconds: null }]],
   ["both an id and a retry time", [{ id: "11111111-1111-4111-8111-111111111111", retry_after_seconds: 30 }]],
+  ["a retry time sent as a string", [{ id: null, retry_after_seconds: "30" }]],
+  ["a bare row, not a table", { id: "11111111-1111-4111-8111-111111111111", retry_after_seconds: null }],
+  ["two rows", [{ id: "11111111-1111-4111-8111-111111111111", retry_after_seconds: null }, { id: "22222222-2222-4222-8222-222222222222", retry_after_seconds: null }]],
 ] as const) {
   test(`a result with ${name} fails closed`, async () => {
     rpcOnly(async () => ({ data, error: null }));

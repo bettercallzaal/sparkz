@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { SESSION_COOKIE, mintSession, mintAddressSession, mintAccountSession } from "@/lib/session";
 import { setServiceClientForTests } from "@/lib/supabase/server";
-import { fakeClient, type FakeTables } from "@/lib/db/fake-client";
+import { fakeClient, setFakeMaxRows, type FakeTables } from "@/lib/db/fake-client";
 
 // In-app account deletion (App Store guideline 5.1.1(v)), against an in-memory database.
 const KEY = "test-only-session-secret-0123456789abcdef"; // throwaway, never a real secret
@@ -30,6 +30,7 @@ let nodeDown = false;
 
 afterEach(() => {
   globalThis.fetch = realFetch;
+  setFakeMaxRows(null);
   nodeDown = false;
 });
 
@@ -386,4 +387,34 @@ test("a retry after the account row failed to delete leaves no orphan account", 
   assert.equal((await POST(req({ fid: ME }))).status, 200);
   assert.equal(tables.accounts.length, 0);
   assert.equal(tables.account_identities.length, 0);
+});
+
+test("more backing rows than the server returns per query: every one is anonymised (Codex, 1fee09a3)", async () => {
+  // PostgREST caps each select (Supabase max-rows). Set the cap far below the row count, so
+  // one unpaginated read across all identities would leave rows linked to the person.
+  setFakeMaxRows(3);
+  const MANY = 23;
+  const pad = (i: number) => String(i).padStart(3, "0");
+  for (let i = 0; i < MANY; i++) {
+    tables.hearth_backers.push(
+      { id: `mf${pad(i)}`, hearth_id: THEIRS, backer_kind: "user", backer_id: `fid:${ME}`, kind: "boost", metadata: { ip_hash: `f${i}` } },
+      { id: `mw${pad(i)}`, hearth_id: THEIRS, backer_kind: "wallet", backer_id: WALLET, kind: "backing", amount_or_qty: i, metadata: { email: `w${i}@x.y`, tier: "t" } },
+      { id: `ma${pad(i)}`, hearth_id: THEIRS, backer_kind: "user", backer_id: `acct:${ACCOUNT}`, kind: "boost", metadata: { fid: ME } },
+    );
+  }
+  const { POST } = await import("./route");
+  const res = await POST(req({ account: { accountId: ACCOUNT, fid: ME, address: WALLET } }));
+  assert.equal(res.status, 200);
+  setFakeMaxRows(null);
+  assert.equal(tables.hearth_backers.length, ROWS + 3 * MANY, "no backing row is deleted");
+  for (const b of tables.hearth_backers) {
+    const id = String(b.id);
+    if (id.startsWith("mf") || id.startsWith("ma")) {
+      assert.equal(b.backer_id, `deleted:${id}`, `${id} is anonymised`);
+    } else if (id.startsWith("mw")) {
+      assert.equal(b.backer_id, WALLET, `${id} keeps the wallet`);
+      assert.deepEqual(b.metadata, { tier: "t" }, `${id} loses personal metadata`);
+    }
+  }
+  assert.equal(tables.hearth_backers.filter((b) => b.backer_id === `fid:${ME}` || b.backer_id === `acct:${ACCOUNT}`).length, 0);
 });

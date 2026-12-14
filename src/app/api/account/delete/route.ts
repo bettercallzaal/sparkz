@@ -79,6 +79,11 @@ const PERSONAL_META_KEYS = [
 // Keys on a Hearth's metadata saved about the person who opened it (create-spark).
 const HEARTH_PERSONAL_KEYS = ["owner_email", "ip_hash"] as const;
 
+// Backing rows are read in pages keyed on id, so the PostgREST row cap (Supabase's max-rows,
+// 1000 by default) cannot cut the list short. A page shorter than this is not taken as the
+// end, since the server cap may be lower: the loop stops only on an empty page.
+const BACKER_PAGE = 500;
+
 type OwnedHearth = { id: string; slug: string; name: string; status: string; metadata?: Record<string, unknown> | null };
 
 export async function POST(req: NextRequest) {
@@ -154,12 +159,20 @@ export async function POST(req: NextRequest) {
     {
       // Row by row, so each row's metadata loses the keys that can point back to a person
       // and keeps the rest.
-      const { data: rows, error: rowsErr } = await supabase
-        .from("hearth_backers")
-        .select("id, backer_id, metadata")
-        .in("backer_id", backerIds);
-      if (rowsErr) throw rowsErr;
-      for (const row of (rows as { id: string; backer_id: string; metadata: Record<string, unknown> | null }[]) ?? []) {
+      // Every matching row is read before any is rewritten, so the pages see one state.
+      type BackerRow = { id: string; backer_id: string; metadata: Record<string, unknown> | null };
+      const rows: BackerRow[] = [];
+      for (let after: string | null = null; ; ) {
+        let q = supabase.from("hearth_backers").select("id, backer_id, metadata").in("backer_id", backerIds);
+        if (after !== null) q = q.gt("id", after);
+        const { data, error: rowsErr } = await q.order("id", { ascending: true }).limit(BACKER_PAGE);
+        if (rowsErr) throw rowsErr;
+        const page = (data as BackerRow[] | null) ?? [];
+        if (page.length === 0) break;
+        rows.push(...page);
+        after = String(page[page.length - 1].id);
+      }
+      for (const row of rows) {
         const keepsWallet = addresses.includes(row.backer_id);
         const metadata = { ...(row.metadata ?? {}) };
         for (const k of PERSONAL_META_KEYS) delete metadata[k];

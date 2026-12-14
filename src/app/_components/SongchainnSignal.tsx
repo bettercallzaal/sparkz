@@ -56,9 +56,9 @@ export default function SongchainnSignal({ signal }: { signal: ScSignal }) {
 
       {top.length > 0 ? (
         <div className="mt-4">
-          <h3 className="text-sm font-medium">Hottest Sparks today</h3>
-          <p className="mb-1 text-xs text-muted">The 10 most streamed Sparks on this Torch in the last seven days. A new list every midnight.</p>
-          <SongchainnSongs songs={top} label="Hottest Sparks today" />
+          <h3 className="text-sm font-medium">Burning hottest today</h3>
+          <p className="mb-1 text-xs text-muted">The 10 songs with the most streams in the last seven days. A new list every midnight.</p>
+          <SongchainnSongs songs={top} label="Burning hottest today" />
         </div>
       ) : null}
 

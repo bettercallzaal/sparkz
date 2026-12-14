@@ -5,19 +5,22 @@ import Link from "next/link";
 import Avatar from "@/app/_components/Avatar";
 import Flame from "@/app/_components/Flame";
 import { BackButton, SANDBOX, type SongRow } from "@/app/_components/SongchainnSongs";
+import SparkCount, { Embers, useOnScreen } from "@/app/_components/SparkCount";
 import type { DirectoryItem } from "@/lib/directory";
 
 // Listen (/explore?music=1), laid out the way SONGCHAINN's Discover page is: covers in rows
 // that scroll sideways, each row with a name, never one long list (IMan, 14 Dec 2026). Top 10
 // today, the Hearths, then a row per Hearth. One player, held at the bottom of the screen, is
-// SONGCHAINN's own (sandboxed, loaded only on a tap). Plays in it do not add to SONGCHAINN's
-// stream counts. The words are Sparkz's own (IMan, 14 Dec 2026): a song is a Spark, an
-// artist's page is a Hearth, SONGCHAINN is the Torch that lit them.
+// SONGCHAINN's own (sandboxed, loaded only on a tap). It reports a play to
+// SONGCHAINN after 30 seconds heard, so listening here adds a stream. The words are Sparkz's own (IMan, 14 Dec 2026): an artist's
+// page is a Hearth, SONGCHAINN is the Torch, and stream counts burn but still say streams.
 
 export interface ListenArtistRow {
   name: string;
   href: string;
   image: string | null;
+  /** All their streams on SONGCHAINN. */
+  plays: number;
   songs: SongRow[];
 }
 
@@ -56,12 +59,13 @@ function Shelf({ title, note, href, children }: { title: string; note?: string; 
 }
 
 function SongCard({ song, playing, onPlay }: { song: SongRow; playing: boolean; onPlay: (s: SongRow) => void }) {
+  const [ref, live] = useOnScreen<HTMLDivElement>();
   return (
-    <>
+    <div ref={ref}>
       <button
         type="button"
         onClick={() => onPlay(song)}
-        aria-label={`Play ${song.title} by ${song.artist}`}
+        aria-label={`Play ${song.title} by ${song.artist}, ${song.plays} streams`}
         aria-pressed={playing}
         className={`group relative block aspect-square w-full overflow-hidden rounded-xl border bg-card ${playing ? "spark-glow border-accent" : "border-border"}`}
       >
@@ -72,6 +76,9 @@ function SongCard({ song, playing, onPlay }: { song: SongRow; playing: boolean; 
         {song.rank ? (
           <span className="absolute left-2 top-2 grid h-7 min-w-7 place-items-center rounded-full bg-black/75 px-1.5 text-sm font-bold text-accent">{song.rank}</span>
         ) : null}
+        <span aria-hidden className="fire-fade" />
+        <Embers n={song.plays} live={live} burst={playing} />
+        <SparkCount stacked n={song.plays} className="absolute bottom-2 left-2 text-base sm:text-lg" />
         <span className="absolute bottom-2 right-2 grid h-9 w-9 place-items-center rounded-full bg-accent text-black shadow-lg">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></svg>
         </span>
@@ -79,9 +86,8 @@ function SongCard({ song, playing, onPlay }: { song: SongRow; playing: boolean; 
       <p className="mt-2 truncate text-sm font-medium">{song.title}</p>
       <p className="truncate text-xs text-muted">
         {song.hearthHref ? <Link href={song.hearthHref} className="hover:text-foreground">{song.artist}</Link> : song.artist}
-        {" · "}{song.playsLabel}
       </p>
-    </>
+    </div>
   );
 }
 
@@ -105,22 +111,22 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
         <Flame className="h-7 w-7 flame-live" />
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Listen</h1>
-          <p className="text-sm text-muted">Every song here is a Spark. Tap a cover to play it, then back it.</p>
+          <p className="text-sm text-muted">Tap a cover to play. The more streams, the hotter a song burns.</p>
         </div>
       </div>
       <input
         type="search"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        placeholder="Search a Spark or a Hearth"
-        aria-label="Search a Spark or a Hearth"
+        placeholder="Search a song or a Hearth"
+        aria-label="Search a song or a Hearth"
         className="mb-8 min-h-11 w-full rounded-md border border-border bg-background px-3 py-2 text-base sm:text-sm"
       />
 
       {term ? (
         <section aria-label="Search results">
           <p role="status" className="mb-3 text-sm text-muted">
-            {found.length === 0 ? "No Sparks match that. Try another name." : `${found.length} ${found.length === 1 ? "Spark" : "Sparks"}`}
+            {found.length === 0 ? "No songs match that. Try another name." : `${found.length} ${found.length === 1 ? "song" : "songs"}`}
           </p>
           <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-5">
             {found.map((s) => <li key={s.id} className="min-w-0">{card(s)}</li>)}
@@ -128,19 +134,20 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
         </section>
       ) : (
         <>
-          {top.length > 0 ? <Shelf title="Hottest Sparks today" note="The signal from the SONGCHAINN Torch: most streamed in the last seven days.">{row(top)}</Shelf> : null}
+          {top.length > 0 ? <Shelf title="Burning hottest today" note="The signal from the SONGCHAINN Torch: the most streams in the last seven days.">{row(top)}</Shelf> : null}
           <Shelf title="Spark signals" note="Hearths lit by the SONGCHAINN Torch.">
             {artists.map((a) => (
-              <li key={a.href} className="w-24 shrink-0 snap-start sm:w-28">
+              <li key={a.href} className="w-28 shrink-0 snap-start sm:w-32">
                 <Link href={a.href} className="group block text-center">
                   <Avatar name={a.name} image={a.image} className="aspect-square h-auto w-full !rounded-full text-2xl" />
                   <span className="mt-2 block truncate text-sm font-medium group-hover:text-accent">{a.name}</span>
+                  <SparkCount n={a.plays} className="text-sm" />
                 </Link>
               </li>
             ))}
           </Shelf>
           {own.map((a) => <Shelf key={a.href} title={a.name} href={a.href}>{row(a.songs)}</Shelf>)}
-          {shared.length > 0 ? <Shelf title="More Sparks">{row(shared)}</Shelf> : null}
+          {shared.length > 0 ? <Shelf title="More songs">{row(shared)}</Shelf> : null}
           {hearths.length > 0 ? (
             <Shelf title="Music Hearths">
               {hearths.map((h) => (
@@ -164,9 +171,10 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
           <div className="mx-auto max-w-5xl">
             <div className="flex items-center justify-between gap-3">
               <a href={now.pageUrl} target="_blank" rel="noopener noreferrer" className="min-w-0 truncate text-sm hover:text-accent">
-                {now.title} <span className="text-muted">a Spark by {now.artist}</span>
+                {now.title} <span className="text-muted">by {now.artist}</span>
               </a>
               <div className="flex shrink-0 items-center gap-2">
+                <SparkCount key={`count-${now.id}`} n={now.plays} className="text-base" />
                 <BackButton key={now.id} songId={now.id} title={now.title} />
                 <button type="button" onClick={() => setNow(null)} aria-label="Close the player" className="grid h-9 w-9 place-items-center rounded-full border border-border text-muted hover:text-foreground">&times;</button>
               </div>

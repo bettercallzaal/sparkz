@@ -17,7 +17,8 @@ import { hearthPageGate } from "@/lib/hearth-page-gate";
 import { unionSets } from "@/lib/blocked-by-owner";
 import { isTorch, loadLitHearths, torchPartnerId, MAX_LIT, type TorchRelative } from "@/lib/torches";
 import { SONGCHAINN_PARTNER } from "@/lib/partner-songchainn";
-import { formatCount, glowingHearths, loadScArtists, loadScSignal, type ScArtist } from "@/lib/songchainn-feed";
+import { glowingHearths, loadScArtists, loadScSignal, type ScArtist } from "@/lib/songchainn-feed";
+import SparkCount from "@/app/_components/SparkCount";
 import SongchainnSignal from "@/app/_components/SongchainnSignal";
 import Flame from "@/app/_components/Flame";
 
@@ -137,8 +138,8 @@ export default async function TorchPage({ params }: { params: Promise<{ slug: st
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{h.name}</span>
                     {h.sc ? (
-                      <span className="block truncate text-xs text-muted">
-                        {formatCount(h.sc.plays)} streams · {h.sc.songs} {h.sc.songs === 1 ? "Spark" : "Sparks"}
+                      <span className="flex items-center gap-2 text-xs text-muted">
+                        <SparkCount n={h.sc.plays} className="text-sm" /> {h.sc.songs} {h.sc.songs === 1 ? "song" : "songs"}
                       </span>
                     ) : null}
                   </span>

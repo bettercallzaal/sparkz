@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Flame from "./Flame";
+import SparkCount from "./SparkCount";
 
 // A SONGCHAINN artist's songs on their Hearth (or the day's top 10 on the Torch page): tap a
 // song and SONGCHAINN's own player opens in place, one at a time, sandboxed like every other
@@ -46,7 +47,7 @@ export function BackButton({ songId, title }: { songId: string; title: string })
       const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; data?: { counted?: boolean } } | null;
       if (res.status === 401) {
         setState("signin");
-        setNote("Sign in to back this Spark.");
+        setNote("Sign in to back this song.");
         return;
       }
       if (!res.ok || !json?.ok) {
@@ -55,7 +56,7 @@ export function BackButton({ songId, title }: { songId: string; title: string })
         return;
       }
       setState("done");
-      setNote(json.data?.counted ? `You are backing ${title}. It counts on SONGCHAINN too.` : "You already back this Spark. Once per person.");
+      setNote(json.data?.counted ? `You are backing ${title}. It counts on SONGCHAINN too.` : "You already back this song. Once per person.");
     } catch {
       setState("error");
       setNote("Could not back it. Try again.");
@@ -123,9 +124,9 @@ export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; la
                 </a>
                 <p className="truncate text-xs text-muted">
                   {s.hearthHref ? <a href={s.hearthHref} className="hover:text-foreground">{s.artist}</a> : s.artist}
-                  {" · "}
-                  {s.playsLabel} streams{s.weekLabel ? ` · ${s.weekLabel} this week` : ""}
+                  {s.weekLabel ? ` · ${s.weekLabel} this week` : ""}
                 </p>
+                <SparkCount n={s.plays} className="text-sm" />
               </div>
               <BackButton songId={s.id} title={s.title} />
             </div>

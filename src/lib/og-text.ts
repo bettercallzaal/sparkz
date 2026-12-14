@@ -6,5 +6,6 @@ export const OG_SUBTITLE_MAX = 160;
 export function capOgText(text: string, max: number): string {
   const clean = text.replace(/\s+/g, " ").trim();
   const chars = Array.from(clean);
-  return chars.length <= max ? clean : `${chars.slice(0, max - 1).join("").trimEnd()}...`;
+  // The three dots count toward the cap, so the result is never longer than max.
+  return chars.length <= max ? clean : `${chars.slice(0, Math.max(0, max - 3)).join("").trimEnd()}...`;
 }

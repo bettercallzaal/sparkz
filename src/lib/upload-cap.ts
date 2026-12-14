@@ -28,7 +28,8 @@ export async function reserveHearthUpload(hearthId: string): Promise<UploadReser
   });
   if (error) throw error;
   const row = (Array.isArray(data) ? data[0] : data) as { id?: unknown; retry_after_seconds?: unknown } | null | undefined;
-  if (row && typeof row.id === "string" && row.id) return { ok: true, id: row.id };
+  // A yes carries an id and no retry time; a row with both is malformed and fails closed.
+  if (row && typeof row.id === "string" && row.id && row.retry_after_seconds == null) return { ok: true, id: row.id };
   const retry = Number(row?.retry_after_seconds);
   if (row && row.id == null && Number.isFinite(retry) && retry >= 1) {
     return { ok: false, retryAfterSeconds: Math.ceil(retry) };

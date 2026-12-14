@@ -98,6 +98,7 @@ for (const [name, data] of [
   ["a zero retry time", [{ id: null, retry_after_seconds: 0 }]],
   ["a non-numeric retry time", [{ id: null, retry_after_seconds: "soon" }]],
   ["an empty id", [{ id: "", retry_after_seconds: null }]],
+  ["both an id and a retry time", [{ id: "11111111-1111-4111-8111-111111111111", retry_after_seconds: 30 }]],
 ] as const) {
   test(`a result with ${name} fails closed`, async () => {
     rpcOnly(async () => ({ data, error: null }));

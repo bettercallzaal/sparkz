@@ -2,7 +2,7 @@ import { getServiceClient } from "@/lib/supabase/server";
 
 // Per-Hearth daily upload cap (ORD-1374, Jose's review 3 Dec 2026; shipped under ORD-2250).
 // A Hearth owner can upload pictures from the Manage page; without a cap one owner account
-// could fill the public storage bucket. Counted in Postgres (hearth_uploads, migration 0028),
+// could fill the public storage bucket. Counted in Postgres (hearth_uploads, migration 0032),
 // so the cap holds across server instances.
 //
 // One database call, reserve_hearth_upload, counts and inserts under a per-Hearth advisory

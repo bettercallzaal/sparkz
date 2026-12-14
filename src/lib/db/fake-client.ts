@@ -130,7 +130,7 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
   }
 }
 
-// Mirrors migration 0028's reserve_hearth_upload: count the Hearth's rows inside the window
+// Mirrors migration 0032's reserve_hearth_upload: count the Hearth's rows inside the window
 // (Date.now() stands in for the database clock), then insert one or report when to retry.
 // Single-threaded, so the fake needs no lock.
 function fakeReserveHearthUpload(tables: FakeTables, args: Record<string, unknown>) {

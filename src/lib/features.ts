@@ -48,11 +48,12 @@ export const FEATURES: readonly Feature[] = [
     ],
   },
   // src/app/_components/OtherSignIn.tsx; live GET /api/auth/providers: apple and github on,
-  // email and google off. The iPhone app hides the Apple and GitHub buttons.
+  // email and google off. The iPhone app hides the web buttons; Apple shows there as the
+  // phone's own Apple button (native.ts nativeAppleAvailable), and GitHub is not offered yet.
   {
     id: "sign-in",
     title: "Sign in your way",
-    body: "On the web: sign in with Apple, GitHub or an account you already use. In the iPhone app the Apple and GitHub buttons are hidden.",
+    body: "On the web: sign in with Apple, GitHub or an account you already use. In the iPhone app, Apple sign-in uses the phone's own Apple button, and GitHub is not offered there yet.",
     links: [{ label: "Sign in", href: "/profile" }],
   },
   // src/app/api/boost/route.ts: any signed-in person can boost (ALPHA_LOCK is false in

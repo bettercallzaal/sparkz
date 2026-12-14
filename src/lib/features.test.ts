@@ -33,6 +33,15 @@ test("Member badges says only that it opens soon, and no tech names the sign-in 
   assert.doesNotMatch(copy, /wallet|farcaster|\bbase\b/i);
 });
 
+test("the sign-in copy matches the app: Apple stays in the iPhone app, only GitHub is missing", () => {
+  // OtherSignIn.tsx: in the iPhone app the web buttons are hidden, Apple shows as a native button.
+  const signIn = FEATURES.find((f) => f.id === "sign-in");
+  assert.ok(signIn);
+  assert.doesNotMatch(signIn.body, /Apple and GitHub buttons are hidden|Apple[^.]*\bhidden\b/i);
+  assert.match(signIn.body, /iPhone app, Apple sign-in uses the phone's own Apple button/);
+  assert.match(signIn.body, /GitHub is not offered there yet/);
+});
+
 test("every live feature has at least one link", () => {
   for (const f of FEATURES) assert.ok(f.links.length > 0, f.id);
 });

@@ -529,9 +529,9 @@ test("private repository deliveries delete public rows without retaining private
 
 test("repository privatized and deleted events revoke by immutable id", async () => {
   await POST(request(payload(), { deliveryId: "delivery-first" }));
-  const repositoryEvent = (action: string) => ({
+  const repositoryEvent = (action: string, updatedAt?: string) => ({
     action,
-    repository: { id: 123, full_name: "bettercallzaal/sparkz" },
+    repository: { id: 123, full_name: "bettercallzaal/sparkz", ...(updatedAt ? { updated_at: updatedAt } : {}) },
   });
 
   const privatized = await POST(request(repositoryEvent("privatized"), { event: "repository" }));
@@ -542,9 +542,12 @@ test("repository privatized and deleted events revoke by immutable id", async ()
   assert.equal(deleteAttempts[0].column, "repo_id");
 
   await POST(request(payload(), { deliveryId: "delivery-second" }));
-  const deleted = await POST(request(repositoryEvent("deleted"), { event: "repository" }));
+  const deleted = await POST(request(repositoryEvent("deleted", "2026-11-30T19:00:00Z"), { event: "repository" }));
   assert.equal(deleted.status, 200);
+  assert.deepEqual(await deleted.json(), { ok: true, revoked: true, action: "deleted" });
   assert.equal(records.length, 0);
+  assert.equal(repoAccess.get(123)?.revoked, true);
+  assert.equal(repoAccess.get(123)?.updated_at, "2026-11-30T19:00:00.000Z");
 });
 
 test("rename backfills owner-qualified legacy rows so later privatization removes them", async () => {
@@ -575,6 +578,48 @@ test("a private repository renamed with no prior access row ends revoked", async
 test("a public repository renamed with no prior access row starts open", async () => {
   await POST(request({ action: "renamed", repository: { id: 123, full_name: "bettercallzaal/sparkz-renamed", visibility: "public" } }, { event: "repository" }));
   assert.equal(repoAccess.get(123)?.revoked, false);
+});
+
+test("a repository renamed with no visibility field and no prior access row starts revoked", async () => {
+  const renamed = await POST(request({ action: "renamed", repository: { id: 123, full_name: "bettercallzaal/sparkz-renamed" } }, { event: "repository" }));
+  assert.equal(renamed.status, 200);
+  assert.equal(repoAccess.get(123)?.revoked, true);
+});
+
+test("a private rename revokes an existing open access row and keeps its updated_at", async () => {
+  repoAccess.set(123, { repo_id: 123, repo: "bettercallzaal/sparkz", revoked: false, updated_at: "2026-12-01T10:00:00.000Z" });
+  const renamed = await POST(request({ action: "renamed", repository: { id: 123, full_name: "bettercallzaal/sparkz-renamed", visibility: "private" } }, { event: "repository" }));
+  assert.equal(renamed.status, 200);
+  assert.equal(repoAccess.get(123)?.revoked, true);
+  assert.equal(repoAccess.get(123)?.repo, "bettercallzaal/sparkz-renamed");
+  assert.equal(repoAccess.get(123)?.updated_at, "2026-12-01T10:00:00.000Z");
+});
+
+test("a rename with no visibility field revokes an existing open access row", async () => {
+  repoAccess.set(123, { repo_id: 123, repo: "bettercallzaal/sparkz", revoked: false, updated_at: "2026-12-01T10:00:00.000Z" });
+  await POST(request({ action: "renamed", repository: { id: 123, full_name: "bettercallzaal/sparkz-renamed" } }, { event: "repository" }));
+  assert.equal(repoAccess.get(123)?.revoked, true);
+});
+
+test("a private rename revokes an open row inserted concurrently with the read", async () => {
+  afterAccessRead = () => repoAccess.set(123, { repo_id: 123, repo: "bettercallzaal/sparkz", revoked: false, updated_at: "2026-11-01T00:00:00.000Z" });
+  const renamed = await POST(request({ action: "renamed", repository: { id: 123, full_name: "bettercallzaal/sparkz-renamed", visibility: "private" } }, { event: "repository" }));
+  assert.equal(renamed.status, 200);
+  assert.equal(repoAccess.get(123)?.revoked, true);
+  assert.equal(repoAccess.get(123)?.updated_at, "2026-11-01T00:00:00.000Z");
+});
+
+test("a public rename never reopens a revoked row, existing or inserted concurrently", async () => {
+  repoAccess.set(123, { repo_id: 123, repo: "bettercallzaal/sparkz", revoked: true, updated_at: "2026-12-01T10:00:00.000Z" });
+  await POST(request({ action: "renamed", repository: { id: 123, full_name: "bettercallzaal/sparkz-renamed", visibility: "public" } }, { event: "repository" }));
+  assert.equal(repoAccess.get(123)?.revoked, true);
+  assert.equal(repoAccess.get(123)?.repo, "bettercallzaal/sparkz-renamed");
+
+  repoAccess = new Map();
+  afterAccessRead = () => repoAccess.set(124, { repo_id: 124, repo: "bettercallzaal/other", revoked: true, updated_at: "2026-11-01T00:00:00.000Z" });
+  await POST(request({ action: "renamed", repository: { id: 124, full_name: "bettercallzaal/other-renamed", visibility: "public" } }, { event: "repository" }));
+  assert.equal(repoAccess.get(124)?.revoked, true);
+  assert.equal(repoAccess.get(124)?.updated_at, "2026-11-01T00:00:00.000Z");
 });
 
 test("a private delivery older than the access row still revokes and deletes", async () => {

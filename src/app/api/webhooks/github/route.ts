@@ -115,20 +115,27 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         const { data: existing, error: readError } = await db.from("repository_contribution_access")
           .select("revoked,updated_at").eq("repo_id", repository.id).maybeSingle();
         if (readError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
-        if (existing) {
-          const { error } = await db.from("repository_contribution_access").update({ repo: repository.full_name }).eq("repo_id", repository.id);
-          if (error) return NextResponse.json({ error: "Internal error" }, { status: 500 });
-        } else {
+        // A rename never opens access: only a confirmed public repository starts open.
+        // A private, internal or unstated visibility starts revoked.
+        const confirmedPublic = repository.visibility === "public";
+        if (!existing) {
+          // Insert only when absent. A row written concurrently is kept here and handled by
+          // the update below, so this insert can never reopen it or move its updated_at back.
           const { error } = await db.from("repository_contribution_access").upsert({
             repo_id: repository.id,
             repo: repository.full_name,
-            // A rename never opens access: only a confirmed public repository starts open.
-            // A private, internal or unstated visibility starts revoked.
-            revoked: repository.visibility !== "public",
+            revoked: !confirmedPublic,
             updated_at: new Date(0).toISOString(),
           }, { onConflict: "repo_id", ignoreDuplicates: true });
           if (error) return NextResponse.json({ error: "Internal error" }, { status: 500 });
         }
+        // Runs on every rename, so an existing row, a row just inserted and a row inserted
+        // concurrently all end revoked unless the repository is confirmed public. A public
+        // rename only renames: it never sets revoked false. updated_at is left unchanged.
+        const { error: renameError } = await db.from("repository_contribution_access")
+          .update(confirmedPublic ? { repo: repository.full_name } : { repo: repository.full_name, revoked: true })
+          .eq("repo_id", repository.id);
+        if (renameError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
         return NextResponse.json({ ok: true, renamed: true });
       }
       if (action === "publicized") {

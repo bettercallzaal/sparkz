@@ -179,12 +179,18 @@ export async function loadListenArtists(openHearths: ReadonlySet<string>, fetche
     .sort((a, b) => b.plays - a.plays);
   const feeds = await Promise.all(open.map((a) => loadScArtist(a.slug, fetcher)));
   if (open.length > 0 && feeds.every((f) => f === null)) return null;
+  // A song shared by two artists shows once, on the first row it makes. It is marked seen
+  // only once it is in a row, so one that missed an earlier artist's top LISTEN_PER_ARTIST
+  // still shows on the next artist's row.
   const seen = new Set<string>();
   return open.flatMap((a, i) => {
-    const songs = [...(feeds[i]?.songs ?? [])]
-      .sort((x, y) => y.plays - x.plays)
-      .filter((s) => !seen.has(s.id) && seen.add(s.id))
-      .slice(0, LISTEN_PER_ARTIST);
+    const songs: ScSong[] = [];
+    for (const s of [...(feeds[i]?.songs ?? [])].sort((x, y) => y.plays - x.plays)) {
+      if (songs.length >= LISTEN_PER_ARTIST) break;
+      if (seen.has(s.id)) continue;
+      seen.add(s.id);
+      songs.push(s);
+    }
     return songs.length > 0 ? [{ name: a.name, hearth_slug: a.hearth_slug, image: a.image, plays: a.plays, songs }] : [];
   });
 }

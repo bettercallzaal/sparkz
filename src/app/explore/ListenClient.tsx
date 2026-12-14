@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { searchListen } from "@/lib/listen-search";
 import Link from "next/link";
 import Avatar from "@/app/_components/Avatar";
 import Flame from "@/app/_components/Flame";
@@ -98,9 +99,7 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
   const own = artists.filter((a) => a.songs.length >= OWN_ROW);
   const shared = artists.filter((a) => a.songs.length < OWN_ROW).flatMap((a) => a.songs);
   const term = q.trim().toLowerCase();
-  const found = term
-    ? artists.flatMap((a) => a.songs.filter((s) => `${s.title} ${s.artist} ${a.name}`.toLowerCase().includes(term)))
-    : [];
+  const found = searchListen(term, top, artists);
   const card = (s: SongRow) => <SongCard song={s} playing={now?.id === s.id} onPlay={setNow} />;
   const row = (songs: SongRow[]) => songs.map((s) => <li key={s.id} className="w-36 shrink-0 snap-start sm:w-44">{card(s)}</li>);
 

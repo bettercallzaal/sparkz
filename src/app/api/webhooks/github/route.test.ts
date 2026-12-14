@@ -345,6 +345,18 @@ test("a repository with no mapped Hearth is ignored", async () => {
   assert.equal(writeAttempts, 0);
 });
 
+test("a public repository with no mapped Hearth writes no access row", async () => {
+  const unmapped = payload({ repository: { id: 777, full_name: "other/repo", visibility: "public", updated_at: "2026-11-30T18:00:00Z" } });
+  assert.deepEqual(await (await POST(request(unmapped, { deliveryId: "d-unmapped" }))).json(), { ok: true, ignored: true });
+  // Sparkz stores nothing about a repository it does not record: no access row, no record.
+  assert.equal(repoAccess.has(777), false);
+  assert.equal(records.length, 0);
+  // A mapped repository's first public delivery still creates its access row.
+  await POST(request(payload(), { deliveryId: "d-mapped" }));
+  assert.equal(repoAccess.get(123)?.revoked, false);
+  assert.equal(records.length, 1);
+});
+
 test("repository name with like wildcards matches only itself", async () => {
   hearths = [{ id: HEARTH_ID, slug: "sparkz", metadata: { repo_owner: "org", repo_name: "a_b" } }];
   const response = await POST(request(payload({ repository: { id: 778, full_name: "org/axb", visibility: "public", updated_at: "2026-11-30T18:00:00Z" } })));

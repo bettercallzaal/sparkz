@@ -35,6 +35,7 @@ const ROUTES: Record<string, () => Promise<{ POST: (req: NextRequest) => Promise
   waitlist: () => import("./waitlist/route"),
   "partners/songchainn/hearths": () => import("./partners/songchainn/hearths/route"),
   "partners/songchainn/sparks": () => import("./partners/songchainn/sparks/route"),
+  "partners/songchainn/support": () => import("./partners/songchainn/support/route"),
 };
 
 const KEY = "test-only-session-secret-0123456789abcdef"; // throwaway, never a real secret
@@ -58,6 +59,6 @@ for (const [path, load] of Object.entries(ROUTES)) {
   });
 }
 
-test("the table covers the 17 gated routes listed in issue #381 plus boost, team, waitlist, account delete the two SONGCHAINN partner routes admin partner-link and embeds resolve", () => {
-  assert.equal(Object.keys(ROUTES).length, 25);
+test("the table covers the 17 gated routes listed in issue #381 plus boost, team, waitlist, account delete the three SONGCHAINN partner routes admin partner-link and embeds resolve", () => {
+  assert.equal(Object.keys(ROUTES).length, 26);
 });

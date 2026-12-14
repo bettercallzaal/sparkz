@@ -16,7 +16,7 @@ const KIND_LABEL: Record<Spark["kind"], string> = {
   event: "Event",
 };
 
-// Sparks on a Hearth (migration 0008): each one an event, newest first. On the Hearth page
+// Sparks on a Hearth (migration 0008): each one an event, newest first by its date (occurred_at). On the Hearth page
 // visitors see live and ended Sparks; with `manage` (the owner's settings page) it also shows
 // planned and cancelled ones, a "Light a Spark" form and status buttons. /api/sparks checks
 // owner-or-admin on every write; this only decides what to show.
@@ -116,6 +116,7 @@ export default function SparksPanel({
               <GoalBar metric={s.goal_metric} target={s.goal_target} counts={counts} />
             ) : null}
             <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted">
+              <span>{new Date(s.occurred_at ?? s.created_at).toLocaleDateString()}</span>
               {s.ends_at && <span>Ends {new Date(s.ends_at).toLocaleDateString()}</span>}
               {onchainHref(s.chain_ref) && (
                 <a href={onchainHref(s.chain_ref) ?? undefined} target="_blank" rel="noreferrer" className="web-only text-accent hover:underline">
@@ -186,6 +187,7 @@ function LightSparkForm({ hearthId, onDone }: { hearthId: string; onDone: () => 
   const [goal, setGoal] = useState("");
   const [onchain, setOnchain] = useState("");
   const [live, setLive] = useState(true);
+  const [date, setDate] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const input =
@@ -214,6 +216,7 @@ function LightSparkForm({ hearthId, onDone }: { hearthId: string; onDone: () => 
         kind,
         title: title.trim(),
         status: live ? "live" : "planned",
+        ...(date ? { occurred_at: new Date(`${date}T12:00:00Z`).toISOString() } : {}),
         link: link.trim() || null,
         goal_metric: target ? "backers" : null,
         goal_target: target,
@@ -227,6 +230,7 @@ function LightSparkForm({ hearthId, onDone }: { hearthId: string; onDone: () => 
       setLink("");
       setGoal("");
       setOnchain("");
+      setDate("");
       onDone();
     } else setMsg(json.error ?? `Could not light it (${res.status}).`);
   };
@@ -256,6 +260,10 @@ function LightSparkForm({ hearthId, onDone }: { hearthId: string; onDone: () => 
         <label className="flex flex-col gap-1 text-xs text-muted sm:col-span-2">
           Onchain, if any: a contract address or transaction on Base (optional)
           <input value={onchain} onChange={(e) => setOnchain(e.target.value)} placeholder="0x..." spellCheck={false} className={input} />
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-muted">
+          Date (optional, may be in the past)
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={input} />
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted">
           Backer goal (optional)

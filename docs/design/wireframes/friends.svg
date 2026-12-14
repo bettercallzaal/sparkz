@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2034" height="930" viewBox="0 0 2034 930">
+<defs><marker id="arrowhead" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="context-stroke"/></marker><marker id="arrowhead-start" markerWidth="8" markerHeight="8" refX="1" refY="4" orient="auto"><path d="M8,0 L0,4 L8,8 z" fill="context-stroke"/></marker></defs>
+<rect width="100%" height="100%" fill="#121110"/>
+<rect x="16" y="50" width="410" height="864" rx="8" stroke="#5A5040" stroke-width="1" fill="#1F1B15" opacity="1"/>
+<rect x="26" y="60" width="390" height="844" rx="0" stroke="#2B2418" stroke-width="1" fill="#0A0908" opacity="1"/>
+<text x="26" y="32" fill="#A29A88" font-family="Arial, sans-serif" font-size="16" text-anchor="start" opacity="1"><tspan x="26" dy="0">People - Friends, Following, Followers</tspan></text>
+<text x="42" y="106" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="22" text-anchor="start" opacity="1"><tspan x="42" dy="0">&lt;  People</tspan></text>
+<rect x="42" y="130" width="86.8" height="28" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="53" y="150" fill="#E8C66A" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="53" dy="0">Friends 9</tspan></text>
+<rect x="136.8" y="130" width="108.4" height="28" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="147.8" y="150" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="147.8" dy="0">Following 12</tspan></text>
+<rect x="253.2" y="130" width="108.4" height="28" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="264.2" y="150" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="264.2" dy="0">Followers 10</tspan></text>
+<rect x="42" y="172" width="358" height="36" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="54" y="195" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="54" dy="0">Search people</tspan></text>
+<rect x="42" y="224" width="358" height="56" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="70" cy="252" rx="18" ry="18" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="98" y="249" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="98" dy="0">Ava</tspan></text>
+<text x="98" y="268" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="98" dy="0">You follow each other</tspan></text>
+<rect x="296" y="239" width="92" height="26" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="342" y="256.8" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="342" dy="0">Friends</tspan></text>
+<text x="250" y="257" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="250" dy="0">Pinned</tspan></text>
+<rect x="42" y="288" width="358" height="56" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="70" cy="316" rx="18" ry="18" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="98" y="313" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="98" dy="0">Kito</tspan></text>
+<text x="98" y="332" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="98" dy="0">You follow each other</tspan></text>
+<rect x="296" y="303" width="92" height="26" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="342" y="320.8" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="342" dy="0">Friends</tspan></text>
+<text x="250" y="321" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="250" dy="0">Pinned</tspan></text>
+<rect x="42" y="352" width="358" height="56" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="70" cy="380" rx="18" ry="18" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="98" y="377" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="98" dy="0">Rue</tspan></text>
+<text x="98" y="396" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="98" dy="0">You follow each other</tspan></text>
+<rect x="296" y="367" width="92" height="26" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="342" y="384.8" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="342" dy="0">Friends</tspan></text>
+<text x="250" y="385" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="250" dy="0">Pinned</tspan></text>
+<rect x="42" y="416" width="358" height="56" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="70" cy="444" rx="18" ry="18" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="98" y="441" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="98" dy="0">Jun</tspan></text>
+<text x="98" y="460" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="98" dy="0">You follow each other</tspan></text>
+<rect x="296" y="431" width="92" height="26" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="342" y="448.8" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="342" dy="0">Friends</tspan></text>
+<text x="250" y="449" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="250" dy="0">Pin</tspan></text>
+<rect x="42" y="480" width="358" height="56" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="70" cy="508" rx="18" ry="18" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="98" y="505" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="98" dy="0">Sol</tspan></text>
+<text x="98" y="524" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="98" dy="0">You follow each other</tspan></text>
+<rect x="296" y="495" width="92" height="26" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="342" y="512.8" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="342" dy="0">Friends</tspan></text>
+<text x="250" y="513" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="250" dy="0">Pin</tspan></text>
+<rect x="42" y="544" width="358" height="56" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="70" cy="572" rx="18" ry="18" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="98" y="569" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="98" dy="0">Mara</tspan></text>
+<text x="98" y="588" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="98" dy="0">You follow each other</tspan></text>
+<rect x="296" y="559" width="92" height="26" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="342" y="576.8" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="342" dy="0">Friends</tspan></text>
+<text x="250" y="577" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="250" dy="0">Pin</tspan></text>
+<polyline points="26,844 416,844" fill="none" stroke="#2B2418" stroke-width="1" opacity="1"/>
+<text x="74.75" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="74.75" dy="0">Home</tspan></text>
+<text x="172.25" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="172.25" dy="0">My Hearths</tspan></text>
+<text x="269.75" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="269.75" dy="0">My Sparkz</tspan></text>
+<text x="367.25" y="878" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="367.25" dy="0">Me</tspan></text>
+<text x="440" y="142" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Zaal, 2 Dec: one-way Follow.</tspan></text>
+<text x="440" y="157" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Two people who follow each</tspan></text>
+<text x="440" y="172" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">other are Friends. No requests.</tspan></text>
+<text x="440" y="236" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Pin puts a Friend in the row on</tspan></text>
+<text x="440" y="251" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">your profile. Up to 5.</tspan></text>
+<text x="440" y="266" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Tapping Friends unfollows</tspan></text>
+<text x="440" y="281" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">(with a confirm).</tspan></text>
+<text x="440" y="492" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="440" dy="0">Only you see these lists.</tspan></text>
+<rect x="696" y="50" width="410" height="864" rx="8" stroke="#5A5040" stroke-width="1" fill="#1F1B15" opacity="1"/>
+<rect x="706" y="60" width="390" height="844" rx="0" stroke="#2B2418" stroke-width="1" fill="#0A0908" opacity="1"/>
+<text x="706" y="32" fill="#A29A88" font-family="Arial, sans-serif" font-size="16" text-anchor="start" opacity="1"><tspan x="706" dy="0">People - the two not-followed-back lists</tspan></text>
+<text x="722" y="106" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="22" text-anchor="start" opacity="1"><tspan x="722" dy="0">&lt;  People</tspan></text>
+<text x="722" y="145" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="722" dy="0">You follow, they have not followed back</tspan></text>
+<rect x="722" y="156" width="358" height="56" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="750" cy="184" rx="18" ry="18" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="778" y="181" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="778" dy="0">Jo</tspan></text>
+<text x="778" y="200" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="778" dy="0">You follow</tspan></text>
+<rect x="976" y="171" width="92" height="26" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="1022" y="188.8" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1022" dy="0">Following</tspan></text>
+<rect x="722" y="220" width="358" height="56" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="750" cy="248" rx="18" ry="18" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="778" y="245" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="778" dy="0">Pax</tspan></text>
+<text x="778" y="264" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="778" dy="0">You follow</tspan></text>
+<rect x="976" y="235" width="92" height="26" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="1022" y="252.8" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1022" dy="0">Following</tspan></text>
+<rect x="722" y="284" width="358" height="56" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="750" cy="312" rx="18" ry="18" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="778" y="309" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="778" dy="0">Lin</tspan></text>
+<text x="778" y="328" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="778" dy="0">You follow</tspan></text>
+<rect x="976" y="299" width="92" height="26" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="1022" y="316.8" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1022" dy="0">Following</tspan></text>
+<text x="722" y="379" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="722" dy="0">They follow you, you have not followed back</tspan></text>
+<rect x="722" y="390" width="358" height="56" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="750" cy="418" rx="18" ry="18" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="778" y="415" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="778" dy="0">Ode</tspan></text>
+<text x="778" y="434" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="778" dy="0">Follows you</tspan></text>
+<rect x="976" y="405" width="92" height="26" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="1022" y="422.8" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1022" dy="0">Follow back</tspan></text>
+<rect x="722" y="454" width="358" height="56" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="750" cy="482" rx="18" ry="18" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="778" y="479" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="778" dy="0">Tam</tspan></text>
+<text x="778" y="498" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="778" dy="0">Follows you</tspan></text>
+<rect x="976" y="469" width="92" height="26" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="1022" y="486.8" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1022" dy="0">Follow back</tspan></text>
+<text x="722" y="548" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="722" dy="0">Follow back makes you Friends at once.</tspan></text>
+<polyline points="706,844 1096,844" fill="none" stroke="#2B2418" stroke-width="1" opacity="1"/>
+<text x="754.75" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="754.75" dy="0">Home</tspan></text>
+<text x="852.25" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="852.25" dy="0">My Hearths</tspan></text>
+<text x="949.75" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="949.75" dy="0">My Sparkz</tspan></text>
+<text x="1047.25" y="878" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1047.25" dy="0">Me</tspan></text>
+<text x="1120" y="144" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">Zaal, 2 Dec: the two lists.</tspan></text>
+<text x="1120" y="159" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">Drawn as two sections on one</tspan></text>
+<text x="1120" y="174" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">screen, reached from the</tspan></text>
+<text x="1120" y="189" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">Following and Followers counts.</tspan></text>
+<text x="1120" y="402" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">Follow back is the only action.</tspan></text>
+<text x="1120" y="417" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">No notification push in v1;</tspan></text>
+<text x="1120" y="432" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1120" dy="0">the list is where you find them.</tspan></text>
+<rect x="1376" y="50" width="410" height="864" rx="8" stroke="#5A5040" stroke-width="1" fill="#1F1B15" opacity="1"/>
+<rect x="1386" y="60" width="390" height="844" rx="0" stroke="#2B2418" stroke-width="1" fill="#0A0908" opacity="1"/>
+<text x="1386" y="32" fill="#A29A88" font-family="Arial, sans-serif" font-size="16" text-anchor="start" opacity="1"><tspan x="1386" dy="0">Follow where a person already appears (alpha)</tspan></text>
+<text x="1402" y="106" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="22" text-anchor="start" opacity="1"><tspan x="1402" dy="0">&lt;  Sparkz</tspan></text>
+<text x="1402" y="145" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1402" dy="0">On a Hearth: Team</tspan></text>
+<rect x="1402" y="156" width="358" height="56" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="1430" cy="184" rx="18" ry="18" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="1458" y="181" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="1458" dy="0">Ava</tspan></text>
+<text x="1458" y="200" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1458" dy="0">Owner</tspan></text>
+<rect x="1656" y="171" width="92" height="26" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="1702" y="188.8" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1702" dy="0">Friends</tspan></text>
+<rect x="1402" y="220" width="358" height="56" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="1430" cy="248" rx="18" ry="18" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="1458" y="245" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="1458" dy="0">Jo</tspan></text>
+<text x="1458" y="264" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1458" dy="0">Contributor, 4 merged PRs</tspan></text>
+<rect x="1656" y="235" width="92" height="26" rx="8" stroke="#A29A88" stroke-width="1" fill="#26211A" opacity="1"/>
+<text x="1702" y="252.8" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1702" dy="0">Following</tspan></text>
+<rect x="1402" y="284" width="358" height="56" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<ellipse cx="1430" cy="312" rx="18" ry="18" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="1458" y="309" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="1458" dy="0">Ode</tspan></text>
+<text x="1458" y="328" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1458" dy="0">Backer</tspan></text>
+<rect x="1656" y="299" width="92" height="26" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="1702" y="316.8" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1702" dy="0">Follow</tspan></text>
+<text x="1402" y="379" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1402" dy="0">Activity</tspan></text>
+<rect x="1402" y="390" width="358" height="48" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<text x="1414" y="419" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1414" dy="0">Tam boosted Sparkz  -  2h</tspan></text>
+<rect x="1656" y="401" width="92" height="26" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="1702" y="418.8" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1702" dy="0">Follow back</tspan></text>
+<text x="1402" y="473" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1402" dy="0">Project card</tspan></text>
+<rect x="1402" y="484" width="358" height="120" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<rect x="1414" y="496" width="48" height="48" rx="8" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="1474" y="515" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="15" text-anchor="start" opacity="1"><tspan x="1474" dy="0">COC Concertz</tspan></text>
+<text x="1474" y="534" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1474" dy="0">Live music Hearth</tspan></text>
+<ellipse cx="1428" cy="574" rx="14" ry="14" stroke="#2B2418" stroke-width="1" fill="#2B2418" opacity="1"/>
+<text x="1450" y="579" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="1450" dy="0">by Kito</tspan></text>
+<rect x="1656" y="560" width="92" height="26" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
+<text x="1702" y="577.8" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1702" dy="0">Follow</tspan></text>
+<polyline points="1386,844 1776,844" fill="none" stroke="#2B2418" stroke-width="1" opacity="1"/>
+<text x="1434.75" y="878" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1434.75" dy="0">Home</tspan></text>
+<text x="1532.25" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1532.25" dy="0">My Hearths</tspan></text>
+<text x="1629.75" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1629.75" dy="0">My Sparkz</tspan></text>
+<text x="1727.25" y="878" fill="#A29A88" font-family="Arial, sans-serif" font-size="12" text-anchor="middle" opacity="1"><tspan x="1727.25" dy="0">Me</tspan></text>
+<text x="1800" y="144" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">Zaal, 2 Dec: for the alpha, a</tspan></text>
+<text x="1800" y="159" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">Follow button wherever a person</tspan></text>
+<text x="1800" y="174" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">already shows (Hearths, activity,</tspan></text>
+<text x="1800" y="189" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">project cards). Tapping a name</tspan></text>
+<text x="1800" y="204" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">does not open a profile yet.</tspan></text>
+<text x="1800" y="302" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">Button states:</tspan></text>
+<text x="1800" y="317" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">Follow -&gt; Following</tspan></text>
+<text x="1800" y="332" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">Follow back -&gt; Friends</tspan></text>
+<text x="1800" y="347" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">(Friends = mutual follows)</tspan></text>
+<text x="1800" y="496" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">NEXT BUILD, not the alpha: a</tspan></text>
+<text x="1800" y="511" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">public profile page (Follow,</tspan></text>
+<text x="1800" y="526" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">projects, pinned people).</tspan></text>
+<text x="1800" y="632" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">Signed out: Follow opens</tspan></text>
+<text x="1800" y="647" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="1800" dy="0">sign-in, then follows.</tspan></text>
+</svg>

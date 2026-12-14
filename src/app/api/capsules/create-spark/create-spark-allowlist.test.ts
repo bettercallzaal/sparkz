@@ -21,7 +21,13 @@ function post(cookieFid?: number, review?: "pending") {
 
 afterEach(() => setServiceClientForTests(null));
 
-test("non-admin create gets 403", async () => {
+test("guest create gets 401 before a database client is needed", async () => {
+  const { POST } = await import("./route");
+  const res = await POST(post());
+  assert.equal(res.status, 401);
+});
+
+test("signed-in non-admin create is refused", async () => {
   const { POST } = await import("./route");
   const res = await POST(post(2));
   assert.equal(res.status, 403);

@@ -4,6 +4,8 @@ import { getServiceClient } from "@/lib/supabase/server";
 import { ok, badRequest, serverError, zodError, forbidCrossSite } from "@/lib/http";
 import { requireAdmin } from "@/lib/auth";
 import type { Hearth } from "@/lib/supabase/types";
+import { slugify } from "@/lib/slug";
+import { uniqueSlug } from "@/lib/slug-server";
 
 export const dynamic = "force-dynamic";
 
@@ -26,14 +28,6 @@ function parseRepo(input: string): { owner: string; repo: string } | null {
   const [owner, repo] = parts;
   if (!/^[\w.-]+$/.test(owner) || !/^[\w.-]+$/.test(repo)) return null;
   return { owner, repo };
-}
-
-function slugify(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48);
 }
 
 interface GhRepo {
@@ -133,22 +127,4 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     return serverError(err, "add-repo.POST");
   }
-}
-
-async function uniqueSlug(
-  supabase: ReturnType<typeof getServiceClient>,
-  base: string,
-): Promise<string> {
-  for (let n = 0; n < 50; n++) {
-    const candidate = n === 0 ? base : `${base}-${n + 1}`;
-    const { data, error } = await supabase
-      .from("hearths")
-      .select("id")
-      .eq("slug", candidate)
-      .maybeSingle();
-    // A failed read must not read as "this slug is free".
-    if (error) throw error;
-    if (!data) return candidate;
-  }
-  return `${base}-${Date.now().toString(36)}`;
 }

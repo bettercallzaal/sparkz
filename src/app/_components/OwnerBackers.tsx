@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useViewer } from "@/lib/view-as";
+import { canManageHearth } from "@/lib/can-manage";
 
 interface Data {
   stats: { backers: number; boosts: number; lastWeek: number };
@@ -11,9 +12,17 @@ interface Data {
 
 // Backers on a Hearth's Manage page: totals and the newest 50 backers. Owner or admin
 // (the route checks the same with requireHearthOwner).
-export default function OwnerBackers({ hearthId, ownerFid }: { hearthId: string; ownerFid: number | null }) {
-  const { admin, fid } = useViewer();
-  const canSee = admin || (fid !== null && ownerFid !== null && fid === ownerFid);
+export default function OwnerBackers({
+  hearthId,
+  ownerFid,
+  ownerWallet = null,
+}: {
+  hearthId: string;
+  ownerFid: number | null;
+  ownerWallet?: string | null;
+}) {
+  const viewer = useViewer();
+  const canSee = canManageHearth(viewer, ownerFid, ownerWallet);
   const [data, setData] = useState<Data | null>(null);
 
   useEffect(() => {

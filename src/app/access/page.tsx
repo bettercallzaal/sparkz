@@ -17,9 +17,8 @@ export const metadata: Metadata = {
 //   team, list   /api/team, /api/waitlist   public, no sign-in
 //   hats         FirstHat         the visitor's own wallet signs the claim
 //   open Hearth  admin-created
-//   run Hearth   requireHearthOwner, canManageHearth   session FID equal to owner_fid only;
-//                create-spark sets owner_fid from the session FID, so a Hearth opened in a
-//                wallet session has no owner the app can match yet
+//   run Hearth   requireHearthOwner, canManageHearth   session FID equal to owner_fid, or
+//                session wallet equal to owner_wallet (no Farcaster needed)
 export type Tier = "out" | "email" | "wallet" | "farcaster";
 
 export const TIERS: { key: Tier; name: string; how: string }[] = [
@@ -37,7 +36,7 @@ export const ROWS: { feature: string; tiers: Tier[]; note?: string }[] = [
   { feature: "Claim a free hat", tiers: ["wallet"], note: "Your wallet signs, you pay a little gas" },
   { feature: "See your activity and backings on Me", tiers: ["farcaster"] },
   { feature: "Open a Hearth", tiers: [], note: "Admins create Hearths" },
-  { feature: "Run your Hearth: Sparks, bounties, settings", tiers: ["farcaster"], note: "Hearth owners. Hearths opened with a wallet are run by the operator for now" },
+  { feature: "Run your Hearth: Sparks, bounties, settings", tiers: ["wallet", "farcaster"], note: "Hearth owners, by the wallet or Farcaster account that owns the Hearth" },
 ];
 
 // Drawn marks, not text symbols: an SVG tick for yes and a short line for no.

@@ -57,12 +57,13 @@ test("backfill re-keys legacy rows and writes public repository fields without d
   assert.match(statements[0].query, /UPDATE contribution_records AS legacy[\s\S]*NOT EXISTS/);
   assert.deepEqual(statements[0].values, ["github-repo:4321", 4321, "hearth-1", "org/repo", 7, "github-repo:4321", 7]);
   assert.match(statements[1].query, /repo_id, repo_visibility/);
+  assert.match(statements[1].query, /operator_is_author/);
   assert.match(statements[1].query, /ON CONFLICT \(repo, pr_number\)/);
   assert.deepEqual(statements[1].values.slice(0, 3), ["github-repo:4321", 4321, 7]);
   assert.match(statements[2].query, /SET repo_visibility = NULL[\s\S]*EXISTS/);
 });
 
-test("agent backfill upsert targets the 0013 operator/name key", async () => {
+test("agent backfill upsert targets the 0033 operator/name key", async () => {
   let query = "";
   let values: unknown[] = [];
   const sql = async (strings: TemplateStringsArray, ...params: unknown[]) => {
@@ -100,14 +101,32 @@ test("wallet lookup accepts only one valid linked wallet and never returns an am
   assert.equal(await linkedWalletForGithubUser(sql, "bad-id"), null);
 });
 
-test("Hearth lookup uses the repository metadata and refuses ambiguous records", async () => {
+test("Hearth lookup uses the source mapping and refuses ambiguous records", async () => {
   let queryValues: unknown[] = [];
   const sql = async (strings: TemplateStringsArray, ...values: unknown[]) => {
     assert.match(strings.join("?"), /repo_owner/);
     queryValues = values;
-    return [{ id: "hearth-1" }];
+    return [{ id: "hearth-1", slug: "sparkz" }];
   };
-  assert.equal(await hearthForRepo(sql, "Org/Repo"), "hearth-1");
-  assert.deepEqual(queryValues, ["Org", "Repo"]);
-  assert.equal(await hearthForRepo(async () => [{ id: "one" }, { id: "two" }], "Org/Repo"), null);
+  assert.equal(await hearthForRepo(sql, "BetterCallZaal/Sparkz"), "hearth-1");
+  assert.deepEqual(queryValues, ["BetterCallZaal", "Sparkz"]);
+  const two = async () => [{ id: "one", slug: "sparkz" }, { id: "two", slug: "sparkz" }];
+  assert.equal(await hearthForRepo(two, "bettercallzaal/sparkz"), null);
+  // Not configured in source: no lookup, no link, however the database is set up.
+  let queried = false;
+  const counting = async () => { queried = true; return [{ id: "hearth-1", slug: "other" }]; };
+  assert.equal(await hearthForRepo(counting, "org/repo"), null);
+  assert.equal(queried, false);
+  // Database slug disagrees with the source mapping: no link.
+  const mismatch = async () => [{ id: "hearth-1", slug: "not-sparkz" }];
+  assert.equal(await hearthForRepo(mismatch, "bettercallzaal/sparkz"), null);
+});
+
+test("operator binds an agent only when it names the PR author, and bounty status is never read from the body", () => {
+  assert.equal(toRecord("org/repo", pr, 4321).operatorIsAuthor, false);
+  assert.equal(toRecord("org/repo", { ...pr, body: "Operator: BetterCallZaal" }, 4321).operatorIsAuthor, true);
+  assert.equal(toRecord("org/repo", { ...pr, body: "Agent: x" }, 4321).operatorIsAuthor, true);
+  const paid = toRecord("org/repo", { ...pr, body: "Bounty link: https://poidh.xyz/bounty/1\nBounty status: paid" }, 4321);
+  assert.equal(paid.bounty_status, "unfunded");
+  assert.equal(toRecord("org/repo", { ...pr, body: "Bounty status: paid" }, 4321).bounty_status, null);
 });

@@ -14,39 +14,6 @@ async function post(path: string, body: unknown) {
   return res.json();
 }
 
-// "Make me the owner": on a Hearth with no owner, an admin signed in with Farcaster
-// takes ownership in one tap (/api/admin/claim-hearth, which only fills an empty owner).
-export function ClaimHearthButton({ slug, className }: { slug: string; className?: string }) {
-  const router = useRouter();
-  const toast = useToast();
-  const { admin, fid } = useViewer();
-  const [busy, setBusy] = useState(false);
-  if (!admin || !fid) return null;
-  return (
-    <button
-      type="button"
-      disabled={busy}
-      onClick={async () => {
-        setBusy(true);
-        try {
-          const j = await post("/api/admin/claim-hearth", { slug });
-          if (j.ok) {
-            toast("You own this Hearth now.", "success");
-            router.refresh();
-          } else toast(j.error ?? "Could not take ownership.", "error");
-        } catch {
-          toast("Could not take ownership.", "error");
-        } finally {
-          setBusy(false);
-        }
-      }}
-      className={className}
-    >
-      {busy ? "Saving..." : "Make me the owner"}
-    </button>
-  );
-}
-
 // "Set up the ZAO Hearths": adds the ZAO Hearths that are missing and fills empty
 // owners (/api/admin/seed-zao, rows in lib/zao-seed.ts). Safe to tap twice.
 export function SetupZaoButton() {

@@ -31,8 +31,9 @@ export const dynamic = "force-dynamic";
 //     Farcaster record (the Hypersnap node): the handle it signed up with equal to its
 //     username, or the wallet equal to its primary address. A node that is down matches
 //     nothing there; the rest of the delete still runs;
-//   - content_reports they filed and user_blocks they made (migration 0009). Blocks other
-//     people made of them stay: those are the other person's choice;
+//   - content_reports they filed, user_blocks they made (migration 0009), and follows in
+//     either direction (migration 0016). Blocks other people made of them stay: those are
+//     the other person's choice;
 //   - sparks.created_by_fid is cleared (the Spark belongs to its Hearth and stays);
 //   - owner_fid / owner_wallet is cleared on Hearths they own that are asleep (dormant),
 //     and those Hearths lose the email and IP hash saved when they were opened
@@ -178,6 +179,19 @@ export async function POST(req: NextRequest) {
       if (repErr) throw repErr;
       const { error: blockErr } = await supabase.from("user_blocks").delete().eq("blocker_id", identity);
       if (blockErr) throw blockErr;
+    }
+
+    // Linked sessions can carry several identities. Follows are keyed by whichever one
+    // was active when the row was written, so remove each supported form in both directions.
+    const followIdentities = new Set<string>();
+    if (fid) followIdentities.add(`fid:${fid}`);
+    if (address) followIdentities.add(address.toLowerCase());
+    if (claims.accountId) followIdentities.add(`acct:${claims.accountId}`);
+    for (const followIdentity of followIdentities) {
+      const { error: followingErr } = await supabase.from("follows").delete().eq("follower_id", followIdentity);
+      if (followingErr) throw followingErr;
+      const { error: followersErr } = await supabase.from("follows").delete().eq("followee_id", followIdentity);
+      if (followersErr) throw followersErr;
     }
 
     // Sparks they lit stay on their Hearth; only the link to the person goes.

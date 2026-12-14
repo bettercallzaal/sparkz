@@ -49,6 +49,14 @@ export type SeenStore = Pick<Storage, "getItem" | "setItem">;
  * render, storage blocked) answers false: an intro that would come back on every visit is
  * worse than none, and it can still be opened from /support.
  */
+// Pages someone lands on to finish one task from elsewhere (the Discord hat link from PlugZ):
+// the intro would sit on top of the one button they came for, so it waits for their next visit.
+const TASK_PATHS = ["/link/"];
+
+export function onboardingSkipsPath(pathname: string): boolean {
+  return TASK_PATHS.some((p) => pathname.startsWith(p));
+}
+
 export function shouldShowOnboarding(store: SeenStore | null): boolean {
   if (!store) return false;
   try {

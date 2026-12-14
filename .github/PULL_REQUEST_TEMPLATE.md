@@ -35,7 +35,7 @@ Models:
 Skills and process:
 Shareable outputs:
 Bounty link:
-Hearth ID:
+<!-- The Hearth is linked from this repository, not from a field here. -->
 <!-- If a separate approved payout applies, it goes to the wallet linked to your Sparkz account. Never post a wallet address in this public PR. -->
 
 ## Verify

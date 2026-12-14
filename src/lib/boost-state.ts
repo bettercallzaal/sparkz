@@ -12,13 +12,25 @@ export function boosterId(claims: SessionClaims | null): string | null {
   return null;
 }
 
+// Every ledger key this viewer may already have boosted under. New boosts are written under
+// boosterId, but linking a wallet or Farcaster account later changes boosterId (a linked FID
+// or wallet wins over acct:<id>), so a boost made before the link sits under the older key.
+// Reads and the dedupe check use all of them, so a boost survives linking (ORD-1736).
+export function boosterIds(claims: SessionClaims | null): string[] {
+  const ids: string[] = [];
+  if (claims?.fid) ids.push(`fid:${claims.fid}`);
+  if (claims?.address) ids.push(claims.address);
+  if (claims?.accountId) ids.push(`acct:${claims.accountId}`);
+  return ids;
+}
+
 // Has this viewer already boosted? Read from the backers the Hearth page already loads.
 export function viewerBoosted(
   backers: { kind: string; backer_id: string }[],
   claims: SessionClaims | null,
 ): boolean {
-  const id = boosterId(claims);
-  return id !== null && backers.some((b) => b.kind === "boost" && b.backer_id === id);
+  const ids = boosterIds(claims);
+  return ids.length > 0 && backers.some((b) => b.kind === "boost" && ids.includes(b.backer_id));
 }
 
 export type BoostOutcome =

@@ -65,6 +65,20 @@ const COLABS: Colab[] = [
       { label: "Empire Builder API", href: "https://www.empirebuilder.world/api", note: "Public reads: empires, leaderboards, boosters, rewards" },
     ],
   },
+  {
+    id: "audius",
+    name: "Audius",
+    what: "An open music network: artists upload tracks, fans stream them for free, and anyone can read the catalog through Audius's public API with no key.",
+    onSparkz: [
+      // src/app/api/audius/route.ts
+      "Sparkz reads any artist's public Audius catalog by their handle: their latest tracks, play counts and profile link.",
+    ],
+    build: [
+      { label: "audius.co", href: "https://audius.co", note: "Listen, upload and follow artists" },
+      { label: "Audius docs", href: "https://docs.audius.org", note: "The public API, SDK and protocol" },
+      { label: "Audius API", href: "https://api.audius.co", note: "Public reads: tracks, artists, playlists" },
+    ],
+  },
 ];
 
 export default function ColabsPage() {

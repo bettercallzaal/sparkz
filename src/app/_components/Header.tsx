@@ -2,6 +2,7 @@ import Link from "next/link";
 import Flame from "./Flame";
 import HeaderAuth from "./HeaderAuth";
 import MobileNav from "./MobileNav";
+import { FEEDBACK_URL } from "./feedback-url";
 import AddMiniApp from "./AddMiniApp";
 import TryCta from "./TryCta";
 
@@ -21,9 +22,20 @@ export default function Header() {
           <Link href="/explore" className="hover:text-foreground">
             Explore
           </Link>
+          <Link href="/explore?music=1" className="hover:text-foreground">
+            Listen
+          </Link>
           <Link href="/demo" className="hover:text-foreground">
             How it works
           </Link>
+          <a
+            href={FEEDBACK_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-foreground"
+          >
+            Feedback
+          </a>
         </nav>
 
         <div className="ml-auto flex items-center gap-3">

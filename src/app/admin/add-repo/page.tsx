@@ -4,24 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import type { Hearth } from "@/lib/supabase/types";
 import AdminSignIn from "@/app/_components/AdminSignIn";
-
-class ApiError extends Error {
-  status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
-async function apiPost<T>(url: string, body: unknown): Promise<T> {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const json = await res.json();
-  if (!json.ok) throw new ApiError(res.status, json.error ?? "request failed");
-  return json.data as T;
-}
+import { api, ApiError } from "@/lib/api-client";
 
 // Add a project by its GitHub repo. Step 1 of building out a Spark: paste the repo,
 // we pull the real repo data and open the Hearth. Step 2 (the other info +
@@ -38,7 +21,7 @@ export default function AddRepo() {
     setBusy(true);
     setErr(null);
     try {
-      const hearth = await apiPost<Hearth & { already?: boolean }>(
+      const hearth = await api<Hearth & { already?: boolean }>(
         "/api/capsules/add-repo",
         { repo_url: url.trim() },
       );

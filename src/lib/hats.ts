@@ -71,15 +71,38 @@ export function prettyHatId(id: bigint): string {
 
 export type HatsConfig = { hatId: bigint; claimsHatter: Address | null; rpcUrl: string };
 
+function envHatter(): Address | null {
+  const hatter = (process.env.NEXT_PUBLIC_HATS_CLAIMS_HATTER ?? "").trim();
+  return isAddress(hatter) ? (hatter as Address) : null;
+}
+
+function rpcUrl(): string {
+  return process.env.OPTIMISM_RPC_URL || "https://mainnet.optimism.io";
+}
+
 export function hatsConfig(): HatsConfig | null {
   const hatId = parseHatId(process.env.HATS_MEMBER_HAT_ID ?? "");
   if (!hatId) return null;
-  const hatter = (process.env.NEXT_PUBLIC_HATS_CLAIMS_HATTER ?? "").trim();
-  return {
-    hatId,
-    claimsHatter: isAddress(hatter) ? (hatter as Address) : null,
-    rpcUrl: process.env.OPTIMISM_RPC_URL || "https://mainnet.optimism.io",
-  };
+  return { hatId, claimsHatter: envHatter(), rpcUrl: rpcUrl() };
+}
+
+// Per-Hearth hats (Zaal, week focus 5 Dec 2026). Each project's hat sits under that
+// project's own hat in the ZAO tree (Zaal, 4 Nov 2026: never under the Sparkz hat), so a
+// Hearth only points at a hat that already exists in tree 226. An operator sets it in
+// metadata.hat ("226.1.1.13.1"). metadata.hat_claims_hatter names the claims module for that
+// hat when it is not the shared one. Members still claim from their own wallet.
+export const ZAO_TREE = 226;
+
+export function treeOf(id: bigint): number {
+  return Number(id >> TREE_SHIFT);
+}
+
+export function hearthHatConfig(metadata: Record<string, unknown> | null | undefined): HatsConfig | null {
+  const raw = typeof metadata?.hat === "string" ? metadata.hat : "";
+  const hatId = parseHatId(raw);
+  if (!hatId || treeOf(hatId) !== ZAO_TREE) return null;
+  const own = typeof metadata?.hat_claims_hatter === "string" ? metadata.hat_claims_hatter.trim() : "";
+  return { hatId, claimsHatter: isAddress(own) ? (own as Address) : envHatter(), rpcUrl: rpcUrl() };
 }
 
 // Open for claims when the module is set and, on chain, wears an admin hat and marks the
@@ -112,4 +135,10 @@ export async function hatSupply(cfg = hatsConfig()): Promise<{ supply: number; m
   if (!cfg) return null;
   const hat = await publicClient(cfg).readContract({ address: HATS_ADDRESS, abi: hatsAbi, functionName: "viewHat", args: [cfg.hatId] });
   return { supply: hat[2], max: hat[1] };
+}
+
+// A hat exists when Hats.sol has a max supply for it; an unknown id reads back as zeros.
+export async function hatExists(cfg: HatsConfig): Promise<{ exists: boolean; active: boolean; details: string }> {
+  const hat = await publicClient(cfg).readContract({ address: HATS_ADDRESS, abi: hatsAbi, functionName: "viewHat", args: [cfg.hatId] });
+  return { exists: hat[1] > 0, active: hat[8], details: hat[0] };
 }

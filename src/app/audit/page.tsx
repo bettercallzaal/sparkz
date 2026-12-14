@@ -10,24 +10,7 @@ import {
   type OssHearthMetadata,
 } from "@/lib/brand-audit/types";
 import AdminSignIn from "@/app/_components/AdminSignIn";
-
-class ApiError extends Error {
-  status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
-}
-async function api<T>(url: string, body?: unknown): Promise<T> {
-  const res = await fetch(url, {
-    method: body ? "POST" : "GET",
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const json = await res.json();
-  if (!json.ok) throw new ApiError(res.status, json.error ?? "request failed");
-  return json.data as T;
-}
+import { api, ApiError } from "@/lib/api-client";
 
 const GATE_ORDER: GateKey[] = [
   "earn",

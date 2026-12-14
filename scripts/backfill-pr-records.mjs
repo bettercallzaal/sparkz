@@ -1,7 +1,7 @@
 // Backfill merged pull-request contribution records from explicitly listed public GitHub repos.
 // Dry-run by default. `--apply` requires SPARKZ_DATABASE_URL and writes missing rows plus
 // fills only missing Hearth links and agent payout wallets resolved from linked Sparkz accounts.
-// Apply only after migrations 0013, 0014, and 0015 are present in the target Neon branch.
+// Apply only after migrations 0033, 0034, and 0035 are present in the target Neon branch.
 import { hearthForRepo, linkedWalletForGithubUser, toRecord, upsertAgent, upsertContribution } from "../src/lib/contribution-records/backfill.mjs";
 
 const args = process.argv.slice(2);
@@ -12,7 +12,7 @@ const repos = (reposArg ?? "").split(",").map((repo) => repo.trim()).filter(Bool
 if (args.includes("--help") || repos.length === 0) {
   console.log("Usage: node --env-file=.env.local scripts/backfill-pr-records.mjs --repos=owner/repo[,owner/repo...] [--apply]");
   console.log("Default mode only counts eligible merged PRs. --apply writes missing rows and fills missing Hearth links and linked agent wallets in Neon.");
-  console.log("Before --apply, run migrations 0013-0015 on the target Neon branch; this script requires their agent key and contribution columns.");
+  console.log("Before --apply, run migrations 0033-0035 on the target Neon branch; this script requires their agent key and contribution columns.");
   process.exit(repos.length === 0 && !args.includes("--help") ? 2 : 0);
 }
 
@@ -83,7 +83,7 @@ const walletByGithubId = new Map(walletEntries);
 for (const row of records) {
   const hearthId = hearthByRepo.get(row.repo) ?? null;
   await upsertContribution(sql, row, hearthId);
-  if (row.agent) {
+  if (row.agent && row.operatorIsAuthor) {
     const payoutWallet = row.walletLookupGithubId ? walletByGithubId.get(row.walletLookupGithubId) ?? null : null;
     await upsertAgent(sql, row, payoutWallet);
   }

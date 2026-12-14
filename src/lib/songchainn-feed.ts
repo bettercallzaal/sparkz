@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { safeAudioUrl } from "@/lib/song-audio";
 
 // SONGCHAINN's live feeds, read on the server for the Hearths it lit (Zaal: "Songchain torch.
 // Is its own sparkz app"; IMan, 13 Dec 2026: the Hearths must match the artists' SONGCHAINN
@@ -49,6 +50,8 @@ const songSchema = z.object({
   artist_slug: slug,
   song_slug: slug,
   artwork: picture,
+  /** The song file, when it is on SONGCHAINN's R2 storage; null plays in SONGCHAINN's player. */
+  audio_url: z.unknown().transform(safeAudioUrl),
   plays: count,
   supporters: count,
 });

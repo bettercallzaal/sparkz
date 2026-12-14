@@ -136,6 +136,18 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           .update(confirmedPublic ? { repo: repository.full_name } : { repo: repository.full_name, revoked: true })
           .eq("repo_id", repository.id);
         if (renameError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
+        if (!confirmedPublic) {
+          // Same cleanup as the privatized path: legacy rows were re-keyed to repo_id above,
+          // and any leftover rows under the new name without an id go too.
+          const { error: idDeleteError } = await db.from("contribution_records").delete().eq("repo_id", repository.id);
+          const { error: legacyDeleteError } = await db.from("contribution_records").delete()
+            .eq("repo", repository.full_name).is("repo_id", null);
+          if (idDeleteError || legacyDeleteError) {
+            console.error("[sparkz:github.webhook] repository contribution revocation failed");
+            return NextResponse.json({ error: "Internal error" }, { status: 500 });
+          }
+          return NextResponse.json({ ok: true, renamed: true, revoked: true });
+        }
         return NextResponse.json({ ok: true, renamed: true });
       }
       if (action === "publicized") {

@@ -554,7 +554,8 @@ test("rename backfills owner-qualified legacy rows so later privatization remove
   records.push({ repo: "bettercallzaal/sparkz", repo_id: null, pr_number: 7, title: "Legacy" });
   const renamed = await POST(request({
     action: "renamed",
-    repository: { id: 123, full_name: "bettercallzaal/sparkz-renamed" },
+    // A public rename keeps the records; a private or unstated one deletes them (tested below).
+    repository: { id: 123, full_name: "bettercallzaal/sparkz-renamed", visibility: "public" },
     changes: { repository: { name: { from: "sparkz" } } },
   }, { event: "repository" }));
   assert.equal(renamed.status, 200);
@@ -620,6 +621,33 @@ test("a public rename never reopens a revoked row, existing or inserted concurre
   await POST(request({ action: "renamed", repository: { id: 124, full_name: "bettercallzaal/other-renamed", visibility: "public" } }, { event: "repository" }));
   assert.equal(repoAccess.get(124)?.revoked, true);
   assert.equal(repoAccess.get(124)?.updated_at, "2026-11-01T00:00:00.000Z");
+});
+
+test("a private or no-visibility rename deletes the repository's public records", async () => {
+  for (const visibility of ["private", "internal", undefined]) {
+    records = [
+      { repo: "bettercallzaal/sparkz", repo_id: 123, pr_number: 1, title: "Keyed" },
+      { repo: "bettercallzaal/sparkz", repo_id: null, pr_number: 2, title: "Legacy" },
+      { repo: "bettercallzaal/other", repo_id: 999, pr_number: 3, title: "Other repo" },
+    ];
+    repoAccess = new Map([[123, { repo_id: 123, repo: "bettercallzaal/sparkz", revoked: false, updated_at: "2026-12-01T10:00:00.000Z" }]]);
+    const response = await POST(request({
+      action: "renamed",
+      repository: { id: 123, full_name: "bettercallzaal/sparkz-renamed", ...(visibility ? { visibility } : {}) },
+      changes: { repository: { name: { from: "sparkz" } } },
+    }, { event: "repository" }));
+    assert.deepEqual(await response.json(), { ok: true, renamed: true, revoked: true }, String(visibility));
+    assert.deepEqual(records.map((r) => r.pr_number), [3], String(visibility));
+    assert.equal(repoAccess.get(123)?.revoked, true);
+  }
+});
+
+test("a public rename keeps the repository's records", async () => {
+  records = [{ repo: "bettercallzaal/sparkz", repo_id: 123, pr_number: 1, title: "Keyed" }];
+  repoAccess = new Map([[123, { repo_id: 123, repo: "bettercallzaal/sparkz", revoked: false, updated_at: "2026-12-01T10:00:00.000Z" }]]);
+  const response = await POST(request({ action: "renamed", repository: { id: 123, full_name: "bettercallzaal/sparkz-renamed", visibility: "public" } }, { event: "repository" }));
+  assert.deepEqual(await response.json(), { ok: true, renamed: true });
+  assert.equal(records.length, 1);
 });
 
 test("a private delivery older than the access row still revokes and deletes", async () => {

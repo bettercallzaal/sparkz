@@ -19,8 +19,8 @@ t("lane-form grader CLEAN passes", evaluate(HEAD, [c(`[desktop, win] grader (cod
 t("CLEAN at an old head fails", evaluate(HEAD, [c(seat(OLD, "**CLEAN**"))]), false, /stale head/);
 t("NEEDS_WORK after CLEAN at same head fails",
   evaluate(HEAD, [c(seat(HEAD, "**CLEAN**")), c(seat(HEAD, "**NEEDS_WORK** broke it"))]), false, /NEEDS_WORK/);
-t("CLEAN after NEEDS_WORK at same head passes",
-  evaluate(HEAD, [c(seat(HEAD, "**NEEDS_WORK**")), c(seat(HEAD, "**CLEAN**"))]), true);
+t("CLEAN after NEEDS_WORK at same head fails (NEEDS_WORK wins, ORD-2387)",
+  evaluate(HEAD, [c(seat(HEAD, "**NEEDS_WORK**")), c(seat(HEAD, "**CLEAN**"))]), false, /NEEDS_WORK.*new head/);
 t("CLEAN pending fails", evaluate(HEAD, [c(seat(HEAD, "**CLEAN** pending CI green"))]), false, /pending/);
 t("CLEAN. pending (unbolded) fails", evaluate(HEAD, [c(seat(HEAD, "CLEAN pending CI"))]), false, /pending/);
 t("no comment fails", evaluate(HEAD, []), false, /no verdict/);
@@ -32,4 +32,35 @@ t("withdrawal naming head with no verdict word fails",
 t("verdict word past 400 chars is not read",
   evaluate(HEAD, [c(`Seat evaluator verdict (${"x".repeat(420)}), head ${HEAD}: **CLEAN**`)]), false);
 t("bad head sha fails", evaluate("nope", []), false, /head SHA/);
+
+// ORD-2387: NEEDS_WORK in any form at the head wins over every CLEAN; only a new head clears it.
+const H = "0123456789abcdef0123456789abcdef01234567";
+const H2 = "fedcba9876543210fedcba9876543210fedcba98";
+const NW = /NEEDS_WORK at 01234567/;
+t("legacy 'VERDICT: NEEDS_WORK at <8-hex>' then a newer CLEAN fails (sparkz 613, zorca 49)",
+  evaluate(H, [c(`VERDICT: NEEDS_WORK at ${H.slice(0, 8)} (Codex read-only, Mac orchestrator)`), c(seat(H, "**CLEAN**"))]), false, NW);
+t("legacy 'VERDICT: NEEDS_WORK at <40-hex>' then a newer CLEAN fails",
+  evaluate(H, [c(`VERDICT: NEEDS_WORK at ${H}`), c(seat(H, "**CLEAN**"))]), false, NW);
+t("legacy bold '**VERDICT: NEEDS_WORK** at <7-hex>' then CLEAN fails",
+  evaluate(H, [c(`**VERDICT: NEEDS_WORK** at ${H.slice(0, 7)}`), c(seat(H, "**CLEAN**"))]), false, NW);
+t("NEEDS_WORK then two newer CLEANs at the same head fails (ZAOfractal 84)",
+  evaluate(H, [c(seat(H, "**NEEDS_WORK**")), c(seat(H, "**CLEAN**")), c(seat(H, "**CLEAN**"))]), false, NW);
+t("unbolded NEEDS_WORK then CLEAN fails",
+  evaluate(H, [c(seat(H, "NEEDS_WORK, see below")), c(seat(H, "**CLEAN**"))]), false, NW);
+t("NEEDS_WORK with an uppercase sha then CLEAN fails",
+  evaluate(H, [c(`Seat evaluator verdict (x), head ${H.toUpperCase()}: **NEEDS_WORK**`), c(seat(H, "**CLEAN**"))]), false, NW);
+t("NEEDS_WORK at a 39-char prefix then CLEAN fails",
+  evaluate(H, [c(seat(H.slice(0, 39), "**NEEDS_WORK**")), c(seat(H, "**CLEAN**"))]), false, NW);
+t("lane-form grader NEEDS_WORK at a 7-hex prefix then CLEAN fails",
+  evaluate(H, [c(`[mac, orchestrator] grader (codex), head ${H.slice(0, 7)}: NEEDS_WORK`), c(seat(H, "**CLEAN**"))]), false, NW);
+t("a NEEDS_WORK at an OLD head does not block a CLEAN at the new head (a new head clears it)",
+  evaluate(H, [c(`VERDICT: NEEDS_WORK at ${H2.slice(0, 8)}`), c(seat(H2, "**NEEDS_WORK**")), c(seat(H, "**CLEAN**"))]), true);
+t("a CLEAN line that mentions an earlier NEEDS_WORK does not block",
+  evaluate(H, [c(seat(H, "**CLEAN** (the earlier NEEDS_WORK at an old head is fixed)"))]), true);
+t("a NEEDS_WORK from a non-collaborator is ignored",
+  evaluate(H, [c(`VERDICT: NEEDS_WORK at ${H.slice(0, 8)}`, "NONE"), c(seat(H, "**CLEAN**"))]), true);
+t("a 6-hex prefix is too short to read as this head",
+  evaluate(H, [c(`VERDICT: NEEDS_WORK at ${H.slice(0, 6)}`), c(seat(H, "**CLEAN**"))]), true);
+t("legacy 'VERDICT: CLEAN at <8-hex>' alone still does not pass (CLEAN needs the exact form)",
+  evaluate(H, [c(`VERDICT: CLEAN at ${H.slice(0, 8)}`)]), false, /no verdict/);
 console.log(`all ${n} passed`);

@@ -9,16 +9,48 @@
 // Like the merge gate (zaal-dotfiles bin/zao-merge-lane-batch), the word is read with
 // `head <sha>: \**(CLEAN|NEEDS_WORK)`, so an UNBOLDED CLEAN passes here too. A CLEAN followed
 // by "pending" is refused. The LAST allowed-author comment that names the head decides.
+//
+// NEEDS_WORK wins (ORD-2387, the same rule as zao-merge in zaal-dotfiles, needs_work_at):
+// a NEEDS_WORK from any allowed author at the head refuses, however many CLEANs come after
+// it. A NEEDS_WORK is read loosely so it is never missed: the exact form above, the form with
+// the word unbolded or the sha in another case or cut to 7+ hex (a prefix of the head), and
+// the legacy grader line "VERDICT: NEEDS_WORK at <sha>". Only the first verdict word after
+// the sha counts, so a CLEAN line that mentions an earlier NEEDS_WORK does not block. Loose
+// reading only ever blocks; CLEAN still needs the exact form. Only a new head clears it.
 
 const WINDOW = 400;
 const SHA40 = /^[0-9a-f]{40}$/;
 const FORM = /^(?:Seat evaluator (?:re-)?verdict|\[[^\]\n]+\] grader)[^\n]*?, head ([0-9a-f]{40}): \**(CLEAN|NEEDS_WORK)\**([^\n]*)/;
 const ALLOWED_ASSOC = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
+const NEAR_FORM = /^[^\n]*?(?:Seat evaluator (?:re-)?verdict\b|\[[^\]\n]+\] grader\b)[^\n]*?\bhead ([0-9a-f]{7,40})\b[^\n]*?\b(CLEAN|NEEDS_WORK)\b/i;
+const LEGACY_FORM = /^[\s>*_#`]*VERDICT:[\s*_`]*(CLEAN|NEEDS_WORK)\b[\s*_`]*at\s+([0-9a-f]{7,40})\b/i;
+
+// First lines of allowed-author comments whose verdict word at this head is NEEDS_WORK, in any form.
+export function needsWorkAt(headSha, comments) {
+  const head = headSha.toLowerCase();
+  const out = [];
+  for (const c of comments) {
+    const first = c.body.slice(0, WINDOW);
+    const line = first.split("\n", 1)[0];
+    let sha, word;
+    const m = FORM.exec(first);
+    const n = m ? null : NEAR_FORM.exec(line);
+    const g = m || n ? null : LEGACY_FORM.exec(line);
+    if (m) [sha, word] = [m[1], m[2]];
+    else if (n) [sha, word] = [n[1], n[2]];
+    else if (g) [word, sha] = [g[1], g[2]];
+    else continue;
+    if (word.toUpperCase() === "NEEDS_WORK" && head.startsWith(sha.toLowerCase())) out.push(line.trim().slice(0, 160));
+  }
+  return out;
+}
 
 export function evaluate(headSha, comments) {
   if (!SHA40.test(headSha)) return fail("cannot read the PR head SHA");
   const short = headSha.slice(0, 8);
   const ok = comments.filter((c) => ALLOWED_ASSOC.has(c.author_association) && typeof c.body === "string");
+  const blocks = needsWorkAt(headSha, ok);
+  if (blocks.length) return fail(`${blocks.length} NEEDS_WORK at ${short}; a later CLEAN does not lift it, only a new head`);
   const naming = ok.filter((c) => c.body.slice(0, WINDOW).includes(headSha));
   if (naming.length === 0) {
     const stale = ok.some((c) => {

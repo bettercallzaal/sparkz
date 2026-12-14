@@ -114,7 +114,7 @@ export default async function TorchPage({ params }: { params: Promise<{ slug: st
         </div>
       </header>
 
-      {signal ? <SongchainnSignal signal={signal} /> : null}
+      {signal ? <SongchainnSignal signal={signal} openHearths={new Set(litRaw.map((h) => h.slug))} /> : null}
 
       <section className="glass p-4">
         <h2 className="text-lg font-semibold">

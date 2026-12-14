@@ -1,0 +1,151 @@
+"use client";
+
+import { useState } from "react";
+import Flame from "./Flame";
+import SparkCount from "./SparkCount";
+
+// A SONGCHAINN artist's songs on their Hearth (or the day's top 10 on the Torch page): tap a
+// song and SONGCHAINN's own player opens in place, one at a time, sandboxed like every other
+// player on Sparkz (MediaEmbed.tsx). Nothing third-party loads until somebody presses play.
+// "Back" is a free support signal sent through /api/partners/songchainn/support, and it
+// counts on SONGCHAINN too. Every address here was built on the server from checked slugs.
+
+export const SANDBOX = "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation";
+
+export interface SongRow {
+  id: string;
+  title: string;
+  artist: string;
+  artwork: string | null;
+  embedUrl: string;
+  pageUrl: string;
+  /** All-time streams on SONGCHAINN. */
+  plays: number;
+  playsLabel: string;
+  /** Shown before the title on a ranked list. */
+  rank?: number;
+  /** Streams in the last seven days, for the daily top 10. */
+  weekLabel?: string;
+  /** The Hearth this song lives on, when the list spans artists. */
+  hearthHref?: string | null;
+}
+
+type BackState = "idle" | "busy" | "done" | "signin" | "error";
+
+export function BackButton({ songId, title }: { songId: string; title: string }) {
+  const [state, setState] = useState<BackState>("idle");
+  const [note, setNote] = useState<string | null>(null);
+
+  const back = async () => {
+    setState("busy");
+    try {
+      const res = await fetch("/api/partners/songchainn/support", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ kind: "song", id: songId }),
+      });
+      const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; data?: { counted?: boolean } } | null;
+      if (res.status === 401) {
+        setState("signin");
+        setNote("Sign in to back this song.");
+        return;
+      }
+      if (!res.ok || !json?.ok) {
+        setState("error");
+        setNote(json?.error ?? "Could not back it. Try again.");
+        return;
+      }
+      setState("done");
+      setNote(json.data?.counted ? `You are backing ${title}. It counts on SONGCHAINN too.` : "You already back this song. Once per person.");
+    } catch {
+      setState("error");
+      setNote("Could not back it. Try again.");
+    }
+  };
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <button
+        type="button"
+        onClick={() => void back()}
+        disabled={state === "busy" || state === "done"}
+        aria-label={`Back ${title}`}
+        className={`inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-xs font-medium transition-colors ${
+          state === "done" ? "spark-glow border-accent bg-accent/15 text-accent" : "border-border text-muted hover:border-accent hover:text-foreground"
+        }`}
+      >
+        <Flame className={`h-3.5 w-3.5 ${state === "done" ? "flame-pop" : ""}`} />
+        {state === "done" ? "Backed" : state === "busy" ? "Backing" : "Back"}
+      </button>
+      {note ? (
+        <span role="status" className="max-w-[14rem] text-right text-[11px] text-muted">
+          {state === "signin" ? <a href="/profile" className="text-accent hover:underline">{note}</a> : note}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; label: string }) {
+  const [playing, setPlaying] = useState<string | null>(null);
+  if (songs.length === 0) return null;
+
+  return (
+    <ol className="divide-y divide-border" aria-label={label}>
+      {songs.map((s) => {
+        const open = playing === s.id;
+        return (
+          <li key={s.id} className={`py-2 ${s.rank && s.rank <= 3 ? "spark-row" : ""}`}>
+            <div className="flex items-center gap-3">
+              {s.rank ? (
+                <span className={`w-6 shrink-0 text-center text-sm font-bold tabular-nums ${s.rank <= 3 ? "text-accent" : "text-muted"}`}>{s.rank}</span>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setPlaying(open ? null : s.id)}
+                aria-label={open ? `Close the player for ${s.title}` : `Play ${s.title}`}
+                className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-black/40"
+              >
+                {s.artwork ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={s.artwork} alt="" loading="lazy" className="h-full w-full object-cover" />
+                ) : null}
+                <span className="absolute inset-0 grid place-items-center bg-black/35 text-white opacity-90 group-hover:bg-black/50">
+                  {open ? (
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+                  ) : (
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></svg>
+                  )}
+                </span>
+              </button>
+              <div className="min-w-0 flex-1">
+                <a href={s.pageUrl} target="_blank" rel="noopener noreferrer" className="block truncate text-sm font-medium hover:text-accent">
+                  {s.title}
+                </a>
+                <p className="truncate text-xs text-muted">
+                  {s.hearthHref ? <a href={s.hearthHref} className="hover:text-foreground">{s.artist}</a> : s.artist}
+                  {s.weekLabel ? ` · ${s.weekLabel} this week` : ""}
+                </p>
+                <SparkCount n={s.plays} className="text-sm" />
+              </div>
+              <BackButton songId={s.id} title={s.title} />
+            </div>
+            {open ? (
+              <div className="mt-2 overflow-hidden rounded-lg border border-border bg-card">
+                <iframe
+                  src={s.embedUrl}
+                  title={`${s.title} by ${s.artist}`}
+                  height={170}
+                  className="block w-full"
+                  sandbox={SANDBOX}
+                  allow="autoplay; encrypted-media"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                />
+              </div>
+            ) : null}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

@@ -10,10 +10,13 @@ import Avatar from "@/app/_components/Avatar";
 import HypersnapProfile from "@/app/_components/HypersnapProfile";
 import CopyButton from "@/app/_components/CopyButton";
 import OwnerBadge from "@/app/_components/OwnerBadge";
+import FollowButton from "@/app/_components/FollowButton";
 import { maskBacker } from "@/lib/sanitize";
 import HearthActions from "@/app/_components/HearthActions";
 import PendingApprove from "@/app/_components/PendingApprove";
 import Flame from "@/app/_components/Flame";
+import FirstHat from "@/app/_components/FirstHat";
+import { hearthHatConfig } from "@/lib/hats";
 import SparkLit from "@/app/_components/SparkLit";
 import HearthViewEvent from "@/app/_components/HearthViewEvent";
 import EmpireLeaderboard from "@/app/_components/EmpireLeaderboard";
@@ -25,8 +28,16 @@ import { connectorIntegrations } from "@/lib/hearth-connectors";
 import { hearthLogo } from "@/lib/hearth-logo";
 import HearthContextPanel from "@/app/_components/HearthContextPanel";
 import BoostrPanel from "@/app/_components/BoostrPanel";
-import { BOOSTR_HEARTHS, fetchBoostrStats } from "@/lib/boostr";
+import RespectLeaderboard from "@/app/_components/RespectLeaderboard";
+import { cachedOgRespectSource, cachedVoteWeightSource, zorConfig } from "@/lib/governance-weight";
+import { buildRespectLeaderboard, MAX_RESPECT_PEOPLE } from "@/lib/respect-leaderboard";
+import { BOOSTR_HEARTHS, fetchBoostrStats, RESPECT_LEADERBOARD_HEARTH_SLUG } from "@/lib/boostr";
+import { getVerifiedEthAddresses } from "@/lib/hypersnap";
 import { readContext } from "@/lib/hearth-context";
+import MediaEmbed from "@/app/_components/MediaEmbed";
+import { readMedia } from "@/lib/embeds/stored";
+import { hearthPath, isDotSlug, playIndex } from "@/lib/hearth-media-meta";
+import { buildHearthMetadata } from "@/lib/hearth-metadata";
 import SparksPanel from "@/app/_components/SparksPanel";
 import { hearthStatusLabel } from "@/lib/hearth-status";
 import ReportMenu from "@/app/_components/ReportMenu";
@@ -36,56 +47,53 @@ import { cookies } from "next/headers";
 import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
 import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
 import { canViewHearth } from "@/lib/hearth-visibility";
+import { canManageHearth } from "@/lib/can-manage";
 import { viewerBoosted } from "@/lib/boost-state";
 import { blockedOwnerOf, hearthOwnerIdentity } from "@/lib/moderation";
+import { loadChildren, loadParent } from "@/lib/hearth-family";
+import { isTorch, litBySlug, loadTorch } from "@/lib/torches";
+import { SONGCHAINN_PARTNER, songchainnHearthSlug } from "@/lib/partner-songchainn";
+import { artistForHearth, glowingHearths, loadScArtist, loadScArtists, loadScSignal } from "@/lib/songchainn-feed";
+import SongchainnProfile from "@/app/_components/SongchainnProfile";
+import SongchainnSignal from "@/app/_components/SongchainnSignal";
+import { unionSets } from "@/lib/blocked-by-owner";
+import { hearthPageGate } from "@/lib/hearth-page-gate";
+import HearthVotePanel from "@/app/_components/HearthVotePanel";
+import { publicRecord } from "@/lib/hearth-vote-store";
+import { canVeto } from "@/lib/hearth-proposals";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const { slug } = await params;
+  const play = playIndex((await searchParams).play);
   try {
     const supabase = getServiceClient();
     const { data } = await supabase
       .from("hearths")
-      .select("name, bio")
+      .select("name, bio, metadata, owner_fid, owner_wallet")
       .eq("slug", slug)
       .maybeSingle();
-    if (data) {
-      const c = data as Pick<Hearth, "name" | "bio">;
-      const desc = c.bio ?? "A Sparkz Hearth - back the work, show up.";
-      const origin = canonicalOrigin();
-      const image = `${origin}/api/og?slug=${encodeURIComponent(slug)}`;
-      const embed = JSON.stringify({
-        version: "1",
-        imageUrl: image,
-        button: {
-          title: `Open ${c.name}`,
-          action: {
-            type: "launch_miniapp",
-            name: "Sparkz",
-            url: `${origin}/c/${slug}`,
-            splashImageUrl: `${origin}/api/icon`,
-            splashBackgroundColor: "#0a0a0a",
-          },
-        },
-      });
-      return {
-        title: c.name,
-        description: desc,
-        openGraph: {
-          title: `${c.name} - Sparkz`,
-          description: desc,
-          type: "website",
-          images: [{ url: image, width: 1200, height: 800 }],
-        },
-        twitter: { card: "summary_large_image", title: `${c.name} - Sparkz`, description: desc, images: [image] },
-        other: { "fc:miniapp": embed, "fc:frame": embed },
-      };
-    }
+    // The owner blocked this viewer: no name, bio or card in the metadata, the same as for
+    // a missing slug. A failed block read throws into the catch below (default title).
+    // Pending and rejected Hearths keep the default title and card too, so their name and bio
+    // never reach a link preview (security review, 3 Dec 2026).
+    const jar = await cookies();
+    const claims = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
+    const visible = data ? (await hearthPageGate(data as Pick<Hearth, "owner_fid" | "owner_wallet">, claims)).visible : false;
+    return buildHearthMetadata(
+      data ? (data as Pick<Hearth, "name" | "bio" | "metadata">) : null,
+      visible,
+      slug,
+      play,
+      canonicalOrigin(),
+    );
   } catch {
     // fall through to default
   }
@@ -169,12 +177,27 @@ function Stat({ label, value }: { label: string; value: string | number }) {
   );
 }
 
+// The newest proposal on this Hearth with its public record. A failed read (for example
+// before migration 0021 is applied) shows no vote panel content rather than breaking the page.
+async function loadVoteRecord(hearthId: string) {
+  try {
+    return await publicRecord(getServiceClient(), hearthId, new Date());
+  } catch (err) {
+    console.error("[sparkz:hearth-vote-panel]", err);
+    return [];
+  }
+}
+
 export default async function HearthPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { slug } = await params;
+  const play = playIndex((await searchParams).play);
+  if (isDotSlug(slug)) notFound();
   const view = await load(slug);
   if (!view) notFound();
 
@@ -182,13 +205,29 @@ export default async function HearthPage({
   const jar = await cookies();
   const viewer = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
   const admin = isAdminFid(viewer?.fid) || isAdminAddress(viewer?.address);
-  if (!canViewHearth(hearth.metadata, hearth.owner_fid, viewer, admin)) notFound();
+  if (!canViewHearth(hearth.metadata, hearth.owner_fid, viewer, admin, hearth.owner_wallet)) notFound();
+  // The owner blocked this viewer: answer exactly as for a missing or hidden Hearth, with no
+  // exception for admins (moderation has /admin/hearths). A failed block read also answers
+  // 404 and logs: failing closed without a 500 that would say the Hearth exists.
+  const gate = await hearthPageGate(hearth, viewer);
+  if (!gate.visible) notFound();
+  const blockedByOwners = gate.blockedBy;
   const ownerIdentity = hearthOwnerIdentity(hearth);
+  // The owner wallet reaches client components only for the owner or an admin, who need it to
+  // show owner-only controls. Everyone else gets null, so it is not in their page payload.
+  const ownerWalletForViewer = canManageHearth(
+    { fid: viewer?.fid ?? null, address: viewer?.address ?? null, admin },
+    hearth.owner_fid,
+    hearth.owner_wallet,
+  )
+    ? hearth.owner_wallet
+    : null;
   const alreadyBoosted = viewerBoosted(backers, viewer);
   // The viewer blocked this Hearth's owner (migration 0009): show nothing of theirs, only
   // a way to unblock.
-  const blockedOwner = blockedOwnerOf(hearth, await viewerBlockedOwners());
-  if (blockedOwner) {
+  const blocked = await viewerBlockedOwners();
+  const blockedOwner = blockedOwnerOf(hearth, blocked);
+  if (blockedOwner !== null) {
     return (
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
         <Link href="/explore" className="text-sm text-muted hover:text-foreground">
@@ -200,7 +239,7 @@ export default async function HearthPage({
             Their Hearths and Sparks are hidden from you. Unblock to see this Hearth again.
           </p>
           <div className="mt-4">
-            <UnblockButton blockedId={blockedOwner} />
+            <UnblockButton hearthId={hearth.id} />
           </div>
         </section>
       </main>
@@ -217,6 +256,37 @@ export default async function HearthPage({
   const emailCount = new Set(
     backers.filter((b) => b.backer_id.includes("@")).map((b) => b.backer_id),
   ).size;
+  const showBoostr = BOOSTR_HEARTHS.has(hearth.slug);
+  const showRespectLeaderboard = hearth.slug === RESPECT_LEADERBOARD_HEARTH_SLUG;
+  const boostrStats = showBoostr || showRespectLeaderboard ? await fetchBoostrStats() : null;
+  let respectData: Awaited<ReturnType<typeof buildRespectLeaderboard>> | null = null;
+  let respectDataUnavailable = false;
+  if (showRespectLeaderboard) {
+    if (!boostrStats) {
+      respectDataUnavailable = true;
+    } else {
+      const crewToResolve = boostrStats.crew.slice(0, MAX_RESPECT_PEOPLE);
+      const zorIncluded = zorConfig() !== null;
+      const balanceSource = zorIncluded
+        ? cachedVoteWeightSource
+        : { read: async (wallet: string) => ({ og: await cachedOgRespectSource.read(wallet) }) };
+      try {
+        const addresses = await Promise.all(crewToResolve.map((member) => getVerifiedEthAddresses(member.fid)));
+        respectData = await buildRespectLeaderboard(
+          boostrStats.crew.map((member, index) => ({
+            name: member.username,
+            fid: member.fid,
+            addresses: index < crewToResolve.length ? addresses[index] ?? null : null,
+          })),
+          balanceSource,
+          { includeZor: zorIncluded },
+        );
+      } catch (err) {
+        console.error("[sparkz:respect-leaderboard]", err);
+        respectDataUnavailable = true;
+      }
+    }
+  }
   // Live connector spokes this Hearth has switched on (fail-soft; [] on any error).
   const connectorCards = await connectorIntegrations(hearth.id);
   const meta = hearth.metadata as {
@@ -235,6 +305,20 @@ export default async function HearthPage({
     };
   };
   const image = hearthLogo(hearth);
+  // The collective this Hearth sits under, and the Hearths under it (doc 2759: ZAO Music).
+  const [parent, children] = await Promise.all([loadParent(hearth.parent_hearth_id, blockedByOwners), loadChildren(hearth.id, unionSets(blocked, blockedByOwners))]);
+  // Torches (doc 2764): the app that opened this Hearth, and whether this Hearth is one.
+  const litSlug = litBySlug(hearth.metadata);
+  const litBy = litSlug && litSlug !== hearth.slug ? await loadTorch(litSlug, blockedByOwners) : null;
+  const torch = isTorch(hearth);
+  // A Hearth SONGCHAINN lit shows the artist's SONGCHAINN profile and songs; SONGCHAINN's own
+  // Hearth shows the signal. Read live from songchainn.xyz; a failed read leaves them out.
+  const scLit = (hearth.metadata as { partner?: unknown } | null)?.partner === SONGCHAINN_PARTNER;
+  const scHome = hearth.slug === songchainnHearthSlug();
+  const [scArtists, scSignal] = scLit || scHome ? await Promise.all([scLit ? loadScArtists() : null, loadScSignal()]) : [null, null];
+  const scMatch = scLit ? artistForHearth(hearth.slug, scArtists) : null;
+  const scProfile = scMatch ? await loadScArtist(scMatch.slug) : null;
+  const scGlowing = glowingHearths(scSignal).has(hearth.slug);
   const pending = meta.review === "pending";
   const isCreator = hearth.type === "creator";
   const tags = Array.isArray(meta.tags) ? meta.tags : [];
@@ -276,7 +360,7 @@ export default async function HearthPage({
 
       <header className="mb-6 mt-4">
         <div className="flex items-start gap-4">
-          <Avatar name={hearth.name} image={image} className="h-16 w-16 text-2xl" />
+          <Avatar name={hearth.name} image={image ?? scMatch?.image ?? null} className={`h-16 w-16 text-2xl ${scGlowing ? "spark-glow" : ""}`} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight">{hearth.name}</h1>
@@ -286,12 +370,13 @@ export default async function HearthPage({
               <span className="rounded-md bg-accent/20 px-2 py-0.5 text-[10px] uppercase tracking-wide text-accent">
                 {hearthStatusLabel(hearth.status)}
               </span>
-              <OwnerBadge ownerFid={hearth.owner_fid} />
+              <OwnerBadge ownerFid={hearth.owner_fid} ownerWallet={ownerWalletForViewer} />
+              <FollowButton fid={hearth.owner_fid} />
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <CopyButton
-              value={`${canonicalOrigin()}/c/${hearth.slug}`}
+              value={`${canonicalOrigin()}${hearthPath(hearth.slug) ?? "/"}`}
               label="Hearth link copied"
               className="h-8 w-8"
             />
@@ -300,6 +385,7 @@ export default async function HearthPage({
               targetId={hearth.id}
               hearthId={hearth.id}
               ownerFid={hearth.owner_fid}
+              ownerWallet={ownerWalletForViewer}
               hasOwner={ownerIdentity !== null}
             />
           </div>
@@ -308,8 +394,33 @@ export default async function HearthPage({
           slug={hearth.slug}
           name={hearth.name}
           ownerFid={hearth.owner_fid}
+          ownerWallet={ownerWalletForViewer}
           channel={fc?.channel ?? undefined}
         />
+        {parent && (
+          <p className="mt-3 text-sm text-muted">
+            Part of{" "}
+            <Link href={`/c/${parent.slug}`} className="font-medium text-foreground underline-offset-2 hover:underline">
+              {parent.name}
+            </Link>
+          </p>
+        )}
+        {litBy && (
+          <p className="mt-3 text-sm text-muted">
+            Lit by{" "}
+            <Link href={`/t/${litBy.slug}`} className="font-medium text-foreground underline-offset-2 hover:underline">
+              {litBy.name}
+            </Link>
+          </p>
+        )}
+        {torch && (
+          <p className="mt-3 text-sm text-muted">
+            {hearth.name} is a Torch, an app that runs on Sparkz.{" "}
+            <Link href={`/t/${hearth.slug}`} className="font-medium text-foreground underline-offset-2 hover:underline">
+              See the Hearths it lit
+            </Link>
+          </p>
+        )}
         {hearth.bio && <p className="mt-3 text-sm text-muted">{hearth.bio}</p>}
         {tags.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">
@@ -382,6 +493,9 @@ export default async function HearthPage({
         )}
       </header>
 
+      {scProfile ? <SongchainnProfile artist={scProfile.artist} songs={scProfile.songs} glowing={scGlowing} /> : null}
+      {scHome && scSignal ? <SongchainnSignal signal={scSignal} /> : null}
+
       {/* Stats only once there is something to count; an all-zero row is noise. */}
       {backers.length + boostCount > 0 && (
         <div className="mb-6 grid grid-cols-2 gap-2">
@@ -399,9 +513,47 @@ export default async function HearthPage({
         <BoostForm hearthId={hearth.id} initialBoosted={alreadyBoosted} boostCount={boostCount} />
       </section>
 
-      {BOOSTR_HEARTHS.has(hearth.slug) && <BoostrPanel stats={await fetchBoostrStats()} />}
+      {/* Per-Hearth hat (Zaal, week focus 5 Dec): shown only when an operator gave this Hearth
+          its own hat. The member claims it from their own wallet, free, on Optimism. */}
+      {!pending && hearthHatConfig(hearth.metadata) && (
+        <section className="mb-8">
+          <FirstHat hearth={hearth.slug} hearthName={hearth.name} boosted={alreadyBoosted} />
+        </section>
+      )}
+
+      <HearthVotePanel
+        hearthId={hearth.id}
+        proposal={(await loadVoteRecord(hearth.id))[0] ?? null}
+        signedIn={!!viewer}
+        admin={admin}
+        canVeto={canVeto(viewer?.fid)}
+        now={new Date().toISOString()}
+      />
+
+      {showBoostr && <BoostrPanel stats={boostrStats} />}
 
       <HearthContextPanel context={readContext(hearth.metadata)} />
+
+      {children.length > 0 && (
+        <section className="mb-6" aria-labelledby="hearth-children">
+          <h2 id="hearth-children" className="mb-2 text-sm font-semibold">
+            In {hearth.name} <span className="font-normal text-muted">({children.length})</span>
+          </h2>
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {children.map((c) => (
+              <li key={c.slug}>
+                <Link
+                  href={`/c/${c.slug}`}
+                  className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-2 py-2 text-sm hover:bg-black/20"
+                >
+                  <Avatar name={c.name} image={c.image} className="h-8 w-8 shrink-0 text-sm" />
+                  <span className="truncate">{c.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <HearthTabs
         panes={[
@@ -432,6 +584,29 @@ export default async function HearthPage({
                     </div>
                   </section>
                 )}
+
+                {/* Listen and watch - the Hearth's music and video links (doc 2491 PR 2). */}
+                {(() => {
+                  const media = readMedia(hearth.metadata);
+                  if (media.length === 0) return null;
+                  return (
+                    <section className="space-y-3">
+                      <h2 className="text-sm font-medium text-muted">Listen and watch</h2>
+                      <div className="space-y-2">
+                        {media.map((m, i) => (
+                          <div key={m.url} id={`play-${i}`} className="scroll-mt-20">
+                            <MediaEmbed
+                              media={m}
+                              autoPlay={play === i}
+                              sharePath={hearthPath(slug, i) ?? "/"}
+                              shareText={`${m.title ?? "Listen"} on ${hearth.name}`}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  );
+                })()}
 
                 {/* Integrations - the Spark as a hub. Connected first, available ones dimmed. */}
                 {(() => {
@@ -482,6 +657,7 @@ export default async function HearthPage({
                 hearthId={hearth.id}
                 counts={{ backers: backers.length, boosts: boostCount }}
                 ownerFid={hearth.owner_fid}
+                ownerWallet={ownerWalletForViewer}
                 hasOwner={ownerIdentity !== null}
               />
             ),
@@ -494,6 +670,7 @@ export default async function HearthPage({
                 hearthId={hearth.id}
                 hearthName={hearth.name}
                 ownerFid={hearth.owner_fid == null ? null : Number(hearth.owner_fid)}
+                ownerWallet={ownerWalletForViewer}
               />
             ),
           },
@@ -503,6 +680,11 @@ export default async function HearthPage({
             count: backers.length,
             content: (
               <section>
+                {showRespectLeaderboard && (
+                  <div className="mb-6">
+                    <RespectLeaderboard result={respectData} dataUnavailable={respectDataUnavailable} />
+                  </div>
+                )}
                 <h2 className="mb-3 text-sm font-medium">Backers</h2>
                 {backers.length === 0 ? (
                   <p className="rounded-lg border border-dashed border-border p-5 text-sm text-muted">

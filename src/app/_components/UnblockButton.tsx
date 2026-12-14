@@ -4,11 +4,15 @@ import { useState } from "react";
 
 // Unblock one person (DELETE /api/blocks). Used on a blocked Hearth's page and in the
 // Blocked creators list on Me. `onDone` defaults to reloading the page.
+// Pass `blockedId` (an identity the viewer already holds) or `hearthId` (the server resolves
+// the owner; use this on a Hearth page so a wallet owner's identity never reaches the client).
 export default function UnblockButton({
   blockedId,
+  hearthId,
   onDone,
 }: {
-  blockedId: string;
+  blockedId?: string;
+  hearthId?: string;
   onDone?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -22,7 +26,7 @@ export default function UnblockButton({
         method: "DELETE",
         headers: { "content-type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ blocked_id: blockedId }),
+        body: JSON.stringify(hearthId ? { hearth_id: hearthId } : { blocked_id: blockedId }),
       });
       const json = await res.json().catch(() => ({}));
       if (!json.ok) {

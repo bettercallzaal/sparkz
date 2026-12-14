@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { z } from "zod";
 import type { NextRequest } from "next/server";
 import { CANONICAL_URL, canonicalOrigin } from "@/lib/origin";
+import { reportServerError } from "@/lib/crash-server";
 
 // Consistent JSON responses. Never leak internals: log the real error server-side,
 // return a sanitized message to the client.
@@ -23,6 +24,7 @@ export function tooManyRequests(message: string) {
 
 export function serverError(err: unknown, where: string) {
   console.error(`[sparkz:${where}]`, err);
+  reportServerError(err, where);
   return NextResponse.json(
     { ok: false, error: "Internal error" },
     { status: 500 },

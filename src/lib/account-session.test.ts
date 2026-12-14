@@ -40,7 +40,9 @@ test("a tampered account session is refused", () => {
   const [payload, mac] = v.split(".");
   const other = Buffer.from(JSON.stringify({ uid: "44444444-4444-4444-8444-444444444444", exp: 9e9 })).toString("base64url");
   assert.equal(readSessionClaims(`${other}.${mac}`), null);
-  assert.equal(readSessionClaims(`${payload}.x${mac.slice(1)}`), null);
+  const replacementMac = `${mac[0] === "A" ? "B" : "A"}${mac.slice(1)}`;
+  assert.notEqual(replacementMac, mac);
+  assert.equal(readSessionClaims(`${payload}.${replacementMac}`), null);
 });
 
 test("Farcaster sessions read exactly as before, with no account id", () => {

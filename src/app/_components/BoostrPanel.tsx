@@ -1,10 +1,22 @@
+"use client";
+
+import { useMemo, useState } from "react";
 import { BOOSTR_TRIGGER_WORDS, BOOSTR_URL, type BoostrStats } from "@/lib/boostr";
+import { filterAndSortBoostrCrew, type CrewSort } from "@/lib/boostr-crew";
 import { httpsHref } from "@/lib/safe-href";
 
 // "Turn on ZAO auto-likes" (Zaal, 19 Nov 2026: the Zoostr Hearth's main ask). A link into
 // the Boostr mini app, the trigger words, and live totals plus the crew when Boostr's API
 // answered. When it did not, only the button shows: never a zero or a stale number.
 export default function BoostrPanel({ stats }: { stats: BoostrStats | null }) {
+  const [expanded, setExpanded] = useState(false);
+  const [sort, setSort] = useState<CrewSort>("likes");
+  const [query, setQuery] = useState("");
+  const crew = useMemo(() => stats ? filterAndSortBoostrCrew(stats.crew, {
+    sort,
+    query,
+  }) : [], [stats, sort, query]);
+  const visibleCrew = expanded ? crew : crew.slice(0, 10);
   return (
     <section className="glass mb-8 p-4">
       <h2 className="mb-1 text-sm font-medium">Turn on ZAO auto-likes</h2>
@@ -35,8 +47,15 @@ export default function BoostrPanel({ stats }: { stats: BoostrStats | null }) {
             <Stat label="active crew" value={stats.activeContributors} />
           </div>
           {stats.crew.length > 0 && (
+            <>
+            {expanded && <div className="mt-3 grid gap-2 sm:grid-cols-2">
+              <input aria-label="Search crew" placeholder="Search name" value={query} onChange={(e) => setQuery(e.target.value)} className="min-h-10 rounded-lg border border-border bg-card px-3 text-sm" />
+              <select aria-label="Sort crew" value={sort} onChange={(e) => setSort(e.target.value as CrewSort)} className="min-h-10 rounded-lg border border-border bg-card px-3 text-sm">
+                <option value="likes">Most likes</option><option value="name">Name</option>
+              </select>
+            </div>}
             <ol className="mt-4 space-y-1.5 text-sm">
-              {stats.crew.map((c, i) => (
+              {visibleCrew.map((c, i) => (
                 <li key={c.fid} className="flex min-w-0 items-center gap-2">
                   <span className="w-5 shrink-0 text-right text-xs text-muted">{i + 1}</span>
                   {httpsHref(c.pfp) ? (
@@ -52,6 +71,10 @@ export default function BoostrPanel({ stats }: { stats: BoostrStats | null }) {
                 </li>
               ))}
             </ol>
+            {stats.crew.length > 10 && <button type="button" onClick={() => setExpanded((value) => !value)} className="mt-3 min-h-10 text-sm text-accent hover:text-foreground" aria-expanded={expanded}>
+              {expanded ? "Show less" : `View all (${stats.crew.length})`}
+            </button>}
+            </>
           )}
         </>
       )}

@@ -15,12 +15,12 @@
 <text x="221" y="170" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="221" dy="0">Boosts 2</tspan></text>
 <rect x="297.6" y="150" width="79.6" height="30" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
 <text x="308.6" y="170" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="308.6" dy="0">Events 1</tspan></text>
-<rect x="42" y="188" width="79.6" height="30" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
-<text x="53" y="208" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="53" dy="0">Tokens 1</tspan></text>
-<rect x="129.6" y="188" width="101.2" height="30" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
-<text x="140.6" y="208" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="140.6" dy="0">NFT drops 0</tspan></text>
-<rect x="238.8" y="188" width="86.8" height="30" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
-<text x="249.8" y="208" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="249.8" dy="0">Moments 1</tspan></text>
+<rect x="42" y="188" width="116" height="30" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<text x="53" y="208" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="53" dy="0">Collectibles 1</tspan></text>
+<rect x="166" y="188" width="116" height="30" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<text x="177" y="208" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="177" dy="0">Collectibles 0</tspan></text>
+<rect x="290" y="188" width="86.8" height="30" rx="8" stroke="#2B2418" stroke-width="1" fill="#191510" opacity="1"/>
+<text x="301" y="208" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="301" dy="0">Moments 1</tspan></text>
 <text x="42" y="247" fill="#A29A88" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="42" dy="0">Sort</tspan></text>
 <rect x="82" y="228" width="65.2" height="30" rx="8" stroke="#E8C66A" stroke-width="1" fill="#3A2F12" opacity="1"/>
 <text x="93" y="248" fill="#E8C66A" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="93" dy="0">Newest</tspan></text>
@@ -84,7 +84,7 @@
 <text x="52" y="844" fill="#F6F3EC" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="52" dy="0">Boost  -  Boosted 2 times</tspan></text>
 <rect x="339.2" y="813" width="50.8" height="28" rx="8" stroke="#E8C66A" stroke-width="1" fill="none" opacity="1"/>
 <text x="350.2" y="831" fill="#E8C66A" font-family="Arial, sans-serif" font-size="12" text-anchor="start" opacity="1"><tspan x="350.2" dy="0">View</tspan></text>
-<text x="456" y="163" fill="#E8C66A" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="456" dy="0">Built on main (#466)</tspan><tspan x="456" dy="16.25">- Kind chips with counts: All, Bounties, Boosts,</tspan><tspan x="456" dy="16.25">  Events, Tokens, NFT drops, Moments</tspan><tspan x="456" dy="16.25">- Sort: Newest / By Hearth</tspan><tspan x="456" dy="16.25">- Filter lives in the URL (?kind=&amp;sort=)</tspan></text>
+<text x="456" y="163" fill="#E8C66A" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="456" dy="0">Built on main (#466)</tspan><tspan x="456" dy="16.25">- Kind chips with counts: All, Bounties, Boosts,</tspan><tspan x="456" dy="16.25">  Events, Collectibles, Collectibles, Moments</tspan><tspan x="456" dy="16.25">- Sort: Newest / By Hearth</tspan><tspan x="456" dy="16.25">- Filter lives in the URL (?kind=&amp;sort=)</tspan></text>
 <polyline points="452,180 406,180" fill="none" stroke="#E8C66A" stroke-width="1" opacity="1" marker-end="url(#arrowhead)"/>
 <text x="456" y="403" fill="#E8C66A" font-family="Arial, sans-serif" font-size="13" text-anchor="start" opacity="1"><tspan x="456" dy="0">Target (Zaal, ORD-1047): each Spark grouped</tspan><tspan x="456" dy="16.25">under the Hearth it lives in, with its kind</tspan><tspan x="456" dy="16.25">and its next action.</tspan><tspan x="456" dy="16.25">On main today each row carries its own Hearth</tspan><tspan x="456" dy="16.25">logo and name; group headers are the change</tspan><tspan x="456" dy="16.25">this frame proposes.</tspan></text>
 <polyline points="452,410 202,284" fill="none" stroke="#E8C66A" stroke-width="1" opacity="1" marker-end="url(#arrowhead)"/>

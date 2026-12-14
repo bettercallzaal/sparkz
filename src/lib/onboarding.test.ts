@@ -110,3 +110,10 @@ test("the intro is mounted in the root layout and re-openable from /support", ()
   const support = readFileSync(join(process.cwd(), "src", "app", "support", "page.tsx"), "utf8");
   assert.match(support, /<OnboardingReopen \/>/);
 });
+
+test("the intro waits on task pages like the Discord hat link", async () => {
+  const { onboardingSkipsPath } = await import("./onboarding");
+  assert.equal(onboardingSkipsPath("/link/discord"), true);
+  assert.equal(onboardingSkipsPath("/"), false);
+  assert.equal(onboardingSkipsPath("/linker"), false);
+});

@@ -145,9 +145,10 @@ export async function deployTokenlessCustom(
   return { baseToken: data.baseToken ?? "", raw: data };
 }
 
-// --- Token launch path (Clanker v4 via Empire Builder). MAINNET-LIVE on Base. ---
-// 1. getTokenConfig: Empire builds the Clanker v4 tokenConfig server-side (API key, no signature).
-// 2. The owner's wallet deploys it with the Clanker SDK in the browser (pays gas, signs).
+// --- Token launch path (Clanker V5 via Empire Builder). MAINNET-LIVE on Base. ---
+// Clanker v4 no longer takes new launches, so Sparkz asks Empire for V5 only.
+// 1. getTokenConfig: Empire builds the Clanker V5 tokenConfig server-side (API key, no signature).
+// 2. The owner's wallet deploys it with clanker-sdk/v5 in the browser (pays gas, signs).
 // 3. registerTokenEmpire: Empire checks the deploy tx and creates the empire treasury for the token.
 
 export interface TokenConfigInput {
@@ -155,10 +156,12 @@ export interface TokenConfigInput {
   symbol: string;
   imageUrl: string;
   creatorAddress: string;
-  vaultPercentage?: number; // share of supply locked in the Clanker vault
-  vaultDays?: number;
-  feeType?: "static" | "dynamic";
-  enableSniperFees?: boolean;
+  buyFee: number; // V5 tax on buys, percent (1 to 10)
+  sellFee: number; // V5 tax on sells, percent (1 to 10)
+  burnPercent?: number; // % of the tax after Clanker's cut that is burned
+  dividendPercent?: number; // % of the tax after Clanker's cut paid to holders
+  dividendMinHoldingTokens?: number; // whole tokens needed to earn dividends (>= 10000)
+  devBuyAmount?: number; // ETH the launching wallet spends buying at launch; 0 or absent = none
   tokenDescription?: string;
   socialTwitter?: string;
   socialFarcaster?: string;
@@ -166,21 +169,49 @@ export interface TokenConfigInput {
   socialTelegram?: string;
 }
 
-// POST /api/get-token-config - returns { tokenConfig } for Clanker.deploy(). Requires EMPIRE_API_KEY.
-export async function getTokenConfig(input: TokenConfigInput): Promise<{ tokenConfig: unknown; raw: unknown }> {
+export interface TokenConfigResult {
+  tokenConfig: unknown;
+  clankerVersion: string;
+  deployOptions: Record<string, unknown> | null;
+  raw: unknown;
+}
+
+// POST /api/get-token-config - returns { clankerVersion, tokenConfig, deployOptions } for
+// Clanker.deploy(tokenConfig, deployOptions). Requires EMPIRE_API_KEY. Only V5-only and
+// shared fields are sent: any v4-only field (vault, airdrop, sniper, pool, LP fee) with
+// clankerVersion "v5" is a 400 from Empire.
+export async function getTokenConfig(input: TokenConfigInput): Promise<TokenConfigResult> {
   const apiKey = process.env.EMPIRE_API_KEY;
   if (!apiKey) throw new Error("EMPIRE_API_KEY not set - token launch is disabled");
+  const { devBuyAmount, ...rest } = input;
   const res = await fetch(`${BASE}/get-token-config`, {
     signal: AbortSignal.timeout(EMPIRE_REGISTER_TIMEOUT_MS),
     method: "POST",
     headers: { "Content-Type": "application/json", "x-api-key": apiKey },
-    body: JSON.stringify({ ...input, enableDevBuy: false, enableAirdrop: false }),
+    body: JSON.stringify({
+      ...rest,
+      clankerVersion: "v5",
+      chainId: 8453,
+      antiSnipeEnabled: true,
+      enableDevBuy: Boolean(devBuyAmount && devBuyAmount > 0),
+      ...(devBuyAmount && devBuyAmount > 0 ? { devBuyAmount } : {}),
+    }),
   });
-  const data = (await res.json().catch(() => ({}))) as { tokenConfig?: unknown; error?: string };
+  const data = (await res.json().catch(() => ({}))) as {
+    tokenConfig?: unknown;
+    clankerVersion?: string;
+    deployOptions?: Record<string, unknown>;
+    error?: string;
+  };
   if (!res.ok || !data.tokenConfig) {
     throw new Error(`get-token-config ${res.status}: ${data.error ?? "failed"}`);
   }
-  return { tokenConfig: data.tokenConfig, raw: data };
+  return {
+    tokenConfig: data.tokenConfig,
+    clankerVersion: data.clankerVersion ?? "",
+    deployOptions: data.deployOptions ?? null,
+    raw: data,
+  };
 }
 
 export interface RegisterTokenEmpireInput {
@@ -198,7 +229,8 @@ export interface RegisterTokenEmpireInput {
 }
 
 // POST /api/deploy-empire (Clanker fresh-deploy flow). Empire validates the tx receipt
-// (owner = tx.from, LP rewards to the empire wallet, token address = baseToken).
+// (owner = tx.from; V5: a Launched event from the V5 factory with Empire as the 20%
+// integrator; token address = baseToken).
 // Never send tokenType. Rate limit: 2 empires per wallet per 24h.
 // How long Sparkz waits for Empire. Without a limit a hung register call held the
 // one-launch claim until the function was killed (ORD-713, H1). On a register time-out the
@@ -222,7 +254,7 @@ export async function registerTokenEmpire(
       owner: input.owner,
       txHash: input.txHash,
       chainId: 8453,
-      clankerVersion: "clanker_v4",
+      clankerVersion: "v5", // informational: Empire reads the version from the receipt
       tokenInfo: { symbol: input.symbol, name: input.name.trim(), logoURI: input.logoUri },
       empireMetadata: {
         bio: input.bio,

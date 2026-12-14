@@ -2,16 +2,7 @@ import { getServiceClient } from "@/lib/supabase/server";
 import { fetchRepo } from "./github";
 import { emptyAudit, type AuditResult, type OssHearthMetadata } from "./types";
 import type { Hearth } from "@/lib/supabase/types";
-
-function slugify(name: string): string {
-  return (
-    name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 64) || "repo"
-  );
-}
+import { slugify } from "@/lib/slug";
 
 // Import (or re-scan) a GitHub repo as an `oss` Hearth candidate. Refreshes repo
 // facts + contributors; PRESERVES any existing audit verdicts so a re-scan never
@@ -22,7 +13,7 @@ export async function importRepoAsHearth(
 ): Promise<Hearth> {
   const info = await fetchRepo(owner, repo);
   const supabase = getServiceClient();
-  const slug = slugify(info.name);
+  const slug = slugify(info.name, { max: 64, fallback: "repo" });
 
   const { data: existing } = await supabase
     .from("hearths")

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { serverError } from "@/lib/http";
 import { memoryLimitHit, SIGN_IN_LIMIT, SIGN_IN_WINDOW_MS } from "@/lib/memory-limit";
 import { clientIpHash } from "@/lib/rate-limit";
+import { safeReturnPath } from "@/lib/return-path";
 import { crossSiteCookie, mintSignedValue, sessionClaims } from "@/lib/session";
 import {
   OAUTH_PROVIDERS,
@@ -17,7 +18,7 @@ import {
 export const dynamic = "force-dynamic";
 
 const paramsSchema = z.object({ provider: z.enum(OAUTH_PROVIDERS) });
-const querySchema = z.object({ link: z.enum(["1"]).optional() });
+const querySchema = z.object({ link: z.enum(["1"]).optional(), next: z.string().max(400).optional() });
 
 // GET /api/auth/oauth/<apple|google|github>[?link=1] - start a sign-in with that provider.
 // The Me page links here; the browser leaves for the provider and comes back to
@@ -52,9 +53,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
       };
     }
 
+    // ?next=/c/<slug>#boost: where to land after a sign-in. Same-site paths only; anything
+    // else is dropped and the person lands on the Me page as before.
+    const next = link ? null : safeReturnPath(query.data.next);
+
     const start = startAuthorization(provider);
     const cookie = start
-      ? mintSignedValue({ p: provider, s: start.state, v: start.codeVerifier, l: link }, OAUTH_STATE_MAX_AGE)
+      ? mintSignedValue({ p: provider, s: start.state, v: start.codeVerifier, l: link, n: next }, OAUTH_STATE_MAX_AGE)
       : null;
     if (!start || !cookie) return NextResponse.redirect(signInResultUrl("unavailable"), 303);
 

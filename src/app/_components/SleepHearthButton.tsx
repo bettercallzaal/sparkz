@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useViewer } from "@/lib/view-as";
+import { canManageHearth } from "@/lib/can-manage";
 import { useToast } from "./toast";
 
 // Put a Hearth to sleep (dormant: off Explore's default list, page still reachable)
@@ -11,17 +12,19 @@ import { useToast } from "./toast";
 export default function SleepHearthButton({
   hearthId,
   ownerFid,
+  ownerWallet = null,
   status,
 }: {
   hearthId: string;
   ownerFid: number | null;
+  ownerWallet?: string | null;
   status: string;
 }) {
   const router = useRouter();
   const toast = useToast();
-  const { admin, fid } = useViewer();
+  const viewer = useViewer();
   const [busy, setBusy] = useState(false);
-  const canEdit = admin || (fid !== null && ownerFid !== null && fid === ownerFid);
+  const canEdit = canManageHearth(viewer, ownerFid, ownerWallet);
   if (!canEdit) return null;
   const asleep = status === "dormant";
 

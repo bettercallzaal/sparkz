@@ -19,7 +19,9 @@ import {
 
 const schema = z.object({
   message: z.string().min(1).max(4000),
-  signature: z.string().regex(/^0x[0-9a-fA-F]+$/).max(2000),
+  // A plain key signature is 132 characters. A smart wallet not deployed yet signs with
+  // ERC-6492, which wraps its deployment data and can run past 2000; 8000 keeps a bound.
+  signature: z.string().regex(/^0x[0-9a-fA-F]+$/).max(8000),
 });
 
 // POST /api/auth/siwe - sign-in with an Ethereum wallet (EIP-4361). Body

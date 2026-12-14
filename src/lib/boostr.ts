@@ -7,6 +7,7 @@ import { z } from "zod";
 export const BOOSTR_URL = "https://boostr.sahban.dev";
 export const BOOSTR_STATS_URL = `${BOOSTR_URL}/api/zabal/stats`;
 export const BOOSTR_TRIGGER_WORDS = ["zabal", "zao", "wavewarz", "sparkz", "zoostr"] as const;
+export const RESPECT_LEADERBOARD_HEARTH_SLUG = "zao-fractal";
 // Hearths that show the auto-likes block.
 export const BOOSTR_HEARTHS: ReadonlySet<string> = new Set(["zoostr"]);
 
@@ -40,7 +41,7 @@ export interface BoostrStats {
 
 // Parse Boostr's /api/zabal/stats body. Anything unexpected is null, so the page hides the
 // numbers instead of showing a wrong or zero count.
-export function parseBoostrStats(body: unknown, crewSize = 10): BoostrStats | null {
+export function parseBoostrStats(body: unknown): BoostrStats | null {
   const parsed = statsSchema.safeParse(body);
   if (!parsed.success) return null;
   const s = parsed.data.stats;
@@ -51,7 +52,6 @@ export function parseBoostrStats(body: unknown, crewSize = 10): BoostrStats | nu
   const crew = users
     .filter((u) => u.zabalLikesCount > 0)
     .sort((a, b) => b.zabalLikesCount - a.zabalLikesCount)
-    .slice(0, crewSize)
     .map((u) => ({ fid: u.fid, username: u.username, pfp: u.pfp_url ?? null, likes: u.zabalLikesCount }));
   return {
     totalCastsLiked: s.totalCastsLiked,

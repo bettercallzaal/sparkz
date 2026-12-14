@@ -21,6 +21,8 @@ export interface Hearth {
   bio: string | null;
   owner_wallet: string | null;
   owner_fid: number | null;
+  /** A parent Hearth (migration 0020), e.g. an artist Hearth under songchainn. */
+  parent_hearth_id?: string | null;
   status: HearthStatus;
   economic_config: Record<string, unknown>;
   metadata: Record<string, unknown>;
@@ -110,6 +112,7 @@ export interface Spark {
   status: SparkStatus;
   goal_metric: "backers" | "boosts" | null;
   goal_target: number | null;
+  occurred_at: string;
   starts_at: string | null;
   ends_at: string | null;
   link: string | null;

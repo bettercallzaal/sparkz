@@ -7,9 +7,13 @@
 // update here is atomic the way one UPDATE statement is in Postgres. Results are
 // { data, error } like the real client.
 type Row = Record<string, unknown>;
-type Filter = { col: string; op: "eq" | "in" | "ilike" | "lt" | "gt"; v: unknown };
+type Filter = { col: string; op: "eq" | "in" | "ilike" | "lt" | "gt" | "gte" | "is"; v: unknown };
 
 export type FakeTables = Record<string, Row[]>;
+
+// Optional unique constraints, as column lists per table. An insert that repeats a key answers
+// Postgres' error 23505 (unique_violation) and stores nothing, like the real database.
+export type FakeUnique = Record<string, string[][]>;
 
 // A Postgres ILIKE pattern as a case-insensitive RegExp: % and _ are wildcards, and a
 // backslash makes the next character literal.
@@ -26,7 +30,7 @@ function likeRegex(pattern: string): RegExp {
   return new RegExp(`^${out}$`, "is");
 }
 
-class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message: string } }> {
+class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message: string; code?: string } }> {
   private filters: Filter[] = [];
   private mode: "select" | "insert" | "update" | "delete" = "select";
   private payload: Row | null = null;
@@ -38,19 +42,30 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
   private tables: FakeTables;
   private table: string;
 
-  constructor(tables: FakeTables, table: string) {
+  private unique: string[][];
+
+  constructor(tables: FakeTables, table: string, unique: FakeUnique = {}) {
+    this.unique = unique[table] ?? [];
     this.tables = tables;
     this.table = table;
   }
 
-  select(): this { return this; }
+  // select(cols, { count: "exact", head: true }) answers with a count (and no rows when head).
+  private countMode: null | "rows" | "head" = null;
+  select(_cols?: string, opts?: { count?: string; head?: boolean }): this {
+    if (opts?.count) this.countMode = opts.head ? "head" : "rows";
+    return this;
+  }
   insert(row: Row): this { this.mode = "insert"; this.payload = row; return this; }
   update(row: Row): this { this.mode = "update"; this.payload = row; return this; }
   delete(): this { this.mode = "delete"; return this; }
   eq(col: string, v: unknown): this { this.filters.push({ col, op: "eq", v }); return this; }
   lt(col: string, v: unknown): this { this.filters.push({ col, op: "lt", v }); return this; }
   gt(col: string, v: unknown): this { this.filters.push({ col, op: "gt", v }); return this; }
+  gte(col: string, v: unknown): this { this.filters.push({ col, op: "gte", v }); return this; }
   in(col: string, v: unknown[]): this { this.filters.push({ col, op: "in", v }); return this; }
+  // .is(col, null): a missing key counts as null, as an absent column value would.
+  is(col: string, v: null | boolean): this { this.filters.push({ col, op: "is", v }); return this; }
   ilike(col: string, pattern: string): this { this.filters.push({ col, op: "ilike", v: likeRegex(pattern) }); return this; }
   // .or() (the public-review filter) is not modelled: every row passes. Tests that need it
   // filtered seed only rows that pass.
@@ -62,19 +77,26 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
 
   private match(r: Row): boolean {
     return this.filters.every((f) => {
-      const v = r[f.col];
+      // "metadata->>key" reads a key of a jsonb column as text, as Postgres does.
+      const path = f.col.split("->>");
+      const raw = path.length === 2 ? (r[path[0]] as Row | null | undefined)?.[path[1]] : r[f.col];
+      const v = path.length === 2 && raw !== undefined && raw !== null ? String(raw) : raw;
       if (f.op === "eq") return v === f.v;
+      if (f.op === "is") return (v ?? null) === f.v;
       if (f.op === "lt") return (v as number | string) < (f.v as number | string);
       if (f.op === "gt") return (v as number | string) > (f.v as number | string);
+      if (f.op === "gte") return (v as number | string) >= (f.v as number | string);
       if (f.op === "ilike") return typeof v === "string" && (f.v as RegExp).test(v);
       return (f.v as unknown[]).includes(v);
     });
   }
 
-  private run(): { data: unknown; error: null | { message: string } } {
+  private run(): { data: unknown; error: null | { message: string; code?: string }; count?: number } {
     const rows = (this.tables[this.table] ??= []);
     let out: Row[];
     if (this.mode === "insert") {
+      const dup = this.unique.some((cols) => rows.some((r) => cols.every((c) => r[c] === (this.payload as Row)[c])));
+      if (dup) return { data: null, error: { message: "duplicate key value violates unique constraint", code: "23505" } };
       const row = { id: crypto.randomUUID(), created_at: new Date().toISOString(), ...this.payload };
       rows.push(row);
       out = [row];
@@ -96,17 +118,46 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
       return out.length === 1 ? { data: out[0], error: null } : { data: null, error: { message: `expected 1 row, got ${out.length}` } };
     }
     if (this.one === "maybe") return { data: out[0] ?? null, error: null };
+    if (this.countMode) return { data: this.countMode === "head" ? null : out, error: null, count: out.length };
     return { data: out, error: null };
   }
 
-  then<A = { data: unknown; error: null | { message: string } }, B = never>(
-    ok?: ((v: { data: unknown; error: null | { message: string } }) => A | PromiseLike<A>) | null,
+  then<A = { data: unknown; error: null | { message: string; code?: string } }, B = never>(
+    ok?: ((v: { data: unknown; error: null | { message: string; code?: string } }) => A | PromiseLike<A>) | null,
     fail?: ((e: unknown) => B | PromiseLike<B>) | null,
   ): PromiseLike<A | B> {
     return Promise.resolve(this.run()).then(ok, fail);
   }
 }
 
-export function fakeClient(tables: FakeTables) {
-  return { from: (table: string) => new FakeQuery(tables, table) };
+export function fakeClient(tables: FakeTables, unique: FakeUnique = {}) {
+  return {
+    from: (table: string) => new FakeQuery(tables, table, unique),
+    async rpc(name: string, args: Record<string, unknown>) {
+      if (name !== "join_waitlist_with_limits") throw new Error(`unsupported fake rpc ${name}`);
+      const rows = (tables.waitlist ??= []);
+      const now = Date.now();
+      const countSince = (seconds: number, ipHash?: string) =>
+        rows.filter((row) => {
+          const createdAt = Date.parse(String(row.created_at));
+          return createdAt >= now - seconds * 1000 && (ipHash === undefined || row.ip_hash === ipHash);
+        }).length;
+      if (
+        countSince(Number(args.p_site_window_seconds)) >= Number(args.p_site_limit) ||
+        countSince(Number(args.p_ip_window_seconds), String(args.p_ip_hash)) >= Number(args.p_ip_limit)
+      ) return { data: [{ accepted: false }], error: null };
+      const email = String(args.p_email).trim().toLowerCase();
+      if (!rows.some((row) => row.email === email)) {
+        rows.push({
+          id: crypto.randomUUID(),
+          email,
+          ref: args.p_ref,
+          interest: args.p_interest,
+          ip_hash: args.p_ip_hash,
+          created_at: new Date(now).toISOString(),
+        });
+      }
+      return { data: [{ accepted: true }], error: null };
+    },
+  };
 }

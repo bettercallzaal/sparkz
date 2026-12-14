@@ -4,6 +4,7 @@
 
 <h1 align="center">Sparkz</h1>
 <p align="center"><em>Where The ZAO's projects live, and where everyone who helps, person or agent, gets fair credit.</em></p>
+<p align="center"><strong>Start with a spark, not a token.</strong></p>
 
 <p align="center">
   <a href="https://trysparkz.com">trysparkz.com</a>
@@ -28,6 +29,43 @@
   <img src="https://img.shields.io/badge/Base-Farcaster-8a63d2" alt="Base + Farcaster" />
   <img src="https://img.shields.io/badge/status-Milestone%201-fbbf24" alt="Milestone 1" />
 </p>
+
+---
+
+## Sparkz in one page
+
+> **The pitch.** Every ZAO project gets a home page, a **Hearth**. People help it grow through **Sparks**: bounties, shows, drops, collabs. Every bit of help is recorded, and credit comes from peers through Respect, never from buying in. A coin is optional and comes last, launched from the Hearth when the backing is real.
+
+**Who it is for:** The ZAO's open-source builders, artists and musicians, and the people and agents who help them. Sparkz is The ZAO's open experiment in crediting contribution fairly. It is free infrastructure, not a launchpad, and takes no cut.
+
+**How a project grows, step by step**
+
+1. **Light a Hearth.** A project gets its page: story, team, links, songs.
+2. **Get approved.** Holders of OG or ZOR propose it, and the vote opens after the Monday fractal for 7 days.
+3. **Bring people in with Sparks.** Post a bounty on poidh, run a show, drop a release.
+4. **Give helpers a hat.** A free onchain hat marks who has committed.
+5. **Record the credit.** Every action adds to the Hearth's record, and Respect comes from peers at the weekly fractal.
+6. **Launch a coin, only if it makes sense.** It launches on Base, and the Hearth gets a shared treasury (an Empire). The coin is never the point.
+
+**Live today:** Hearths, Sparks, free boosts, poidh bounties from a Hearth, per-Hearth hats, the approval vote, Hearths that sit under a parent (SONGCHAINN's artists sit under SONGCHAINN), and optional coin launches. DJ ZAO was the first, on Base, in December 2026.
+
+**Planned:** every merged pull request becomes a contribution record, credited through Respect.
+
+**The words**
+
+| Word | What it means |
+| --- | --- |
+| **Hearth** | A project's home on Sparkz: identity, people, record. Every project starts here. |
+| **Spark** | Anything that grows a Hearth: a bounty, a show, a drop, a release, a collab. |
+| **Boost** | Free support for a Hearth. No wallet needed to start. |
+| **Bounty** | A reward for a piece of work, posted on poidh from the Hearth, paid from the poster's own wallet. |
+| **Hat** | A free onchain badge for people who commit to a Hearth. |
+| **Respect** | The ZAO's record of credit, given by peers at the weekly fractal. Never sold. |
+| **Parent Hearth** | A Hearth that holds others, like a collective and its artists. |
+| **Empire** | The shared treasury a Hearth gets if it launches a coin. |
+| **Coin** | Optional. Launched from the Hearth on Base when the backing is real. |
+
+Full glossary: [Glossary](#glossary). Live site: [trysparkz.com](https://trysparkz.com).
 
 ---
 
@@ -58,7 +96,7 @@ Sparkz is not a token launchpad and has no revenue goal. A token is an optional 
 
 **Sparkz is for The ZAO's builders, artists and musicians, and the people around them. You do not need to code to use it, or to help.**
 
-Here is the whole idea in plain words: a ZAO project gets a **Hearth** - a home that holds its identity, the people backing it, and a record of everyone who helped. It grows with **Sparks**: ways to bring people in, like a bounty, a show, a drop, a release or a collab. Every action people take around the work adds to the record, and the record is what grows.
+Here is the whole idea in plain words: a ZAO project gets a **Hearth** - a home that holds its identity and a record of everyone who helped. It grows with **Sparks**: ways to bring people in, like a bounty, a show, a drop, a release or a collab. Every action people take around the work adds to the record, and the record is what grows.
 
 <p align="center">
   <a href="https://trysparkz.com"><img src="https://img.shields.io/badge/Try%20Sparkz%20%E2%86%92-fbbf24?style=for-the-badge" alt="Try Sparkz" /></a>
@@ -71,7 +109,7 @@ Here is the whole idea in plain words: a ZAO project gets a **Hearth** - a home 
 - **Build** - post a bounty for the help you need, and keep a permanent record of who did the work.
 
 <!-- DEMO GIF SLOT: record a 20-30s screen capture of the loop on trysparkz.com
-     (open a Hearth -> boost -> post a bounty -> see who helped), save it as
+     (open a Hearth -> boost -> post a bounty -> see the bounty record), save it as
      docs/assets/demo.gif, and replace this comment with:
      <p align="center"><img src="docs/assets/demo.gif" alt="Sparkz in 30 seconds" width="100%" /></p> -->
 

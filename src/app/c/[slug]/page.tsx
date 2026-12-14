@@ -52,6 +52,10 @@ import { viewerBoosted } from "@/lib/boost-state";
 import { blockedOwnerOf, hearthOwnerIdentity } from "@/lib/moderation";
 import { loadChildren, loadParent } from "@/lib/hearth-family";
 import { isTorch, litBySlug, loadTorch } from "@/lib/torches";
+import { SONGCHAINN_PARTNER, songchainnHearthSlug } from "@/lib/partner-songchainn";
+import { artistForHearth, glowingHearths, loadScArtist, loadScArtists, loadScSignal } from "@/lib/songchainn-feed";
+import SongchainnProfile from "@/app/_components/SongchainnProfile";
+import SongchainnSignal from "@/app/_components/SongchainnSignal";
 import { unionSets } from "@/lib/blocked-by-owner";
 import { hearthPageGate } from "@/lib/hearth-page-gate";
 import HearthVotePanel from "@/app/_components/HearthVotePanel";
@@ -307,6 +311,14 @@ export default async function HearthPage({
   const litSlug = litBySlug(hearth.metadata);
   const litBy = litSlug && litSlug !== hearth.slug ? await loadTorch(litSlug, blockedByOwners) : null;
   const torch = isTorch(hearth);
+  // A Hearth SONGCHAINN lit shows the artist's SONGCHAINN profile and songs; SONGCHAINN's own
+  // Hearth shows the signal. Read live from songchainn.xyz; a failed read leaves them out.
+  const scLit = (hearth.metadata as { partner?: unknown } | null)?.partner === SONGCHAINN_PARTNER;
+  const scHome = hearth.slug === songchainnHearthSlug();
+  const [scArtists, scSignal] = scLit || scHome ? await Promise.all([scLit ? loadScArtists() : null, loadScSignal()]) : [null, null];
+  const scMatch = scLit ? artistForHearth(hearth.slug, scArtists) : null;
+  const scProfile = scMatch ? await loadScArtist(scMatch.slug) : null;
+  const scGlowing = glowingHearths(scSignal).has(hearth.slug);
   const pending = meta.review === "pending";
   const isCreator = hearth.type === "creator";
   const tags = Array.isArray(meta.tags) ? meta.tags : [];
@@ -348,7 +360,7 @@ export default async function HearthPage({
 
       <header className="mb-6 mt-4">
         <div className="flex items-start gap-4">
-          <Avatar name={hearth.name} image={image} className="h-16 w-16 text-2xl" />
+          <Avatar name={hearth.name} image={image ?? scMatch?.image ?? null} className={`h-16 w-16 text-2xl ${scGlowing ? "spark-glow" : ""}`} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight">{hearth.name}</h1>
@@ -480,6 +492,9 @@ export default async function HearthPage({
           </div>
         )}
       </header>
+
+      {scProfile ? <SongchainnProfile artist={scProfile.artist} songs={scProfile.songs} glowing={scGlowing} /> : null}
+      {scHome && scSignal ? <SongchainnSignal signal={scSignal} /> : null}
 
       {/* Stats only once there is something to count; an all-zero row is noise. */}
       {backers.length + boostCount > 0 && (

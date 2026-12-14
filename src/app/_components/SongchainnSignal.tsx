@@ -39,7 +39,7 @@ export default function SongchainnSignal({ signal }: { signal: ScSignal }) {
           <Flame className="h-5 w-5 flame-live" /> The signal
         </h2>
         <p className="text-xs text-muted">
-          {formatCount(signal.plays_week)} sparks this week · {formatCount(signal.plays_total)} all time
+          {formatCount(signal.plays_week)} streams this week · {formatCount(signal.plays_total)} all time
         </p>
       </div>
 
@@ -57,7 +57,7 @@ export default function SongchainnSignal({ signal }: { signal: ScSignal }) {
       {top.length > 0 ? (
         <div className="mt-4">
           <h3 className="text-sm font-medium">Burning hottest today</h3>
-          <p className="mb-1 text-xs text-muted">Every stream is a spark. The 10 songs with the most in the last seven days, a new list every midnight.</p>
+          <p className="mb-1 text-xs text-muted">The 10 songs with the most streams in the last seven days. A new list every midnight.</p>
           <SongchainnSongs songs={top} label="Burning hottest today" />
         </div>
       ) : null}

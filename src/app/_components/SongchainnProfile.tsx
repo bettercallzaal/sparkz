@@ -78,7 +78,7 @@ export default function SongchainnProfile({
         {rows.length > 0 ? (
           <div className="mt-4">
             <h3 className="mb-1 text-sm font-medium">Songs</h3>
-            <p className="mb-2 text-xs text-muted">Every stream is a spark. Tap a cover to play. Back a song and it counts on SONGCHAINN too.</p>
+            <p className="mb-2 text-xs text-muted">Tap a cover to play. Back a song and it counts on SONGCHAINN too.</p>
             <SongchainnSongs songs={rows} label={`Songs by ${artist.name}`} />
           </div>
         ) : null}

@@ -445,7 +445,7 @@ main {
   }
 }
 
-/* Streams as sparks (SparkCount.tsx). data-heat 0 to 3 is how many sparks a song has;
+/* Stream counts that burn (SparkCount.tsx). data-heat 0 to 3 is how many streams a song has;
    data-live is true only on screen, so nothing off screen animates. */
 .spark-count {
   --burn: 0.25;

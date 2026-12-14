@@ -12,8 +12,8 @@ import type { DirectoryItem } from "@/lib/directory";
 // that scroll sideways, each row with a name, never one long list (IMan, 14 Dec 2026). Top 10
 // today, the Hearths, then a row per Hearth. One player, held at the bottom of the screen, is
 // SONGCHAINN's own (sandboxed, loaded only on a tap). It reports a play to
-// SONGCHAINN after 30 seconds heard, so listening here adds a spark. The words are Sparkz's own (IMan, 14 Dec 2026): a stream is a
-// spark and every count burns, an artist's page is a Hearth, SONGCHAINN is the Torch.
+// SONGCHAINN after 30 seconds heard, so listening here adds a stream. The words are Sparkz's own (IMan, 14 Dec 2026): an artist's
+// page is a Hearth, SONGCHAINN is the Torch, and stream counts burn but still say streams.
 
 export interface ListenArtistRow {
   name: string;
@@ -65,7 +65,7 @@ function SongCard({ song, playing, onPlay }: { song: SongRow; playing: boolean; 
       <button
         type="button"
         onClick={() => onPlay(song)}
-        aria-label={`Play ${song.title} by ${song.artist}, ${song.plays} sparks`}
+        aria-label={`Play ${song.title} by ${song.artist}, ${song.plays} streams`}
         aria-pressed={playing}
         className={`group relative block aspect-square w-full overflow-hidden rounded-xl border bg-card ${playing ? "spark-glow border-accent" : "border-border"}`}
       >
@@ -78,7 +78,7 @@ function SongCard({ song, playing, onPlay }: { song: SongRow; playing: boolean; 
         ) : null}
         <span aria-hidden className="fire-fade" />
         <Embers n={song.plays} live={live} burst={playing} />
-        <SparkCount n={song.plays} className="absolute bottom-2.5 left-2 text-base sm:text-lg" />
+        <SparkCount stacked n={song.plays} className="absolute bottom-2 left-2 text-base sm:text-lg" />
         <span className="absolute bottom-2 right-2 grid h-9 w-9 place-items-center rounded-full bg-accent text-black shadow-lg">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></svg>
         </span>
@@ -111,7 +111,7 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
         <Flame className="h-7 w-7 flame-live" />
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Listen</h1>
-          <p className="text-sm text-muted">Every stream is a spark. The more sparks, the hotter a song burns.</p>
+          <p className="text-sm text-muted">Tap a cover to play. The more streams, the hotter a song burns.</p>
         </div>
       </div>
       <input
@@ -134,7 +134,7 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
         </section>
       ) : (
         <>
-          {top.length > 0 ? <Shelf title="Burning hottest today" note="The signal from the SONGCHAINN Torch: the most sparks in the last seven days.">{row(top)}</Shelf> : null}
+          {top.length > 0 ? <Shelf title="Burning hottest today" note="The signal from the SONGCHAINN Torch: the most streams in the last seven days.">{row(top)}</Shelf> : null}
           <Shelf title="Spark signals" note="Hearths lit by the SONGCHAINN Torch.">
             {artists.map((a) => (
               <li key={a.href} className="w-28 shrink-0 snap-start sm:w-32">
@@ -147,7 +147,7 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
             ))}
           </Shelf>
           {own.map((a) => <Shelf key={a.href} title={a.name} href={a.href}>{row(a.songs)}</Shelf>)}
-          {shared.length > 0 ? <Shelf title="More to spark">{row(shared)}</Shelf> : null}
+          {shared.length > 0 ? <Shelf title="More songs">{row(shared)}</Shelf> : null}
           {hearths.length > 0 ? (
             <Shelf title="Music Hearths">
               {hearths.map((h) => (

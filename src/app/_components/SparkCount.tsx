@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import Flame from "./Flame";
 import { sparkHeat } from "@/lib/spark-heat";
 
-// A stream is a spark (IMan, 14 Dec 2026: "in the streams bro thats a spark ... let it glow").
-// The count burns instead of sitting in grey: it counts up once when it comes into view, and
-// the more sparks a song has, the hotter it glows (lib/spark-heat.ts). Embers are CSS that
+// Stream counts that burn (IMan, 14 Dec 2026: "let it glow a spark effect showing the counts").
+// The fire is the look; the word is always "streams", so nobody has to guess what the number
+// is (IMan, same day). It counts up once when it comes into view, and the more streams a song has, the hotter it glows (lib/spark-heat.ts). Embers are CSS that
 // moves only transform and opacity, and they run only while the song is on screen.
 
 /** True while the element is on screen. */
@@ -26,7 +26,8 @@ export function useOnScreen<T extends Element>() {
 const COUNT_MS = 900;
 const format = (n: number) => n.toLocaleString("en-US");
 
-export default function SparkCount({ n, className = "" }: { n: number; className?: string }) {
+/** `stacked` puts the word under the number, for a cover where the play button needs the room. */
+export default function SparkCount({ n, className = "", stacked = false }: { n: number; className?: string; stacked?: boolean }) {
   const [ref, on] = useOnScreen<HTMLSpanElement>();
   const number = useRef<HTMLSpanElement>(null);
   const counted = useRef(false);
@@ -53,9 +54,11 @@ export default function SparkCount({ n, className = "" }: { n: number; className
   return (
     <span ref={ref} className={`spark-count inline-flex items-center gap-1 whitespace-nowrap ${className}`} data-heat={sparkHeat(n)} data-live={on}>
       <Flame className="spark-count-flame h-[1.15em] w-[1.15em] shrink-0" />
-      <span className="sr-only">{format(n)} {n === 1 ? "spark" : "sparks"}</span>
-      <span aria-hidden ref={number} className="stat-num spark-count-n font-bold">{format(n)}</span>
-      <span aria-hidden className="text-[0.7em] font-medium text-accent">{n === 1 ? "spark" : "sparks"}</span>
+      <span className="sr-only">{format(n)} {n === 1 ? "stream" : "streams"}</span>
+      <span aria-hidden className={stacked ? "flex flex-col items-start leading-none" : "inline-flex items-baseline gap-1"}>
+        <span ref={number} className="stat-num spark-count-n font-bold">{format(n)}</span>
+        <span className={`text-[0.7em] font-medium ${stacked ? "mt-0.5 text-foreground" : "text-accent"}`}>{n === 1 ? "stream" : "streams"}</span>
+      </span>
     </span>
   );
 }

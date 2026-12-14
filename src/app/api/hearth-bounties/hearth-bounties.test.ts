@@ -162,6 +162,50 @@ test("a failed push to backers does not fail the bounty POST", async () => {
   }
 });
 
+test("a push provider that never answers does not hang the bounty POST", { timeout: 4000 }, async () => {
+  const { PUSH_LIMITS } = await import("@/lib/push");
+  const names = ["FIREBASE_PROJECT_ID", "FIREBASE_CLIENT_EMAIL", "FIREBASE_PRIVATE_KEY"] as const;
+  const previous = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+  const previousTimeout = PUSH_LIMITS.fetchTimeoutMs;
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  process.env.FIREBASE_PROJECT_ID = "sparkz-test";
+  process.env.FIREBASE_CLIENT_EMAIL = "push-test@example.invalid";
+  process.env.FIREBASE_PRIVATE_KEY = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+  PUSH_LIMITS.fetchTimeoutMs = 50;
+  // Its own Hearth again, for the same throttle reason as the test above.
+  const STALL_HEARTH = "33333333-3333-4333-8333-333333333333";
+  tables.hearths.push({ id: STALL_HEARTH, slug: "stall-test", name: "Stall test", owner_fid: OWNER });
+  tables.hearth_backers = [{ id: "b2", hearth_id: STALL_HEARTH, backer_id: "fid:7", kind: "backing" }];
+  tables.push_device_tokens = [{ id: "t2", user_id: "fid:7", token: "backer-device", platform: "ios" }];
+  const nodeFetch = globalThis.fetch;
+  let stalled = 0;
+  // A stalled provider: the request never answers, and ends only if the caller aborts it.
+  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url.includes("googleapis.com")) {
+      stalled++;
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason ?? new Error("aborted")));
+      });
+    }
+    return nodeFetch(input, init);
+  }) as typeof fetch;
+  const oldError = console.error;
+  console.error = (() => {}) as typeof console.error;
+  try {
+    const { POST } = await import("./route");
+    const response = await POST(post({ fid: OWNER, body: { hearth_id: STALL_HEARTH, tx_hash: HASH } }));
+    assert.equal(response.status, 201);
+    assert.equal(tables.hearth_bounties.length, 1);
+    assert.ok(stalled > 0, "the push path reached the stalled provider");
+  } finally {
+    console.error = oldError;
+    globalThis.fetch = nodeFetch;
+    PUSH_LIMITS.fetchTimeoutMs = previousTimeout;
+    for (const name of names) { if (previous[name] === undefined) delete process.env[name]; else process.env[name] = previous[name]; }
+  }
+});
+
 // The bounty must come from a wallet the Hearth owner controls, not just any wallet: the
 // caller owning the Hearth is not enough, or an owner could put someone else's bounty on
 // their Hearth.

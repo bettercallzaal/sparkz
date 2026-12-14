@@ -17,6 +17,11 @@ export function pushConfigured(platform?: "ios" | "android"): boolean {
   return enabled;
 }
 
+// Every call to Google gets a deadline. The Spark and bounty routes await the push after
+// their write is saved, so a provider that stalls must not hang the request. Exported so a
+// test can shorten it.
+export const PUSH_LIMITS = { fetchTimeoutMs: 5000 };
+
 function b64url(value: string) { return Buffer.from(value).toString("base64url"); }
 function normalizedKey(value: string) { return value.replace(/\\n/g, "\n"); }
 function jwt(header: Record<string, string>, payload: Record<string, unknown>, key: string, algorithm: "ES256" | "RS256") {
@@ -32,7 +37,7 @@ async function fcmAccessToken() {
     iss: process.env.FIREBASE_CLIENT_EMAIL!, scope: "https://www.googleapis.com/auth/firebase.messaging",
     aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600,
   }, process.env.FIREBASE_PRIVATE_KEY!, "RS256");
-  const response = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }) });
+  const response = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }), signal: AbortSignal.timeout(PUSH_LIMITS.fetchTimeoutMs) });
   if (!response.ok) throw new Error("FCM auth failed");
   const body = await response.json() as { access_token?: string };
   if (!body.access_token) throw new Error("FCM auth response invalid");
@@ -51,6 +56,7 @@ async function sendOne(row: { token: string; platform: "ios" | "android" }, mess
   const response = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(process.env.FIREBASE_PROJECT_ID!)}/messages:send`, {
     method: "POST", headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
     body: JSON.stringify({ message: { token: row.token, notification: { title: message.title, body: message.body }, data: { url: message.url } } }),
+    signal: AbortSignal.timeout(PUSH_LIMITS.fetchTimeoutMs),
   });
   if (!response.ok) throw new Error("FCM send failed");
 }

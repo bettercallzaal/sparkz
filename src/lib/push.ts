@@ -22,6 +22,15 @@ export function pushConfigured(platform?: "ios" | "android"): boolean {
 // test can shorten it.
 export const PUSH_LIMITS = { fetchTimeoutMs: 5000 };
 
+// Runs one Google call, body read included, under the deadline. The timer is an ordinary
+// (ref'd) setTimeout cleared in finally: AbortSignal.timeout's timer is unref'd, so with
+// nothing else pending the process could settle before the abort ever fired.
+async function withDeadline<T>(call: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error("push provider timed out")), PUSH_LIMITS.fetchTimeoutMs);
+  try { return await call(controller.signal); } finally { clearTimeout(timer); }
+}
+
 function b64url(value: string) { return Buffer.from(value).toString("base64url"); }
 function normalizedKey(value: string) { return value.replace(/\\n/g, "\n"); }
 function jwt(header: Record<string, string>, payload: Record<string, unknown>, key: string, algorithm: "ES256" | "RS256") {
@@ -37,9 +46,11 @@ async function fcmAccessToken() {
     iss: process.env.FIREBASE_CLIENT_EMAIL!, scope: "https://www.googleapis.com/auth/firebase.messaging",
     aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600,
   }, process.env.FIREBASE_PRIVATE_KEY!, "RS256");
-  const response = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }), signal: AbortSignal.timeout(PUSH_LIMITS.fetchTimeoutMs) });
-  if (!response.ok) throw new Error("FCM auth failed");
-  const body = await response.json() as { access_token?: string };
+  const body = await withDeadline(async (signal) => {
+    const response = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }), signal });
+    if (!response.ok) throw new Error("FCM auth failed");
+    return await response.json() as { access_token?: string };
+  });
   if (!body.access_token) throw new Error("FCM auth response invalid");
   return body.access_token;
 }
@@ -53,12 +64,14 @@ export function pushMessage(event: PushEvent, hearth: string) {
 
 async function sendOne(row: { token: string; platform: "ios" | "android" }, message: { title: string; body: string; url: string }) {
   const accessToken = await fcmAccessToken();
-  const response = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(process.env.FIREBASE_PROJECT_ID!)}/messages:send`, {
-    method: "POST", headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
-    body: JSON.stringify({ message: { token: row.token, notification: { title: message.title, body: message.body }, data: { url: message.url } } }),
-    signal: AbortSignal.timeout(PUSH_LIMITS.fetchTimeoutMs),
+  await withDeadline(async (signal) => {
+    const response = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(process.env.FIREBASE_PROJECT_ID!)}/messages:send`, {
+      method: "POST", headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
+      body: JSON.stringify({ message: { token: row.token, notification: { title: message.title, body: message.body }, data: { url: message.url } } }),
+      signal,
+    });
+    if (!response.ok) throw new Error("FCM send failed");
   });
-  if (!response.ok) throw new Error("FCM send failed");
 }
 
 export async function sendPushToUsers(userIds: string[], event: PushEvent, hearthName: string, url: string): Promise<void> {

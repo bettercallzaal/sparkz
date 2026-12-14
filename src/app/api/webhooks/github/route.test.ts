@@ -642,6 +642,34 @@ test("a private or no-visibility rename deletes the repository's public records"
   }
 });
 
+test("a private rename deletes only by id: rows of an earlier holder of the new name survive", async () => {
+  records = [
+    { repo: "bettercallzaal/sparkz", repo_id: null, pr_number: 1, title: "This repo, legacy, previous name" },
+    { repo: "bettercallzaal/sparkz-renamed", repo_id: null, pr_number: 2, title: "Earlier holder of the new name" },
+    { repo: "bettercallzaal/sparkz-renamed", repo_id: 999, pr_number: 3, title: "Another repository id" },
+  ];
+  repoAccess = new Map([[123, { repo_id: 123, repo: "bettercallzaal/sparkz", revoked: false, updated_at: "2026-12-01T10:00:00.000Z" }]]);
+  const response = await POST(request({
+    action: "renamed",
+    repository: { id: 123, full_name: "bettercallzaal/sparkz-renamed", visibility: "private" },
+    changes: { repository: { name: { from: "sparkz" } } },
+  }, { event: "repository" }));
+  assert.deepEqual(await response.json(), { ok: true, renamed: true, revoked: true });
+  assert.deepEqual(records.map((r) => r.pr_number), [2, 3]);
+  assert.deepEqual(deleteAttempts, [{ table: "contribution_records", column: "repo_id", value: 123 }]);
+});
+
+test("privatizing deletes legacy rows by name only when they have no repo_id", async () => {
+  records = [
+    { repo: "bettercallzaal/sparkz", repo_id: null, pr_number: 1, title: "Legacy, this name" },
+    { repo: "bettercallzaal/sparkz", repo_id: 123, pr_number: 2, title: "This repository" },
+    { repo: "bettercallzaal/sparkz", repo_id: 456, pr_number: 3, title: "Another repository id under the same name" },
+  ];
+  const response = await POST(request({ action: "privatized", repository: { id: 123, full_name: "bettercallzaal/sparkz" } }, { event: "repository" }));
+  assert.deepEqual(await response.json(), { ok: true, revoked: true, action: "privatized" });
+  assert.deepEqual(records.map((r) => r.pr_number), [3]);
+});
+
 test("a public rename keeps the repository's records", async () => {
   records = [{ repo: "bettercallzaal/sparkz", repo_id: 123, pr_number: 1, title: "Keyed" }];
   repoAccess = new Map([[123, { repo_id: 123, repo: "bettercallzaal/sparkz", revoked: false, updated_at: "2026-12-01T10:00:00.000Z" }]]);

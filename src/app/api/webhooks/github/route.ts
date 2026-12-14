@@ -137,12 +137,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           .eq("repo_id", repository.id);
         if (renameError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
         if (!confirmedPublic) {
-          // Same cleanup as the privatized path: legacy rows were re-keyed to repo_id above,
-          // and any leftover rows under the new name without an id go too.
+          // Delete by repo_id only. This repository's legacy rows under the previous name were
+          // re-keyed to its id above. Rows with no id under the NEW name may belong to an
+          // earlier holder of that name, so a rename never deletes by name.
           const { error: idDeleteError } = await db.from("contribution_records").delete().eq("repo_id", repository.id);
-          const { error: legacyDeleteError } = await db.from("contribution_records").delete()
-            .eq("repo", repository.full_name).is("repo_id", null);
-          if (idDeleteError || legacyDeleteError) {
+          if (idDeleteError) {
             console.error("[sparkz:github.webhook] repository contribution revocation failed");
             return NextResponse.json({ error: "Internal error" }, { status: 500 });
           }

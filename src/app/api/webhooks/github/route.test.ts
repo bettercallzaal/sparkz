@@ -19,6 +19,7 @@ let hearthLookupError = false;
 let deliveries: Record<string, unknown>[];
 let deliveryLookupError = false;
 let revokeDuringAgentInsert = false;
+let afterAccessRead: (() => void) | null = null;
 let deleteAttempts: { table: string; column: string; value: unknown }[];
 let repoAccess = new Map<number, { repo_id: number; repo: string; revoked: boolean; updated_at?: string }>();
 
@@ -82,7 +83,13 @@ function installDb() {
       if (table === "repository_contribution_access") {
         return {
           eq: (_column: string, id: unknown) => ({
-            maybeSingle: () => Promise.resolve({ data: repoAccess.get(Number(id)) ?? null, error: null }),
+            maybeSingle: () => {
+              const data = repoAccess.get(Number(id)) ?? null;
+              const hook = afterAccessRead;
+              afterAccessRead = null;
+              hook?.();
+              return Promise.resolve({ data, error: null });
+            },
           }),
         };
       }
@@ -215,6 +222,7 @@ beforeEach(() => {
   deliveries = [];
   deliveryLookupError = false;
   revokeDuringAgentInsert = false;
+  afterAccessRead = null;
   deleteAttempts = [];
   repoAccess = new Map();
   installDb();
@@ -552,6 +560,49 @@ test("rename backfills owner-qualified legacy rows so later privatization remove
   const revoked = await POST(request({ action: "privatized", repository: { id: 123, full_name: "bettercallzaal/sparkz-renamed" } }, { event: "repository" }));
   assert.equal(revoked.status, 200);
   assert.equal(records.length, 0);
+});
+
+test("a private repository renamed with no prior access row ends revoked", async () => {
+  const renamed = await POST(request({
+    action: "renamed",
+    repository: { id: 123, full_name: "bettercallzaal/sparkz-renamed", visibility: "private" },
+    changes: { repository: { name: { from: "sparkz" } } },
+  }, { event: "repository" }));
+  assert.equal(renamed.status, 200);
+  assert.equal(repoAccess.get(123)?.revoked, true);
+});
+
+test("a public repository renamed with no prior access row starts open", async () => {
+  await POST(request({ action: "renamed", repository: { id: 123, full_name: "bettercallzaal/sparkz-renamed", visibility: "public" } }, { event: "repository" }));
+  assert.equal(repoAccess.get(123)?.revoked, false);
+});
+
+test("a private delivery older than the access row still revokes and deletes", async () => {
+  await POST(request(payload(), { deliveryId: "delivery-public" }));
+  repoAccess.set(123, { repo_id: 123, repo: "bettercallzaal/sparkz", revoked: false, updated_at: "2026-12-05T00:00:00.000Z" });
+  assert.equal(records.length, 1);
+  const value = payload() as { repository: Record<string, unknown> };
+  value.repository.visibility = "private";
+  const response = await POST(request(value, { deliveryId: "delivery-private-old" }));
+  assert.deepEqual(await response.json(), { ok: true, ignored: true, revoked: true });
+  assert.equal(repoAccess.get(123)?.revoked, true);
+  assert.equal(repoAccess.get(123)?.updated_at, "2026-12-05T00:00:00.000Z");
+  assert.equal(records.length, 0);
+});
+
+test("privatization revokes a row inserted concurrently with the read", async () => {
+  afterAccessRead = () => repoAccess.set(123, { repo_id: 123, repo: "bettercallzaal/sparkz", revoked: false, updated_at: "2026-11-01T00:00:00.000Z" });
+  const response = await POST(request({ action: "privatized", repository: { id: 123, full_name: "bettercallzaal/sparkz" } }, { event: "repository" }));
+  assert.equal(response.status, 200);
+  assert.equal(repoAccess.get(123)?.revoked, true);
+});
+
+test("a private delivery revokes a row inserted concurrently with the read", async () => {
+  afterAccessRead = () => repoAccess.set(123, { repo_id: 123, repo: "bettercallzaal/sparkz", revoked: false, updated_at: "2026-11-01T00:00:00.000Z" });
+  const value = payload() as { repository: Record<string, unknown> };
+  value.repository.visibility = "private";
+  await POST(request(value, { deliveryId: "delivery-private-race" }));
+  assert.equal(repoAccess.get(123)?.revoked, true);
 });
 
 test("republication records new public merges but rejects stale deliveries", async () => {

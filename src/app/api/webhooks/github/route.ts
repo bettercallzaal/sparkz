@@ -36,6 +36,7 @@ const repositoryEventSchema = z.object({
   repository: z.object({
     id: z.number().int().positive(),
     full_name: z.string().min(1).max(255),
+    visibility: z.enum(["public", "private", "internal"]).optional(),
     updated_at: z.string().datetime({ offset: true }),
   }),
   changes: z.object({ repository: z.object({ name: z.object({ from: z.string().min(1).max(255) }).optional() }).optional() }).optional(),
@@ -121,6 +122,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           const { error } = await db.from("repository_contribution_access").upsert({
             repo_id: repository.id,
             repo: repository.full_name,
+            // A rename never opens access: only a confirmed public repository starts open.
+            // A private, internal or unstated visibility starts revoked.
+            revoked: repository.visibility !== "public",
             updated_at: new Date(0).toISOString(),
           }, { onConflict: "repo_id", ignoreDuplicates: true });
           if (error) return NextResponse.json({ error: "Internal error" }, { status: 500 });
@@ -148,7 +152,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       }
       const { error: stateError } = existing
         ? await db.from("repository_contribution_access").update({ repo: repository.full_name, revoked: true, updated_at: eventTime }).eq("repo_id", repository.id).lt("updated_at", eventTime)
-        : await db.from("repository_contribution_access").upsert({ repo_id: repository.id, repo: repository.full_name, revoked: true, updated_at: eventTime }, { onConflict: "repo_id", ignoreDuplicates: true });
+        // No ignoreDuplicates: a row inserted concurrently is revoked too, never left open.
+        : await db.from("repository_contribution_access").upsert({ repo_id: repository.id, repo: repository.full_name, revoked: true, updated_at: eventTime }, { onConflict: "repo_id" });
       if (stateError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
       const { error: idDeleteError } = await db.from("contribution_records").delete().eq("repo_id", repository.id);
       const { error: legacyDeleteError } = await db.from("contribution_records").delete()
@@ -189,12 +194,15 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       const { data: existing, error: readError } = await db.from("repository_contribution_access")
         .select("revoked,updated_at").eq("repo_id", repository.id).maybeSingle();
       if (readError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
-      if (existing && Date.parse(String(existing.updated_at)) > Date.parse(pr.merged_at)) {
-        return NextResponse.json({ ok: true, ignored: true, stale: true });
-      }
+      // A private delivery always revokes, whatever the timestamps. The timestamp only
+      // decides whether updated_at moves forward; it is never lowered, so an older
+      // delivery cannot let a stale publicized event reopen the repository.
+      const newer = !existing || Date.parse(String(existing.updated_at)) < Date.parse(pr.merged_at);
       const { error: stateError } = existing
-        ? await db.from("repository_contribution_access").update({ repo: repository.full_name, revoked: true, updated_at: pr.merged_at }).eq("repo_id", repository.id).lt("updated_at", pr.merged_at)
-        : await db.from("repository_contribution_access").upsert({ repo_id: repository.id, repo: repository.full_name, revoked: true, updated_at: pr.merged_at }, { onConflict: "repo_id", ignoreDuplicates: true });
+        ? await db.from("repository_contribution_access").update(newer
+          ? { repo: repository.full_name, revoked: true, updated_at: pr.merged_at }
+          : { repo: repository.full_name, revoked: true }).eq("repo_id", repository.id)
+        : await db.from("repository_contribution_access").upsert({ repo_id: repository.id, repo: repository.full_name, revoked: true, updated_at: pr.merged_at }, { onConflict: "repo_id" });
       if (stateError) return NextResponse.json({ error: "Internal error" }, { status: 500 });
       const { error: idDeleteError } = await db.from("contribution_records").delete().eq("repo_id", repository.id);
       const { error: legacyDeleteError } = await db.from("contribution_records").delete()

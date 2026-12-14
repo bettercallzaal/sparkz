@@ -123,10 +123,10 @@ export async function joinWaitlistWithinLimits(input: {
   return (result as { accepted: boolean }).accepted;
 }
 
-// Shared durable sliding window (migration 0027, rate_limit_hit). True when the caller is
+// Shared durable sliding window (migration 0029, rate_limit_hit). True when the caller is
 // over the limit; a refused call is not counted. Fails CLOSED like the other durable
 // limiters: a database error throws, and the route turns it into a 500 rather than letting
-// an un-counted call through. The one exception mirrors the waitlist: while migration 0027
+// an un-counted call through. The one exception mirrors the waitlist: while migration 0029
 // is not applied yet (function missing), it falls back to the per-process window and logs a
 // warning, so deploying the code before the migration does not take the route down.
 export async function durableLimitHit(key: string, limit: number, windowMs: number): Promise<boolean> {
@@ -138,7 +138,7 @@ export async function durableLimitHit(key: string, limit: number, windowMs: numb
   });
   if (error) {
     if (MISSING_WAITLIST_LIMITER_CODES.has(error.code ?? "")) {
-      console.warn(`[sparkz:rate-limit] durable limiter unavailable (${error.code}); using per-process limits until migration 0027 is applied`);
+      console.warn(`[sparkz:rate-limit] durable limiter unavailable (${error.code}); using per-process limits until migration 0029 is applied`);
       return memoryLimitHit(key, limit, windowMs);
     }
     throw error;

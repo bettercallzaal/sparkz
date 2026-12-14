@@ -5,8 +5,11 @@
 -- rate_limit_hit(key, limit, window) serializes callers per key with a transaction-scoped
 -- advisory lock, counts the hits inside the window, and records a hit only when the call is
 -- allowed (a refused call is not counted, same as lib/memory-limit.ts). It returns
--- limited = true when the caller is over the limit. Old rows for the key are pruned on
--- each call, so the table stays small without a cron job.
+-- limited = true when the caller is over the limit. Expired rows for the key are pruned on
+-- each call. A key that hits once and never returns would otherwise keep its row forever, so
+-- each call also sweeps at most 100 rows of ANY key older than one day (longer than any
+-- window a caller uses), so the table stays small without a cron job. A row exactly at the
+-- window cutoff still counts (hit_at >= now - window); only strictly older rows expire.
 --
 -- RLS on, no anon policies, execute granted to service_role only: the server is the one door.
 
@@ -36,6 +39,13 @@ begin
   delete from rate_limit_hits
   where key = p_key
     and hit_at < now() - make_interval(secs => p_window_seconds);
+
+  delete from rate_limit_hits
+  where id in (
+    select id from rate_limit_hits
+    where hit_at < now() - interval '1 day'
+    limit 100
+  );
 
   select count(*) into hit_count
   from rate_limit_hits

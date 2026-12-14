@@ -7,7 +7,7 @@ import { memoryLimitHit, resetMemoryLimits, SIGN_IN_LIMIT } from "@/lib/memory-l
 import { durableLimitHit } from "@/lib/rate-limit";
 
 // ORD-2296: email sign-in start and Hypersnap submit use the shared durable limiter
-// (rate_limit_hit, migration 0027), not a per-process window.
+// (rate_limit_hit, migration 0029), not a per-process window.
 let tables: FakeTables;
 const realFetch = globalThis.fetch;
 let rpcCalls: { name: string; key: unknown }[] = [];
@@ -43,6 +43,31 @@ test("durableLimitHit trips at the limit, does not count refused calls, and reco
   assert.equal(tables.rate_limit_hits.filter((h) => h.key === "k").length, 3);
   tables.rate_limit_hits.forEach((h) => { h.at = Number(h.at) - 61_000; });
   assert.equal(await durableLimitHit("k", 3, 60_000), false);
+});
+
+test("a hit exactly at the window cutoff still counts; one ms older expires", async () => {
+  const realNow = Date.now;
+  const t0 = 1_700_000_000_000;
+  try {
+    Date.now = () => t0;
+    assert.equal(await durableLimitHit("edge", 1, 60_000), false);
+    Date.now = () => t0 + 60_000;
+    assert.equal(await durableLimitHit("edge", 1, 60_000), true, "exactly at the cutoff still counts");
+    Date.now = () => t0 + 60_001;
+    assert.equal(await durableLimitHit("edge", 1, 60_000), false, "one ms past the cutoff expires");
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test("an old expired row for a different key is swept, bounded to 100 per call", async () => {
+  const old = Date.now() - 25 * 60 * 60 * 1000;
+  tables.rate_limit_hits = [{ key: "gone-forever", at: old }];
+  assert.equal(await durableLimitHit("active", 3, 60_000), false);
+  assert.equal(tables.rate_limit_hits.some((h) => h.key === "gone-forever"), false);
+  tables.rate_limit_hits = Array.from({ length: 150 }, (_, i) => ({ key: `old-${i}`, at: old }));
+  await durableLimitHit("active2", 3, 60_000);
+  assert.equal(tables.rate_limit_hits.filter((h) => String(h.key).startsWith("old-")).length, 50);
 });
 
 test("durableLimitHit fails closed on a database error", async () => {

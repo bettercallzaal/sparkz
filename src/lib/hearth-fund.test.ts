@@ -9,6 +9,10 @@ const HID = "6f1c2c1e-2b8f-4a2e-9d0e-1a2b3c4d5e6f";
 test("isCrowdstakeFundUrl accepts a crowdstake.fun fund link", () => {
   assert.equal(isCrowdstakeFundUrl(`https://crowdstake.fun/app/?i=${A}`), true);
   assert.equal(isCrowdstakeFundUrl(`https://crowdstake.fun/app?i=${A}`), true);
+  // The chain hint crowdstake adds for multi-chain funds (its README: ?i=<manager>&c=<chainId>).
+  assert.equal(isCrowdstakeFundUrl(`https://crowdstake.fun/app/?i=${A}&c=100`), true);
+  // Breadchain's own live fund on Gnosis, from the crowdstake.fun README.
+  assert.equal(isCrowdstakeFundUrl("https://crowdstake.fun/app/?i=0xB38B15ad418202D3FdC1A139cEc51A8c13f59CB6"), true);
 });
 
 test("isCrowdstakeFundUrl refuses any other host, scheme, path or a missing address", () => {

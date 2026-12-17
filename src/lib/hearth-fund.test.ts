@@ -1,0 +1,42 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { FUND_NOTE, isCrowdstakeFundUrl } from "./hearth-fund";
+import { updateHearthSchema } from "./validation/schemas";
+
+const A = "0x1234567890abcdef1234567890ABCDEF12345678";
+const HID = "6f1c2c1e-2b8f-4a2e-9d0e-1a2b3c4d5e6f";
+
+test("isCrowdstakeFundUrl accepts a crowdstake.fun fund link", () => {
+  assert.equal(isCrowdstakeFundUrl(`https://crowdstake.fun/app/?i=${A}`), true);
+  assert.equal(isCrowdstakeFundUrl(`https://crowdstake.fun/app?i=${A}`), true);
+});
+
+test("isCrowdstakeFundUrl refuses any other host, scheme, path or a missing address", () => {
+  for (const bad of [
+    `http://crowdstake.fun/app/?i=${A}`,
+    `https://crowdstake.fun.evil.xyz/app/?i=${A}`,
+    `https://evil.xyz/app/?i=${A}`,
+    `https://user@crowdstake.fun/app/?i=${A}`,
+    `https://crowdstake.fun/deploy?i=${A}`,
+    "https://crowdstake.fun/app/?i=0x123",
+    "https://crowdstake.fun/app/",
+    "javascript:alert(1)",
+    "not a url",
+  ]) {
+    assert.equal(isCrowdstakeFundUrl(bad), false, bad);
+  }
+});
+
+test("updateHearthSchema takes a fund link, or an empty string to clear it", () => {
+  assert.equal(updateHearthSchema.safeParse({ hearth_id: HID, links: { fund: `https://crowdstake.fun/app/?i=${A}` } }).success, true);
+  assert.equal(updateHearthSchema.safeParse({ hearth_id: HID, links: { fund: "" } }).success, true);
+});
+
+test("updateHearthSchema refuses a fund link that is not a crowdstake fund", () => {
+  assert.equal(updateHearthSchema.safeParse({ hearth_id: HID, links: { fund: "https://example.com/fund" } }).success, false);
+});
+
+test("FUND_NOTE states the risk plainly and has no em dash", () => {
+  assert.match(FUND_NOTE, /can be lost/);
+  assert.ok(!FUND_NOTE.includes("\u2014"));
+});

@@ -63,6 +63,7 @@ npm run dev               # the live loop
 
 - `CAPSULE_SLUG` + `SPARKZ_API_BASE` + `SPARKZ_ADMIN_TOKEN` - which Capsule, and talk to Sparkz.
 - `AGENT_AUTONOMY` (`propose`|`confidence`|`auto`) + `AGENT_CONFIDENCE_THRESHOLD`.
+- `AGENT_POLL_INTERVAL_MS` (default 60000, must be a whole number >= 10000) and `AGENT_MAX_CASTS_PER_TICK` (default 1). Each drafted signal is proposed once per process, not once per tick.
 - `NEYNAR_API_KEY` + `NEYNAR_SIGNER_UUID` - the agent's Farcaster account (to cast). Without them it writes receipts but does not cast.
 - `DISCORD_APPROVAL_WEBHOOK` - optional, where `propose` notifications go.
 

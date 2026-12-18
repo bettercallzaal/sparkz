@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useViewer } from "@/lib/view-as";
 import { FEEDBACK_URL } from "./feedback-url";
 
 const LINKS = [
   { href: "/explore", label: "Explore" },
   { href: "/explore?music=1", label: "Listen" },
   { href: "/demo", label: "How it works" },
-  { href: "/profile", label: "Sign in with Farcaster" },
+  { href: "/profile", label: "Sign in" },
 ];
 
 const LINK_CLASS =
@@ -17,6 +18,9 @@ const LINK_CLASS =
 // Mobile nav disclosure (shown < sm; the full nav shows inline on larger screens).
 export default function MobileNav() {
   const [open, setOpen] = useState(false);
+  // Any verified session (Farcaster, a wallet, Apple, GitHub, Google or email), same
+  // read as Boost. A Farcaster-only label would be wrong for the other ways in.
+  const { hasSession } = useViewer();
 
   return (
     <div className="sm:hidden web-only">
@@ -59,7 +63,7 @@ export default function MobileNav() {
                     onClick={() => setOpen(false)}
                     className={LINK_CLASS}
                   >
-                    {l.label}
+                    {l.href === "/profile" && hasSession ? "Account" : l.label}
                   </Link>
                 </li>
               ))}

@@ -48,8 +48,9 @@ export default function HeaderAuth() {
     );
   }
 
+  // Phones keep one header action (Try Sparkz) plus the menu, which carries Sign in.
   return (
-    <Link href="/profile" className="inline-flex min-h-11 items-center px-2 text-sm text-muted hover:text-foreground active:text-foreground sm:min-h-0 sm:px-0">
+    <Link href="/profile" className="hidden min-h-11 items-center px-2 text-sm text-muted hover:text-foreground active:text-foreground sm:inline-flex sm:min-h-0 sm:px-0">
       Sign in
     </Link>
   );

@@ -35,7 +35,7 @@ const throwing: SeenStore = {
   },
 };
 
-test("shows on the first visit", () => {
+test("an unseen device is still recorded as not seen (the intro does not open from this)", () => {
   assert.equal(shouldShowOnboarding(memoryStore()), true);
 });
 
@@ -104,11 +104,16 @@ test("copy keeps the Sparkz framing: no percentages, no raise or investment word
   assert.doesNotMatch(text, /\u2014/); // no em dash
 });
 
-test("the intro is mounted in the root layout and re-openable from /support", () => {
+test("the intro is mounted in the root layout, stays closed on load, and opens from /support", () => {
   const layout = readFileSync(join(process.cwd(), "src", "app", "layout.tsx"), "utf8");
   assert.match(layout, /<Onboarding \/>/);
   const support = readFileSync(join(process.cwd(), "src", "app", "support", "page.tsx"), "utf8");
   assert.match(support, /<OnboardingReopen \/>/);
+  const component = readFileSync(join(process.cwd(), "src", "app", "_components", "Onboarding.tsx"), "utf8");
+  assert.match(component, /onOnboardingRequest/);
+  assert.doesNotMatch(component, /shouldShowOnboarding|onboardingSkipsPath/);
+  assert.match(component, /Show the intro/);
+  assert.doesNotMatch(component, /Show the intro again/);
 });
 
 test("the intro waits on task pages like the Discord hat link", async () => {

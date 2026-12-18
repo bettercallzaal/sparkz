@@ -117,7 +117,7 @@ export default function RootLayout({
           {children}
           <Footer />
           <TabBar />
-          {/* First-run intro, once per device (lib/onboarding.ts). */}
+          {/* Intro, opened from /support (lib/onboarding.ts). */}
           <Onboarding />
         </Providers>
       </body>

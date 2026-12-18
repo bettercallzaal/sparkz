@@ -1,6 +1,7 @@
 import type { Hearth } from "@/lib/supabase/types";
 import { BOOSTR_HEARTHS, RESPECT_LEADERBOARD_HEARTH_SLUG } from "@/lib/boostr";
 import { hearthHatConfig } from "@/lib/hats";
+import { hatClaimUrl } from "@/lib/hat-claim";
 
 // The Hearth checklist (ORD-2493, Zaal 18 Dec): every public Hearth and what it has, so the
 // gaps are plain. Each check comes from the Hearth's own record and carries the link that
@@ -50,7 +51,10 @@ export function checklistRow(h: Pick<Hearth, "slug" | "name" | "economic_config"
   if (hasToken) checks.token = page;
 
   if (BOOSTR_HEARTHS.has(h.slug) || h.slug === RESPECT_LEADERBOARD_HEARTH_SLUG) checks.leaderboard = page;
-  if (hearthHatConfig(meta)) checks.hat = `${page}/hat`;
+  // /c/<slug>/hat only answers for Hearths with a claim link (hat-claim.ts); every other
+  // slug gets a 404 there. A hat set in metadata shows on the Hearth page itself.
+  if (hatClaimUrl(h.slug)) checks.hat = `${page}/hat`;
+  else if (hearthHatConfig(meta)) checks.hat = page;
 
   const tokenless = hasEmpire && !hasToken;
   const idea = !hasEmpire;

@@ -56,6 +56,14 @@ test("the leaderboard check follows the Hearths that show one", () => {
   assert.equal(checklistRow(h("other")).checks.leaderboard, undefined);
 });
 
+test("the hat check links only where a hat answers", () => {
+  // sparkz has a live claim link at /c/sparkz/hat (hat-claim.ts), even with no hat in metadata.
+  assert.equal(checklistRow(h("sparkz")).checks.hat, "/c/sparkz/hat");
+  // Any other slug 404s at /hat, so a metadata hat links to the Hearth page that shows it.
+  assert.equal(checklistRow(h("other", {}, { hat: "226.1" })).checks.hat, "/c/other");
+  assert.equal(checklistRow(h("other")).checks.hat, undefined);
+});
+
 test("rows sort by name and filters keep has or missing", () => {
   const rows = buildChecklist([h("b", { empire_id: "1" }), h("a"), h("c", {}, { links: { website: "https://c.example" } })]);
   assert.deepEqual(rows.map((r) => r.slug), ["a", "b", "c"]);

@@ -32,6 +32,16 @@
 
 ---
 
+## What is Sparkz?
+
+Sparkz is where ZAO people turn an idea into a real project, together.
+
+- A Spark is the idea.
+- A Hearth is the crew building it.
+- A Torch is one that grows big enough to run on its own.
+
+Outside tools like Empire Builder and POIDH just plug in.
+
 ## Sparkz in one page
 
 > **The pitch.** Every ZAO project gets a home page, a **Hearth**. People help it grow through **Sparks**: bounties, shows, drops, collabs. Every bit of help is recorded, and credit comes from peers through Respect, never from buying in. A coin is optional and comes last, launched from the Hearth when the backing is real.

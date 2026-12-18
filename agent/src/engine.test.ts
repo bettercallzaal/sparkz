@@ -168,7 +168,12 @@ test("a bad poll interval throws", () => {
   assert.equal(parsePollInterval(undefined), 60_000);
   assert.equal(parsePollInterval("10000"), 10_000);
   assert.throws(
-    () => loadConfig({ CAPSULE_SLUG: "z", SPARKZ_ADMIN_TOKEN: "t", AGENT_POLL_INTERVAL_MS: "fast" }),
+    () =>
+      loadConfig({
+        CAPSULE_SLUG: "z",
+        SPARKZ_ADMIN_TOKEN: "t",
+        AGENT_POLL_INTERVAL_MS: "fast",
+      } as unknown as NodeJS.ProcessEnv),
     /AGENT_POLL_INTERVAL_MS/,
   );
 });

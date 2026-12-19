@@ -5,6 +5,7 @@ import type { MediaSnapshot } from "@/lib/embeds/resolve";
 import { PROVIDERS } from "@/lib/embeds/providers";
 import { allowedMediaUrl } from "@/lib/hearth-media-meta";
 import ShareButton from "./ShareButton";
+import { OTHER_PLAYER_EVENT } from "./useSongAudio";
 
 // One stored media snapshot (doc 2491). A player shows a facade first (cover, title, play
 // button) and only loads the provider's iframe when tapped, so a page with several links
@@ -77,7 +78,10 @@ export default function MediaEmbed({
       <div>
       <button
         type="button"
-        onClick={() => setPlaying(true)}
+        onClick={() => {
+          window.dispatchEvent(new Event(OTHER_PLAYER_EVENT));
+          setPlaying(true);
+        }}
         className="flex w-full items-center gap-3 rounded-lg border border-border bg-card p-3 text-left hover:border-accent"
         aria-label={`Play ${label}`}
       >

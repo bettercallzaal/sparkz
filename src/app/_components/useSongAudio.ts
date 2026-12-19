@@ -21,7 +21,17 @@ export interface SongAudio {
   stop: () => void;
 }
 
-export function useSongAudio(): SongAudio {
+/** Sent on `window` when somebody opens an embedded player (MediaEmbed.tsx). */
+export const OTHER_PLAYER_EVENT = "sparkz:other-player";
+
+export interface UpNext {
+  id: string;
+  src: string;
+}
+
+/** `upNext` is asked when the current song ends, or (failed) will not load. */
+export function useSongAudio(upNext?: (id: string, failed: boolean) => UpNext | null): SongAudio {
+  const finished = useRef<((id: string, failed: boolean) => void) | null>(null);
   const el = useRef<HTMLAudioElement | null>(null);
   const heard = useRef({ last: 0, total: 0, sent: false });
   const [id, setId] = useState<string | null>(null);
@@ -37,8 +47,14 @@ export function useSongAudio(): SongAudio {
     a.preload = "none";
     a.addEventListener("play", () => setPaused(false));
     a.addEventListener("pause", () => setPaused(true));
-    a.addEventListener("ended", () => setPaused(true));
-    a.addEventListener("error", () => setError(true));
+    a.addEventListener("ended", () => {
+      setPaused(true);
+      if (current.current) finished.current?.(current.current, false);
+    });
+    a.addEventListener("error", () => {
+      setError(true);
+      if (current.current) finished.current?.(current.current, true);
+    });
     a.addEventListener("loadedmetadata", () => setDuration(Number.isFinite(a.duration) ? a.duration : 0));
     a.addEventListener("timeupdate", () => {
       setTime(a.currentTime);
@@ -80,6 +96,13 @@ export function useSongAudio(): SongAudio {
     [audio],
   );
 
+  useEffect(() => {
+    finished.current = (from, failed) => {
+      const n = upNext?.(from, failed);
+      if (n) toggle(n.id, n.src);
+    };
+  });
+
   const seek = useCallback((t: number) => {
     const a = el.current;
     if (!a) return;
@@ -93,7 +116,15 @@ export function useSongAudio(): SongAudio {
     setId(null);
   }, []);
 
-  useEffect(() => () => el.current?.pause(), []);
+  // Sparkz's own song stops when another player on the page is opened, so only one is heard.
+  useEffect(() => {
+    const quiet = () => el.current?.pause();
+    window.addEventListener(OTHER_PLAYER_EVENT, quiet);
+    return () => {
+      window.removeEventListener(OTHER_PLAYER_EVENT, quiet);
+      quiet();
+    };
+  }, []);
 
   return { id, paused, time, duration, error, toggle, seek, stop };
 }

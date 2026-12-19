@@ -1,15 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import Flame from "./Flame";
 import SparkCount from "./SparkCount";
-import { nextRepeat, type Repeat } from "@/lib/play-queue";
-import { usePlayQueue } from "./usePlayQueue";
+import { SONGCHAINN_HEARTH } from "@/lib/songchainn-site";
+import { useSongPlayer } from "./SongPlayer";
 import { clock, type SongAudio } from "./useSongAudio";
 
 // A SONGCHAINN artist's songs on their Hearth (or the day's top 10 on the Torch page): tap a
-// song and SONGCHAINN's own player opens in place, one at a time, sandboxed like every other
-// player on Sparkz (MediaEmbed.tsx). Nothing third-party loads until somebody presses play.
+// song and Sparkz's own player starts (SongBar.tsx, at the bottom of every page). A song without
+// a file Sparkz may play opens SONGCHAINN's player in place, sandboxed like every other player
+// on Sparkz (MediaEmbed.tsx). Nothing third-party loads until somebody presses play.
 // "Back" is a free support signal sent through /api/partners/songchainn/support, and it
 // counts on SONGCHAINN too. Every address here was built on the server from checked slugs.
 
@@ -23,7 +25,6 @@ export interface SongRow {
   embedUrl: string;
   /** The song file Sparkz plays itself; without one, SONGCHAINN's player opens instead. */
   audioUrl?: string | null;
-  pageUrl: string;
   /** All-time streams on SONGCHAINN. */
   plays: number;
   playsLabel: string;
@@ -31,9 +32,12 @@ export interface SongRow {
   rank?: number;
   /** Streams in the last seven days, for the daily top 10. */
   weekLabel?: string;
-  /** The Hearth this song lives on, when the list spans artists. */
+  /** The Hearth this song lives on, when the list spans artists. Null: no open Hearth. */
   hearthHref?: string | null;
 }
+
+/** Where a song's name leads: the artist's Hearth, or SONGCHAINN's when theirs is not open. */
+export const songHref = (s: SongRow) => s.hearthHref ?? SONGCHAINN_HEARTH;
 
 type BackState = "idle" | "busy" | "done" | "signin" | "error";
 
@@ -84,58 +88,46 @@ export function BackButton({ songId, title }: { songId: string; title: string })
       </button>
       {note ? (
         <span role="status" className="max-w-[14rem] text-right text-[11px] text-muted">
-          {state === "signin" ? <a href="/profile" className="text-accent hover:underline">{note}</a> : note}
+          {state === "signin" ? <Link href="/profile" className="text-accent hover:underline">{note}</Link> : note}
         </span>
       ) : null}
     </div>
   );
 }
 
-/** Previous, Shuffle, Repeat (off, all, one) and Next for Sparkz's own player. */
+/** Previous, Shuffle, Repeat this song and Next for Sparkz's own player. */
 export function QueueControls({
   shuffle,
   onShuffle,
   onNext,
   onPrev,
-  repeat = "off",
-  onRepeat,
+  repeatOne,
+  onRepeatOne,
 }: {
   shuffle: boolean;
   onShuffle: (on: boolean) => void;
-  onNext?: () => void;
-  onPrev?: () => void;
-  repeat?: Repeat;
-  onRepeat?: (r: Repeat) => void;
+  onNext: () => void;
+  onPrev: () => void;
+  repeatOne: boolean;
+  onRepeatOne: (on: boolean) => void;
 }) {
   const pill = "inline-flex min-h-9 items-center rounded-full border px-3 text-xs font-medium transition-colors";
   const off = "border-border text-muted hover:border-accent hover:text-foreground";
   const lit = "border-accent bg-accent/15 text-accent";
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
-      {onPrev ? (
-        <button type="button" onClick={onPrev} className={`${pill} ${off}`}>
-          Previous
-        </button>
-      ) : null}
+      <button type="button" onClick={onPrev} className={`${pill} ${off}`}>
+        Previous
+      </button>
       <button type="button" onClick={() => onShuffle(!shuffle)} aria-pressed={shuffle} className={`${pill} ${shuffle ? lit : off}`}>
         {shuffle ? "Shuffle on" : "Shuffle"}
       </button>
-      {onRepeat ? (
-        <button
-          type="button"
-          onClick={() => onRepeat(nextRepeat(repeat))}
-          aria-pressed={repeat !== "off"}
-          aria-label={repeat === "off" ? "Repeat is off" : repeat === "all" ? "Repeat all songs" : "Repeat this song"}
-          className={`${pill} ${repeat === "off" ? off : lit}`}
-        >
-          {repeat === "off" ? "Repeat" : repeat === "all" ? "Repeat all" : "Repeat one"}
-        </button>
-      ) : null}
-      {onNext ? (
-        <button type="button" onClick={onNext} className={`${pill} ${off}`}>
-          Next
-        </button>
-      ) : null}
+      <button type="button" onClick={() => onRepeatOne(!repeatOne)} aria-pressed={repeatOne} aria-label="Repeat this song" className={`${pill} ${repeatOne ? lit : off}`}>
+        {repeatOne ? "Repeat one" : "Repeat"}
+      </button>
+      <button type="button" onClick={onNext} className={`${pill} ${off}`}>
+        Next
+      </button>
     </div>
   );
 }
@@ -162,16 +154,10 @@ export function SongProgress({ player, title }: { player: SongAudio; title: stri
 
 export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; label: string }) {
   const [playing, setPlaying] = useState<string | null>(null);
-  const { player, tap, next, previous, hasNext, hasPrev, shuffle, setShuffle, repeat, setRepeat } = usePlayQueue();
+  const { player, tap } = useSongPlayer();
   if (songs.length === 0) return null;
 
   return (
-    <>
-    {songs.filter((s) => s.audioUrl).length > 1 ? (
-      <div className="mb-2 flex justify-end">
-        <QueueControls shuffle={shuffle} onShuffle={setShuffle} onNext={hasNext ? next : undefined} onPrev={hasPrev ? previous : undefined} repeat={repeat} onRepeat={setRepeat} />
-      </div>
-    ) : null}
     <ol className="divide-y divide-border" aria-label={label}>
       {songs.map((s) => {
         const own = !!s.audioUrl;
@@ -210,23 +196,18 @@ export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; la
                 </span>
               </button>
               <div className="min-w-0 flex-1">
-                <a href={s.pageUrl} target="_blank" rel="noopener noreferrer" className="block truncate text-sm font-medium hover:text-accent">
+                <Link href={songHref(s)} className="block truncate text-sm font-medium hover:text-accent">
                   {s.title}
-                </a>
+                </Link>
                 <p className="truncate text-xs text-muted">
-                  {s.hearthHref ? <a href={s.hearthHref} className="hover:text-foreground">{s.artist}</a> : s.artist}
+                  {s.hearthHref ? <Link href={s.hearthHref} className="hover:text-foreground">{s.artist}</Link> : s.artist}
                   {s.weekLabel ? ` · ${s.weekLabel} this week` : ""}
                 </p>
                 <SparkCount n={s.plays} className="text-sm" />
               </div>
               <BackButton songId={s.id} title={s.title} />
             </div>
-            {open && own ? (
-              <div className="mt-2">
-                <SongProgress player={player} title={s.title} />
-                {player.error ? <p className="mt-1 text-[11px] text-muted">This song would not load here. <a href={s.pageUrl} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">Play it on SONGCHAINN</a></p> : null}
-              </div>
-            ) : open ? (
+            {open && !own ? (
               <div className="mt-2 overflow-hidden rounded-lg border border-border bg-card">
                 <iframe
                   src={s.embedUrl}
@@ -243,6 +224,5 @@ export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; la
         );
       })}
     </ol>
-    </>
   );
 }

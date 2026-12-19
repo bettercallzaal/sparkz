@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AUTO_LIMIT, buildQueue, nextRepeat, nextSong, previousSong, upNext } from "./play-queue";
+import { buildQueue, mixArtists, nextSong, previousSong, retryDelayMs, upNext } from "./play-queue";
 
 const s = (id: string, audioUrl: string | null = `https://x/${id}`) => ({ id, audioUrl });
 const q = [s("a"), s("b"), s("c")];
@@ -37,43 +37,59 @@ test("an empty queue has no next song", () => {
   assert.equal(nextSong([], "a", new Set(), true), null);
 });
 
-test("repeat: off, then all, then one, then off", () => {
-  assert.equal(nextRepeat("off"), "all");
-  assert.equal(nextRepeat("all"), "one");
-  assert.equal(nextRepeat("one"), "off");
-});
+const on = { shuffle: false, repeatOne: false, manual: false };
 
-test("repeat off: the run ends after every song", () => {
-  assert.equal(upNext(q, "c", new Set(["a", "b", "c"]), { shuffle: false, repeat: "off", manual: false }), null);
-});
-
-test("repeat all: a finished run starts over from the next song", () => {
-  const r = upNext(q, "c", new Set(["a", "b", "c"]), { shuffle: false, repeat: "all", manual: false });
+test("the music never ends: after every song, a new run starts from the next one", () => {
+  const r = upNext(q, "c", new Set(["a", "b", "c"]), on);
   assert.equal(r?.song.id, "a");
   assert.equal(r?.newRun, true);
 });
 
-test("repeat all on a list of one song plays it again", () => {
-  assert.equal(upNext([s("a")], "a", new Set(["a"]), { shuffle: false, repeat: "all", manual: false })?.song.id, "a");
+test("500 songs in a row, in order and on shuffle, never stop and never repeat back to back", () => {
+  for (const shuffle of [false, true]) {
+    let at = "a";
+    let played = new Set([at]);
+    for (let i = 0; i < 500; i++) {
+      const r = upNext(q, at, played, { ...on, shuffle });
+      assert.ok(r);
+      assert.notEqual(r.song.id, at);
+      if (r.newRun) played = new Set();
+      at = r.song.id;
+      played.add(at);
+    }
+  }
+});
+
+test("a list of one song plays it again", () => {
+  assert.equal(upNext([s("a")], "a", new Set(["a"]), on)?.song.id, "a");
 });
 
 test("repeat one: the same song again when it ends, but Next still moves on", () => {
-  assert.equal(upNext(q, "b", new Set(["b"]), { shuffle: false, repeat: "one", manual: false })?.song.id, "b");
-  assert.equal(upNext(q, "b", new Set(["b"]), { shuffle: false, repeat: "one", manual: true })?.song.id, "c");
+  assert.equal(upNext(q, "b", new Set(["b"]), { ...on, repeatOne: true })?.song.id, "b");
+  assert.equal(upNext(q, "b", new Set(["b"]), { ...on, repeatOne: true, manual: true })?.song.id, "c");
 });
 
-test("repeat with songs left behaves like a normal run", () => {
-  const r = upNext(q, "a", new Set(["a"]), { shuffle: false, repeat: "all", manual: false });
+test("a run with songs left carries on", () => {
+  const r = upNext(q, "a", new Set(["a"]), on);
   assert.equal(r?.song.id, "b");
   assert.equal(r?.newRun, false);
+});
+
+test("nothing playable: nothing next", () => {
+  assert.equal(upNext([], "a", new Set(), on), null);
+});
+
+test("mixed: one song from each artist in turn", () => {
+  assert.deepEqual(mixArtists([["a1", "a2", "a3"], ["b1"], ["c1", "c2"]]), ["a1", "b1", "c1", "a2", "c2", "a3"]);
+  assert.deepEqual(mixArtists([]), []);
+});
+
+test("a song that will not load: wait longer each time, 30 seconds at most", () => {
+  assert.deepEqual([0, 1, 2, 5, 500].map(retryDelayMs), [1000, 2000, 4000, 30000, 30000]);
 });
 
 test("previous: the song before the current one, none at the start", () => {
   assert.equal(previousSong([s("a"), s("b"), s("c")])?.id, "b");
   assert.equal(previousSong([s("a")]), null);
   assert.equal(previousSong([]), null);
-});
-
-test("a tab left alone stops after a cap, even on repeat", () => {
-  assert.ok(AUTO_LIMIT > 0 && AUTO_LIMIT <= 100);
 });

@@ -1,7 +1,9 @@
 import SongchainnSongs, { type SongRow } from "./SongchainnSongs";
 import Flame from "./Flame";
 import SparkCount from "./SparkCount";
-import { artistPageUrl, formatCount, songEmbedUrl, songPageUrl, type ScArtist, type ScSong } from "@/lib/songchainn-feed";
+import Link from "next/link";
+import { formatCount, songEmbedUrl, type ScArtist, type ScSong } from "@/lib/songchainn-feed";
+import { SONGCHAINN_HEARTH } from "@/lib/songchainn-site";
 
 // A SONGCHAINN artist's Hearth looks like their SONGCHAINN profile (IMan, 13 Dec 2026: "it
 // must match their songchainn profiles, and their catalogs"): their cover, picture, bio and
@@ -17,7 +19,6 @@ export function toSongRows(songs: readonly ScSong[]): SongRow[] {
     artwork: s.artwork,
     embedUrl: songEmbedUrl(s),
     audioUrl: s.audio_url,
-    pageUrl: songPageUrl(s),
     plays: s.plays,
     playsLabel: formatCount(s.plays),
   }));
@@ -61,14 +62,12 @@ export default function SongchainnProfile({
               {artist.songs} {artist.songs === 1 ? "song" : "songs"} · {formatCount(artist.supporters)} {artist.supporters === 1 ? "backer" : "backers"}
             </p>
           </div>
-          <a
-            href={artistPageUrl(artist)}
-            target="_blank"
-            rel="noopener noreferrer"
+          <Link
+            href={SONGCHAINN_HEARTH}
             className="shrink-0 rounded-md border border-border px-3 py-1.5 text-xs text-muted hover:border-accent hover:text-foreground"
           >
             On SONGCHAINN -&gt;
-          </a>
+          </Link>
         </div>
         {glowing ? (
           <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-accent">

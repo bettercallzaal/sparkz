@@ -61,6 +61,7 @@ import { hearthPageGate } from "@/lib/hearth-page-gate";
 import HearthVotePanel from "@/app/_components/HearthVotePanel";
 import { publicRecord } from "@/lib/hearth-vote-store";
 import { canVeto } from "@/lib/hearth-proposals";
+import { songchainnLink } from "@/lib/songchainn-site";
 
 export const dynamic = "force-dynamic";
 
@@ -337,8 +338,10 @@ export default async function HearthPage({
       ["Bounties", links.bounties],
     ] as const
   ).flatMap(([label, raw]) => {
-    const href = httpsHref(raw);
-    return href ? [{ label, href }] : [];
+    const safe = httpsHref(raw);
+    const href = safe && songchainnLink(safe);
+    // Never a link from a Hearth to itself.
+    return href && href !== `/c/${hearth.slug}` ? [{ label, href }] : [];
   });
 
   return (

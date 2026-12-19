@@ -36,11 +36,13 @@ export async function POST(req: NextRequest) {
 
     // Idempotency: already published -> return the existing receipt, no-op.
     if (signal.status === "published") {
-      const { data: existing } = await supabase
+      const { data: existing, error: existingErr } = await supabase
         .from("meme_receipts")
         .select("*")
         .eq("signal_id", signal.id)
         .maybeSingle();
+      // A failed read answers 500, not "published with no receipt".
+      if (existingErr) throw existingErr;
       return ok({ signal, receipt: existing, alreadyApproved: true });
     }
 
@@ -105,11 +107,12 @@ export async function POST(req: NextRequest) {
       // receipt for this signal (unique index meme_receipts_signal_unique, 23505).
       // Return the winner's receipt idempotently instead of erroring.
       if ((recErr as { code?: string }).code === "23505") {
-        const { data: winner } = await supabase
+        const { data: winner, error: winnerErr } = await supabase
           .from("meme_receipts")
           .select("*")
           .eq("signal_id", signal.id)
           .maybeSingle();
+        if (winnerErr) throw winnerErr;
         return ok({
           signal: { ...signal, status: "published" },
           receipt: winner as MemeReceipt | null,

@@ -1,20 +1,22 @@
 "use client";
 
 import { useRef, useState, useSyncExternalStore } from "react";
-import { AUTO_LIMIT, buildQueue, previousSong, RESTART_AFTER_SECONDS, upNext, type Repeat } from "@/lib/play-queue";
+import { buildQueue, previousSong, REPORT_LIMIT, RESTART_AFTER_SECONDS, upNext } from "@/lib/play-queue";
 import type { SongRow } from "./SongchainnSongs";
 import { useSongAudio } from "./useSongAudio";
 
-// Keeps the music going: when a song ends the next one starts on the same audio element,
-// which is what lets a phone play it without another tap (see play-queue.ts for the order).
-// Previous, Next, Shuffle and Repeat sit on top. Shuffle and Repeat are kept per browser.
+// Keeps the music going until somebody stops it (IMan, 19 Dec 2026), like the room on
+// SONGCHAINN. When a song ends the next one starts on the same audio element, which is what
+// lets a phone play it without another tap. First the rest of the list it was tapped in, then
+// the songs of every artist with an open Hearth (/api/listen), then round again (play-queue.ts
+// has the order). Previous, Next, Shuffle and Repeat sit on top, the last two kept per browser.
 
 const PREFS_KEY = "sparkz:player";
-type Prefs = { shuffle: boolean; repeat: Repeat };
-const DEFAULT_PREFS: Prefs = { shuffle: false, repeat: "off" };
+type Prefs = { shuffle: boolean; repeatOne: boolean };
+const DEFAULT_PREFS: Prefs = { shuffle: false, repeatOne: false };
 
-// Shuffle and Repeat, kept per browser. A tiny store so every player on the page agrees, and
-// the server render (no localStorage) uses the defaults without a hydration mismatch.
+// A tiny store, so the server render (no localStorage) uses the defaults without a hydration
+// mismatch.
 let prefsCache: Prefs | null = null;
 const listeners = new Set<() => void>();
 
@@ -22,8 +24,7 @@ function readPrefs(): Prefs {
   if (prefsCache) return prefsCache;
   try {
     const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? "{}");
-    const repeat: Repeat = p.repeat === "all" || p.repeat === "one" ? p.repeat : "off";
-    prefsCache = { shuffle: p.shuffle === true, repeat };
+    prefsCache = { shuffle: p.shuffle === true, repeatOne: p.repeat === "one" };
   } catch {
     prefsCache = DEFAULT_PREFS;
   }
@@ -33,7 +34,7 @@ function readPrefs(): Prefs {
 function writePrefs(next: Prefs) {
   prefsCache = next;
   try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ shuffle: next.shuffle, repeat: next.repeatOne ? "one" : "off" }));
   } catch {
     // Private window or blocked storage: the setting still works until the page closes.
   }
@@ -47,72 +48,93 @@ function subscribe(l: () => void) {
   };
 }
 
-export function usePlayQueue(onAdvance?: (s: SongRow) => void) {
+async function fetchHearthSongs(): Promise<SongRow[] | null> {
+  try {
+    const res = await fetch("/api/listen");
+    const json = (await res.json()) as { ok?: boolean; data?: SongRow[] };
+    return res.ok && json.ok && Array.isArray(json.data) ? json.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function usePlayQueue() {
+  // The list the song was tapped in, and every Hearth song after it.
+  const tapped = useRef<SongRow[]>([]);
+  const everyHearth = useRef<SongRow[]>([]);
   const queue = useRef<SongRow[]>([]);
   const played = useRef(new Set<string>());
-  // The songs heard in this run, in order, for Previous.
+  // The songs heard, in order, for Previous.
   const history = useRef<SongRow[]>([]);
   // True while the current song was started by the queue, not by a tap.
   const auto = useRef(false);
-  // Songs started in a row with nobody tapping (AUTO_LIMIT).
+  // Songs started in a row with nobody touching the player (REPORT_LIMIT).
   const autoCount = useRef(0);
-  const [hasNext, setHasNext] = useState(false);
-  const { shuffle, repeat } = useSyncExternalStore(subscribe, readPrefs, () => DEFAULT_PREFS);
-  const setShuffle = (on: boolean) => writePrefs({ shuffle: on, repeat });
-  const setRepeat = (r: Repeat) => {
-    writePrefs({ shuffle, repeat: r });
-    refresh(r);
+  const [song, setSong] = useState<SongRow | null>(null);
+  const { shuffle, repeatOne } = useSyncExternalStore(subscribe, readPrefs, () => DEFAULT_PREFS);
+
+  const line = () => {
+    queue.current = buildQueue(tapped.current, everyHearth.current);
+  };
+  // Read on the first tap and again at each new run, so a stream left on for hours picks up
+  // new songs. A failed read keeps the songs it already has.
+  const refreshHearthSongs = () => {
+    void fetchHearthSongs().then((songs) => {
+      if (!songs) return;
+      everyHearth.current = songs;
+      line();
+    });
   };
 
-  const unplayed = () => queue.current.some((s) => !played.current.has(s.id));
-  const refresh = (r: Repeat = repeat) => {
-    setHasNext(unplayed() || (r === "all" && queue.current.length > 0));
-  };
-
-  /** Takes the song after `fromId` and marks it played. */
-  const take = (fromId: string, manual: boolean) => {
-    if (manual) autoCount.current = 0;
-    else if (++autoCount.current > AUTO_LIMIT) return null;
-    const n = upNext(queue.current, fromId, played.current, { shuffle, repeat, manual });
+  /** Takes the song after `fromId` and marks it played. `manual`: Next, not the song ending. */
+  const take = (fromId: string, manual: boolean, failed = false) => {
+    autoCount.current = manual ? 0 : autoCount.current + 1;
+    // A song that will not load is never the one repeated.
+    const n = upNext(queue.current, fromId, played.current, { shuffle, repeatOne, manual: manual || failed });
     const s = n?.song;
     const src = s?.audioUrl;
     if (!n || !s || !src) return null;
-    if (n.newRun) played.current = new Set();
+    if (n.newRun) {
+      played.current = new Set();
+      // A song with no open Hearth plays when it is tapped, and is not brought round again.
+      tapped.current = tapped.current.filter((x) => x.hearthHref !== null);
+      line();
+      refreshHearthSongs();
+    }
     auto.current = !manual;
     played.current.add(s.id);
-    if (s.id !== fromId) history.current.push(s);
-    refresh();
-    onAdvance?.(s);
+    if (s.id !== fromId) history.current = [...history.current, s].slice(-100);
+    setSong(s);
     return { id: s.id, src };
   };
 
-  const player = useSongAudio((id, failed) => {
-    // A song the person tapped that will not load stays put and says so.
-    if (failed && !auto.current) return null;
-    // A song that will not load is never repeated on its own.
-    if (failed && repeat === "one") return null;
-    return take(id, false);
-  });
+  const player = useSongAudio(
+    // A song the person just tapped that will not load stays put and says so.
+    (id, failed, heard) => (failed && !heard && !auto.current ? null : take(id, false, failed)),
+    () => autoCount.current < REPORT_LIMIT,
+  );
 
   /** A tap on a song: play or pause it, and line up what follows. */
-  const tap = (s: SongRow, list: SongRow[], rest: SongRow[] = []) => {
+  const tap = (s: SongRow, list: SongRow[]) => {
     if (!s.audioUrl) return;
     autoCount.current = 0;
-    // A new song, or a replay of the one a finished run stopped on, lines up a fresh run.
-    const over = player.paused && player.duration > 0 && player.time >= player.duration - 0.5;
-    if (player.id !== s.id || over) {
-      queue.current = buildQueue(list, rest);
+    if (player.id !== s.id) {
+      tapped.current = list.filter((x) => x.id === s.id || x.hearthHref !== null);
+      line();
       played.current = new Set([s.id]);
       history.current = [s];
       auto.current = false;
-      refresh();
+      setSong(s);
+      refreshHearthSongs();
     }
     player.toggle(s.id, s.audioUrl);
   };
 
   const next = () => {
     const n = player.id ? take(player.id, true) : null;
-    if (n) player.toggle(n.id, n.src);
+    if (!n) return;
+    if (n.id === player.id) player.seek(0);
+    else player.toggle(n.id, n.src);
   };
 
   /** Back to the start of this song, or (near its start) the song heard before it. */
@@ -128,22 +150,20 @@ export function usePlayQueue(onAdvance?: (s: SongRow) => void) {
     }
     history.current.pop();
     auto.current = false;
-    refresh();
-    onAdvance?.(prev);
+    setSong(prev);
     player.toggle(prev.id, prevSrc);
   };
 
-  const on = player.id !== null;
   return {
     player,
+    /** The song that is on, or null when nothing is. */
+    song: player.id ? song : null,
     tap,
     next,
     previous,
-    hasNext: hasNext && on,
-    hasPrev: on,
     shuffle,
-    setShuffle,
-    repeat,
-    setRepeat,
+    setShuffle: (on: boolean) => writePrefs({ shuffle: on, repeatOne }),
+    repeatOne,
+    setRepeatOne: (on: boolean) => writePrefs({ shuffle, repeatOne: on }),
   };
 }

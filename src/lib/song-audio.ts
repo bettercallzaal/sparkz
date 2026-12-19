@@ -4,7 +4,11 @@
 const R2 = /^https:\/\/pub-[a-z0-9]{16,64}\.r2\.dev\/[^\s"'<>]+$/;
 
 export function safeAudioUrl(u: unknown): string | null {
-  return typeof u === "string" && u.length <= 1000 && R2.test(u) ? u : null;
+  if (typeof u !== "string" || u.length > 1000) return null;
+  // SONGCHAINN names some files with an apostrophe ("EVE'S DAUGHTER.wav"). Encode it so the
+  // file still plays here instead of falling back to SONGCHAINN's own player.
+  const url = u.replace(/'/g, "%27");
+  return R2.test(url) ? url : null;
 }
 
 /** SONGCHAINN's rule (feed.json report_plays): a play counts after 30 seconds heard. */

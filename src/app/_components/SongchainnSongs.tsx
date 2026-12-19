@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Flame from "./Flame";
 import SparkCount from "./SparkCount";
-import { clock, useSongAudio, type SongAudio } from "./useSongAudio";
+import { usePlayQueue } from "./usePlayQueue";
+import { clock, type SongAudio } from "./useSongAudio";
 
 // A SONGCHAINN artist's songs on their Hearth (or the day's top 10 on the Torch page): tap a
 // song and SONGCHAINN's own player opens in place, one at a time, sandboxed like every other
@@ -89,6 +90,28 @@ export function BackButton({ songId, title }: { songId: string; title: string })
   );
 }
 
+/** Shuffle on or off, and skip to the next song. */
+export function QueueControls({ shuffle, onShuffle, onNext }: { shuffle: boolean; onShuffle: (on: boolean) => void; onNext?: () => void }) {
+  const pill = "inline-flex min-h-9 items-center rounded-full border px-3 text-xs font-medium transition-colors";
+  return (
+    <div className="flex items-center gap-2">
+      <button
+        type="button"
+        onClick={() => onShuffle(!shuffle)}
+        aria-pressed={shuffle}
+        className={`${pill} ${shuffle ? "border-accent bg-accent/15 text-accent" : "border-border text-muted hover:border-accent hover:text-foreground"}`}
+      >
+        {shuffle ? "Shuffle on" : "Shuffle"}
+      </button>
+      {onNext ? (
+        <button type="button" onClick={onNext} className={`${pill} border-border text-muted hover:border-accent hover:text-foreground`}>
+          Next
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 /** A thin bar for the song that is playing: time, and a slider to move through it. */
 export function SongProgress({ player, title }: { player: SongAudio; title: string }) {
   return (
@@ -111,10 +134,16 @@ export function SongProgress({ player, title }: { player: SongAudio; title: stri
 
 export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; label: string }) {
   const [playing, setPlaying] = useState<string | null>(null);
-  const player = useSongAudio();
+  const { player, tap, next, hasNext, shuffle, setShuffle } = usePlayQueue();
   if (songs.length === 0) return null;
 
   return (
+    <>
+    {songs.filter((s) => s.audioUrl).length > 1 ? (
+      <div className="mb-2 flex justify-end">
+        <QueueControls shuffle={shuffle} onShuffle={setShuffle} onNext={hasNext ? next : undefined} />
+      </div>
+    ) : null}
     <ol className="divide-y divide-border" aria-label={label}>
       {songs.map((s) => {
         const own = !!s.audioUrl;
@@ -128,7 +157,15 @@ export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; la
               ) : null}
               <button
                 type="button"
-                onClick={() => (s.audioUrl ? player.toggle(s.id, s.audioUrl) : setPlaying(open ? null : s.id))}
+                onClick={() => {
+                  if (s.audioUrl) {
+                    setPlaying(null);
+                    tap(s, songs);
+                  } else {
+                    player.stop();
+                    setPlaying(open ? null : s.id);
+                  }
+                }}
                 aria-label={sounding ? `Pause ${s.title}` : `Play ${s.title}`}
                 className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-black/40"
               >
@@ -178,5 +215,6 @@ export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; la
         );
       })}
     </ol>
+    </>
   );
 }

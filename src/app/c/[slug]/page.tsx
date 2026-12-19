@@ -51,7 +51,7 @@ import { canManageHearth } from "@/lib/can-manage";
 import { viewerBoosted } from "@/lib/boost-state";
 import { blockedOwnerOf, hearthOwnerIdentity } from "@/lib/moderation";
 import { loadChildren, loadParent } from "@/lib/hearth-family";
-import { isTorch, litBySlug, loadTorch } from "@/lib/torches";
+import { isTorch, litBySlug, loadLitHearths, loadTorch } from "@/lib/torches";
 import { SONGCHAINN_PARTNER, songchainnHearthSlug } from "@/lib/partner-songchainn";
 import { artistForHearth, glowingHearths, loadScArtist, loadScArtists, loadScSignal } from "@/lib/songchainn-feed";
 import SongchainnProfile from "@/app/_components/SongchainnProfile";
@@ -319,6 +319,8 @@ export default async function HearthPage({
   const scMatch = scLit ? artistForHearth(hearth.slug, scArtists) : null;
   const scProfile = scMatch ? await loadScArtist(scMatch.slug) : null;
   const scGlowing = glowingHearths(scSignal).has(hearth.slug);
+  // The signal links only to Hearths anyone can open (see SongchainnSignal).
+  const scOpen = scHome && scSignal ? new Set((await loadLitHearths(SONGCHAINN_PARTNER, unionSets(blocked, blockedByOwners))).map((h) => h.slug)) : new Set<string>();
   const pending = meta.review === "pending";
   const isCreator = hearth.type === "creator";
   const tags = Array.isArray(meta.tags) ? meta.tags : [];
@@ -494,7 +496,7 @@ export default async function HearthPage({
       </header>
 
       {scProfile ? <SongchainnProfile artist={scProfile.artist} songs={scProfile.songs} glowing={scGlowing} /> : null}
-      {scHome && scSignal ? <SongchainnSignal signal={scSignal} /> : null}
+      {scHome && scSignal ? <SongchainnSignal signal={scSignal} openHearths={scOpen} /> : null}
 
       {/* Stats only once there is something to count; an all-zero row is noise. */}
       {backers.length + boostCount > 0 && (

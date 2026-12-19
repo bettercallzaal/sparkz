@@ -216,6 +216,8 @@ const sparkFields = {
   status: z.enum(SPARK_STATUSES).optional(),
   goal_metric: z.enum(SPARK_GOAL_METRICS).nullable().optional(),
   goal_target: z.number().int().positive().max(1_000_000).nullable().optional(),
+  // When the Spark happened. May be in the past (a retroactive Spark); ordering uses it.
+  occurred_at: z.string().datetime({ offset: true }).optional(),
   starts_at: z.string().datetime({ offset: true }).nullable().optional(),
   ends_at: z.string().datetime({ offset: true }).nullable().optional(),
   link: httpsUrl.nullable().optional(),

@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import Flame from "./Flame";
+import SparkCount from "./SparkCount";
+import { clock, useSongAudio, type SongAudio } from "./useSongAudio";
 
 // A SONGCHAINN artist's songs on their Hearth (or the day's top 10 on the Torch page): tap a
 // song and SONGCHAINN's own player opens in place, one at a time, sandboxed like every other
@@ -9,7 +11,7 @@ import Flame from "./Flame";
 // "Back" is a free support signal sent through /api/partners/songchainn/support, and it
 // counts on SONGCHAINN too. Every address here was built on the server from checked slugs.
 
-const SANDBOX = "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation";
+export const SANDBOX = "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation";
 
 export interface SongRow {
   id: string;
@@ -17,6 +19,8 @@ export interface SongRow {
   artist: string;
   artwork: string | null;
   embedUrl: string;
+  /** The song file Sparkz plays itself; without one, SONGCHAINN's player opens instead. */
+  audioUrl?: string | null;
   pageUrl: string;
   /** All-time streams on SONGCHAINN. */
   plays: number;
@@ -31,7 +35,7 @@ export interface SongRow {
 
 type BackState = "idle" | "busy" | "done" | "signin" | "error";
 
-function BackButton({ songId, title }: { songId: string; title: string }) {
+export function BackButton({ songId, title }: { songId: string; title: string }) {
   const [state, setState] = useState<BackState>("idle");
   const [note, setNote] = useState<string | null>(null);
 
@@ -85,14 +89,37 @@ function BackButton({ songId, title }: { songId: string; title: string }) {
   );
 }
 
+/** A thin bar for the song that is playing: time, and a slider to move through it. */
+export function SongProgress({ player, title }: { player: SongAudio; title: string }) {
+  return (
+    <div className="flex items-center gap-2 text-[11px] tabular-nums text-muted">
+      <span>{clock(player.time)}</span>
+      <input
+        type="range"
+        min={0}
+        max={player.duration || 0}
+        step={1}
+        value={Math.min(player.time, player.duration || 0)}
+        onChange={(e) => player.seek(Number(e.target.value))}
+        aria-label={`Move through ${title}`}
+        className="h-1 min-w-0 flex-1 cursor-pointer accent-[var(--accent)]"
+      />
+      <span>{player.duration ? clock(player.duration) : "-:--"}</span>
+    </div>
+  );
+}
+
 export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; label: string }) {
   const [playing, setPlaying] = useState<string | null>(null);
+  const player = useSongAudio();
   if (songs.length === 0) return null;
 
   return (
     <ol className="divide-y divide-border" aria-label={label}>
       {songs.map((s) => {
-        const open = playing === s.id;
+        const own = !!s.audioUrl;
+        const open = own ? player.id === s.id : playing === s.id;
+        const sounding = own ? open && !player.paused : open;
         return (
           <li key={s.id} className={`py-2 ${s.rank && s.rank <= 3 ? "spark-row" : ""}`}>
             <div className="flex items-center gap-3">
@@ -101,8 +128,8 @@ export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; la
               ) : null}
               <button
                 type="button"
-                onClick={() => setPlaying(open ? null : s.id)}
-                aria-label={open ? `Close the player for ${s.title}` : `Play ${s.title}`}
+                onClick={() => (s.audioUrl ? player.toggle(s.id, s.audioUrl) : setPlaying(open ? null : s.id))}
+                aria-label={sounding ? `Pause ${s.title}` : `Play ${s.title}`}
                 className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-black/40"
               >
                 {s.artwork ? (
@@ -110,7 +137,7 @@ export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; la
                   <img src={s.artwork} alt="" loading="lazy" className="h-full w-full object-cover" />
                 ) : null}
                 <span className="absolute inset-0 grid place-items-center bg-black/35 text-white opacity-90 group-hover:bg-black/50">
-                  {open ? (
+                  {sounding ? (
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
                   ) : (
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></svg>
@@ -123,13 +150,18 @@ export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; la
                 </a>
                 <p className="truncate text-xs text-muted">
                   {s.hearthHref ? <a href={s.hearthHref} className="hover:text-foreground">{s.artist}</a> : s.artist}
-                  {" · "}
-                  {s.playsLabel} streams{s.weekLabel ? ` · ${s.weekLabel} this week` : ""}
+                  {s.weekLabel ? ` · ${s.weekLabel} this week` : ""}
                 </p>
+                <SparkCount n={s.plays} className="text-sm" />
               </div>
               <BackButton songId={s.id} title={s.title} />
             </div>
-            {open ? (
+            {open && own ? (
+              <div className="mt-2">
+                <SongProgress player={player} title={s.title} />
+                {player.error ? <p className="mt-1 text-[11px] text-muted">This song would not load here. <a href={s.pageUrl} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">Play it on SONGCHAINN</a></p> : null}
+              </div>
+            ) : open ? (
               <div className="mt-2 overflow-hidden rounded-lg border border-border bg-card">
                 <iframe
                   src={s.embedUrl}

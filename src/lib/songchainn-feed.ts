@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { safeAudioUrl } from "@/lib/song-audio";
 
 // SONGCHAINN's live feeds, read on the server for the Hearths it lit (Zaal: "Songchain torch.
 // Is its own sparkz app"; IMan, 13 Dec 2026: the Hearths must match the artists' SONGCHAINN
@@ -49,6 +50,8 @@ const songSchema = z.object({
   artist_slug: slug,
   song_slug: slug,
   artwork: picture,
+  /** The song file, when it is on SONGCHAINN's R2 storage; null plays in SONGCHAINN's player. */
+  audio_url: z.unknown().transform(safeAudioUrl),
   plays: count,
   supporters: count,
 });
@@ -150,6 +153,43 @@ export async function loadScArtist(artistSlug: string, fetcher: Fetcher = fetch)
   if (!slug.safeParse(artistSlug).success) return null;
   const feed = await readFeed(`/feed/${artistSlug}.json`, artistFeedSchema, fetcher);
   return feed?.artist ? { artist: feed.artist, songs: feed.songs } : null;
+}
+
+/** How many of one artist's songs a Listen row shows; the rest are on their Hearth. */
+export const LISTEN_PER_ARTIST = 12;
+
+export interface ListenArtist {
+  name: string;
+  hearth_slug: string;
+  image: string | null;
+  plays: number;
+  songs: ScSong[];
+}
+
+/**
+ * The music for Listen (/explore?music=1), grouped by artist: every SONGCHAINN artist whose
+ * Hearth is in `openHearths`, most streamed artist first, each with their most streamed
+ * songs. A song two artists share shows once, under the first. The artists' Hearths sit under
+ * SONGCHAINN's, so Explore's own list never showed them (Zaal, 13 Dec 2026: "where are the
+ * songs"), and one flat list of songs had no order to it (IMan, 14 Dec 2026). An artist whose
+ * feed fails is left out; null means nothing could be read at all.
+ */
+export async function loadListenArtists(openHearths: ReadonlySet<string>, fetcher: Fetcher = fetch): Promise<ListenArtist[] | null> {
+  const artists = await loadScArtists(fetcher);
+  if (!artists) return null;
+  const open = artists
+    .flatMap((a) => (a.hearth_slug && openHearths.has(a.hearth_slug) ? [{ ...a, hearth_slug: a.hearth_slug }] : []))
+    .sort((a, b) => b.plays - a.plays);
+  const feeds = await Promise.all(open.map((a) => loadScArtist(a.slug, fetcher)));
+  if (open.length > 0 && feeds.every((f) => f === null)) return null;
+  const seen = new Set<string>();
+  return open.flatMap((a, i) => {
+    const songs = [...(feeds[i]?.songs ?? [])]
+      .sort((x, y) => y.plays - x.plays)
+      .filter((s) => !seen.has(s.id) && seen.add(s.id))
+      .slice(0, LISTEN_PER_ARTIST);
+    return songs.length > 0 ? [{ name: a.name, hearth_slug: a.hearth_slug, image: a.image, plays: a.plays, songs }] : [];
+  });
 }
 
 export async function loadScSignal(fetcher: Fetcher = fetch): Promise<ScSignal | null> {

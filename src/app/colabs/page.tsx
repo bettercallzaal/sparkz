@@ -66,6 +66,33 @@ const COLABS: Colab[] = [
     ],
   },
   {
+    id: "songchainn",
+    name: "SONGCHAINN",
+    what: "A music home where every artist has a profile, every song has its own player page, and what is hot today is published as open feeds anyone can read with no key. Its player can be framed on any site.",
+    onSparkz: [
+      // src/app/api/partners/songchainn/hearths/route.ts
+      "SONGCHAINN opens a Hearth for each artist it verified. Each one sits under the SONGCHAINN Hearth and waits for review before it shows in public.",
+      // src/app/api/partners/songchainn/sparks/route.ts
+      "When an artist joins or releases a song, SONGCHAINN lights a Spark on their Hearth.",
+      // src/lib/songchainn-feed.ts; src/app/_components/SongchainnSignal.tsx
+      "The SONGCHAINN Torch and its Hearths show the live signal: today's top 10 and the latest moments, read from SONGCHAINN's open feeds.",
+      // src/app/_components/SongchainnProfile.tsx; src/app/_components/SongchainnSongs.tsx
+      "Each artist Hearth carries their real SONGCHAINN profile, with every song playable in place.",
+      // src/lib/embeds/providers.ts
+      "A SONGCHAINN song link posted on a Hearth plays in SONGCHAINN's own player.",
+      // src/app/api/partners/songchainn/support/route.ts
+      "Backing a Spark from Sparkz counts on SONGCHAINN too.",
+      // src/app/api/partners/songchainn/token/route.ts
+      "An artist's Clanker token can be attached to their Hearth, only once Base confirms that artist made it.",
+    ],
+    build: [
+      { label: "songchainn.xyz", href: "https://www.songchainn.xyz", note: "Listen, follow artists and release songs" },
+      { label: "Artists feed", href: "https://www.songchainn.xyz/feed/artists.json", note: "Every artist's profile, open JSON, no key" },
+      { label: "Signal feed", href: "https://www.songchainn.xyz/feed/signal.json", note: "Today's top 10 and the latest moments" },
+      { label: "Sparkz on SONGCHAINN", href: "https://trysparkz.com/t/songchainn", note: "The SONGCHAINN Torch and the Hearths it lit" },
+    ],
+  },
+  {
     id: "audius",
     name: "Audius",
     what: "An open music network: artists upload tracks, fans stream them for free, and anyone can read the catalog through Audius's public API with no key.",

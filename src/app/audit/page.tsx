@@ -38,10 +38,13 @@ export default function AuditPage() {
 
   const load = useCallback(async () => {
     try {
-      const all = await api<Hearth[]>("/api/capsules");
+      // The admin list: the public one carries only allowlisted metadata (lib/sanitize.ts),
+      // so it has no repo facts and no audit notes.
+      const all = await api<Hearth[]>("/api/capsules?review=all");
       setHearths(all.filter((c) => c.type === "oss"));
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "load failed");
+      if (e instanceof ApiError && (e.status === 401 || e.status === 503)) setNeedsAuth(true);
+      else setErr(e instanceof Error ? e.message : "load failed");
     }
   }, []);
 
@@ -105,7 +108,13 @@ export default function AuditPage() {
 
       {needsAuth && (
         <section className="mb-6">
-          <AdminSignIn onSignedIn={() => setNeedsAuth(false)} />
+          <AdminSignIn
+            onSignedIn={() => {
+              setNeedsAuth(false);
+              setErr(null);
+              void load();
+            }}
+          />
         </section>
       )}
 

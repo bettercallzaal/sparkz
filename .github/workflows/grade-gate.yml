@@ -1,0 +1,48 @@
+name: grade gate
+
+# Publishes the commit status `graded-clean-at-head` on the PR's CURRENT head: success only
+# when an allowed-author verdict comment names that exact 40-hex head with CLEAN.
+# See .github/scripts/grade-gate.mjs for the verdict forms. To undo: delete this file.
+# Requiring the status in branch protection is a separate step, not done here.
+#
+# No PR code ever runs with the write token. Both triggers run the default-branch copy of this
+# workflow (pull_request_target and issue_comment), and the checkout below pins the default
+# branch, so the script that runs is always the one already on main. The PR is only read
+# through the API (its head SHA and its comments). Do not add a checkout of the PR head here.
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+  issue_comment:
+    types: [created, edited]
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+  statuses: write
+
+concurrency:
+  group: grade-gate-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    # issue_comment fires for issues too; only PR comments matter.
+    if: github.event_name == 'pull_request_target' || github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Pinned to the default branch: never the PR head or the PR merge commit.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Evaluate verdicts at the PR head
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: node .github/scripts/grade-gate.mjs

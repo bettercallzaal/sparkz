@@ -30,6 +30,15 @@ function fragile(url: string): boolean {
   }
 }
 
+// Uploaded pictures that are wrong for their Hearth, keyed by the exact URL. SnapBack's
+// Hearth (slug "fef") kept the picture of the FEF launch it came from; it shows the SNAPBACK
+// hat artwork (snapback.thezao.com) instead. Only that one file is replaced, so any new
+// upload shows as normal.
+const REPLACED_PICTURES: Readonly<Record<string, string>> = {
+  "https://jnlh9i8kujmkkgaw.public.blob.vercel-storage.com/empire-logos/182fc6bc-37c1-4fc2-9516-3d5d3882d9da.png":
+    "/hearths/snapback.png",
+};
+
 // Only a web address or a path on this site counts; anything else (javascript:, data:,
 // a typo) is ignored rather than put in an img src.
 function usable(v: unknown): string | null {
@@ -44,6 +53,7 @@ export function hearthLogo(h: { slug: string; metadata?: unknown }): string | nu
   const m = (h.metadata && typeof h.metadata === "object" ? h.metadata : {}) as Record<string, unknown>;
   const bundled = BUILT_IN_LOGOS[h.slug] ?? null;
   const picked = usable(m.image) ?? usable(m.logo_uri);
+  if (picked && REPLACED_PICTURES[picked]) return REPLACED_PICTURES[picked];
   if (picked && bundled && fragile(picked)) return bundled;
   return picked ?? bundled;
 }

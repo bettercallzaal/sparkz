@@ -43,3 +43,10 @@ test("a new upload on SONGCHAINN (not on songchainn.xyz) still wins", () => {
 test("a songchainn.xyz picture on a Hearth with no bundled logo is kept", () => {
   assert.equal(hearthLogo({ slug: "7roo7h", metadata: { image: "https://songchainn.xyz/a.png" } }), "https://songchainn.xyz/a.png");
 });
+
+test("SnapBack shows the hat, not the FEF picture it was launched with; a new upload still wins", () => {
+  const fef = "https://jnlh9i8kujmkkgaw.public.blob.vercel-storage.com/empire-logos/182fc6bc-37c1-4fc2-9516-3d5d3882d9da.png";
+  assert.equal(hearthLogo({ slug: "fef", metadata: { image: fef } }), "/hearths/snapback.png");
+  assert.equal(hearthLogo({ slug: "fef", metadata: { logo_uri: fef } }), "/hearths/snapback.png");
+  assert.equal(hearthLogo({ slug: "fef", metadata: { image: "https://x.test/new.png" } }), "https://x.test/new.png");
+});

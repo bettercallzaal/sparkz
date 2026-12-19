@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Flame from "./Flame";
 import SparkCount from "./SparkCount";
+import { nextRepeat, type Repeat } from "@/lib/play-queue";
 import { usePlayQueue } from "./usePlayQueue";
 import { clock, type SongAudio } from "./useSongAudio";
 
@@ -90,21 +91,48 @@ export function BackButton({ songId, title }: { songId: string; title: string })
   );
 }
 
-/** Shuffle on or off, and skip to the next song. */
-export function QueueControls({ shuffle, onShuffle, onNext }: { shuffle: boolean; onShuffle: (on: boolean) => void; onNext?: () => void }) {
+/** Previous, Shuffle, Repeat (off, all, one) and Next for Sparkz's own player. */
+export function QueueControls({
+  shuffle,
+  onShuffle,
+  onNext,
+  onPrev,
+  repeat = "off",
+  onRepeat,
+}: {
+  shuffle: boolean;
+  onShuffle: (on: boolean) => void;
+  onNext?: () => void;
+  onPrev?: () => void;
+  repeat?: Repeat;
+  onRepeat?: (r: Repeat) => void;
+}) {
   const pill = "inline-flex min-h-9 items-center rounded-full border px-3 text-xs font-medium transition-colors";
+  const off = "border-border text-muted hover:border-accent hover:text-foreground";
+  const lit = "border-accent bg-accent/15 text-accent";
   return (
-    <div className="flex items-center gap-2">
-      <button
-        type="button"
-        onClick={() => onShuffle(!shuffle)}
-        aria-pressed={shuffle}
-        className={`${pill} ${shuffle ? "border-accent bg-accent/15 text-accent" : "border-border text-muted hover:border-accent hover:text-foreground"}`}
-      >
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      {onPrev ? (
+        <button type="button" onClick={onPrev} className={`${pill} ${off}`}>
+          Previous
+        </button>
+      ) : null}
+      <button type="button" onClick={() => onShuffle(!shuffle)} aria-pressed={shuffle} className={`${pill} ${shuffle ? lit : off}`}>
         {shuffle ? "Shuffle on" : "Shuffle"}
       </button>
+      {onRepeat ? (
+        <button
+          type="button"
+          onClick={() => onRepeat(nextRepeat(repeat))}
+          aria-pressed={repeat !== "off"}
+          aria-label={repeat === "off" ? "Repeat is off" : repeat === "all" ? "Repeat all songs" : "Repeat this song"}
+          className={`${pill} ${repeat === "off" ? off : lit}`}
+        >
+          {repeat === "off" ? "Repeat" : repeat === "all" ? "Repeat all" : "Repeat one"}
+        </button>
+      ) : null}
       {onNext ? (
-        <button type="button" onClick={onNext} className={`${pill} border-border text-muted hover:border-accent hover:text-foreground`}>
+        <button type="button" onClick={onNext} className={`${pill} ${off}`}>
           Next
         </button>
       ) : null}
@@ -134,14 +162,14 @@ export function SongProgress({ player, title }: { player: SongAudio; title: stri
 
 export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; label: string }) {
   const [playing, setPlaying] = useState<string | null>(null);
-  const { player, tap, next, hasNext, shuffle, setShuffle } = usePlayQueue();
+  const { player, tap, next, previous, hasNext, hasPrev, shuffle, setShuffle, repeat, setRepeat } = usePlayQueue();
   if (songs.length === 0) return null;
 
   return (
     <>
     {songs.filter((s) => s.audioUrl).length > 1 ? (
       <div className="mb-2 flex justify-end">
-        <QueueControls shuffle={shuffle} onShuffle={setShuffle} onNext={hasNext ? next : undefined} />
+        <QueueControls shuffle={shuffle} onShuffle={setShuffle} onNext={hasNext ? next : undefined} onPrev={hasPrev ? previous : undefined} repeat={repeat} onRepeat={setRepeat} />
       </div>
     ) : null}
     <ol className="divide-y divide-border" aria-label={label}>

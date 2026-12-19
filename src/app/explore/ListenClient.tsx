@@ -108,7 +108,7 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
     ? artists.flatMap((a) => a.songs.filter((s) => `${s.title} ${s.artist} ${a.name}`.toLowerCase().includes(term)))
     : [];
   // When one song ends the next starts, and the bar follows it.
-  const { player, tap, next, hasNext, shuffle, setShuffle } = usePlayQueue(setNow);
+  const { player, tap, next, previous, hasNext, hasPrev, shuffle, setShuffle, repeat, setRepeat } = usePlayQueue(setNow);
   const everything = [...top, ...own.flatMap((a) => a.songs), ...shared];
   // The tap itself starts the sound: Sparkz plays the file in the same tap, nothing to press next.
   const play = (s: SongRow, list: SongRow[]) => {
@@ -218,7 +218,7 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
                 <div className="min-w-0 flex-1">
                   <SongProgress player={player} title={now.title} />
                   <div className="mt-1 flex justify-end">
-                    <QueueControls shuffle={shuffle} onShuffle={setShuffle} onNext={hasNext ? next : undefined} />
+                    <QueueControls shuffle={shuffle} onShuffle={setShuffle} onNext={hasNext ? next : undefined} onPrev={hasPrev ? previous : undefined} repeat={repeat} onRepeat={setRepeat} />
                   </div>
                   {player.error ? (
                     <p className="mt-1 text-[11px] text-muted">

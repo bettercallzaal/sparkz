@@ -3,6 +3,11 @@
 // workflow; this list runs from the admin button on Me (/api/admin/seed-zao), through
 // the app's own server access, so Zaal can set Sparkz up by tapping. Keep the two in
 // step until the script imports this file.
+//
+// ZAO Creatorz (Zaal, 15:37 Sat 12 Dec 2026): the ZAO Builders Hearth (sparkz 596) is renamed
+// ZAO Creatorz and the ZAO DEVZ Hearth folds into it, so there is one Hearth, not two. It keeps
+// the live slug zao-devz, its owner and its backers. The seed only inserts missing slugs, so the
+// live row's name and bio change only through scripts/fold-zao-devz-into-creatorz.mjs.
 
 const ZAAL_FID = 19640; // lib/admin-identities.ts ADMIN_FIDS
 const IMAN_FID = 1057869; // lib/alpha-access.ts ALPHA_FIDS
@@ -23,8 +28,8 @@ export const ZAO_HEARTHS: SeedHearth[] = [
     slug: "zao-devz",
     owner_fid: ZAAL_FID,
     type: "oss",
-    name: "ZAO DEVZ",
-    bio: "The builders of The ZAO. Open-source tools for artists: ZAO MixZ, the ZAO bots, ZAOresearch and more.",
+    name: "ZAO Creatorz",
+    bio: "The builders and creators of The ZAO. Open-source tools for artists and the people who make things with them: ZAO MixZ, the ZAO bots, ZAOresearch and more.",
     status: "spark",
     economic_config: { tokenization_rail: "clanker", graduated: false },
     metadata: { entry_point: "oss", zao: true },
@@ -69,17 +74,16 @@ export const ZAO_HEARTHS: SeedHearth[] = [
     economic_config: { tokenization_rail: "clanker", launch_via: "empire-builder", graduated: false },
     metadata: { entry_point: "culture", zao: true },
   },
-  {
-    slug: "zao-builders",
-    owner_fid: IMAN_FID,
-    type: "oss",
-    name: "ZAO Builders",
-    bio: "The people building the ZAO protocol and its apps. Back the builders and the tools they ship.",
-    status: "spark",
-    economic_config: { tokenization_rail: "clanker", graduated: false },
-    metadata: { entry_point: "oss", zao: true },
-  },
 ];
+
+// The one live-row change the fold script makes: name and bio on slug zao-devz, and only
+// while the row still has the old name, so a second run changes nothing.
+export const CREATORZ_FOLD = {
+  slug: "zao-devz",
+  from_name: "ZAO DEVZ",
+  name: "ZAO Creatorz",
+  bio: "The builders and creators of The ZAO. Open-source tools for artists and the people who make things with them: ZAO MixZ, the ZAO bots, ZAOresearch and more.",
+} as const;
 
 // Live Hearths that had no owner on 12 Nov 2026 (read from /api/capsules). Filled only
 // where owner_fid IS NULL; an existing owner is never changed.

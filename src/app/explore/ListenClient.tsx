@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import Avatar from "@/app/_components/Avatar";
 import Flame from "@/app/_components/Flame";
-import { BackButton, SANDBOX, type SongRow } from "@/app/_components/SongchainnSongs";
+import { BackButton, SANDBOX, songHref, type SongRow } from "@/app/_components/SongchainnSongs";
 import { useSongPlayer } from "@/app/_components/SongPlayer";
 import SparkCount, { Embers, useOnScreen } from "@/app/_components/SparkCount";
 import type { DirectoryItem } from "@/lib/directory";
@@ -185,9 +185,9 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
         <section aria-label="Player" className="listen-player fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background px-4 pb-3 pt-2">
           <div className="mx-auto max-w-5xl">
             <div className="flex items-center justify-between gap-3">
-              <a href={framed.pageUrl} target="_blank" rel="noopener noreferrer" className="min-w-0 truncate text-sm hover:text-accent">
+              <Link href={songHref(framed)} className="min-w-0 truncate text-sm hover:text-accent">
                 {framed.title} <span className="text-muted">by {framed.artist}</span>
-              </a>
+              </Link>
               <div className="flex shrink-0 items-center gap-2">
                 <SparkCount key={`count-${framed.id}`} n={framed.plays} className="text-base" />
                 <BackButton key={framed.id} songId={framed.id} title={framed.title} />

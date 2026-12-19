@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import Flame from "./Flame";
 import SparkCount from "./SparkCount";
+import { SONGCHAINN_HEARTH } from "@/lib/songchainn-site";
 import { useSongPlayer } from "./SongPlayer";
 import { clock, type SongAudio } from "./useSongAudio";
 
@@ -24,7 +25,6 @@ export interface SongRow {
   embedUrl: string;
   /** The song file Sparkz plays itself; without one, SONGCHAINN's player opens instead. */
   audioUrl?: string | null;
-  pageUrl: string;
   /** All-time streams on SONGCHAINN. */
   plays: number;
   playsLabel: string;
@@ -35,6 +35,9 @@ export interface SongRow {
   /** The Hearth this song lives on, when the list spans artists. Null: no open Hearth. */
   hearthHref?: string | null;
 }
+
+/** Where a song's name leads: the artist's Hearth, or SONGCHAINN's when theirs is not open. */
+export const songHref = (s: SongRow) => s.hearthHref ?? SONGCHAINN_HEARTH;
 
 type BackState = "idle" | "busy" | "done" | "signin" | "error";
 
@@ -193,9 +196,9 @@ export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; la
                 </span>
               </button>
               <div className="min-w-0 flex-1">
-                <a href={s.pageUrl} target="_blank" rel="noopener noreferrer" className="block truncate text-sm font-medium hover:text-accent">
+                <Link href={songHref(s)} className="block truncate text-sm font-medium hover:text-accent">
                   {s.title}
-                </a>
+                </Link>
                 <p className="truncate text-xs text-muted">
                   {s.hearthHref ? <Link href={s.hearthHref} className="hover:text-foreground">{s.artist}</Link> : s.artist}
                   {s.weekLabel ? ` · ${s.weekLabel} this week` : ""}

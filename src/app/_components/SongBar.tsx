@@ -1,6 +1,7 @@
 "use client";
 
-import { BackButton, QueueControls, SongProgress } from "./SongchainnSongs";
+import Link from "next/link";
+import { BackButton, QueueControls, songHref, SongProgress } from "./SongchainnSongs";
 import SparkCount from "./SparkCount";
 import { useSongPlayer } from "./SongPlayer";
 
@@ -17,9 +18,9 @@ export default function SongBar() {
       <section aria-label="Player" className="listen-player fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background px-4 pb-3 pt-2">
         <div className="mx-auto max-w-5xl">
           <div className="flex items-center justify-between gap-3">
-            <a href={song.pageUrl} target="_blank" rel="noopener noreferrer" className="min-w-0 truncate text-sm hover:text-accent">
+            <Link href={songHref(song)} className="min-w-0 truncate text-sm hover:text-accent">
               {song.title} <span className="text-muted">by {song.artist}</span>
-            </a>
+            </Link>
             <div className="flex shrink-0 items-center gap-2">
               <SparkCount key={`count-${song.id}`} n={song.plays} className="text-base" />
               <BackButton key={song.id} songId={song.id} title={song.title} />
@@ -47,9 +48,7 @@ export default function SongBar() {
                 <QueueControls shuffle={shuffle} onShuffle={setShuffle} onNext={next} onPrev={previous} repeatOne={repeatOne} onRepeatOne={setRepeatOne} />
               </div>
               {player.error ? (
-                <p className="mt-1 text-[11px] text-muted">
-                  This song would not load here. <a href={song.pageUrl} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">Play it on SONGCHAINN</a>
-                </p>
+                <p className="mt-1 text-[11px] text-muted">This song would not load.</p>
               ) : null}
             </div>
           </div>

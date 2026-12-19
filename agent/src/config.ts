@@ -10,6 +10,7 @@ export interface Config {
   autonomy: Autonomy;
   confidenceThreshold: number; // 0..1, used when autonomy === "confidence"
   pollIntervalMs: number;
+  maxCastsPerTick: number; // cap on publishes (approve + cast) in one tick
   dryRun: boolean;
   neynar: { apiKey: string; signerUuid: string } | null;
   discordWebhook: string | null;
@@ -20,6 +21,28 @@ function req(name: string, value: string | undefined): string {
     throw new Error(`Missing required env: ${name}`);
   }
   return value.trim();
+}
+
+// Below this the loop hammers our own API. NaN or a typo used to make setInterval
+// fire about every 1 ms, so refuse anything that is not a whole number >= 10s.
+export const MIN_POLL_INTERVAL_MS = 10_000;
+
+export function parsePollInterval(raw: string | undefined): number {
+  const value = raw === undefined || raw.trim() === "" ? 60_000 : Number(raw.trim());
+  if (!Number.isInteger(value) || value < MIN_POLL_INTERVAL_MS) {
+    throw new Error(
+      `AGENT_POLL_INTERVAL_MS must be a whole number of ms >= ${MIN_POLL_INTERVAL_MS}, got: ${raw}`,
+    );
+  }
+  return value;
+}
+
+export function parseMaxCastsPerTick(raw: string | undefined): number {
+  const value = raw === undefined || raw.trim() === "" ? 1 : Number(raw.trim());
+  if (!Number.isInteger(value) || value < 1) {
+    throw new Error(`AGENT_MAX_CASTS_PER_TICK must be a whole number >= 1, got: ${raw}`);
+  }
+  return value;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -37,7 +60,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     adminToken: req("SPARKZ_ADMIN_TOKEN", env.SPARKZ_ADMIN_TOKEN),
     autonomy,
     confidenceThreshold: Number(env.AGENT_CONFIDENCE_THRESHOLD ?? "0.75"),
-    pollIntervalMs: Number(env.AGENT_POLL_INTERVAL_MS ?? "60000"),
+    pollIntervalMs: parsePollInterval(env.AGENT_POLL_INTERVAL_MS),
+    maxCastsPerTick: parseMaxCastsPerTick(env.AGENT_MAX_CASTS_PER_TICK),
     dryRun: (env.AGENT_DRY_RUN ?? "false").toLowerCase() === "true",
     neynar: neynarKey && signer ? { apiKey: neynarKey, signerUuid: signer } : null,
     discordWebhook: env.DISCORD_APPROVAL_WEBHOOK?.trim() || null,

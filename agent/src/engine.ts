@@ -30,7 +30,13 @@ export interface EngineDeps {
   sparkz: SparkzClient;
   farcaster: NeynarClient | null;
   log: Logger;
+  // Signal ids that already got a proposal. Kept across ticks so a drafted signal
+  // pings a human once, not every tick. index.ts passes one Set for the process.
+  proposed?: Set<string>;
 }
+
+// Fallback memory when a caller does not pass its own Set.
+const defaultProposed = new Set<string>();
 
 export interface TickResult {
   capsule: string;
@@ -54,13 +60,19 @@ export async function runOnce(deps: EngineDeps): Promise<TickResult> {
     skipped: 0,
   };
 
+  const proposed = deps.proposed ?? defaultProposed;
+  // Forget signals that are no longer pending (approved, published or rejected).
+  const pendingIds = new Set(pending.map((s) => s.id));
+  for (const id of proposed) if (!pendingIds.has(id)) proposed.delete(id);
+
   if (!pending.length) {
     log.info(`[${capsule.slug}] no drafted signals awaiting action`);
     return result;
   }
 
   for (const signal of pending) {
-    const outcome = await processSignal(deps, capsule, signal);
+    const castsLeft = config.maxCastsPerTick - result.published;
+    const outcome = await processSignal(deps, capsule, signal, proposed, castsLeft);
     if (outcome === "publish") result.published += 1;
     else if (outcome === "propose") result.proposed += 1;
     else result.skipped += 1;
@@ -77,6 +89,8 @@ async function processSignal(
   deps: EngineDeps,
   capsule: Capsule,
   signal: Signal,
+  proposed: Set<string>,
+  castsLeft: number,
 ): Promise<Decision | "skip"> {
   const { config, sparkz, farcaster, log } = deps;
   const picked = pickBest(signal.drafts ?? [], capsule);
@@ -90,6 +104,8 @@ async function processSignal(
   const preview = best.draft.draft_text.slice(0, 80).replace(/\n/g, " ");
 
   if (decision === "propose") {
+    if (proposed.has(signal.id)) return "skip"; // already proposed, wait for a human
+    proposed.add(signal.id);
     log.info(
       `[${capsule.slug}] PROPOSE (conf ${confidence.toFixed(2)}) signal ${signal.id}: "${preview}..."`,
     );
@@ -98,6 +114,10 @@ async function processSignal(
   }
 
   // decision === "publish"
+  if (castsLeft <= 0) {
+    log.info(`[${capsule.slug}] cast cap (${config.maxCastsPerTick}/tick) reached, signal ${signal.id} waits`);
+    return "skip";
+  }
   if (config.dryRun) {
     log.info(`[${capsule.slug}] DRY-RUN would publish + cast: "${preview}..."`);
     return "publish";

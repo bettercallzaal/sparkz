@@ -142,6 +142,24 @@ export function fakeClient(tables: FakeTables, unique: FakeUnique = {}) {
   return {
     from: (table: string) => new FakeQuery(tables, table, unique),
     async rpc(name: string, args: Record<string, unknown>) {
+      if (name === "rate_limit_hit") {
+        const hits = (tables.rate_limit_hits ??= []);
+        const key = String(args.p_key);
+        const now = Date.now();
+        const since = now - Number(args.p_window_seconds) * 1000;
+        const sweepBefore = now - 24 * 60 * 60 * 1000;
+        // Same comparisons as migration 0029: this key keeps hit_at >= cutoff; any key
+        // loses rows strictly older than a day, at most 100 per call.
+        let swept = 0;
+        tables.rate_limit_hits = hits.filter((h) => {
+          if (Number(h.at) < sweepBefore && swept < 100) { swept++; return false; }
+          return h.key !== key || Number(h.at) >= since;
+        });
+        const live = tables.rate_limit_hits.filter((h) => h.key === key).length;
+        if (live >= Number(args.p_limit)) return { data: [{ limited: true }], error: null };
+        tables.rate_limit_hits.push({ key, at: now });
+        return { data: [{ limited: false }], error: null };
+      }
       if (name !== "join_waitlist_with_limits") throw new Error(`unsupported fake rpc ${name}`);
       const rows = (tables.waitlist ??= []);
       const now = Date.now();

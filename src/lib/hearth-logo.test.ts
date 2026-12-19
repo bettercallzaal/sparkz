@@ -27,3 +27,19 @@ test("an unsafe or malformed value is ignored, not put in an img src", () => {
   assert.equal(hearthLogo({ slug: "x", metadata: { image: "//evil.test/a.png" } }), null);
   assert.equal(hearthLogo({ slug: "coc-concertz", metadata: { image: 42 } }), "/hearths/coc-concertz.jpeg");
 });
+
+test("a picture hot-linked from songchainn.xyz gives way to SONGCHAINN's bundled logo", () => {
+  assert.equal(
+    hearthLogo({ slug: "songchainn", metadata: { image: "https://www.songchainn.xyz/apple-touch-icon.png" } }),
+    "/hearths/songchainn.png",
+  );
+  assert.equal(hearthLogo({ slug: "songchainn" }), "/hearths/songchainn.png");
+});
+
+test("a new upload on SONGCHAINN (not on songchainn.xyz) still wins", () => {
+  assert.equal(hearthLogo({ slug: "songchainn", metadata: { image: "https://x.test/new.png" } }), "https://x.test/new.png");
+});
+
+test("a songchainn.xyz picture on a Hearth with no bundled logo is kept", () => {
+  assert.equal(hearthLogo({ slug: "7roo7h", metadata: { image: "https://songchainn.xyz/a.png" } }), "https://songchainn.xyz/a.png");
+});

@@ -22,6 +22,7 @@ const LINK_KEYS = [
   "farcaster",
   "discord",
   "bounties",
+  "fund",
 ] as const;
 type LinkKey = (typeof LINK_KEYS)[number];
 // Matches updateHearthSchema's media cap.
@@ -34,6 +35,7 @@ const LINK_LABEL: Record<LinkKey, string> = {
   farcaster: "Farcaster",
   discord: "Discord",
   bounties: "Bounties (poidh link)",
+  fund: "Fund (crowdstake.fun link)",
 };
 
 export interface HearthDetails {

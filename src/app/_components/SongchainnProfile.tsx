@@ -1,5 +1,6 @@
 import SongchainnSongs, { type SongRow } from "./SongchainnSongs";
 import Flame from "./Flame";
+import SparkCount from "./SparkCount";
 import { artistPageUrl, formatCount, songEmbedUrl, songPageUrl, type ScArtist, type ScSong } from "@/lib/songchainn-feed";
 
 // A SONGCHAINN artist's Hearth looks like their SONGCHAINN profile (IMan, 13 Dec 2026: "it
@@ -15,6 +16,7 @@ export function toSongRows(songs: readonly ScSong[]): SongRow[] {
     artist: s.artist,
     artwork: s.artwork,
     embedUrl: songEmbedUrl(s),
+    audioUrl: s.audio_url,
     pageUrl: songPageUrl(s),
     plays: s.plays,
     playsLabel: formatCount(s.plays),
@@ -54,8 +56,9 @@ export default function SongchainnProfile({
                 </svg>
               ) : null}
             </h2>
+            <SparkCount n={artist.plays} className="text-base" />
             <p className="text-xs text-muted">
-              {formatCount(artist.plays)} streams · {artist.songs} {artist.songs === 1 ? "song" : "songs"} · {formatCount(artist.supporters)} {artist.supporters === 1 ? "supporter" : "supporters"}
+              {artist.songs} {artist.songs === 1 ? "song" : "songs"} · {formatCount(artist.supporters)} {artist.supporters === 1 ? "backer" : "backers"}
             </p>
           </div>
           <a
@@ -69,7 +72,7 @@ export default function SongchainnProfile({
         </div>
         {glowing ? (
           <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-accent">
-            <Flame className="h-4 w-4 flame-live" /> In SONGCHAINN&apos;s top 10 today
+            <Flame className="h-4 w-4 flame-live" /> Glowing in today&apos;s signal
           </p>
         ) : null}
         {artist.bio ? <p className="mt-3 whitespace-pre-line text-sm text-muted">{artist.bio}</p> : null}

@@ -38,7 +38,9 @@ export function usePlayQueue(onAdvance?: (s: SongRow) => void) {
   /** A tap on a song: play or pause it, and line up what follows. */
   const tap = (s: SongRow, list: SongRow[], rest: SongRow[] = []) => {
     if (!s.audioUrl) return;
-    if (player.id !== s.id) {
+    // A new song, or a replay of the one a finished run stopped on, lines up a fresh run.
+    const over = player.paused && player.duration > 0 && player.time >= player.duration - 0.5;
+    if (player.id !== s.id || over) {
       queue.current = buildQueue(list, rest);
       played.current = new Set([s.id]);
       auto.current = false;

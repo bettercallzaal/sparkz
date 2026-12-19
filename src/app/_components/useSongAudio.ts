@@ -21,6 +21,9 @@ export interface SongAudio {
   stop: () => void;
 }
 
+/** Sent on `window` when somebody opens an embedded player (MediaEmbed.tsx). */
+export const OTHER_PLAYER_EVENT = "sparkz:other-player";
+
 export interface UpNext {
   id: string;
   src: string;
@@ -113,7 +116,15 @@ export function useSongAudio(upNext?: (id: string, failed: boolean) => UpNext | 
     setId(null);
   }, []);
 
-  useEffect(() => () => el.current?.pause(), []);
+  // Sparkz's own song stops when another player on the page is opened, so only one is heard.
+  useEffect(() => {
+    const quiet = () => el.current?.pause();
+    window.addEventListener(OTHER_PLAYER_EVENT, quiet);
+    return () => {
+      window.removeEventListener(OTHER_PLAYER_EVENT, quiet);
+      quiet();
+    };
+  }, []);
 
   return { id, paused, time, duration, error, toggle, seek, stop };
 }

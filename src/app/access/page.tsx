@@ -6,7 +6,7 @@ const BASE = canonicalOrigin();
 
 export const metadata: Metadata = {
   title: "What you can do - Sparkz",
-  description: "What you can do on Sparkz signed out, with an email, with a wallet, or with Farcaster.",
+  description: "What you can do on Sparkz signed out, with an email, with a connected account, or with a social account.",
   alternates: { canonical: `${BASE}/access` },
 };
 
@@ -23,20 +23,20 @@ export type Tier = "out" | "email" | "wallet" | "farcaster";
 
 export const TIERS: { key: Tier; name: string; how: string }[] = [
   { key: "out", name: "Just looking", how: "No sign-in" },
-  { key: "email", name: "Email", how: "Join the list. Google sign-in is coming" },
-  { key: "wallet", name: "Wallet", how: "Sign in with Ethereum" },
-  { key: "farcaster", name: "Farcaster", how: "Sign in with Farcaster" },
+  { key: "email", name: "With an email", how: "Join the list. Google sign-in is coming" },
+  { key: "wallet", name: "With a connected account", how: "Sign in with an account you already use" },
+  { key: "farcaster", name: "With a social account", how: "Sign in with your social profile" },
 ];
 
 export const ROWS: { feature: string; tiers: Tier[]; note?: string }[] = [
   { feature: "Browse every Hearth and Spark", tiers: ["out", "email", "wallet", "farcaster"] },
   { feature: "Join the Sparkz list", tiers: ["out", "email", "wallet", "farcaster"] },
-  { feature: "Join a Spark's team", tiers: ["out", "email", "wallet", "farcaster"], note: "Add your name and wallet to the list" },
+  { feature: "Join a Spark's team", tiers: ["out", "email", "wallet", "farcaster"], note: "Add your name and where to send your credit" },
   { feature: "Boost a Hearth", tiers: ["wallet", "farcaster"], note: "Free, one boost per Hearth" },
-  { feature: "Claim a free hat", tiers: ["wallet"], note: "Your wallet signs, you pay a little gas" },
+  { feature: "Claim your free member badge", tiers: ["wallet"], note: "The badge is free. You confirm first and cover a tiny network fee, under a cent" },
   { feature: "See your activity and backings on Me", tiers: ["farcaster"] },
   { feature: "Open a Hearth", tiers: [], note: "Admins create Hearths" },
-  { feature: "Run your Hearth: Sparks, bounties, settings", tiers: ["wallet", "farcaster"], note: "Hearth owners, by the wallet or Farcaster account that owns the Hearth" },
+  { feature: "Run your Hearth: Sparks, bounties, settings", tiers: ["wallet", "farcaster"], note: "Hearth owners, by the connected or social account that owns the Hearth" },
 ];
 
 // Drawn marks, not text symbols: an SVG tick for yes and a short line for no.
@@ -97,8 +97,8 @@ export default function AccessPage() {
 
       <section className="space-y-2 text-sm text-muted">
         <p>
-          Sparkz never asks for your seed phrase or private key. Anything that costs money or goes on-chain is
-          signed by you, in your own wallet.
+          Sparkz never asks for a secret recovery phrase or a password for your money. Anything that costs money,
+          even a tiny fee, asks you to confirm first.
         </p>
         <p>
           Questions? See{" "}

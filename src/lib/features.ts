@@ -48,11 +48,12 @@ export const FEATURES: readonly Feature[] = [
     ],
   },
   // src/app/_components/OtherSignIn.tsx; live GET /api/auth/providers: apple and github on,
-  // email and google off. The iPhone app hides the Apple and GitHub buttons.
+  // email and google off. The iPhone app hides the web buttons; Apple shows there as the
+  // phone's own Apple button (native.ts nativeAppleAvailable), and GitHub is not offered yet.
   {
     id: "sign-in",
     title: "Sign in your way",
-    body: "On the web: Farcaster, a wallet, Apple or GitHub. In the iPhone app the Apple and GitHub buttons are hidden.",
+    body: "On the web: sign in with Apple, GitHub or an account you already use. In the iPhone app, Apple sign-in uses the phone's own Apple button, and GitHub is not offered there yet.",
     links: [{ label: "Sign in", href: "/profile" }],
   },
   // src/app/api/boost/route.ts: any signed-in person can boost (ALPHA_LOCK is false in
@@ -60,14 +61,14 @@ export const FEATURES: readonly Feature[] = [
   {
     id: "boost",
     title: "Free boosts",
-    body: "Boosting is free. Sign in, then tap Boost on a Hearth. One per Hearth, no wallet needed.",
+    body: "Boosting is free. Sign in, then tap Boost on a Hearth. One per Hearth, and nothing to pay.",
     links: [{ label: "How Boost works", href: "/help" }],
   },
   // src/app/_components/HearthBountiesTab.tsx, /colabs; live.
   {
     id: "bounties",
     title: "Bounties with poidh",
-    body: "Every Hearth has a Bounties tab. Owners post open bounties on Base from their own wallet. Sparkz never holds the reward.",
+    body: "Every Hearth has a Bounties tab. Owners post open bounties and pay the reward themselves from their own account. The amount shows on each bounty. Sparkz never holds the reward.",
     links: [{ label: "How bounties work", href: "/colabs" }],
   },
   // src/app/empire/, /colabs; live.
@@ -123,7 +124,7 @@ export const COMING: readonly { title: string; body: string }[] = [
     title: "Credit for every merged pull request",
     body: "Each merged PR becomes a contribution record, credited through the Respect Game.",
   },
-  { title: "Hats", body: "Hats open soon." },
+  { title: "Member badges", body: "Member badges open soon." },
 ];
 
 export const MCP_TOOLS: readonly { name: string; does: string }[] = [

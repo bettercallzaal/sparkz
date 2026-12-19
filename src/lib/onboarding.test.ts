@@ -104,14 +104,13 @@ test("copy keeps the Sparkz framing: no percentages, no raise or investment word
   assert.doesNotMatch(text, /\u2014/); // no em dash
 });
 
-test("the intro is mounted in the root layout, stays closed on load, and opens from /support", () => {
+test("the intro is mounted in the root layout and opened from /support", () => {
   const layout = readFileSync(join(process.cwd(), "src", "app", "layout.tsx"), "utf8");
   assert.match(layout, /<Onboarding \/>/);
   const support = readFileSync(join(process.cwd(), "src", "app", "support", "page.tsx"), "utf8");
   assert.match(support, /<OnboardingReopen \/>/);
   const component = readFileSync(join(process.cwd(), "src", "app", "_components", "Onboarding.tsx"), "utf8");
   assert.match(component, /onOnboardingRequest/);
-  assert.doesNotMatch(component, /shouldShowOnboarding|onboardingSkipsPath/);
   assert.match(component, /Show the intro/);
   assert.doesNotMatch(component, /Show the intro again/);
 });

@@ -169,3 +169,25 @@ test("list_zao_projects reports an unavailable list as an error, not as no proje
   assert.deepEqual(res.structuredContent, { error: "unavailable" });
   assert.doesNotMatch(res.content[0].text, /No public ZAO projects/);
 });
+
+test("the real Zoostr logo record is the onchain-read winner claim and does not read as a payout", () => {
+  const RID = "poidh-base-582-4675-zoostr-logo";
+  const approval = ALLOWLIST.find((a) => a.contribution_id === RID);
+  assert.ok(approval, "listed on the allowlist");
+  const bytes = RECEIPTS[`${RID}/${approval.sha256}`];
+  assert.equal(sha256Hex(bytes), approval.sha256);
+  const rec = JSON.parse(bytes);
+  assert.equal(rec.artifact.sha256, "9616feddb79cec83c2dd66fd0433cf679ef9dcd94d378312f1288c2eb2a484b3");
+  assert.equal(rec.source.chain_id, 8453);
+  assert.equal(rec.source.bounty_id, "582");
+  assert.equal(rec.source.claim_id, "4675");
+  assert.equal(rec.evidence_status, "ONCHAIN_READ");
+  assert.equal(rec.settlement, "NOT_EVALUATED");
+  assert.equal(rec.supersedes, null);
+  assert.equal(rec.declared_fields, "none");
+  assert.doesNotMatch(bytes, ETH);
+  const res = openContributionProof({ contribution_id: RID, receipt_sha256: approval.sha256 }, Date.parse("2026-12-14T00:00:00Z"));
+  assert.notEqual(res.isError, true);
+  assert.equal(res.structuredContent?.settlement, "NOT_EVALUATED");
+  assert.equal(res.structuredContent?.parity, "NOT_CHECKED");
+});

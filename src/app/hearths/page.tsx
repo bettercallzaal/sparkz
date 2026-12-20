@@ -5,7 +5,7 @@ import { isBlockedHearth } from "@/lib/moderation";
 import { viewerBlockedOwners } from "@/lib/blocks-viewer";
 import { viewerOwnersWhoBlocked } from "@/lib/blocked-by-owner-viewer";
 import { unionSets } from "@/lib/blocked-by-owner";
-import { buildChecklist, type ChecklistRow } from "@/lib/hearth-checklist";
+import { buildChecklist, readAllPages, type ChecklistRow } from "@/lib/hearth-checklist";
 import type { Hearth } from "@/lib/supabase/types";
 import ChecklistClient from "./ChecklistClient";
 
@@ -24,16 +24,25 @@ export default async function HearthChecklistPage() {
   const hidden = unionSets(blockedByMe, blockedBy);
   let rows: ChecklistRow[] = [];
   let failed = false;
+  let partial = false;
   try {
-    const { data, error } = await getServiceClient()
-      .from("hearths")
-      .select("slug, name, owner_fid, owner_wallet, economic_config, metadata")
-      .or(PUBLIC_REVIEW_FILTER);
-    if (error) throw error;
-    rows = buildChecklist(((data as Hearth[]) ?? []).filter((h) => !isBlockedHearth(h, hidden)));
+    const db = getServiceClient();
+    // Paged with a total, so a large directory is never cut silently.
+    const read = await readAllPages<Hearth>(async (from, to) => {
+      const { data, error, count } = await db
+        .from("hearths")
+        .select("slug, name, owner_fid, owner_wallet, economic_config, metadata", { count: "exact" })
+        .or(PUBLIC_REVIEW_FILTER)
+        .order("slug")
+        .range(from, to);
+      if (error) throw error;
+      return { rows: (data as Hearth[]) ?? [], total: count };
+    });
+    partial = !read.complete;
+    rows = buildChecklist(read.rows.filter((h) => !isBlockedHearth(h, hidden)));
   } catch (err) {
     console.error("[sparkz:hearths]", err);
     failed = true;
   }
-  return <ChecklistClient rows={rows} failed={failed} />;
+  return <ChecklistClient rows={rows} failed={failed} partial={partial} />;
 }

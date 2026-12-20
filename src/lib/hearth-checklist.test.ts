@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildChecklist, checklistRow, filterChecklist } from "./hearth-checklist";
+import { buildChecklist, checklistRow, filterChecklist, readAllPages } from "./hearth-checklist";
 
 const h = (slug: string, economic_config: Record<string, unknown> = {}, metadata: Record<string, unknown> = {}) => ({
   slug,
@@ -32,7 +32,8 @@ test("each check carries the link that proves it", () => {
   assert.equal(r.checks.token, undefined);
   assert.equal(r.tokenless, true);
   assert.equal(r.idea, false);
-  assert.equal(r.note, "Tokenless Empire. Has Website, GitHub, Empire, Treasury.");
+  assert.equal(r.checks.leaderboard, "/c/zabal");
+  assert.equal(r.note, "Tokenless Empire. Has Website, GitHub, Empire, Treasury, Leaderboard.");
 });
 
 test("unsafe or wrong links stay blank, never guessed", () => {
@@ -54,6 +55,29 @@ test("the leaderboard check follows the Hearths that show one", () => {
   assert.equal(checklistRow(h("zao-fractal")).checks.leaderboard, "/c/zao-fractal");
   assert.equal(checklistRow(h("zoostr")).checks.leaderboard, "/c/zoostr");
   assert.equal(checklistRow(h("other")).checks.leaderboard, undefined);
+  // An Empire Hearth shows the Empire leaderboard on its page, so it gets the check too.
+  assert.equal(checklistRow(h("zabal", { empire_id: "sparkz6071a1" })).checks.leaderboard, "/c/zabal");
+  assert.equal(checklistRow(h("addr-only", { empire_address: "0xabc" })).checks.leaderboard, undefined);
+});
+
+test("every page of the directory is read, and a short read is reported", async () => {
+  const all = Array.from({ length: 2500 }, (_, i) => i);
+  const pages: [number, number][] = [];
+  const full = await readAllPages(async (from, to) => {
+    pages.push([from, to]);
+    return { rows: all.slice(from, to + 1), total: all.length };
+  });
+  assert.equal(full.rows.length, 2500);
+  assert.equal(full.complete, true);
+  assert.deepEqual(pages, [[0, 999], [1000, 1999], [2000, 2999]]);
+  // The database says 2500 but stops returning rows after 1000: not complete.
+  const short = await readAllPages(async (from, to) => ({ rows: from < 1000 ? all.slice(from, to + 1) : [], total: 2500 }));
+  assert.equal(short.rows.length, 1000);
+  assert.equal(short.complete, false);
+  // A cap is never passed, and hitting it is reported.
+  const capped = await readAllPages(async (from, to) => ({ rows: all.slice(from, to + 1), total: 2500 }), 1000, 1500);
+  assert.equal(capped.rows.length, 1500);
+  assert.equal(capped.complete, false);
 });
 
 test("the hat check links only where a hat answers", () => {

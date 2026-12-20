@@ -22,7 +22,15 @@ function CheckIcon() {
 // One tap cycles a filter: any, has it, missing it.
 const NEXT: Record<"any" | "has" | "missing", "any" | "has" | "missing"> = { any: "has", has: "missing", missing: "any" };
 
-export default function ChecklistClient({ rows, failed }: { rows: ChecklistRow[]; failed: boolean }) {
+export default function ChecklistClient({
+  rows,
+  failed,
+  partial = false,
+}: {
+  rows: ChecklistRow[];
+  failed: boolean;
+  partial?: boolean;
+}) {
   const [filter, setFilter] = useState<CheckFilter>({});
   const shown = useMemo(() => filterChecklist(rows, filter), [rows, filter]);
   const ideas = rows.filter((r) => r.idea).length;
@@ -40,10 +48,16 @@ export default function ChecklistClient({ rows, failed }: { rows: ChecklistRow[]
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
       <h1 className="text-2xl font-semibold tracking-tight">Hearth checklist</h1>
-      <p className="mt-1 text-sm text-muted">
-        {rows.length} Hearths. {ideas} still ideas with no Empire. Tap a filter: has it, then missing it.
-      </p>
-      {failed && <p className="mt-3 text-sm text-muted">The list could not be read just now. Try again soon.</p>}
+      {failed ? (
+        <p className="mt-3 text-sm text-muted">The list could not be read just now. Try again soon.</p>
+      ) : (
+        <p className="mt-1 text-sm text-muted">
+          {rows.length} Hearths. {ideas} still ideas with no Empire. Tap a filter: has it, then missing it.
+        </p>
+      )}
+      {!failed && partial && (
+        <p className="mt-2 text-sm text-muted">Only part of the directory could be read, so some Hearths are missing here.</p>
+      )}
 
       <div className="mt-4 flex flex-wrap gap-1.5" role="group" aria-label="Filters">
         {CHECK_ITEMS.map((k) => {
@@ -62,9 +76,10 @@ export default function ChecklistClient({ rows, failed }: { rows: ChecklistRow[]
           );
         })}
       </div>
-      <p className="mt-2 text-xs text-muted">Showing {shown.length}</p>
+      {!failed && <p className="mt-2 text-xs text-muted">Showing {shown.length}</p>}
 
-      <div className="mt-3 overflow-x-auto">
+      {/* relative keeps the sr-only cells inside this scroller, so a phone stays 375px wide. */}
+      <div className="relative mt-3 overflow-x-auto">
         <table className="w-full min-w-[640px] border-collapse text-sm">
           <thead>
             <tr className="border-b border-border text-left text-xs text-muted">

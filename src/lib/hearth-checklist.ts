@@ -50,7 +50,9 @@ export function checklistRow(h: Pick<Hearth, "slug" | "name" | "economic_config"
   const hasToken = nonEmpty(econ.token_address);
   if (hasToken) checks.token = page;
 
-  if (BOOSTR_HEARTHS.has(h.slug) || h.slug === RESPECT_LEADERBOARD_HEARTH_SLUG) checks.leaderboard = page;
+  // The Hearth page shows a leaderboard for an Empire (econ.empire_id, /c/[slug]/page.tsx), for the
+  // BOOSTR Hearths and for the Respect Hearth. The check follows all three.
+  if (empireId || BOOSTR_HEARTHS.has(h.slug) || h.slug === RESPECT_LEADERBOARD_HEARTH_SLUG) checks.leaderboard = page;
   // /c/<slug>/hat only answers for Hearths with a claim link (hat-claim.ts); every other
   // slug gets a 404 there. A hat set in metadata shows on the Hearth page itself.
   if (hatClaimUrl(h.slug)) checks.hat = `${page}/hat`;
@@ -63,6 +65,26 @@ export function checklistRow(h: Pick<Hearth, "slug" | "name" | "economic_config"
   const note = have.length ? `${lead} Has ${have.join(", ")}.` : `${lead} Nothing linked yet.`;
 
   return { slug: h.slug, name: h.name, checks, tokenless, idea, note };
+}
+
+// Reads every page of a list (Supabase returns at most 1000 rows a call). It stops when the
+// reported total is reached or a page comes back short, and never past maxRows. complete is
+// false when fewer rows were read than the total, so the page can say so instead of cutting silently.
+export async function readAllPages<T>(
+  fetchPage: (from: number, to: number) => Promise<{ rows: T[]; total: number | null }>,
+  pageSize = 1000,
+  maxRows = 10000,
+): Promise<{ rows: T[]; total: number | null; complete: boolean }> {
+  const rows: T[] = [];
+  let total: number | null = null;
+  while (rows.length < maxRows) {
+    const page = await fetchPage(rows.length, Math.min(rows.length + pageSize, maxRows) - 1);
+    if (page.total != null) total = page.total;
+    rows.push(...page.rows);
+    if (page.rows.length < pageSize || (total != null && rows.length >= total)) break;
+  }
+  const complete = total == null ? rows.length < maxRows : rows.length >= total;
+  return { rows, total, complete };
 }
 
 export function buildChecklist(

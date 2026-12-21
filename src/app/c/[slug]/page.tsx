@@ -1,3 +1,4 @@
+import { FUND_NOTE, isCrowdstakeFundUrl } from "@/lib/hearth-fund";
 import type { Metadata } from "next";
 import { httpsHref } from "@/lib/safe-href";
 import Link from "next/link";
@@ -303,6 +304,7 @@ export default async function HearthPage({
       farcaster?: string;
       discord?: string;
       bounties?: string;
+      fund?: string;
     };
   };
   const image = hearthLogo(hearth);
@@ -343,6 +345,8 @@ export default async function HearthPage({
     // Never a link from a Hearth to itself.
     return href && href !== `/c/${hearth.slug}` ? [{ label, href }] : [];
   });
+  // The crowdstake fund (lib/hearth-fund.ts): its own button with the risk note, not a plain link.
+  const fundHref = typeof links.fund === "string" && isCrowdstakeFundUrl(links.fund) ? links.fund : null;
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
@@ -494,6 +498,19 @@ export default async function HearthPage({
                 {l.label} -&gt;
               </a>
             ))}
+          </div>
+        )}
+        {fundHref && (
+          <div className="mt-4 rounded-md border border-border p-3">
+            <a
+              href={fundHref}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-block rounded-md bg-accent px-3 py-1 text-xs font-medium text-background hover:opacity-90"
+            >
+              Fund this Hearth -&gt;
+            </a>
+            <p className="mt-2 text-xs text-muted">{FUND_NOTE}</p>
           </div>
         )}
       </header>

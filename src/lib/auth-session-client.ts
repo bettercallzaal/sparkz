@@ -1,3 +1,5 @@
+import { boosterIds } from "@/lib/boost-state";
+
 // Browser-side calls for the creator session (server: lib/session.ts + /api/auth/*).
 // auth-kit's own "signed in" state lives only in the browser and proves nothing to
 // the server; these turn a Farcaster proof into the httpOnly server session.
@@ -154,4 +156,20 @@ export async function emailCodeVerify(email: string, code: string, link: boolean
     body: JSON.stringify(link ? { email, code, link: true } : { email, code }),
   });
   return j.ok ? null : (j.error ?? "Sign-in failed");
+}
+
+let backerIdsInFlight: Promise<string[] | null> | null = null;
+
+// Every id the signed-in person backs under (lib/boost-state.ts): [] when signed out, null
+// when the session could not be read. Buttons that ask at the same moment share one request;
+// nothing is kept afterwards, because the account can change without a page load.
+export function currentBackerIds(): Promise<string[] | null> {
+  backerIdsInFlight ??= fetch("/api/auth/me", { credentials: "include" })
+    .then((r) => r.json())
+    .then((j) => (j?.ok && j.data ? boosterIds(j.data) : null))
+    .catch(() => null)
+    .finally(() => {
+      backerIdsInFlight = null;
+    });
+  return backerIdsInFlight;
 }

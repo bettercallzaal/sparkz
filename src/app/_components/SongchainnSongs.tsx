@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import Flame from "./Flame";
 import SparkCount from "./SparkCount";
+import { currentBackerIds } from "@/lib/auth-session-client";
 import { SONGCHAINN_HEARTH } from "@/lib/songchainn-site";
 import { useSongPlayer } from "./SongPlayer";
 import { clock, type SongAudio } from "./useSongAudio";
@@ -41,7 +43,11 @@ export const songHref = (s: SongRow) => s.hearthHref ?? SONGCHAINN_HEARTH;
 
 type BackState = "idle" | "busy" | "done" | "signin" | "error";
 
-/** Songs this browser has backed, so "Backed" shows on the next visit too (Zaal, 21 Dec). */
+/**
+ * Songs backed from this browser, so "Backed" shows on the next visit too (Zaal, 21 Dec).
+ * One list per account id (BACKED_KEY:<id>): a browser can be shared, so a list with no
+ * account on it belongs to nobody and is not read.
+ */
 export const BACKED_KEY = "sparkz:backed-songs";
 
 /** The backed song ids kept in this browser; anything unreadable counts as none. */
@@ -55,25 +61,48 @@ export function readBacked(raw: string | null): string[] {
   }
 }
 
-function rememberBacked(songId: string) {
+function storedBacked(id: string): string[] {
   try {
-    const ids = readBacked(window.localStorage.getItem(BACKED_KEY));
-    if (!ids.includes(songId)) window.localStorage.setItem(BACKED_KEY, JSON.stringify([...ids, songId].slice(-500)));
+    return readBacked(window.localStorage.getItem(`${BACKED_KEY}:${id}`));
+  } catch {
+    return [];
+  }
+}
+
+function rememberBacked(songId: string, accountIds: string[]) {
+  try {
+    for (const id of accountIds) {
+      const songs = storedBacked(id);
+      if (!songs.includes(songId)) window.localStorage.setItem(`${BACKED_KEY}:${id}`, JSON.stringify([...songs, songId].slice(-500)));
+    }
   } catch {}
 }
 
 export function BackButton({ songId, title }: { songId: string; title: string }) {
   const [state, setState] = useState<BackState>("idle");
   const [note, setNote] = useState<string | null>(null);
+  const pathname = usePathname();
+  // Whose "Backed" is on screen.
+  const backedBy = useRef<string[]>([]);
 
-  // Already backed from this browser: show Backed straight away, no tap needed.
+  // Show Backed only for the signed-in account. Asked again on a new page and when the tab
+  // is returned to, because the player bar's button stays mounted while accounts change.
   useEffect(() => {
-    let raw: string | null = null;
-    try { raw = window.localStorage.getItem(BACKED_KEY); } catch {}
-    // Read once from this browser after hydration, so the server and browser match.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (readBacked(raw).includes(songId)) setState((s) => (s === "idle" ? "done" : s));
-  }, [songId]);
+    let live = true;
+    const check = async () => {
+      const ids = await currentBackerIds();
+      if (!live || !ids) return;
+      const mine = ids.some((id) => backedBy.current.includes(id) || storedBacked(id).includes(songId));
+      backedBy.current = mine ? ids : [];
+      setState((s) => (s === "busy" ? s : mine ? "done" : s === "done" ? "idle" : s));
+    };
+    void check();
+    window.addEventListener("focus", check);
+    return () => {
+      live = false;
+      window.removeEventListener("focus", check);
+    };
+  }, [songId, pathname]);
 
   const back = async () => {
     setState("busy");
@@ -94,8 +123,9 @@ export function BackButton({ songId, title }: { songId: string; title: string })
         setNote(json?.error ?? "Could not back it. Try again.");
         return;
       }
+      backedBy.current = (await currentBackerIds()) ?? [];
+      rememberBacked(songId, backedBy.current);
       setState("done");
-      rememberBacked(songId);
       setNote(json.data?.counted ? `You are backing ${title}. It counts on SONGCHAINN too.` : "You already back this song. Once per person.");
     } catch {
       setState("error");
@@ -117,7 +147,7 @@ export function BackButton({ songId, title }: { songId: string; title: string })
         <Flame className={`h-3.5 w-3.5 ${state === "done" ? "flame-pop" : ""}`} />
         {state === "done" ? "Backed" : state === "busy" ? "Backing" : "Back"}
       </button>
-      {note ? (
+      {note && state !== "idle" ? (
         <span role="status" className="max-w-[14rem] text-right text-[11px] text-muted">
           {state === "signin" ? <Link href="/profile" className="text-accent hover:underline">{note}</Link> : note}
         </span>

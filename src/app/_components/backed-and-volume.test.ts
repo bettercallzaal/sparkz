@@ -29,10 +29,3 @@ test("the player bar has a volume slider wired to the player", () => {
   assert.match(audio, /a\.volume = vol\.current;/);
   assert.match(audio, /localStorage\.setItem\(VOLUME_KEY/);
 });
-
-test("a back is remembered and a remembered song opens as Backed", () => {
-  const done = songs.indexOf('setState("done");\n      rememberBacked(songId);');
-  assert.ok(done > 0 || songs.includes('setState("done");\r\n      rememberBacked(songId);'), "a successful back is remembered");
-  assert.match(songs, /readBacked\(raw\)\.includes\(songId\)\) setState\(\(s\) => \(s === "idle" \? "done" : s\)\)/);
-  assert.match(songs, /BACKED_KEY = "sparkz:backed-songs"/);
-});

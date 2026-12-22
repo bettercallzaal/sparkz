@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { SignInButton, useSignIn, type StatusAPIResponse } from "@farcaster/auth-kit";
 import { fetchNonce } from "@/lib/auth-session-client";
 import { farcasterAppHref, isAndroidBrowser, isPhoneBrowser } from "@/lib/farcaster-app-link";
@@ -14,7 +14,9 @@ type OnSignedIn = (res: StatusAPIResponse) => void;
 // tapped "Connect wallet" and only saw other wallets (Collin, 22 Dec 2026).
 export default function FarcasterSignIn({ onSignedIn }: { onSignedIn: OnSignedIn }) {
   const phone = useSyncExternalStore(noSubscribe, () => isPhoneBrowser(navigator.userAgent), () => false);
-  if (phone) return <OpenFarcasterApp onSignedIn={onSignedIn} />;
+  // A new key starts over with a fresh request: auth-kit cannot retry one that never began.
+  const [attempt, setAttempt] = useState(0);
+  if (phone) return <OpenFarcasterApp key={attempt} onSignedIn={onSignedIn} onRetry={() => setAttempt((n) => n + 1)} />;
   return (
     <details className="mt-4 text-sm">
       <summary className="cursor-pointer text-muted">Or sign in with Farcaster</summary>
@@ -25,11 +27,27 @@ export default function FarcasterSignIn({ onSignedIn }: { onSignedIn: OnSignedIn
   );
 }
 
-function OpenFarcasterApp({ onSignedIn }: { onSignedIn: OnSignedIn }) {
-  const { connect, reconnect, signIn, isError, isSuccess, channelToken, url } = useSignIn({
-    nonce: fetchNonce,
-    onSuccess: onSignedIn,
-  });
+function OpenFarcasterApp({ onSignedIn, onRetry }: { onSignedIn: OnSignedIn; onRetry: () => void }) {
+  // auth-kit throws away a failed nonce request without reporting it, which would leave the
+  // button waiting for good.
+  const [noNonce, setNoNonce] = useState(false);
+  const nonce = useCallback(async () => {
+    try {
+      return await fetchNonce();
+    } catch (err) {
+      setNoNonce(true);
+      throw err;
+    }
+  }, []);
+  // auth-kit calls onSuccess again whenever the function changes, and an approval can be used
+  // only once, so it gets one that never does.
+  const latest = useRef(onSignedIn);
+  useEffect(() => {
+    latest.current = onSignedIn;
+  }, [onSignedIn]);
+  const onSuccess = useCallback((res: StatusAPIResponse) => latest.current(res), []);
+  const { connect, signIn, isError, isSuccess, channelToken, url } = useSignIn({ nonce, onSuccess });
+  const stuck = isError || noNonce;
   const [opened, setOpened] = useState(false);
 
   useEffect(() => {
@@ -73,8 +91,8 @@ function OpenFarcasterApp({ onSignedIn }: { onSignedIn: OnSignedIn }) {
           Sign in with Farcaster
         </a>
       ) : (
-        <button type="button" disabled={!isError} onClick={() => reconnect()} className={`${look} disabled:opacity-60`}>
-          {isError ? "Farcaster did not answer. Try again" : "Sign in with Farcaster"}
+        <button type="button" disabled={!stuck} onClick={onRetry} className={`${look} disabled:opacity-60`}>
+          {stuck ? "Could not start. Try again" : "Sign in with Farcaster"}
         </button>
       )}
       {opened && !isSuccess && (

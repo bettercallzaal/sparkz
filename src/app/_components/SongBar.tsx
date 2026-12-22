@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BackButton, QueueControls, songHref, SongProgress } from "./SongchainnSongs";
+import { BackButton, QueueControls, songHref, SongProgress, VolumeControl } from "./SongchainnSongs";
 import SparkCount from "./SparkCount";
 import { useSongPlayer } from "./SongPlayer";
 
@@ -44,7 +44,8 @@ export default function SongBar() {
             </button>
             <div className="min-w-0 flex-1">
               <SongProgress player={player} title={song.title} />
-              <div className="mt-1 flex justify-end">
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                <VolumeControl player={player} />
                 <QueueControls shuffle={shuffle} onShuffle={setShuffle} onNext={next} onPrev={previous} repeatOne={repeatOne} onRepeatOne={setRepeatOne} />
               </div>
               {player.error ? (

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Flame from "./Flame";
 import SparkCount from "./SparkCount";
 import { SONGCHAINN_HEARTH } from "@/lib/songchainn-site";
@@ -41,9 +41,39 @@ export const songHref = (s: SongRow) => s.hearthHref ?? SONGCHAINN_HEARTH;
 
 type BackState = "idle" | "busy" | "done" | "signin" | "error";
 
+/** Songs this browser has backed, so "Backed" shows on the next visit too (Zaal, 21 Dec). */
+export const BACKED_KEY = "sparkz:backed-songs";
+
+/** The backed song ids kept in this browser; anything unreadable counts as none. */
+export function readBacked(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const v: unknown = JSON.parse(raw);
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(-500) : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberBacked(songId: string) {
+  try {
+    const ids = readBacked(window.localStorage.getItem(BACKED_KEY));
+    if (!ids.includes(songId)) window.localStorage.setItem(BACKED_KEY, JSON.stringify([...ids, songId].slice(-500)));
+  } catch {}
+}
+
 export function BackButton({ songId, title }: { songId: string; title: string }) {
   const [state, setState] = useState<BackState>("idle");
   const [note, setNote] = useState<string | null>(null);
+
+  // Already backed from this browser: show Backed straight away, no tap needed.
+  useEffect(() => {
+    let raw: string | null = null;
+    try { raw = window.localStorage.getItem(BACKED_KEY); } catch {}
+    // Read once from this browser after hydration, so the server and browser match.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (readBacked(raw).includes(songId)) setState((s) => (s === "idle" ? "done" : s));
+  }, [songId]);
 
   const back = async () => {
     setState("busy");
@@ -65,6 +95,7 @@ export function BackButton({ songId, title }: { songId: string; title: string })
         return;
       }
       setState("done");
+      rememberBacked(songId);
       setNote(json.data?.counted ? `You are backing ${title}. It counts on SONGCHAINN too.` : "You already back this song. Once per person.");
     } catch {
       setState("error");
@@ -129,6 +160,25 @@ export function QueueControls({
         Next
       </button>
     </div>
+  );
+}
+
+/** Volume for Sparkz's own player, kept in this browser. */
+export function VolumeControl({ player }: { player: SongAudio }) {
+  return (
+    <label className="flex items-center gap-2 text-[11px] text-muted">
+      <span>Volume</span>
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.05}
+        value={player.volume}
+        onChange={(e) => player.setVolume(Number(e.target.value))}
+        aria-label="Volume"
+        className="h-1 w-24 cursor-pointer accent-[var(--accent)]"
+      />
+    </label>
   );
 }
 

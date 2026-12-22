@@ -20,6 +20,19 @@ export interface SongAudio {
   toggle: (id: string, src: string) => void;
   seek: (t: number) => void;
   stop: () => void;
+  /** 0 to 1, kept in this browser between visits. */
+  volume: number;
+  setVolume: (v: number) => void;
+}
+
+/** Where the player's volume is kept in this browser. */
+export const VOLUME_KEY = "sparkz:volume";
+
+/** A stored volume, or full volume when there is none or it is not a number from 0 to 1. */
+export function readVolume(raw: string | null): number {
+  if (raw === null || raw.trim() === "") return 1;
+  const v = Number(raw);
+  return Number.isFinite(v) && v >= 0 && v <= 1 ? v : 1;
 }
 
 /** Sent on `window` when somebody opens an embedded player (MediaEmbed.tsx). */
@@ -54,6 +67,8 @@ export function useSongAudio(
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [error, setError] = useState(false);
+  const [volume, setVolumeState] = useState(1);
+  const vol = useRef(1);
   const current = useRef<string | null>(null);
 
   // The song will not play: say so, wait a little (longer each time in a row), then move on.
@@ -72,6 +87,7 @@ export function useSongAudio(
     if (el.current) return el.current;
     const a = new Audio();
     a.preload = "none";
+    a.volume = vol.current;
     a.addEventListener("play", () => {
       movedAt.current = Date.now();
       setPaused(false);
@@ -179,7 +195,28 @@ export function useSongAudio(
     };
   }, []);
 
-  return { id, paused, time, duration, error, toggle, seek, stop };
+  // The volume this browser last used, read after the first render so the server and the
+  // browser draw the same page.
+  useEffect(() => {
+    let stored: string | null = null;
+    try { stored = window.localStorage.getItem(VOLUME_KEY); } catch {}
+    const v = readVolume(stored);
+    vol.current = v;
+    // Read once from this browser after hydration, so the server and browser match.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setVolumeState(v);
+    if (el.current) el.current.volume = v;
+  }, []);
+
+  const setVolume = useCallback((v: number) => {
+    const next = Math.min(1, Math.max(0, v));
+    vol.current = next;
+    setVolumeState(next);
+    if (el.current) el.current.volume = next;
+    try { window.localStorage.setItem(VOLUME_KEY, String(next)); } catch {}
+  }, []);
+
+  return { id, paused, time, duration, error, toggle, seek, stop, volume, setVolume };
 }
 
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;

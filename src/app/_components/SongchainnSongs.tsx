@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Flame from "./Flame";
 import SparkCount from "./SparkCount";
-import { currentBackerIds } from "@/lib/auth-session-client";
+import { currentBackerIds, onSessionChange } from "@/lib/auth-session-client";
 import { SONGCHAINN_HEARTH } from "@/lib/songchainn-site";
 import { useSongPlayer } from "./SongPlayer";
 import { clock, type SongAudio } from "./useSongAudio";
@@ -85,21 +85,27 @@ export function BackButton({ songId, title }: { songId: string; title: string })
   // Whose "Backed" is on screen.
   const backedBy = useRef<string[]>([]);
 
-  // Show Backed only for the signed-in account. Asked again on a new page and when the tab
-  // is returned to, because the player bar's button stays mounted while accounts change.
+  // Show Backed only for the signed-in account. Asked again on a new page, on a sign-in or
+  // sign-out, and when the tab is returned to, because the player bar's button stays
+  // mounted while accounts change.
   useEffect(() => {
     let live = true;
+    let latest = 0;
     const check = async () => {
+      const asked = ++latest;
       const ids = await currentBackerIds();
-      if (!live || !ids) return;
+      // Only the newest answer counts: an older one may be for the account before.
+      if (!live || asked !== latest || !ids) return;
       const mine = ids.some((id) => backedBy.current.includes(id) || storedBacked(id).includes(songId));
       backedBy.current = mine ? ids : [];
       setState((s) => (s === "busy" ? s : mine ? "done" : s === "done" ? "idle" : s));
     };
     void check();
     window.addEventListener("focus", check);
+    const unsubscribe = onSessionChange(() => void check());
     return () => {
       live = false;
+      unsubscribe();
       window.removeEventListener("focus", check);
     };
   }, [songId, pathname]);
@@ -112,7 +118,7 @@ export function BackButton({ songId, title }: { songId: string; title: string })
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ kind: "song", id: songId }),
       });
-      const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; data?: { counted?: boolean } } | null;
+      const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; data?: { counted?: boolean; backerIds?: string[] } } | null;
       if (res.status === 401) {
         setState("signin");
         setNote("Sign in to back this song.");
@@ -123,8 +129,18 @@ export function BackButton({ songId, title }: { songId: string; title: string })
         setNote(json?.error ?? "Could not back it. Try again.");
         return;
       }
-      backedBy.current = (await currentBackerIds()) ?? [];
-      rememberBacked(songId, backedBy.current);
+      // Saved for the account the server accepted, not whoever is signed in by now.
+      const accepted = json.data?.backerIds ?? [];
+      rememberBacked(songId, accepted);
+      const viewer = await currentBackerIds();
+      if (viewer && !viewer.some((id) => accepted.includes(id))) {
+        const mine = viewer.some((id) => storedBacked(id).includes(songId));
+        backedBy.current = mine ? viewer : [];
+        setState(mine ? "done" : "idle");
+        setNote(null);
+        return;
+      }
+      backedBy.current = accepted;
       setState("done");
       setNote(json.data?.counted ? `You are backing ${title}. It counts on SONGCHAINN too.` : "You already back this song. Once per person.");
     } catch {

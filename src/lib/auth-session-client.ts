@@ -43,6 +43,7 @@ export async function reviewSignIn(code: string): Promise<string | null> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ code }),
   });
+  if (j.ok) sessionChanged();
   return j.ok ? null : (j.error ?? "Sign-in failed");
 }
 
@@ -60,6 +61,7 @@ export async function exchangeSiwe(message: string, signature: string): Promise<
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ message, signature }),
   });
+  if (j.ok) sessionChanged();
   return j.ok ? null : (j.error ?? "Sign-in failed");
 }
 
@@ -77,6 +79,7 @@ export async function exchangeSiwf(message: string, signature: string): Promise<
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ message, signature }),
   });
+  if (j.ok) sessionChanged();
   return j.ok ? (j.data?.fid ?? null) : null;
 }
 
@@ -91,6 +94,7 @@ export async function miniAppSignIn(): Promise<number | null> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ token }),
   });
+  if (j.ok) sessionChanged();
   return j.ok ? (j.data?.fid ?? null) : null;
 }
 
@@ -105,6 +109,7 @@ export async function inMiniApp(): Promise<boolean> {
 
 export async function signOut(): Promise<void> {
   await call("/api/auth/logout", { method: "POST" });
+  sessionChanged();
 }
 
 // The session's Sparkz account id (Apple, Google, GitHub or email sign-in), or null.
@@ -164,12 +169,39 @@ let backerIdsInFlight: Promise<string[] | null> | null = null;
 // when the session could not be read. Buttons that ask at the same moment share one request;
 // nothing is kept afterwards, because the account can change without a page load.
 export function currentBackerIds(): Promise<string[] | null> {
-  backerIdsInFlight ??= fetch("/api/auth/me", { credentials: "include" })
+  if (backerIdsInFlight) return backerIdsInFlight;
+  const asked: Promise<string[] | null> = fetch("/api/auth/me", { credentials: "include" })
     .then((r) => r.json())
     .then((j) => (j?.ok && j.data ? boosterIds(j.data) : null))
     .catch(() => null)
     .finally(() => {
-      backerIdsInFlight = null;
+      if (backerIdsInFlight === asked) backerIdsInFlight = null;
     });
-  return backerIdsInFlight;
+  return (backerIdsInFlight = asked);
+}
+
+// Set in this browser when the session changes, to tell other tabs. Holds only a time.
+const SESSION_CHANGED = "sparkz:session-changed";
+
+// Called after a sign-in or sign-out that does not itself reload the page.
+function sessionChanged() {
+  // A read already on its way may answer for the old session.
+  backerIdsInFlight = null;
+  try {
+    window.dispatchEvent(new Event(SESSION_CHANGED));
+    window.localStorage.setItem(SESSION_CHANGED, String(Date.now()));
+  } catch {}
+}
+
+// Hear about a sign-in or sign-out, in this tab or another. Returns the unsubscribe.
+export function onSessionChange(listener: () => void): () => void {
+  const fromOtherTab = (e: Event) => {
+    if ((e as StorageEvent).key === SESSION_CHANGED) listener();
+  };
+  window.addEventListener(SESSION_CHANGED, listener);
+  window.addEventListener("storage", fromOtherTab);
+  return () => {
+    window.removeEventListener(SESSION_CHANGED, listener);
+    window.removeEventListener("storage", fromOtherTab);
+  };
 }

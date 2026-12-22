@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import * as session from "@/lib/auth-session-client";
+import { boosterIds } from "@/lib/boost-state";
+import type { SessionClaims } from "@/lib/session";
 
 // Job 5: on a shared browser one person's "Backed" stopped the next person from backing.
 // This runs the real BackButton from SongchainnSongs.tsx against a few lines of hooks, one
@@ -61,7 +63,7 @@ const mod = { exports: {} as { BackButton: (p: { songId: string; title: string }
 new Function("require", "module", "exports", compiled)((name: string) => stubs[name], mod, mod.exports);
 
 const stored = new Map<string, string>();
-const focus = new Set<() => void>();
+const tab = new EventTarget();
 const localStorage = {
   getItem: (k: string) => stored.get(k) ?? null,
   setItem: (k: string, v: string) => void stored.set(k, v),
@@ -69,21 +71,36 @@ const localStorage = {
 Object.assign(globalThis, {
   window: {
     localStorage,
-    addEventListener: (name: string, l: () => void) => name === "focus" && focus.add(l),
-    removeEventListener: (_: string, l: () => void) => focus.delete(l),
+    addEventListener: tab.addEventListener.bind(tab),
+    removeEventListener: tab.removeEventListener.bind(tab),
+    dispatchEvent: tab.dispatchEvent.bind(tab),
   },
 });
 
 let who: Who = null;
 let meDown = false;
+/** Runs once, after the server has accepted a support request and before the browser hears. */
+let afterSupport: (() => void) | null = null;
 globalThis.fetch = (async (url: string) => {
   const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
   if (url === "/api/auth/me") {
     if (meDown) return reply(500, { ok: false });
     return reply(200, { ok: true, data: { fid: who?.fid ?? null, address: who?.address ?? null, accountId: who?.accountId ?? null } });
   }
+  if (url === "/api/auth/logout") {
+    who = null;
+    return reply(200, { ok: true });
+  }
+  if (url === "/api/auth/siwe") {
+    who = bob;
+    return reply(200, { ok: true });
+  }
   assert.equal(url, "/api/partners/songchainn/support");
-  return who ? reply(200, { ok: true, data: { counted: true } }) : reply(401, { ok: false });
+  if (!who) return reply(401, { ok: false });
+  const accepted = reply(200, { ok: true, data: { counted: true, backerIds: boosterIds(who as SessionClaims) } });
+  afterSupport?.();
+  afterSupport = null;
+  return accepted;
 }) as typeof fetch;
 
 function render(): Node {
@@ -177,7 +194,7 @@ test("a button that stays mounted follows the account on the next page or focus"
   assert.equal(button().note, null);
 
   who = alice;
-  focus.forEach((l) => l());
+  tab.dispatchEvent(new Event("focus"));
   await settle();
   assert.equal(button().label, "Backed");
 });
@@ -199,4 +216,48 @@ test("a failed session read leaves the button as it was", async () => {
   await settle();
   assert.equal(button().label, "Backed");
   meDown = false;
+});
+
+test("an account switch while a back is in flight saves it for the account that asked", async () => {
+  stored.clear();
+  await load(alice);
+  afterSupport = () => (who = bob);
+  await tap();
+  assert.equal(button().label, "Back");
+  assert.equal(button().disabled, false);
+  assert.equal(button().note, null);
+
+  await load(bob);
+  assert.equal(button().label, "Back");
+  assert.equal(button().disabled, false);
+  await load(alice);
+  assert.equal(button().label, "Backed");
+});
+
+test("signing out or switching on the same page frees the button without a focus", async () => {
+  stored.clear();
+  await load(alice);
+  await tap();
+
+  await session.signOut();
+  await settle();
+  assert.equal(button().label, "Back");
+  assert.equal(button().disabled, false);
+
+  await load(alice);
+  assert.equal(button().label, "Backed");
+  await session.exchangeSiwe("message", "signature");
+  await settle();
+  assert.equal(button().label, "Back");
+  assert.equal(button().disabled, false);
+});
+
+test("a sign-out in another tab frees the button", async () => {
+  stored.clear();
+  await load(alice);
+  await tap();
+  who = null;
+  tab.dispatchEvent(Object.assign(new Event("storage"), { key: "sparkz:session-changed" }));
+  await settle();
+  assert.equal(button().label, "Back");
 });

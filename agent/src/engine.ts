@@ -105,11 +105,14 @@ async function processSignal(
 
   if (decision === "propose") {
     if (proposed.has(signal.id)) return "skip"; // already proposed, wait for a human
-    proposed.add(signal.id);
+    proposed.add(signal.id); // reserved before the await, so an overlapping tick skips it
     log.info(
       `[${capsule.slug}] PROPOSE (conf ${confidence.toFixed(2)}) signal ${signal.id}: "${preview}..."`,
     );
-    await notify(deps, capsule, signal, best, confidence);
+    if (!(await notify(deps, capsule, signal, best, confidence))) {
+      proposed.delete(signal.id); // nobody was told, try again next tick
+      return "skip";
+    }
     return "propose";
   }
 
@@ -147,15 +150,16 @@ async function processSignal(
 }
 
 // Send a proposal to a human (Discord webhook if configured; always logs).
+// Returns false when a configured webhook did not accept it.
 async function notify(
   deps: EngineDeps,
   capsule: Capsule,
   signal: Signal,
   best: Scored,
   confidence: number,
-): Promise<void> {
+): Promise<boolean> {
   const { config } = deps;
-  if (!config.discordWebhook) return;
+  if (!config.discordWebhook) return true;
   const approveUrl = `${config.apiBase}/admin?capsule=${capsule.id}&signal=${signal.id}`;
   const content =
     `**Sparkz agent proposal - ${capsule.name}** (confidence ${confidence.toFixed(2)})\n` +
@@ -170,8 +174,10 @@ async function notify(
       signal: AbortSignal.timeout(8_000),
     });
     if (!res.ok) console.error(`[agent] discord proposal notify failed: HTTP ${res.status}`);
+    return res.ok;
   } catch (err) {
     // Best-effort: the proposal is already in the console log. Say the notify failed.
     console.error("[agent] discord proposal notify failed:", err);
+    return false;
   }
 }

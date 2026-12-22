@@ -177,3 +177,59 @@ test("a bad poll interval throws", () => {
     /AGENT_POLL_INTERVAL_MS/,
   );
 });
+
+test("propose mode: a failed Discord post is retried until one succeeds", async () => {
+  const realFetch = globalThis.fetch;
+  const realError = console.error;
+  const failures: Array<() => Response> = [
+    () => new Response(null, { status: 429 }),
+    () => new Response(null, { status: 500 }),
+    () => {
+      throw new Error("network down");
+    },
+  ];
+  let posts = 0;
+  globalThis.fetch = (async () => {
+    const fail = failures[posts];
+    posts += 1;
+    return fail ? fail() : new Response(null, { status: 204 });
+  }) as typeof fetch;
+  console.error = () => {};
+  try {
+    const { deps } = fakeDeps({}, [drafted("s1")]);
+    for (let i = 0; i < failures.length; i += 1) {
+      const r = await runOnce(deps);
+      assert.equal(r.proposed, 0);
+      assert.equal(r.skipped, 1);
+    }
+    assert.equal((await runOnce(deps)).proposed, 1);
+    assert.equal((await runOnce(deps)).proposed, 0);
+    assert.equal(posts, 4);
+  } finally {
+    globalThis.fetch = realFetch;
+    console.error = realError;
+  }
+});
+
+test("propose mode: overlapping ticks do not post the same signal twice", async () => {
+  const realFetch = globalThis.fetch;
+  let posts = 0;
+  globalThis.fetch = (async () => {
+    posts += 1;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    return new Response(null, { status: 204 });
+  }) as typeof fetch;
+  try {
+    const { deps } = fakeDeps({}, [drafted("s1")]);
+    await Promise.all([runOnce(deps), runOnce(deps)]);
+    assert.equal(posts, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("a poll interval too large for setInterval throws", () => {
+  assert.equal(parsePollInterval("2147483647"), 2_147_483_647);
+  assert.throws(() => parsePollInterval("2147483648"), /AGENT_POLL_INTERVAL_MS/);
+  assert.throws(() => parsePollInterval("1e12"), /AGENT_POLL_INTERVAL_MS/);
+});

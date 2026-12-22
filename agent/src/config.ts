@@ -26,12 +26,14 @@ function req(name: string, value: string | undefined): string {
 // Below this the loop hammers our own API. NaN or a typo used to make setInterval
 // fire about every 1 ms, so refuse anything that is not a whole number >= 10s.
 export const MIN_POLL_INTERVAL_MS = 10_000;
+// setInterval holds the delay in a signed 32-bit int; Node turns anything larger into 1 ms.
+export const MAX_POLL_INTERVAL_MS = 2_147_483_647;
 
 export function parsePollInterval(raw: string | undefined): number {
   const value = raw === undefined || raw.trim() === "" ? 60_000 : Number(raw.trim());
-  if (!Number.isInteger(value) || value < MIN_POLL_INTERVAL_MS) {
+  if (!Number.isInteger(value) || value < MIN_POLL_INTERVAL_MS || value > MAX_POLL_INTERVAL_MS) {
     throw new Error(
-      `AGENT_POLL_INTERVAL_MS must be a whole number of ms >= ${MIN_POLL_INTERVAL_MS}, got: ${raw}`,
+      `AGENT_POLL_INTERVAL_MS must be a whole number of ms from ${MIN_POLL_INTERVAL_MS} to ${MAX_POLL_INTERVAL_MS}, got: ${raw}`,
     );
   }
   return value;

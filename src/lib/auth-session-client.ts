@@ -110,8 +110,34 @@ export async function inMiniApp(): Promise<boolean> {
 }
 
 export async function signOut(): Promise<void> {
-  await call("/api/auth/logout", { method: "POST" });
+  try {
+    await call("/api/auth/logout", { method: "POST" });
+  } finally {
+    // Even when the server cannot be reached: this may be a shared device.
+    clearBacked();
+  }
   sessionChanged();
+}
+
+// Songs backed from this browser, one list per account id: BACKED_KEY:<id> (SongchainnSongs.tsx).
+export const BACKED_KEY = "sparkz:backed-songs";
+
+function backedKeys(): string[] {
+  try {
+    const all = Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i));
+    return all.filter((k): k is string => !!k?.startsWith(`${BACKED_KEY}:`));
+  } catch {
+    return [];
+  }
+}
+
+// Remove the lists of everyone but `keep` (the ids of whoever is signed in now), so the next
+// person on a shared device cannot read what another account backed.
+export function clearBacked(keep: string[] = []) {
+  const kept = keep.map((id) => `${BACKED_KEY}:${id}`);
+  try {
+    for (const k of backedKeys()) if (!kept.includes(k)) window.localStorage.removeItem(k);
+  } catch {}
 }
 
 // The session's Sparkz account id (Apple, Google, GitHub or email sign-in), or null.
@@ -203,7 +229,12 @@ export function currentBackerIds(): Promise<string[] | null> {
   if (backerIdsInFlight) return backerIdsInFlight;
   const asked: Promise<string[] | null> = fetch("/api/auth/me", { credentials: "include" })
     .then((r) => r.json())
-    .then((j) => (j?.ok && j.data ? boosterIds(j.data) : null))
+    .then((j) => {
+      const ids = j?.ok && j.data ? boosterIds(j.data) : null;
+      // Only a read that is still current may say whose lists go.
+      if (ids && backerIdsInFlight === asked) clearBacked(ids);
+      return ids;
+    })
     .catch(() => null)
     .finally(() => {
       if (backerIdsInFlight === asked) backerIdsInFlight = null;
@@ -222,6 +253,8 @@ function sessionChanged() {
     window.dispatchEvent(new Event(SESSION_CHANGED));
     window.localStorage.setItem(SESSION_CHANGED, String(Date.now()));
   } catch {}
+  // A sign-in may be a different account, on a page with no Back button to notice.
+  if (backedKeys().length) void currentBackerIds();
 }
 
 // The last other-tab change acted on: every listener is handed the same event.

@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Flame from "./Flame";
 import SparkCount from "./SparkCount";
-import { currentBackerIds, onSessionChange } from "@/lib/auth-session-client";
+import { BACKED_KEY, currentBackerIds, onSessionChange } from "@/lib/auth-session-client";
 import { SONGCHAINN_HEARTH } from "@/lib/songchainn-site";
 import { useSongPlayer } from "./SongPlayer";
 import { clock, type SongAudio } from "./useSongAudio";
@@ -46,9 +46,10 @@ type BackState = "idle" | "busy" | "done" | "signin" | "error";
 /**
  * Songs backed from this browser, so "Backed" shows on the next visit too (Zaal, 21 Dec).
  * One list per account id (BACKED_KEY:<id>): a browser can be shared, so a list with no
- * account on it belongs to nobody and is not read.
+ * account on it belongs to nobody and is not read. A list is removed on sign-out and when
+ * another account is seen (clearBacked).
  */
-export const BACKED_KEY = "sparkz:backed-songs";
+export { BACKED_KEY };
 
 /** The backed song ids kept in this browser; anything unreadable counts as none. */
 export function readBacked(raw: string | null): string[] {
@@ -141,9 +142,7 @@ export function BackButton({ songId, title }: { songId: string; title: string })
         setNote(json?.error ?? "Could not back it. Try again.");
         return;
       }
-      // Saved for the account the server accepted, not whoever is signed in by now.
       const accepted = json.data?.backerIds ?? [];
-      rememberBacked(songId, accepted);
       // Ask who is here now, and ask again if a newer check started while waiting.
       let asked: number;
       let viewer: string[] | null;
@@ -161,6 +160,9 @@ export function BackButton({ songId, title }: { songId: string; title: string })
         setNote(null);
         return;
       }
+      // Saved only while the account the server accepted is still here: after a sign-out or
+      // an account switch nothing of theirs is left in the browser.
+      rememberBacked(songId, accepted);
       backedBy.current = accepted;
       setState("done");
       setNote(json.data?.counted ? `You are backing ${title}. It counts on SONGCHAINN too.` : "You already back this song. Once per person.");

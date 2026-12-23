@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import * as session from "@/lib/auth-session-client";
 import { boosterIds } from "@/lib/boost-state";
+import { refreshMe } from "@/lib/view-as";
 import type { SessionClaims } from "@/lib/session";
 
 // Job 5: on a shared browser one person's "Backed" stopped the next person from backing.
@@ -62,11 +63,23 @@ const compiled = ts.transpileModule(source, {
 const mod = { exports: {} as { BackButton: (p: { songId: string; title: string }) => Node } };
 new Function("require", "module", "exports", compiled)((name: string) => stubs[name], mod, mod.exports);
 
+const deleteCompiled = ts.transpileModule(readFileSync(new URL("./DeleteAccount.tsx", import.meta.url), "utf8"), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 },
+}).outputText;
+const deleteMod = { exports: {} as { default: () => Node } };
+new Function("require", "module", "exports", deleteCompiled)((name: string) => stubs[name], deleteMod, deleteMod.exports);
+const DeleteAccount = deleteMod.exports.default;
+
 const stored = new Map<string, string>();
 const tab = new EventTarget();
 const localStorage = {
   getItem: (k: string) => stored.get(k) ?? null,
   setItem: (k: string, v: string) => void stored.set(k, v),
+  removeItem: (k: string) => void stored.delete(k),
+  key: (i: number) => [...stored.keys()][i] ?? null,
+  get length() {
+    return stored.size;
+  },
 };
 Object.assign(globalThis, {
   window: {
@@ -109,6 +122,7 @@ globalThis.fetch = (async (url: string) => {
     who = bob;
     return reply(200, { ok: true });
   }
+  if (url === "/api/account/delete") return reply(200, { ok: true });
   assert.equal(url, "/api/partners/songchainn/support");
   if (!who) return reply(401, { ok: false });
   const accepted = reply(200, { ok: true, data: { counted: true, backerIds: boosterIds(who as SessionClaims) } });
@@ -169,10 +183,10 @@ test("two accounts in one browser: one person's Backed does not stop the other",
   await tap();
   assert.equal(button().label, "Backed");
 
-  await load(alice);
-  assert.equal(button().label, "Backed");
   await load(bob);
   assert.equal(button().label, "Backed");
+  await load(alice);
+  assert.equal(button().label, "Back");
 });
 
 test("signed out shows Back, and a tap asks to sign in", async () => {
@@ -207,10 +221,11 @@ test("a button that stays mounted follows the account on the next page or focus"
   assert.equal(button().label, "Back");
   assert.equal(button().note, null);
 
+  await tap();
   who = alice;
   tab.dispatchEvent(new Event("focus"));
   await settle();
-  assert.equal(button().label, "Backed");
+  assert.equal(button().label, "Back");
 });
 
 test("linking a second sign-in keeps Backed", async () => {
@@ -232,7 +247,7 @@ test("a failed session read leaves the button as it was", async () => {
   meDown = false;
 });
 
-test("an account switch while a back is in flight saves it for the account that asked", async () => {
+test("an account switch while a back is in flight keeps nothing for the account that left", async () => {
   stored.clear();
   await load(alice);
   afterSupport = () => (who = bob);
@@ -240,12 +255,11 @@ test("an account switch while a back is in flight saves it for the account that 
   assert.equal(button().label, "Back");
   assert.equal(button().disabled, false);
   assert.equal(button().note, null);
+  assert.deepEqual(backedLists(), []);
 
   await load(bob);
   assert.equal(button().label, "Back");
   assert.equal(button().disabled, false);
-  await load(alice);
-  assert.equal(button().label, "Backed");
 });
 
 test("signing out or switching on the same page frees the button without a focus", async () => {
@@ -259,6 +273,7 @@ test("signing out or switching on the same page frees the button without a focus
   assert.equal(button().disabled, false);
 
   await load(alice);
+  await tap();
   assert.equal(button().label, "Backed");
   await session.exchangeSiwe("message", "signature");
   await settle();
@@ -291,8 +306,7 @@ test("a late session read after a back does not mark the next account Backed", a
   assert.equal(button().label, "Back");
   assert.equal(button().disabled, false);
   assert.equal(button().note, null);
-  await load(alice);
-  assert.equal(button().label, "Backed");
+  assert.deepEqual(backedLists(), []);
 });
 
 test("a sign-out in another tab is not answered by a read already on its way", async () => {
@@ -337,6 +351,7 @@ test("a sign-out while a back is in flight, with the read failing, does not show
   meDown = false;
   assert.equal(button().label, "Back");
   assert.equal(button().disabled, false);
+  assert.deepEqual(backedLists(), []);
 });
 
 test("buttons that hear one other-tab change still share one read", async () => {
@@ -348,4 +363,63 @@ test("buttons that hear one other-tab change still share one read", async () => 
   await Promise.all(reads);
   stop.forEach((s) => s());
   assert.equal(meReads, 1);
+});
+
+// ORD-1027: the lists are saved under an account id, so on a shared device they must not
+// outlive that person's session.
+const backedLists = () => [...stored.keys()].filter((k) => k.startsWith("sparkz:backed-songs:"));
+
+/** Alice backs a song, then the page is left: no button is mounted to notice anything. */
+async function aliceBacksAndLeaves() {
+  stored.clear();
+  await load(alice);
+  await tap();
+  assert.deepEqual(backedLists(), ["sparkz:backed-songs:fid:11"]);
+  for (const s of slots) (s as Effect | undefined)?.cleanup?.();
+  slots.length = 0;
+}
+
+const pause = () => new Promise((r) => setTimeout(r, 10));
+
+test("sign-out clears the saved Backed lists", async () => {
+  await aliceBacksAndLeaves();
+  await session.signOut();
+  assert.deepEqual(backedLists(), []);
+});
+
+test("signing in as another account clears the last one's list", async () => {
+  await aliceBacksAndLeaves();
+  await session.exchangeSiwe("message", "signature");
+  await pause();
+  assert.deepEqual(backedLists(), []);
+});
+
+test("an account change by redirect or reload is cleared by the header's session read", async () => {
+  await aliceBacksAndLeaves();
+  who = bob;
+  await refreshMe();
+  assert.deepEqual(backedLists(), []);
+});
+
+test("Delete your Sparkz data clears the saved Backed lists", async () => {
+  await aliceBacksAndLeaves();
+  let reloaded = false;
+  Object.assign((globalThis as unknown as { window: object }).window, { location: { reload: () => (reloaded = true) } });
+  // Open the sheet, then press its own delete button.
+  const draw = () => {
+    cursor = 0;
+    return DeleteAccount();
+  };
+  const find = (node: unknown, label: string): Node | null => {
+    if (Array.isArray(node)) return node.map((n) => find(n, label)).find(Boolean) ?? null;
+    if (!node || typeof node !== "object") return null;
+    const el = node as Node;
+    if (el.type === "button" && el.props.children === label) return el;
+    return find(el.props.children, label);
+  };
+  (find(draw(), "Delete your Sparkz data")?.props.onClick as () => void)();
+  (find(draw(), "Delete my Sparkz data")?.props.onClick as () => void)();
+  await pause();
+  assert.equal(reloaded, true);
+  assert.deepEqual(backedLists(), []);
 });

@@ -56,7 +56,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "^4",
-    "typescript": "5.9.3"
+    "typescript": "^5"
   },
   "overrides": {
     "@solana/errors@^8": {

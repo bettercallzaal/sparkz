@@ -8,6 +8,8 @@ type Json = {
   ok: boolean;
   data?: { fid?: number | null; nonce?: string; address?: string | null; admin?: boolean };
   error?: string;
+  /** Email start only: a code for this address is already out (the per-address limit). */
+  enterCode?: boolean;
 };
 
 async function call(path: string, init?: RequestInit): Promise<Json> {
@@ -166,14 +168,17 @@ export async function googleTokenSignIn(idToken: string, link: boolean): Promise
   return j?.ok ? null : (j?.error ?? "Sign-in failed. Try again.");
 }
 
-// Email a sign-in code. Returns null when sent, or the server's error message.
-export async function emailCodeStart(email: string): Promise<string | null> {
+// Email a sign-in code. error is null when sent, or the server's error message.
+// enterCode says whether to show the code entry: after a send, and when the address has
+// hit its limit, because the person may already hold a code.
+export async function emailCodeStart(email: string): Promise<{ error: string | null; enterCode: boolean }> {
   const j = await call("/api/auth/email/start", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ email }),
   });
-  return j.ok ? null : (j.error ?? "Could not send the code");
+  if (j.ok) return { error: null, enterCode: true };
+  return { error: j.error ?? "Could not send the code", enterCode: j.enterCode === true };
 }
 
 // Check the emailed code: sign in, or (link) add the email to this account. Null on

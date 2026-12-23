@@ -39,7 +39,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: SIGN_IN_NOT_CONFIGURED }, { status: 503 });
     }
     if (await durableLimitHit(`email-code:${perAddress}`, EMAIL_SEND_LIMIT, SIGN_IN_WINDOW_MS)) {
-      return tooManyRequests("Too many codes for this email. Wait a few minutes and try again.");
+      // enterCode: codes already went to this address, so the page keeps the place to type one.
+      return NextResponse.json(
+        { ok: false, error: "Too many codes for this email. Wait a few minutes and try again.", enterCode: true },
+        { status: 429 },
+      );
     }
 
     const code = newCode();

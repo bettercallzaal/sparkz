@@ -134,14 +134,18 @@ test("email start uses the durable limiter: 5 codes per address, then 429; per-I
   globalThis.fetch = (async () => new Response("{}", { status: 200 })) as typeof fetch;
   const { POST } = await import("@/app/api/auth/email/start/route");
   for (let i = 0; i < 5; i++) assert.equal((await POST(startReq("a@example.com", "203.0.113.5"))).status, 200);
-  assert.equal((await POST(startReq("a@example.com", "203.0.113.5"))).status, 429, "6th code for one address");
+  const perAddress = await POST(startReq("a@example.com", "203.0.113.5"));
+  assert.equal(perAddress.status, 429, "6th code for one address");
+  assert.equal((await perAddress.json()).enterCode, true, "codes already went out, so the page keeps the code box");
   assert.ok(rpcCalls.every((c) => c.name === "rate_limit_hit"));
   assert.ok(rpcCalls.some((c) => String(c.key).startsWith("email-code:")));
 
   // IP cap: the 6th call above was refused by the address limit after the IP limit counted it.
   let n = 6;
   for (; n < SIGN_IN_LIMIT; n++) assert.equal((await POST(startReq(`u${n}@example.com`, "203.0.113.5"))).status, 200);
-  assert.equal((await POST(startReq("late@example.com", "203.0.113.5"))).status, 429, "31st call from one IP");
+  const perIp = await POST(startReq("late@example.com", "203.0.113.5"));
+  assert.equal(perIp.status, 429, "31st call from one IP");
+  assert.equal((await perIp.json()).enterCode, undefined, "no code was sent for this address");
   assert.equal((await POST(startReq("late@example.com", "198.51.100.5"))).status, 200, "another IP is unaffected");
   assert.equal(memoryLimitHit("email-start-ip:probe", 1, 1000), false);
 });
@@ -156,4 +160,15 @@ test("email start answers 500 when the durable store is down", async () => {
   } finally {
     console.error = err;
   }
+});
+
+test("emailCodeStart says to keep the code entry only when the server does", async () => {
+  const { emailCodeStart } = await import("@/lib/auth-session-client");
+  const answer = (body: unknown) => {
+    globalThis.fetch = (async () => new Response(JSON.stringify(body))) as typeof fetch;
+    return emailCodeStart("a@example.com");
+  };
+  assert.deepEqual(await answer({ ok: true }), { error: null, enterCode: true });
+  assert.deepEqual(await answer({ ok: false, error: "Too many codes", enterCode: true }), { error: "Too many codes", enterCode: true });
+  assert.deepEqual(await answer({ ok: false, error: "Too many attempts" }), { error: "Too many attempts", enterCode: false });
 });

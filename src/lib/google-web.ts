@@ -8,9 +8,9 @@ import { safeReturnPath } from "@/lib/return-path";
 // The id is public (Google shows it to every visitor), so it can live here like the Reown
 // project id. SPARKZ_GOOGLE_WEB_CLIENT_ID replaces it; set to "off", it hides the button.
 //
-// SONGCHAINN and Sparkz share one Google app (IMan, 23 Dec 2026), so Google names SONGCHAINN
-// on its sign-in page. It lives in the Song Chain Google Cloud project.
-const BUILT_IN_CLIENT_ID = "541798318088-t7i3uqpdihatrf3530p58qgqpuvdej4n.apps.googleusercontent.com";
+// Sparkz has its own Google app, so Google names Sparkz on its sign-in page. It lives in the
+// Sparkz Google Cloud project under thezao.com.
+const BUILT_IN_CLIENT_ID = "561544149402-bsb05tig2dbsoa4emj7rhvca99d50var.apps.googleusercontent.com";
 
 export const GOOGLE_RETURN_PATH = "/auth/google";
 export const GOOGLE_ATTEMPT_KEY = "sparkz_google_attempt";

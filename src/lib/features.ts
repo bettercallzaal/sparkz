@@ -49,13 +49,13 @@ export const FEATURES: readonly Feature[] = [
   },
   // src/app/_components/OtherSignIn.tsx; live GET /api/auth/providers: apple and github on,
   // email off; Google is on for the website through googleWeb (lib/google-web.ts) even while
-  // providers.google reads false. The iPhone app hides the web buttons; Apple shows there as
-  // the phone's own Apple button (native.ts nativeAppleAvailable), and Google (no googleNative)
-  // and GitHub are not offered yet.
+  // providers.google reads false. The iPhone app hides the web buttons. The App Store has
+  // 1.0.1 (checked 23 Dec 2026), which has no native Apple button; that comes in 1.0.2 (#543).
+  // Change this line when 1.0.2 is on the Store.
   {
     id: "sign-in",
     title: "Sign in your way",
-    body: "On the web: sign in with Farcaster, a crypto wallet, Apple, Google or GitHub. In the iPhone app, Apple sign-in uses the phone's own Apple button, and Google and GitHub are not offered there yet.",
+    body: "On the web: sign in with Farcaster, a crypto wallet, Apple, Google or GitHub. Apple, Google and GitHub sign-in are not in the App Store version of the iPhone app yet.",
     links: [{ label: "Sign in", href: "/profile" }],
   },
   // src/app/api/boost/route.ts: any signed-in person can boost (ALPHA_LOCK is false in
@@ -70,7 +70,7 @@ export const FEATURES: readonly Feature[] = [
   {
     id: "bounties",
     title: "Bounties with poidh",
-    body: "Every Hearth has a Bounties tab. Owners post open bounties and pay the reward themselves from their own account. Sparkz never holds the reward.",
+    body: "Every Hearth has a Bounties tab. Owners post open bounties and pay the reward in ETH on Base from their own crypto wallet, plus a network fee. Sparkz never holds the reward.",
     links: [{ label: "How bounties work", href: "/colabs" }],
   },
   // src/app/empire/, /colabs; live.

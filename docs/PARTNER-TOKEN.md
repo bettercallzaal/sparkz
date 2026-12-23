@@ -58,14 +58,16 @@ Sparkz sends it to SONGCHAINN, on one route:
 Anyone holding it could:
 
 - open pending Hearths in SONGCHAINN's name;
-- set their own wallet as owner of any SONGCHAINN Hearth that has none yet, approved ones
-  included. Signing in with that wallet then gives them everything a Hearth owner can do
-  on it. This includes a Hearth that already has a Farcaster owner and no wallet, such as
-  a linked one: it then has two owners, because the Farcaster owner and the wallet can
-  each manage it;
-- fill an empty bio, picture or parent Hearth on those Hearths;
-- attach a Clanker V5 token they created to a SONGCHAINN Hearth that has no token and
-  whose owner wallet is theirs, including one they have just claimed as above;
+- set their own wallet as owner of any Hearth the partner opened or an admin linked that
+  has none yet, approved ones included. Signing in with that wallet then gives them
+  everything a Hearth owner can do on it. This includes a Hearth that already has a
+  Farcaster owner and no wallet, such as a linked one: it then has two owners, because the
+  Farcaster owner and the wallet can each manage it;
+- fill an empty bio, picture or parent Hearth on a Hearth the partner opened or an admin
+  linked;
+- attach a Clanker V5 token they created to a Hearth the partner opened or an admin linked,
+  if it has no token and its owner wallet is theirs, including one they have just claimed
+  as above;
 - light Sparks on SONGCHAINN Hearths. Partner Sparks are created live, so on an approved
   Hearth they are public at once. On a pending or rejected Hearth, `GET /api/sparks?slug=`
   answers as if the Hearth were missing, except to its owner or an admin;

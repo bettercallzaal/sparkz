@@ -46,7 +46,7 @@ const meListeners = new Set<() => void>();
 
 function loadMe(): Promise<Me> {
   if (!mePromise) {
-    mePromise = fetch("/api/auth/me")
+    const mine: Promise<Me> = fetch("/api/auth/me")
       .then((r) => r.json())
       .then((j) => ({
         fid: j?.ok && typeof j.data?.fid === "number" ? j.data.fid : null,
@@ -61,12 +61,24 @@ function loadMe(): Promise<Me> {
       }))
       .catch(() => ({ fid: null, address: null, session: false, admin: false, writesOpen: true, alphaLock: false }))
       .then((me) => {
+        // A newer read has started (refreshMe): its answer counts, not this one.
+        if (mePromise !== mine) return me;
         meValue = me;
         meListeners.forEach((l) => l());
         return me;
       });
+    mePromise = mine;
   }
   return mePromise;
+}
+
+/**
+ * Ask the server again who is signed in. Call after a sign-in that does not reload the page,
+ * or the header keeps saying "Sign in" until the next load (Collin, 22 Dec 2026).
+ */
+export function refreshMe(): Promise<unknown> {
+  mePromise = null;
+  return loadMe();
 }
 
 function subscribeMe(l: () => void) {

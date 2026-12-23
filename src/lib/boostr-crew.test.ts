@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { filterAndSortBoostrCrew } from "./boostr-crew";
+import { crewProfileHref, filterAndSortBoostrCrew } from "./boostr-crew";
 
 const crew = [
   { fid: 3, username: "Zed", pfp: null, likes: 9 },
@@ -24,4 +24,15 @@ test("the Hearth page does not pass backer ids to the client panel", () => {
   const panel = page.match(/<BoostrPanel\b[\s\S]*?\/>/)?.[0];
   assert.ok(panel);
   assert.doesNotMatch(panel, /backerFids|backer_id/);
+});
+
+test("each crew member links to their Farcaster profile by fid, never by username", () => {
+  assert.equal(crewProfileHref({ fid: 3 }), "https://farcaster.xyz/~/profiles/3");
+  for (const fid of [0, -1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1]) assert.equal(crewProfileHref({ fid }), null);
+});
+
+test("the crew list renders the profile link from crewProfileHref", () => {
+  const panel = readFileSync(new URL("../app/_components/BoostrPanel.tsx", import.meta.url), "utf8");
+  assert.match(panel, /crewProfileHref\(c\)/);
+  assert.doesNotMatch(panel, /farcaster\.xyz\/\$\{c\.username\}/);
 });

@@ -179,25 +179,58 @@ export async function linkedMethods(claims: SessionClaims): Promise<LinkedMethod
   }));
 }
 
-// Account deletion (POST /api/account/delete): the account and every way to sign in to
-// it, the stored email included. Identities go first so the fake test client (no cascade)
-// and Postgres (on delete cascade) end in the same state.
-export async function deleteAccountFor(claims: SessionClaims): Promise<void> {
-  const ids = new Set<string>();
-  if (claims.accountId) ids.add(claims.accountId);
-  if (claims.fid) {
-    const a = await ownerOf("farcaster", String(claims.fid));
-    if (a) ids.add(a);
+// Every way the signed-in person is known, for account deletion (POST /api/account/delete).
+// The session's own FID, wallet and account, plus the accounts those reach and every FID
+// and wallet linked to them, so rows written under any one of those keys are found.
+export interface DeletionIdentities {
+  accountIds: string[];
+  fids: number[];
+  /** Lower-cased 0x addresses. */
+  addresses: string[];
+}
+
+export async function resolveIdentities(claims: SessionClaims): Promise<DeletionIdentities> {
+  const accountIds = new Set<string>();
+  const fids = new Set<number>();
+  const addresses = new Set<string>();
+  if (claims.fid) fids.add(claims.fid);
+  if (claims.address) addresses.add(claims.address.toLowerCase());
+  if (claims.accountId) accountIds.add(claims.accountId);
+  for (const fid of [...fids]) {
+    const a = await ownerOf("farcaster", String(fid));
+    if (a) accountIds.add(a);
   }
-  if (claims.address) {
-    const a = await ownerOf("wallet", claims.address.toLowerCase());
-    if (a) ids.add(a);
+  for (const address of [...addresses]) {
+    const a = await ownerOf("wallet", address);
+    if (a) accountIds.add(a);
   }
+  for (const id of accountIds) {
+    for (const row of await identitiesOf(id)) {
+      if (row.provider === "farcaster") {
+        const fid = Number(row.subject);
+        if (Number.isInteger(fid) && fid > 0) fids.add(fid);
+      } else if (row.provider === "wallet" && /^0x[0-9a-f]{40}$/.test(row.subject.toLowerCase())) {
+        addresses.add(row.subject.toLowerCase());
+      }
+    }
+  }
+  return { accountIds: [...accountIds], fids: [...fids], addresses: [...addresses] };
+}
+
+// The accounts and every way to sign in to them, the stored email included. The account
+// row goes first: in Postgres its identities cascade in the same statement, so there is no
+// state with an account and no way in. Where there is no cascade (the test client) a retry
+// still finds the leftover identities, because resolveIdentities reads them by account.
+export async function deleteAccounts(accountIds: string[]): Promise<void> {
   const supabase = getServiceClient();
-  for (const id of ids) {
-    const { error: idErr } = await supabase.from("account_identities").delete().eq("account_id", id);
-    if (idErr) throw idErr;
+  for (const id of accountIds) {
     const { error: accErr } = await supabase.from("accounts").delete().eq("id", id);
     if (accErr) throw accErr;
+    const { error: idErr } = await supabase.from("account_identities").delete().eq("account_id", id);
+    if (idErr) throw idErr;
   }
+}
+
+export async function deleteAccountFor(claims: SessionClaims): Promise<void> {
+  await deleteAccounts((await resolveIdentities(claims)).accountIds);
 }

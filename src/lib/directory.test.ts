@@ -61,9 +61,32 @@ test("music is true only for a Hearth with an allowlisted player in metadata.med
   assert.deepEqual(by, { p: true, c: false, n: false });
 });
 
+test("SONGCHAINN counts as music: its songs are read live, not stored in metadata.media", () => {
+  const items = buildDirectory([{ ...row("songchainn", 1), slug: "songchainn" } as unknown as Hearth], [], [], new Set());
+  assert.equal(items[0].music, true);
+});
+
 test("a Hearth under a listed parent is left to its parent's page, not Explore", () => {
   const child = (id: string, parent: string) => ({ ...row(id, 9), parent_hearth_id: parent }) as unknown as Hearth;
   const items = buildDirectory([row("songchainn", 1), child("sammie", "songchainn"), child("orphan", "gone")], [], [], new Set());
   // sammie sits under songchainn, which is listed; orphan's parent is not, so it stays.
   assert.deepEqual(items.map((i) => i.id), ["songchainn", "orphan"]);
+});
+
+// IMan, 13 Dec 2026: Explore drew "S" for SONGCHAINN although its picture was saved,
+// because the list left the picture out.
+test("buildDirectory carries each Hearth's picture, so Explore shows its logo", () => {
+  const withMeta = (id: string, metadata: object) => ({ ...row(id, 1), metadata }) as unknown as Hearth;
+  const items = buildDirectory(
+    [
+      withMeta("songchainn", { image: "https://x.test/icon.png" }),
+      withMeta("zabal", { logo_uri: "https://x.test/z.png" }),
+      withMeta("coc-concertz", {}),
+      withMeta("plain", {}),
+    ],
+    [],
+    [],
+    new Set(),
+  );
+  assert.deepEqual(items.map((i) => i.image), ["https://x.test/icon.png", "https://x.test/z.png", "/hearths/coc-concertz.jpeg", null]);
 });

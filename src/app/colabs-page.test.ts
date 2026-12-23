@@ -25,7 +25,7 @@ test("colabs page has no em dashes", () => {
 
 test("every 'on Sparkz today' line names the file its claim comes from", () => {
   const block = (id: string) => src.slice(src.indexOf(`id: "${id}"`), src.indexOf("build: [", src.indexOf(`id: "${id}"`)));
-  for (const id of ["poidh", "empire-builder"]) {
+  for (const id of ["poidh", "empire-builder", "songchainn"]) {
     const b = block(id);
     const lines = b.match(/^\s+"[^"]+",$/gm) ?? [];
     const sources = b.match(/\/\/ src\//g) ?? [];

@@ -1,6 +1,10 @@
+import { boosterIds } from "@/lib/boost-state";
+
 // Browser-side calls for the creator session (server: lib/session.ts + /api/auth/*).
 // auth-kit's own "signed in" state lives only in the browser and proves nothing to
 // the server; these turn a Farcaster proof into the httpOnly server session.
+
+import { GOOGLE_ATTEMPT_KEY, googleAuthorizeUrl, type GoogleAttempt } from "@/lib/google-web";
 
 type Json = {
   ok: boolean;
@@ -41,6 +45,7 @@ export async function reviewSignIn(code: string): Promise<string | null> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ code }),
   });
+  if (j.ok) sessionChanged();
   return j.ok ? null : (j.error ?? "Sign-in failed");
 }
 
@@ -58,6 +63,7 @@ export async function exchangeSiwe(message: string, signature: string): Promise<
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ message, signature }),
   });
+  if (j.ok) sessionChanged();
   return j.ok ? null : (j.error ?? "Sign-in failed");
 }
 
@@ -75,6 +81,7 @@ export async function exchangeSiwf(message: string, signature: string): Promise<
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ message, signature }),
   });
+  if (j.ok) sessionChanged();
   return j.ok ? (j.data?.fid ?? null) : null;
 }
 
@@ -89,6 +96,7 @@ export async function miniAppSignIn(): Promise<number | null> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ token }),
   });
+  if (j.ok) sessionChanged();
   return j.ok ? (j.data?.fid ?? null) : null;
 }
 
@@ -103,6 +111,7 @@ export async function inMiniApp(): Promise<boolean> {
 
 export async function signOut(): Promise<void> {
   await call("/api/auth/logout", { method: "POST" });
+  sessionChanged();
 }
 
 // The session's Sparkz account id (Apple, Google, GitHub or email sign-in), or null.
@@ -119,6 +128,8 @@ export interface SignInOptions {
   linked: { provider: string; label: string | null }[];
   /** True when the server accepts native Google sign-in (the iPhone app). */
   googleNative?: boolean;
+  /** The website's Google client id, when Google runs without a secret (lib/google-web.ts). */
+  googleWeb?: string;
 }
 
 // Which ways beyond Farcaster and a wallet are switched on, and which this person has
@@ -132,7 +143,34 @@ export async function signInOptions(): Promise<SignInOptions> {
     providers: { ...off.providers, ...j.data.providers },
     linked: Array.isArray(j.data.linked) ? j.data.linked : [],
     googleNative: j.data.googleNative === true,
+    ...(typeof j.data.googleWeb === "string" ? { googleWeb: j.data.googleWeb } : {}),
   };
+}
+
+// Go to Google to pick an account (lib/google-web.ts). Returns only on failure.
+export async function googleWebStart(clientId: string, link: boolean, next?: string): Promise<string | null> {
+  const j = await call("/api/auth/google/native");
+  const nonce = j.data?.nonce;
+  if (!j.ok || typeof nonce !== "string") return j.error ?? "Could not start Google sign-in.";
+  const state = crypto.randomUUID();
+  try {
+    const attempt: GoogleAttempt = { state, link, next: next ?? null };
+    sessionStorage.setItem(GOOGLE_ATTEMPT_KEY, JSON.stringify(attempt));
+  } catch {
+    return "This browser blocks storage, so Google sign-in cannot finish.";
+  }
+  window.location.assign(googleAuthorizeUrl({ clientId, origin: window.location.origin, nonce, state }));
+  return null;
+}
+
+// Sign in, or (link) add Google, with the ID token Google sent back. Null on success.
+export async function googleTokenSignIn(idToken: string, link: boolean): Promise<string | null> {
+  const j = await call("/api/auth/google/native", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(link ? { idToken, link: true } : { idToken }),
+  }).catch(() => null);
+  return j?.ok ? null : (j?.error ?? "Sign-in failed. Try again.");
 }
 
 // Email a sign-in code. Returns null when sent, or the server's error message.
@@ -154,4 +192,57 @@ export async function emailCodeVerify(email: string, code: string, link: boolean
     body: JSON.stringify(link ? { email, code, link: true } : { email, code }),
   });
   return j.ok ? null : (j.error ?? "Sign-in failed");
+}
+
+let backerIdsInFlight: Promise<string[] | null> | null = null;
+
+// Every id the signed-in person backs under (lib/boost-state.ts): [] when signed out, null
+// when the session could not be read. Buttons that ask at the same moment share one request;
+// nothing is kept afterwards, because the account can change without a page load.
+export function currentBackerIds(): Promise<string[] | null> {
+  if (backerIdsInFlight) return backerIdsInFlight;
+  const asked: Promise<string[] | null> = fetch("/api/auth/me", { credentials: "include" })
+    .then((r) => r.json())
+    .then((j) => (j?.ok && j.data ? boosterIds(j.data) : null))
+    .catch(() => null)
+    .finally(() => {
+      if (backerIdsInFlight === asked) backerIdsInFlight = null;
+    });
+  return (backerIdsInFlight = asked);
+}
+
+// Set in this browser when the session changes, to tell other tabs. Holds only a time.
+const SESSION_CHANGED = "sparkz:session-changed";
+
+// Called after a sign-in or sign-out that does not itself reload the page.
+function sessionChanged() {
+  // A read already on its way may answer for the old session.
+  backerIdsInFlight = null;
+  try {
+    window.dispatchEvent(new Event(SESSION_CHANGED));
+    window.localStorage.setItem(SESSION_CHANGED, String(Date.now()));
+  } catch {}
+}
+
+// The last other-tab change acted on: every listener is handed the same event.
+let heard: Event | null = null;
+
+// Hear about a sign-in or sign-out, in this tab or another. Returns the unsubscribe.
+export function onSessionChange(listener: () => void): () => void {
+  const fromOtherTab = (e: Event) => {
+    if ((e as StorageEvent).key !== SESSION_CHANGED) return;
+    // A read already on its way may answer for the old session. Dropped once per change,
+    // so the listeners still share the new read.
+    if (e !== heard) {
+      heard = e;
+      backerIdsInFlight = null;
+    }
+    listener();
+  };
+  window.addEventListener(SESSION_CHANGED, listener);
+  window.addEventListener("storage", fromOtherTab);
+  return () => {
+    window.removeEventListener(SESSION_CHANGED, listener);
+    window.removeEventListener("storage", fromOtherTab);
+  };
 }

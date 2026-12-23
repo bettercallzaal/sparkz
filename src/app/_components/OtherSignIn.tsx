@@ -12,6 +12,7 @@ import {
 import {
   emailCodeStart,
   emailCodeVerify,
+  googleWebStart,
   signInOptions,
   type OtherProvider,
   type SignInOptions,
@@ -56,6 +57,8 @@ export default function OtherSignIn({ mode, onSignedIn, next, heading }: OtherSi
   const nativeApple = useSyncExternalStore(noSubscribe, nativeAppleAvailable, () => false);
   const nativeGoogle = useSyncExternalStore(noSubscribe, nativeGoogleAvailable, () => false);
 
+  const framed = useSyncExternalStore(noSubscribe, isFramed, () => false);
+
   useEffect(() => {
     signInOptions().then(setOptions);
   }, []);
@@ -70,7 +73,9 @@ export default function OtherSignIn({ mode, onSignedIn, next, heading }: OtherSi
   const email = options.providers.email && !(mode === "link" && linkedProviders.has("email"));
   const appleInApp = inShell && !android && nativeApple && !(mode === "link" && linkedProviders.has("apple"));
   const googleInApp = inShell && !android && nativeGoogle && options.googleNative === true && !(mode === "link" && linkedProviders.has("google"));
-  const anything = appleInApp || googleInApp || oauth.length > 0 || email || (mode === "link" && options.linked.length > 0);
+  // Google refuses to open inside a frame (a mini app), so the button is for a normal tab.
+  const googleWeb = !inShell && !framed && !(mode === "link" && linkedProviders.has("google")) ? options.googleWeb : undefined;
+  const anything = appleInApp || googleInApp || googleWeb || oauth.length > 0 || email || (mode === "link" && options.linked.length > 0);
   if (!anything) return null;
 
   const suffix = mode === "link" ? "?link=1" : next ? `?next=${encodeURIComponent(next)}` : "";
@@ -98,6 +103,8 @@ export default function OtherSignIn({ mode, onSignedIn, next, heading }: OtherSi
       {appleInApp && <NativeAppleButton link={mode === "link"} onDone={onSignedIn} />}
       {googleInApp && <NativeAppleButton provider="google" link={mode === "link"} onDone={onSignedIn} />}
 
+      {googleWeb && <GoogleWebButton clientId={googleWeb} link={mode === "link"} next={next} />}
+
       {oauth.length > 0 && (
         <div className="mt-3 flex flex-col gap-2">
           {oauth.map((p) => (
@@ -120,6 +127,42 @@ export default function OtherSignIn({ mode, onSignedIn, next, heading }: OtherSi
 // Whether this is the iPhone app does not change while the page is open.
 function noSubscribe(): () => void {
   return () => {};
+}
+
+function isFramed(): boolean {
+  return window.self !== window.top;
+}
+
+// Google on the website without a client secret (lib/google-web.ts): leaves for Google's
+// account picker and comes back through /auth/google.
+function GoogleWebButton({ clientId, link, next }: { clientId: string; link: boolean; next?: string }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function go() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const problem = await googleWebStart(clientId, link, next).catch(() => "Could not start Google sign-in. Try again.");
+    if (problem) {
+      setError(problem);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-3">
+      <button
+        type="button"
+        onClick={go}
+        disabled={busy}
+        className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-border px-4 text-sm hover:text-foreground active:bg-white/10 disabled:opacity-50"
+      >
+        {busy ? "Opening Google..." : link ? "Add Google" : "Continue with Google"}
+      </button>
+      {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
+    </div>
+  );
 }
 
 // Sign in with Apple in the iPhone app: Apple's own sheet, then a fresh load so every part

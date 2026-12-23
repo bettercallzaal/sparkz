@@ -141,3 +141,73 @@ test("image/gif: only the first profile is kept", () => {
   const out = stripMetadata(join(one.subarray(0, start), profile, one.subarray(start)), "image/gif")!;
   assert.equal(Buffer.from(out).toString("latin1").split("ICCRGBG1012").length, 2);
 });
+
+// A profile with `bytes` written over its header.
+function withHeader(at: number, bytes: ArrayLike<number>) {
+  const icc = iccOf([{ name: "wtpt", body: ICC_WHITE }]);
+  icc.set(bytes, at);
+  return icc;
+}
+
+for (const [field, at, bytes] of [
+  ["major version", 8, [0x46]],
+  ["minor version", 9, [0x50]],
+  ["class", 12, ascii("FAKE")],
+  ["colour space", 16, ascii("FAKE")],
+  ["connection space", 20, ascii("FAKE")],
+  ["rendering intent", 64, MARK],
+  ["rendering intent 4", 64, u32(4)],
+] as const) {
+  test(`header: an unknown ${field} refuses the profile`, () => {
+    assert.equal(cleanIcc(withHeader(at, bytes)), null);
+  });
+}
+
+test("header: the bug fix number of the version is zeroed", () => {
+  assert.equal(cleanIcc(withHeader(9, [0x46]))![9], 0x40);
+});
+
+test("header: the known values are kept as they were", () => {
+  for (const [at, bytes] of [
+    [8, [2, 0x10]],
+    [8, [4, 0x40]],
+    [12, ascii("scnr")],
+    [12, ascii("prtr")],
+    [12, ascii("spac")],
+    [16, ascii("GRAY")],
+    [16, ascii("CMYK")],
+    [20, ascii("Lab ")],
+    [64, u32(3)],
+  ] as const) {
+    const out = cleanIcc(withHeader(at, bytes))!;
+    assert.deepEqual([...out.subarray(at, at + bytes.length)], [...bytes]);
+  }
+});
+
+// A 'mAB ' or 'mBA ' holding only a table, two points per input.
+function table8(type: string, inputs: number, outputs: number, bytes: number) {
+  const size = inputs <= 15 ? 2 ** inputs * outputs * bytes : 0;
+  const grid = zeros(16).fill(2, 0, inputs);
+  return join(head(type), [inputs, outputs, 0, 0], u32(0, 0, 0, 32, 0), grid, [bytes, 0, 0, 0], zeros(size), ascii(FAKE_OWNER));
+}
+
+for (const type of ["mAB ", "mBA "]) {
+  test(`${type}: channel counts outside 1 to 15 and odd value sizes refuse the profile`, () => {
+    for (const [inputs, outputs, bytes] of [[0, 3, 1], [3, 0, 1], [16, 3, 1], [3, 16, 1], [1, 1, 0], [1, 1, 3]]) {
+      const icc = iccOf([{ name: "A2B0", body: table8(type, inputs, outputs, bytes) }]);
+      assert.equal(cleanIcc(icc), null, `${inputs} in, ${outputs} out, ${bytes} bytes`);
+    }
+    for (const bytes of [1, 2]) {
+      assert.ok(cleanIcc(iccOf([{ name: "A2B0", body: table8(type, 3, 3, bytes) }])));
+    }
+  });
+}
+
+test("mft: channel counts outside 1 to 15 refuse the profile", () => {
+  for (const [inputs, outputs] of [[0, 1], [1, 0], [16, 1], [1, 16]]) {
+    for (const tag of [mft1(), mft2()]) {
+      const body = join(tag.subarray(0, 8), [inputs, outputs, 1], tag.subarray(11), zeros(8192));
+      assert.equal(cleanIcc(iccOf([{ name: "A2B0", body }])), null, `${inputs} in, ${outputs} out`);
+    }
+  }
+});

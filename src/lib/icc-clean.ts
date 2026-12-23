@@ -13,6 +13,17 @@ const COLOR_TAGS = new Set(
 // B2D tags: their 'mpet' type is not cut to size here, and the A2B and B2A tags stand in.
 const COLOR_TYPES = new Set(["XYZ ", "curv", "para", "sf32", "chrm", "cicp", "mft1", "mft2", "mAB ", "mBA "]);
 
+// The only values the header fields we copy may hold; anything else could be someone's text.
+const VERSIONS = new Set([2, 4]);
+const CLASSES = new Set(["scnr", "mntr", "prtr", "link", "spac", "abst", "nmcl"]);
+const SPACES = new Set([
+  ..."XYZ |Lab |Luv |YCbr|Yxy |RGB |GRAY|HSV |HLS |CMYK|CMY ".split("|"),
+  ..."23456789ABCDEF".split("").map((n) => `${n}CLR`),
+]);
+const PCS = new Set(["XYZ ", "Lab "]);
+// The channels a lookup table may take in or give out.
+const channels = (n: number) => n >= 1 && n <= 15;
+
 // Real press profiles run to about 3 MB.
 const MAX_BYTES = 4 * 1024 * 1024;
 
@@ -66,6 +77,7 @@ function fit(tag: Uint8Array): Uint8Array | null {
     unused = [10, 12];
   } else if ((type === "mft1" && tag.length >= 48) || (type === "mft2" && tag.length >= 52)) {
     const [inputs, outputs, grid] = [tag[8], tag[9], tag[10]];
+    if (!channels(inputs) || !channels(outputs)) return null;
     const clut = grid ** inputs * outputs;
     length =
       type === "mft1"
@@ -87,6 +99,7 @@ function fitStages(tag: Uint8Array, view: DataView, type: string): Uint8Array | 
   if (tag.length < 32) return null;
   const inputs = tag[8];
   const outputs = tag[9];
+  if (!channels(inputs) || !channels(outputs)) return null;
   const [b, matrix, m, clut, a] = [12, 16, 20, 24, 28].map((at) => view.getUint32(at));
   if ([b, matrix, m, clut, a].some((at) => at !== 0 && (at < 32 || at >= tag.length))) return null;
   const keep: [number, Uint8Array][] = [];
@@ -113,9 +126,10 @@ function fitStages(tag: Uint8Array, view: DataView, type: string): Uint8Array | 
   if (matrix && !copy(matrix, 48)) return null;
   if (clut) {
     // 16 grid sizes (one used per input), the bytes per value, 3 unused, then the values.
-    if (inputs > 16 || clut + 20 > tag.length) return null;
+    if (clut + 20 > tag.length) return null;
     const points = tag.subarray(clut, clut + inputs).reduce((n, size) => n * size, 1);
     const bytes = tag[clut + 16];
+    if (bytes !== 1 && bytes !== 2) return null;
     if (!copy(clut, inputs) || !copy(clut + 16, 1) || !copy(clut + 20, points * outputs * bytes)) return null;
   }
 
@@ -133,6 +147,10 @@ export function cleanIcc(profile: Uint8Array): Uint8Array<ArrayBuffer> | null {
   const count = view.getUint32(128);
   if (132 + count * 12 > profile.length) return null;
   const version = profile[8];
+  // The second byte is the minor version (0 to 4) and the bug fix number, which is not kept.
+  if (!VERSIONS.has(version) || profile[9] >> 4 > 4) return null;
+  if (!CLASSES.has(text(profile, 12, 4)) || !SPACES.has(text(profile, 16, 4))) return null;
+  if (!PCS.has(text(profile, 20, 4)) || view.getUint32(64) > 3) return null;
 
   const tags: [string, Uint8Array][] = [
     ["desc", label("desc", version)],
@@ -184,7 +202,8 @@ export function cleanIcc(profile: Uint8Array): Uint8Array<ArrayBuffer> | null {
   const out = new Uint8Array(end);
   const write = new DataView(out.buffer);
   write.setUint32(0, end);
-  out.set(profile.subarray(8, 10), 8); // version
+  out[8] = version;
+  out[9] = profile[9] & 0xf0;
   out.set(profile.subarray(12, 24), 12); // class, colour space, connection space
   out.set(ascii("acsp"), 36);
   out.set(profile.subarray(64, 68), 64); // rendering intent

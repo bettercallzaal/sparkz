@@ -2,6 +2,7 @@ import type { Hearth } from "@/lib/supabase/types";
 import { BOOSTR_HEARTHS, RESPECT_LEADERBOARD_HEARTH_SLUG } from "@/lib/boostr";
 import { hearthHatConfig } from "@/lib/hats";
 import { hatClaimUrl } from "@/lib/hat-claim";
+import { songchainnLink } from "@/lib/songchainn-site";
 
 // The Hearth checklist (ORD-2493, Zaal 18 Dec): every public Hearth and what it has, so the
 // gaps are plain. Each check comes from the Hearth's own record and carries the link that
@@ -38,7 +39,7 @@ export function checklistRow(h: Pick<Hearth, "slug" | "name" | "economic_config"
   const checks: Partial<Record<CheckItem, string>> = {};
 
   const website = httpsUrl(links.website);
-  if (website) checks.website = website;
+  if (website) checks.website = songchainnLink(website);
   const github = githubUrl(links.github) ?? githubUrl(meta.repo_url);
   if (github) checks.github = github;
 

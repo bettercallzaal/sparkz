@@ -95,3 +95,8 @@ test("rows sort by name and filters keep has or missing", () => {
   assert.deepEqual(filterChecklist(rows, { empire: "missing", website: "has" }).map((r) => r.slug), ["c"]);
   assert.deepEqual(filterChecklist(rows, {}).length, 3);
 });
+
+test("a stored songchainn.xyz website links to the live songchainn.com site", () => {
+  const r = checklistRow(h("x", {}, { links: { website: "https://songchainn.xyz/7roo7h" } }));
+  assert.equal(r.checks.website, "https://www.songchainn.com/7roo7h");
+});

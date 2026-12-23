@@ -1,3 +1,4 @@
+import { isCrowdstakeFundUrl } from "@/lib/hearth-fund";
 import { z } from "zod";
 import { REPORT_REASONS, REPORT_STATUSES, REPORT_TARGETS } from "@/lib/moderation";
 import { STAGES, MAX_ITEMS, MAX_ITEM_LENGTH } from "@/lib/hearth-context";
@@ -75,6 +76,10 @@ const httpsUrl = z
   .url()
   .refine((u) => u.startsWith("https://"), "must start with https://");
 const optionalUrl = z.union([httpsUrl, z.literal("")]).optional();
+// A crowdstake.fun fund link only (lib/hearth-fund.ts), or "" to clear it.
+const optionalFundUrl = z
+  .union([z.string().trim().refine(isCrowdstakeFundUrl, "Paste your fund link from crowdstake.fun (https://crowdstake.fun/app/?i=0x...)"), z.literal("")])
+  .optional();
 
 export const updateHearthSchema = z.object({
   hearth_id: z.string().uuid(),
@@ -100,6 +105,7 @@ export const updateHearthSchema = z.object({
       farcaster: optionalUrl,
       discord: optionalUrl,
       bounties: optionalUrl, // a poidh bounty or a page listing them
+      fund: optionalFundUrl, // the Hearth's Breadchain crowdstake.fun fund (doc 2793)
     })
     .optional(),
 });
@@ -216,6 +222,8 @@ const sparkFields = {
   status: z.enum(SPARK_STATUSES).optional(),
   goal_metric: z.enum(SPARK_GOAL_METRICS).nullable().optional(),
   goal_target: z.number().int().positive().max(1_000_000).nullable().optional(),
+  // When the Spark happened. May be in the past (a retroactive Spark); ordering uses it.
+  occurred_at: z.string().datetime({ offset: true }).optional(),
   starts_at: z.string().datetime({ offset: true }).nullable().optional(),
   ends_at: z.string().datetime({ offset: true }).nullable().optional(),
   link: httpsUrl.nullable().optional(),

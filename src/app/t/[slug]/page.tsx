@@ -17,8 +17,10 @@ import { hearthPageGate } from "@/lib/hearth-page-gate";
 import { unionSets } from "@/lib/blocked-by-owner";
 import { isTorch, loadLitHearths, torchPartnerId, MAX_LIT, type TorchRelative } from "@/lib/torches";
 import { SONGCHAINN_PARTNER } from "@/lib/partner-songchainn";
-import { formatCount, glowingHearths, loadScArtists, loadScSignal, type ScArtist } from "@/lib/songchainn-feed";
+import { glowingHearths, loadScArtists, loadScSignal, type ScArtist } from "@/lib/songchainn-feed";
+import SparkCount from "@/app/_components/SparkCount";
 import SongchainnSignal from "@/app/_components/SongchainnSignal";
+import { songchainnLink } from "@/lib/songchainn-site";
 import Flame from "@/app/_components/Flame";
 
 export const dynamic = "force-dynamic";
@@ -81,7 +83,10 @@ export default async function TorchPage({ params }: { params: Promise<{ slug: st
     .map((h) => ({ ...h, sc: byHearth.get(h.slug) ?? null }))
     .sort((a, b) => (b.sc?.plays ?? -1) - (a.sc?.plays ?? -1));
   const meta = hearth.metadata as { links?: { website?: string } };
-  const site = httpsHref(meta.links?.website);
+  const safeSite = httpsHref(meta.links?.website);
+  const siteHref = safeSite && songchainnLink(safeSite);
+  // Its own Hearth is linked right next to this, so a site that leads there is left out.
+  const site = siteHref === `/c/${hearth.slug}` ? null : siteHref;
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
@@ -113,7 +118,7 @@ export default async function TorchPage({ params }: { params: Promise<{ slug: st
         </div>
       </header>
 
-      {signal ? <SongchainnSignal signal={signal} /> : null}
+      {signal ? <SongchainnSignal signal={signal} openHearths={new Set(litRaw.map((h) => h.slug))} /> : null}
 
       <section className="glass p-4">
         <h2 className="text-lg font-semibold">
@@ -137,8 +142,8 @@ export default async function TorchPage({ params }: { params: Promise<{ slug: st
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{h.name}</span>
                     {h.sc ? (
-                      <span className="block truncate text-xs text-muted">
-                        {formatCount(h.sc.plays)} streams · {h.sc.songs} {h.sc.songs === 1 ? "song" : "songs"}
+                      <span className="flex items-center gap-2 text-xs text-muted">
+                        <SparkCount n={h.sc.plays} className="text-sm" /> {h.sc.songs} {h.sc.songs === 1 ? "song" : "songs"}
                       </span>
                     ) : null}
                   </span>

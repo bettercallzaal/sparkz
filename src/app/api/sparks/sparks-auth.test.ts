@@ -121,3 +121,50 @@ test("GET: visitors see live and ended only; the owner also sees planned and can
   const owner = await (await GET(req("GET", { fid: OWNER, query: "?slug=zoostr" }))).json();
   assert.equal(owner.data.length, 4);
 });
+
+// ORD-1999: retroactive Sparks. A date in the past is accepted from the owner only, and the
+// list is in date order (occurred_at), not creation order.
+const PAST = "2024-03-01T12:00:00.000Z";
+
+test("POST: the owner adds a Spark dated in the past and it is stored with that date", async () => {
+  const { POST } = await import("./route");
+  const res = await POST(req("POST", { fid: OWNER, body: { ...light, status: "ended", occurred_at: PAST } }));
+  assert.equal(res.status, 201);
+  assert.equal((await res.json()).data.occurred_at, PAST);
+  assert.equal(tables.sparks.length, 5);
+});
+
+test("POST: without a date the Spark is dated now", async () => {
+  const { POST } = await import("./route");
+  const before = Date.now();
+  const res = await POST(req("POST", { fid: OWNER, body: light }));
+  const at = Date.parse((await res.json()).data.occurred_at);
+  assert.ok(at >= before && at <= Date.now());
+});
+
+test("POST: a stranger cannot add a past-dated Spark (non-owner cannot create)", async () => {
+  const { POST } = await import("./route");
+  const res = await POST(req("POST", { fid: STRANGER, body: { ...light, status: "ended", occurred_at: PAST } }));
+  assert.equal(res.status, 403);
+  assert.equal(tables.sparks.length, 4);
+});
+
+test("POST: a bad date is refused", async () => {
+  const { POST } = await import("./route");
+  const res = await POST(req("POST", { fid: OWNER, body: { ...light, occurred_at: "last year" } }));
+  assert.equal(res.status, 400);
+  assert.equal(tables.sparks.length, 4);
+});
+
+test("GET: Sparks come back in occurred_at order, a retroactive one slotted by its date", async () => {
+  const { POST, GET } = await import("./route");
+  for (const s of tables.sparks) s.occurred_at = s.created_at;
+  await POST(req("POST", { fid: OWNER, body: { ...light, title: "Old edition", status: "ended", occurred_at: "2020-01-01T12:00:00.000Z" } }));
+  await POST(req("POST", { fid: OWNER, body: { ...light, title: "Mid edition", status: "ended", occurred_at: "2026-11-19T09:30:00.000Z" } }));
+  const json = await (await GET(req("GET", { fid: OWNER, query: "?slug=zoostr" }))).json();
+  const titles = json.data.map((s: { title: string }) => s.title);
+  assert.ok(titles.indexOf("Mid edition") > titles.indexOf("Cancelled one"));
+  assert.ok(titles.indexOf("Mid edition") > titles.indexOf("Live one"));
+  assert.ok(titles.indexOf("Mid edition") < titles.indexOf("Ended one"));
+  assert.equal(titles[titles.length - 1], "Old edition");
+});

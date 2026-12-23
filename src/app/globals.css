@@ -444,3 +444,65 @@ main {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Stream counts that burn (SparkCount.tsx). data-heat 0 to 3 is how many streams a song has;
+   data-live is true only on screen, so nothing off screen animates. */
+.spark-count {
+  --burn: 0.25;
+  filter: drop-shadow(0 0 5px rgba(255, 170, 0, var(--burn)));
+}
+/* White-hot to gold: the orange end of .spark-text is hard to read on firelight. */
+.spark-count-n {
+  background-image: linear-gradient(to top, var(--gold-bright), #fff6d0);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.spark-count[data-heat="1"] { --burn: 0.5; }
+.spark-count[data-heat="2"] { --burn: 0.75; }
+.spark-count[data-heat="3"] { --burn: 1; }
+.spark-count[data-live="true"] .spark-count-flame {
+  transform-origin: 50% 90%;
+  animation: flame-flicker 2.2s ease-in-out infinite;
+}
+.spark-count[data-heat="3"][data-live="true"] .spark-count-flame { animation-duration: 1.3s; }
+
+/* Firelight at the foot of a cover, so the count reads on any picture. */
+.fire-fade {
+  position: absolute;
+  inset: 45% 0 0;
+  pointer-events: none;
+  background:
+    radial-gradient(90% 70% at 25% 110%, rgba(249, 115, 22, 0.5), transparent 70%),
+    linear-gradient(to top, rgba(0, 0, 0, 0.88), transparent);
+}
+
+.embers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.embers > i {
+  position: absolute;
+  bottom: 0;
+  height: 4px;
+  width: 4px;
+  border-radius: 9999px;
+  background: var(--accent-2);
+  box-shadow: 0 0 6px 2px rgba(249, 115, 22, 0.85);
+  opacity: 0;
+  animation: ember-rise 3s ease-out infinite paused;
+}
+.embers > i:nth-child(3n) { height: 3px; width: 3px; background: var(--flame-1); }
+.embers[data-live="true"] > i { animation-play-state: running; }
+@keyframes ember-rise {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0; }
+  12% { opacity: 1; }
+  60% { transform: translate3d(8px, -70px, 0) scale(0.8); opacity: 0.8; }
+  100% { transform: translate3d(-6px, -130px, 0) scale(0.2); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spark-count[data-live] .spark-count-flame { animation: none; }
+  .embers { display: none; }
+}

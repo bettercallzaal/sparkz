@@ -4,7 +4,7 @@ import { z } from "zod";
 import { forbidCrossSite, tooManyRequests, ok, serverError, zodError } from "@/lib/http";
 import { memoryLimitHit, SIGN_IN_LIMIT, SIGN_IN_WINDOW_MS } from "@/lib/memory-limit";
 import { clientIpHash } from "@/lib/rate-limit";
-import { mintAddressSession, setSessionCookie } from "@/lib/session";
+import { mintAddressSession, sessionClaims, setSessionCookie } from "@/lib/session";
 import { REVIEW_ADDRESS, reviewCodeMatches, reviewSignInEnabled } from "@/lib/review-sign-in";
 
 // GET  /api/auth/review  { enabled }: whether the reviewer sign-in is on, so the app shows
@@ -28,6 +28,16 @@ export async function POST(req: NextRequest) {
     }
     if (memoryLimitHit(`auth:${clientIpHash(req)}`, SIGN_IN_LIMIT, SIGN_IN_WINDOW_MS)) {
       return tooManyRequests("Too many sign-in attempts. Wait a few minutes and try again.");
+    }
+
+    // Someone already signed in as a real person is refused, never swapped: the code would
+    // silently replace their session with the review identity. Sign out first.
+    const existing = sessionClaims(req);
+    if (existing && existing.address?.toLowerCase() !== REVIEW_ADDRESS.toLowerCase()) {
+      return NextResponse.json(
+        { ok: false, error: "Sign out first, then use the review code." },
+        { status: 409 },
+      );
     }
 
     const body = await req.json().catch(() => null);

@@ -1,6 +1,8 @@
 import SongchainnSongs, { type SongRow } from "./SongchainnSongs";
 import Flame from "./Flame";
-import { artistPageUrl, formatCount, songEmbedUrl, songPageUrl, type ScArtist, type ScSong } from "@/lib/songchainn-feed";
+import SparkCount from "./SparkCount";
+import { formatCount, songEmbedUrl, type ScArtist, type ScSong } from "@/lib/songchainn-feed";
+import { SONGCHAINN_SITE } from "@/lib/songchainn-site";
 
 // A SONGCHAINN artist's Hearth looks like their SONGCHAINN profile (IMan, 13 Dec 2026: "it
 // must match their songchainn profiles, and their catalogs"): their cover, picture, bio and
@@ -15,7 +17,7 @@ export function toSongRows(songs: readonly ScSong[]): SongRow[] {
     artist: s.artist,
     artwork: s.artwork,
     embedUrl: songEmbedUrl(s),
-    pageUrl: songPageUrl(s),
+    audioUrl: s.audio_url,
     plays: s.plays,
     playsLabel: formatCount(s.plays),
   }));
@@ -54,12 +56,13 @@ export default function SongchainnProfile({
                 </svg>
               ) : null}
             </h2>
+            <SparkCount n={artist.plays} className="text-base" />
             <p className="text-xs text-muted">
-              {formatCount(artist.plays)} streams · {artist.songs} {artist.songs === 1 ? "song" : "songs"} · {formatCount(artist.supporters)} {artist.supporters === 1 ? "supporter" : "supporters"}
+              {artist.songs} {artist.songs === 1 ? "song" : "songs"} · {formatCount(artist.supporters)} {artist.supporters === 1 ? "backer" : "backers"}
             </p>
           </div>
           <a
-            href={artistPageUrl(artist)}
+            href={`${SONGCHAINN_SITE}/${artist.slug}`}
             target="_blank"
             rel="noopener noreferrer"
             className="shrink-0 rounded-md border border-border px-3 py-1.5 text-xs text-muted hover:border-accent hover:text-foreground"
@@ -69,7 +72,7 @@ export default function SongchainnProfile({
         </div>
         {glowing ? (
           <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-accent">
-            <Flame className="h-4 w-4 flame-live" /> In SONGCHAINN&apos;s top 10 today
+            <Flame className="h-4 w-4 flame-live" /> Glowing in today&apos;s signal
           </p>
         ) : null}
         {artist.bio ? <p className="mt-3 whitespace-pre-line text-sm text-muted">{artist.bio}</p> : null}

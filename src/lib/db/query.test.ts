@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { ARRAY_COLUMNS, columnRef, createQueryClient, type Exec, type Row } from "./query";
 import { normaliseRow } from "./neon";
 import { PUBLIC_REVIEW_FILTER } from "../sanitize";
+import { readAllPages } from "../hearth-checklist";
 
 // A fake database: records every statement and answers with canned rows.
 function fake(answer: (text: string) => Row[] = () => []) {
@@ -191,4 +192,50 @@ test("ARRAY_COLUMNS lists every array column the migrations create", async () =>
     for (const m of sql.matchAll(/\b([a-z_][a-z0-9_]*)\s+[a-z_][a-z0-9_ ]*?\[\]/gi)) found.add(m[1].toLowerCase());
   }
   assert.deepEqual([...found].sort(), [...ARRAY_COLUMNS].sort());
+});
+
+test("range(from, to) is inclusive: LIMIT to-from+1 OFFSET from, and the count ignores both", () => {
+  const { db } = fake();
+  const first = db.from("hearths").select("slug", { count: "exact" }).order("slug").range(0, 999).toSQL();
+  assert.equal(first.text, 'SELECT "slug" FROM "hearths" ORDER BY "slug" ASC LIMIT 1000');
+  assert.equal(first.countText, 'SELECT count(*)::int AS count FROM "hearths"');
+  const next = db.from("hearths").select("slug").order("slug").range(1000, 1999).toSQL();
+  assert.equal(next.text, 'SELECT "slug" FROM "hearths" ORDER BY "slug" ASC LIMIT 1000 OFFSET 1000');
+  assert.equal(db.from("hearths").select("slug").range(5, 5).toSQL().text, 'SELECT "slug" FROM "hearths" LIMIT 1 OFFSET 5');
+  for (const [a, b] of [[-1, 3], [4, 3], [0.5, 3], [0, Number.NaN]] as [number, number][]) {
+    assert.throws(() => db.from("hearths").range(a, b), /bad range/, `${a}..${b}`);
+  }
+});
+
+// The Hearth checklist read (app/hearths/page.tsx) through the real builder against a fake
+// Postgres that applies LIMIT and OFFSET, at the page-size edges.
+test("the checklist's paged read returns every row exactly once at 0, 499, 500, 501, 1000 and 1001 rows", async () => {
+  for (const n of [0, 499, 500, 501, 1000, 1001]) {
+    const all = Array.from({ length: n }, (_, i) => ({ slug: `h${String(i).padStart(5, "0")}` }));
+    const { db, calls } = fake((text) => {
+      if (text.startsWith("SELECT count(*)")) return [{ count: n }];
+      const limit = Number(/ LIMIT (\d+)/.exec(text)?.[1] ?? n);
+      const offset = Number(/ OFFSET (\d+)/.exec(text)?.[1] ?? 0);
+      return all.slice(offset, offset + limit);
+    });
+    for (const pageSize of [1000, 500]) {
+      calls.length = 0;
+      const read = await readAllPages<{ slug: string }>(async (from, to) => {
+        const { data, error, count } = await db
+          .from("hearths")
+          .select("slug", { count: "exact" })
+          .or(PUBLIC_REVIEW_FILTER)
+          .order("slug")
+          .range(from, to);
+        if (error) throw new Error(error.message);
+        return { rows: (data as { slug: string }[]) ?? [], total: count };
+      }, pageSize);
+      const label = `${n} rows, page ${pageSize}`;
+      assert.deepEqual(read.rows.map((r) => r.slug), all.map((r) => r.slug), label);
+      assert.equal(read.total, n, label);
+      assert.equal(read.complete, true, label);
+      const pages = calls.filter((c) => !c.text.startsWith("SELECT count(*)")).length;
+      assert.equal(pages, Math.max(1, Math.ceil(n / pageSize)), label);
+    }
+  }
 });

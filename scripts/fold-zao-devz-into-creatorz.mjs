@@ -1,5 +1,5 @@
-// Fold ZAO DEVZ into ZAO Creatorz (Zaal, 15:37 Sat 12 Dec 2026, Agent orders ORD-2183).
-// The live Hearth on slug zao-devz gets the name ZAO Creatorz and the new bio. Its slug,
+// Fold ZAO DEVZ into ZAO CreatorZ (Zaal, 15:37 Sat 12 Dec 2026, Agent orders ORD-2183).
+// The live Hearth on slug zao-devz gets the name ZAO CreatorZ and the new bio. Its slug,
 // owner, backers, links and logo stay as they are, so nothing a backer holds moves.
 //
 // Production data change: run only on Zaal's go.
@@ -8,7 +8,7 @@
 //   node --env-file=.env.local --experimental-strip-types scripts/fold-zao-devz-into-creatorz.mjs --apply
 //       writes it to the production Neon database (SPARKZ_DATABASE_URL, required, no fallback).
 //       Prints the row count and values before and after, and exits 1 unless the row ends up
-//       as ZAO Creatorz.
+//       as ZAO CreatorZ.
 // Safe to re-run: it only touches the row while its name is still ZAO DEVZ.
 // Undo: set name and bio back to the values printed under "before".
 

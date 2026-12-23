@@ -61,19 +61,19 @@ test("apply prints the count and old values before and after", async () => {
   const rows = [oldRow()];
   const { ok, out } = await run(rows);
   assert.equal(ok, true);
-  assert.equal(rows[0].name, "ZAO Creatorz");
+  assert.equal(rows[0].name, "ZAO CreatorZ");
   assert.match(out, /before: 1 row\(s\)[\s\S]*"name":"ZAO DEVZ","bio":"The old bio\."/);
   assert.match(out, /updated: 1 row\(s\)/);
-  assert.match(out, /after: 1 row\(s\)[\s\S]*"name":"ZAO Creatorz"/);
+  assert.match(out, /after: 1 row\(s\)[\s\S]*"name":"ZAO CreatorZ"/);
 });
 
 test("a second run changes nothing and still passes", async () => {
-  const { ok, out } = await run([{ ...oldRow(), name: "ZAO Creatorz" }]);
+  const { ok, out } = await run([{ ...oldRow(), name: "ZAO CreatorZ" }]);
   assert.equal(ok, true);
   assert.match(out, /updated: 0 row\(s\)/);
 });
 
-test("apply fails when the row does not end up as ZAO Creatorz", async () => {
+test("apply fails when the row does not end up as ZAO CreatorZ", async () => {
   assert.equal((await run([])).ok, false);
   assert.equal((await run([{ ...oldRow(), name: "Something Else" }])).ok, false);
   assert.equal((await run([oldRow()], { ignoreUpdate: true })).ok, false);

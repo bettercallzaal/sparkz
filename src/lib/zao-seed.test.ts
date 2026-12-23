@@ -28,10 +28,10 @@ test("IMan owns his own Hearth", () => {
   assert.ok(iman && ALPHA_FIDS.has(iman.owner_fid));
 });
 
-test("ZAO Creatorz is one Hearth on the live zao-devz slug, with no separate ZAO Builders", () => {
+test("ZAO CreatorZ is one Hearth on the live zao-devz slug, with no separate ZAO Builders", () => {
   assert.equal(ZAO_HEARTHS.filter((h) => h.slug === "zao-builders").length, 0);
   assert.equal(ZAO_HEARTHS.filter((h) => /builders|devz/i.test(h.name)).length, 0);
-  const creatorz = ZAO_HEARTHS.filter((h) => h.name === "ZAO Creatorz");
+  const creatorz = ZAO_HEARTHS.filter((h) => h.name === "ZAO CreatorZ");
   assert.equal(creatorz.length, 1);
   assert.equal(creatorz[0].slug, "zao-devz");
 });
@@ -47,7 +47,7 @@ test("the fold renames only the old-named zao-devz row, to what the seed holds",
 test("the zao-devz card takes its name from the live row, before and after the fold", () => {
   const other = { slug: "zabal", name: "ZABAL" };
   assert.equal(creatorzName([other, { slug: "zao-devz", name: "ZAO DEVZ" }]), "ZAO DEVZ");
-  assert.equal(creatorzName([other, { slug: "zao-devz", name: "ZAO Creatorz" }]), "ZAO Creatorz");
+  assert.equal(creatorzName([other, { slug: "zao-devz", name: "ZAO CreatorZ" }]), "ZAO CreatorZ");
 });
 
 test("with no readable zao-devz row the card does not claim the new name", () => {

@@ -1,7 +1,7 @@
 name: grade gate
 
 # Publishes the commit status `graded-clean-at-head` on the PR's CURRENT head: success only
-# when an allowed-author verdict comment names that exact 40-hex head with CLEAN.
+# when a verdict comment from the verdict account names that exact 40-hex head with CLEAN.
 # See .github/scripts/grade-gate.mjs for the verdict forms. To undo: delete this file.
 # Requiring the status in branch protection is a separate step, not done here.
 #
@@ -9,12 +9,16 @@ name: grade gate
 # workflow (pull_request_target and issue_comment), and the checkout below pins the default
 # branch, so the script that runs is always the one already on main. The PR is only read
 # through the API (its head SHA and its comments). Do not add a checkout of the PR head here.
+#
+# LIMIT: this is a guard against a mistaken merge, not against someone who can push here. A PR
+# from a branch in this same repo can add its own workflow with `statuses: write` that sets
+# `graded-clean-at-head` itself. Review any workflow change in a PR before trusting the status.
 
 on:
   pull_request_target:
     types: [opened, synchronize, reopened]
   issue_comment:
-    types: [created, edited]
+    types: [created, edited, deleted]
 
 permissions:
   contents: read

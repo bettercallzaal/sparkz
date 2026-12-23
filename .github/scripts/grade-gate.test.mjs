@@ -1,10 +1,11 @@
 // Run locally: node .github/scripts/grade-gate.test.mjs
 import assert from "node:assert/strict";
-import { evaluate, needsWorkRecorded } from "./grade-gate.mjs";
+import { readFileSync } from "node:fs";
+import { evaluate, needsWorkRecorded, run } from "./grade-gate.mjs";
 
 const HEAD = "a".repeat(40);
 const OLD = "b".repeat(40);
-const c = (body, assoc = "OWNER") => ({ body, author_association: assoc });
+const c = (body, login = "bettercallzaal") => ({ body, user: { login }, author_association: "OWNER" });
 const seat = (sha, word) => `Seat evaluator verdict (read-only), head ${sha}: ${word}`;
 let n = 0;
 function t(name, got, ok, reasonRe) {
@@ -21,14 +22,14 @@ t("NEEDS_WORK after CLEAN at same head fails",
   evaluate(HEAD, [c(seat(HEAD, "**CLEAN**")), c(seat(HEAD, "**NEEDS_WORK** broke it"))]), false, /NEEDS_WORK/);
 t("CLEAN after NEEDS_WORK at same head fails (NEEDS_WORK wins, ORD-2387)",
   evaluate(HEAD, [c(seat(HEAD, "**NEEDS_WORK**")), c(seat(HEAD, "**CLEAN**"))]), false, /NEEDS_WORK.*new head/);
-t("CLEAN pending fails", evaluate(HEAD, [c(seat(HEAD, "**CLEAN** pending CI green"))]), false, /pending/);
-t("CLEAN. pending (unbolded) fails", evaluate(HEAD, [c(seat(HEAD, "CLEAN pending CI"))]), false, /pending/);
+t("CLEAN pending fails", evaluate(HEAD, [c(seat(HEAD, "**CLEAN** pending CI green"))]), false, /exact CLEAN line/);
+t("CLEAN. pending (unbolded) fails", evaluate(HEAD, [c(seat(HEAD, "CLEAN pending CI"))]), false, /exact CLEAN line/);
 t("no comment fails", evaluate(HEAD, []), false, /no verdict/);
 t("unrelated comment fails", evaluate(HEAD, [c("looks good")]), false, /no verdict/);
-t("unbolded CLEAN passes (follows the merge gate grep)", evaluate(HEAD, [c(seat(HEAD, "CLEAN."))]), true);
-t("verdict from a non-collaborator is ignored", evaluate(HEAD, [c(seat(HEAD, "**CLEAN**"), "NONE")]), false, /no verdict/);
+t("unbolded CLEAN fails (exact first-line shape only)", evaluate(HEAD, [c(seat(HEAD, "CLEAN"))]), false, /exact CLEAN line/);
+t("verdict from another account is ignored, collaborator or not", evaluate(HEAD, [c(seat(HEAD, "**CLEAN**"), "some-collaborator")]), false, /no verdict/);
 t("withdrawal naming head with no verdict word fails",
-  evaluate(HEAD, [c(seat(HEAD, "**CLEAN**")), c(`Withdrawn, head ${HEAD} changed`)]), false, /no verdict line/);
+  evaluate(HEAD, [c(seat(HEAD, "**CLEAN**")), c(`Withdrawn, head ${HEAD} changed`)]), false, /exact CLEAN line/);
 t("verdict word past 400 chars is not read",
   evaluate(HEAD, [c(`Seat evaluator verdict (${"x".repeat(420)}), head ${HEAD}: **CLEAN**`)]), false);
 t("bad head sha fails", evaluate("nope", []), false, /head SHA/);
@@ -55,20 +56,20 @@ t("lane-form grader NEEDS_WORK at a 7-hex prefix then CLEAN fails",
   evaluate(H, [c(`[mac, orchestrator] grader (codex), head ${H.slice(0, 7)}: NEEDS_WORK`), c(seat(H, "**CLEAN**"))]), false, NW);
 t("a NEEDS_WORK at an OLD head does not block a CLEAN at the new head (a new head clears it)",
   evaluate(H, [c(`VERDICT: NEEDS_WORK at ${H2.slice(0, 8)}`), c(seat(H2, "**NEEDS_WORK**")), c(seat(H, "**CLEAN**"))]), true);
-t("a CLEAN line that mentions an earlier NEEDS_WORK does not block",
-  evaluate(H, [c(seat(H, "**CLEAN** (the earlier NEEDS_WORK at an old head is fixed)"))]), true);
-t("a NEEDS_WORK from a non-collaborator is ignored",
-  evaluate(H, [c(`VERDICT: NEEDS_WORK at ${H.slice(0, 8)}`, "NONE"), c(seat(H, "**CLEAN**"))]), true);
+t("a CLEAN line with a note about an earlier NEEDS_WORK is not exact, and does not block a later exact CLEAN",
+  evaluate(H, [c(seat(H, "**CLEAN** (the earlier NEEDS_WORK at an old head is fixed)")), c(seat(H, "**CLEAN**"))]), true);
+t("a NEEDS_WORK from another account is ignored",
+  evaluate(H, [c(`VERDICT: NEEDS_WORK at ${H.slice(0, 8)}`, "stranger"), c(seat(H, "**CLEAN**"))]), true);
 t("a 6-hex prefix is too short to read as this head",
   evaluate(H, [c(`VERDICT: NEEDS_WORK at ${H.slice(0, 6)}`), c(seat(H, "**CLEAN**"))]), true);
 t("legacy 'VERDICT: CLEAN at <8-hex>' alone still does not pass (CLEAN needs the exact form)",
   evaluate(H, [c(`VERDICT: CLEAN at ${H.slice(0, 8)}`)]), false, /no verdict/);
 
 // Codex at d3b448d9: the verdict word must end there.
-t("'CLEANED' is not CLEAN", evaluate(H, [c(seat(H, "**CLEANED**"))]), false, /no verdict line/);
-t("unbolded 'CLEANED up' is not CLEAN", evaluate(H, [c(seat(H, "CLEANED up"))]), false, /no verdict line/);
-t("'CLEAN_X' is not CLEAN", evaluate(H, [c(seat(H, "CLEAN_X"))]), false, /no verdict line/);
-t("'**CLEAN**, ok' still passes", evaluate(H, [c(seat(H, "**CLEAN**, ok"))]), true);
+t("'CLEANED' is not CLEAN", evaluate(H, [c(seat(H, "**CLEANED**"))]), false, /exact CLEAN line/);
+t("unbolded 'CLEANED up' is not CLEAN", evaluate(H, [c(seat(H, "CLEANED up"))]), false, /exact CLEAN line/);
+t("'CLEAN_X' is not CLEAN", evaluate(H, [c(seat(H, "CLEAN_X"))]), false, /exact CLEAN line/);
+t("'**CLEAN**, ok' has trailing text, so it fails", evaluate(H, [c(seat(H, "**CLEAN**, ok"))]), false, /exact CLEAN line/);
 
 // Codex at d3b448d9: a NEEDS_WORK this gate recorded on the SHA sticks, even after the comment is edited away.
 const st = (state, description, login = "github-actions[bot]") =>
@@ -87,4 +88,61 @@ t("the failure this gate publishes for a NEEDS_WORK is itself sticky",
   { ok: needsWorkRecorded([st("failure", evaluate(H, [c(seat(H, "**NEEDS_WORK**"))]).reason)]) === false, reason: "recorded" }, false);
 t("the single-form NEEDS_WORK failure is sticky too",
   { ok: !needsWorkRecorded([st("failure", evaluate(H, [c(seat(H, "**CLEAN**")), c(`Seat evaluator verdict (x), head ${H}: **NEEDS_WORK**`)]).reason)]), reason: "recorded" }, false);
+// ORD-2525 item 2: needs work at this head blocks in any form.
+const ok8 = seat(H, "**CLEAN**");
+for (const [name, body] of [
+  ["verdict word alone, head on a later line", `NEEDS_WORK\n\nHead ${H}. Second grade.`],
+  ["'needs work' in words, short head", `This still needs work at ${H.slice(0, 7)}.`],
+  ["'NEEDS WORK' in a bold seat line", seat(H, "**NEEDS WORK**")],
+  ["'needs-work' with a backticked head", `Verdict: needs-work (\`${H.slice(0, 12)}\`)`],
+  ["escaped NEEDS\\_WORK", `NEEDS\\_WORK at ${H}`],
+  ["verdict past the 400 character window", `${"x".repeat(500)}\nNEEDS_WORK at ${H}`],
+  ["a CLEAN line that itself says needs work", seat(H, "**CLEAN** then NEEDS_WORK on a second read")],
+]) t(`${name}, then CLEAN, fails`, evaluate(H, [c(body), c(ok8)]), false, NW);
+t("an exact CLEAN whose body mentions an earlier NEEDS_WORK passes",
+  evaluate(H, [c(`${ok8}\n\nThe NEEDS_WORK at ${H2.slice(0, 8)} is fixed.`)]), true);
+t("a legacy VERDICT: CLEAN whose body says NEEDS_WORK does not block",
+  evaluate(H, [c(ok8), c(`VERDICT: CLEAN at ${H.slice(0, 8)}\n\nRefuses NEEDS_WORK verdicts.`)]), true);
+t("an old-head NEEDS_WORK that also names this head does not block",
+  evaluate(H, [c(`VERDICT: NEEDS_WORK at ${H2.slice(0, 8)}\n\nmerge base ${H}`), c(ok8)]), true);
+
+// ORD-2525 item 3: withdrawn, pending or example CLEAN is not CLEAN.
+const EX = /exact CLEAN line|no verdict/;
+t("an example line is not a verdict", evaluate(H, [c(`Example: ${ok8}`)]), false, EX);
+t("a quoted example is not a verdict", evaluate(H, [c(`> ${ok8}`)]), false, EX);
+t("a verdict shape without the (...) is not exact", evaluate(H, [c(`Seat evaluator verdict example, head ${H}: **CLEAN**`)]), false, EX);
+t("a CRLF exact CLEAN passes", evaluate(H, [c(`${ok8}\r\n\r\nnotes`)]), true);
+t("a CLEAN edited to say withdrawn below fails", evaluate(H, [c(`${ok8}\n\nWithdrawn: wrong head graded.`)]), false, /withdrawn/);
+t("a later withdrawal with a short head fails", evaluate(H, [c(ok8), c(`I retract my verdict at ${H.slice(0, 8)}.`)]), false, /withdrawn/);
+t("a later withdrawal with no head fails", evaluate(H, [c(ok8), c("Withdrawing the CLEAN above.")]), false, /withdrawn/);
+t("a new exact CLEAN after a withdrawal passes", evaluate(H, [c(ok8), c("Withdrawing the CLEAN above."), c(ok8)]), true);
+
+// ORD-2525 item 4: an unreadable page must not leave an older pass standing.
+const env = { GITHUB_REPOSITORY: "o/r", PR_NUMBER: "1" };
+const fake = (failOn) => {
+  const posted = [];
+  const api = async (path, init) => {
+    if (init?.method === "POST") return posted.push(JSON.parse(init.body));
+    if (failOn && path.includes(failOn)) throw new Error("GET -> 502");
+    if (path.includes("/pulls/")) return { head: { sha: H } };
+    return path.includes("/comments") ? [c(ok8)] : [];
+  };
+  return { api, posted };
+};
+for (const [name, failOn] of [["comments", "/comments"], ["statuses", "/statuses?"]]) {
+  const f = fake(failOn);
+  await assert.rejects(run(env, f.api), /502/);
+  assert.deepEqual(f.posted.map((p) => p.state), ["pending", "failure"], name);
+  assert.ok(!f.posted[1].description.startsWith("NEEDS_WORK at"), "a read error must not stick");
+  console.log(`ok ${++n} - unreadable ${name} posts pending then failure`);
+}
+{
+  const f = fake();
+  await run(env, f.api);
+  assert.deepEqual(f.posted.map((p) => p.state), ["pending", "success"]);
+  console.log(`ok ${++n} - a readable PR posts pending then success`);
+}
+const yml = readFileSync(new URL("../workflows/grade-gate.yml", import.meta.url), "utf8");
+assert.match(yml, /types: \[created, edited, deleted\]/);
+console.log(`ok ${++n} - deleting a comment re-runs the check`);
 console.log(`all ${n} passed`);

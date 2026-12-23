@@ -5,7 +5,7 @@ import { forbidCrossSite, ok, serverError, zodError } from "@/lib/http";
 import { hasSongchainnToken, SONGCHAINN_PARTNER } from "@/lib/partner-songchainn";
 import { partnerTokenSchema, readLaunchFromBase, tokenAttachProblem, type ReadLaunch } from "@/lib/partner-songchainn-token";
 
-// Handler for POST /api/partners/songchainn/token: songchainn.xyz attaches the artist token it launched
+// Handler for POST /api/partners/songchainn/token: songchainn.com attaches the artist token it launched
 // on Clanker V5 to the artist's Hearth (lib/partner-songchainn-token.ts). Partner token only,
 // and only on a Hearth SONGCHAINN opened for that artist (metadata.partner +
 // songchainn_artist_id), never the SONGCHAINN Hearth or any other.

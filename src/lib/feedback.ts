@@ -19,8 +19,15 @@ export const feedbackSchema = z
 
 export type Feedback = z.infer<typeof feedbackSchema>;
 
+// A token with a space or line break inside it was pasted wrong. It counts as unset: sent as
+// a header it fails with an error that quotes it.
+function feedbackToken(): string | null {
+  const token = process.env.SPARKZ_FEEDBACK_GITHUB_TOKEN?.trim();
+  return token && !/\s/.test(token) ? token : null;
+}
+
 export function feedbackEnabled(): boolean {
-  return Boolean(process.env.SPARKZ_FEEDBACK_GITHUB_TOKEN?.trim());
+  return feedbackToken() !== null;
 }
 
 // Anyone can type here, so none of it may act on GitHub: it goes in a code block, which
@@ -47,7 +54,7 @@ export function feedbackIssue(f: Feedback): { title: string; body: string } {
 
 /** Opens the issue. Throws when GitHub refuses, so nobody is told it arrived when it did not. */
 export async function sendFeedback(f: Feedback): Promise<void> {
-  const token = process.env.SPARKZ_FEEDBACK_GITHUB_TOKEN?.trim();
+  const token = feedbackToken();
   if (!token) throw new Error("feedback is not configured");
   const res = await fetch(`https://api.github.com/repos/${REPO}/issues`, {
     method: "POST",
@@ -61,5 +68,9 @@ export async function sendFeedback(f: Feedback): Promise<void> {
     body: JSON.stringify(feedbackIssue(f)),
     signal: AbortSignal.timeout(10_000),
   });
-  if (!res.ok) throw new Error(`GitHub refused the issue with status ${res.status}`);
+  if (!res.ok) {
+    const refused = new Error("GitHub refused the issue");
+    refused.name = `GitHubStatus${res.status}`;
+    throw refused;
+  }
 }

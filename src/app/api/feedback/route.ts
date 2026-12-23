@@ -33,7 +33,8 @@ export async function POST(req: NextRequest) {
     try {
       await sendFeedback(parsed.data);
     } catch (sendErr) {
-      console.error("[sparkz:feedback.POST] send failed:", (sendErr as Error).message);
+      // The name only: a fetch error message can quote the request headers, token included.
+      console.error("[sparkz:feedback.POST] send failed:", (sendErr as Error).name);
       return NextResponse.json(
         { ok: false, error: "We could not send it. Your text is still here, so try again in a minute." },
         { status: 502 },

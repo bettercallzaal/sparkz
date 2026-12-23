@@ -85,3 +85,25 @@ test("typed text cannot mention people or break out of its block", () => {
   assert.equal(lines.filter((l) => l === fence).length, 1);
   assert.match(body, /```text\n@bob # big\n```$/);
 });
+
+test("a token pasted with a line break is refused and never reaches the log", async () => {
+  process.env.SPARKZ_FEEDBACK_GITHUB_TOKEN = "fake-first\nfake-second";
+  const logged: string[] = [];
+  const realError = console.error;
+  console.error = (...args: unknown[]) => void logged.push(args.map(String).join(" "));
+  try {
+    assert.equal((await post({ text: "hello there" })).status, 404);
+    assert.equal(calls.length, 0);
+    // Even an error that quotes the header leaves only its name in the log.
+    process.env.SPARKZ_FEEDBACK_GITHUB_TOKEN = "test-token";
+    globalThis.fetch = (async () => {
+      throw new TypeError('invalid header value "Bearer test-token"');
+    }) as typeof fetch;
+    assert.equal((await post({ text: "hello there" })).status, 502);
+  } finally {
+    console.error = realError;
+  }
+  assert.equal(logged.length, 1);
+  assert.match(logged[0], /TypeError/);
+  assert.doesNotMatch(logged[0], /test-token|fake-/);
+});

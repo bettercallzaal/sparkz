@@ -115,8 +115,9 @@ export async function signOut(): Promise<void> {
   } finally {
     // Even when the server cannot be reached: this may be a shared device.
     clearBacked();
+    // Stamped here too, so a back still in flight does not save its list again.
+    sessionChanged();
   }
-  sessionChanged();
 }
 
 // Songs backed from this browser, one list per account id: BACKED_KEY:<id> (SongchainnSongs.tsx).
@@ -136,6 +137,8 @@ function backedKeys(): string[] {
 export function clearBacked(keep: string[] = []) {
   const kept = keep.map((id) => `${BACKED_KEY}:${id}`);
   try {
+    // The list from before lists had an account id belongs to nobody.
+    window.localStorage.removeItem(BACKED_KEY);
     for (const k of backedKeys()) if (!kept.includes(k)) window.localStorage.removeItem(k);
   } catch {}
 }
@@ -244,6 +247,16 @@ export function currentBackerIds(): Promise<string[] | null> {
 
 // Set in this browser when the session changes, to tell other tabs. Holds only a time.
 const SESSION_CHANGED = "sparkz:session-changed";
+
+// When the session last changed in this browser, in any tab. Compare two reads to tell
+// whether there was a sign-in or sign-out in between.
+export function sessionStamp(): string | null {
+  try {
+    return window.localStorage.getItem(SESSION_CHANGED);
+  } catch {
+    return null;
+  }
+}
 
 // Called after a sign-in or sign-out that does not itself reload the page.
 function sessionChanged() {

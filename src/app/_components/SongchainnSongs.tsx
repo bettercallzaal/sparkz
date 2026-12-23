@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Flame from "./Flame";
 import SparkCount from "./SparkCount";
-import { BACKED_KEY, currentBackerIds, onSessionChange } from "@/lib/auth-session-client";
+import { BACKED_KEY, currentBackerIds, onSessionChange, sessionStamp } from "@/lib/auth-session-client";
 import { SONGCHAINN_HEARTH } from "@/lib/songchainn-site";
 import { useSongPlayer } from "./SongPlayer";
 import { clock, type SongAudio } from "./useSongAudio";
@@ -79,6 +79,12 @@ function rememberBacked(songId: string, accountIds: string[]) {
   } catch {}
 }
 
+function forgetBacked(accountIds: string[]) {
+  try {
+    for (const id of accountIds) window.localStorage.removeItem(`${BACKED_KEY}:${id}`);
+  } catch {}
+}
+
 export function BackButton({ songId, title }: { songId: string; title: string }) {
   const [state, setState] = useState<BackState>("idle");
   const [note, setNote] = useState<string | null>(null);
@@ -125,6 +131,7 @@ export function BackButton({ songId, title }: { songId: string; title: string })
   const back = async () => {
     setState("busy");
     const switchesBefore = switches.current;
+    const stampBefore = sessionStamp();
     try {
       const res = await fetch("/api/partners/songchainn/support", {
         method: "POST",
@@ -152,7 +159,11 @@ export function BackButton({ songId, title }: { songId: string; title: string })
       } while (asked !== checks.current);
       // With no answer, the accepted account is taken to be here still, unless there
       // has been a sign-in or sign-out since the tap.
-      const gone = viewer ? !viewer.some((id) => accepted.includes(id)) : switches.current !== switchesBefore;
+      // The stored stamp also shows a change made in another tab after this button has left
+      // the page, and one made after the read above was answered.
+      const changed = sessionStamp() !== stampBefore;
+      if (changed) forgetBacked(accepted);
+      const gone = changed || (viewer ? !viewer.some((id) => accepted.includes(id)) : switches.current !== switchesBefore);
       if (gone) {
         const mine = !!viewer && viewer.some((id) => storedBacked(id).includes(songId));
         backedBy.current = mine && viewer ? viewer : [];

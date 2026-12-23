@@ -423,3 +423,62 @@ test("Delete your Sparkz data clears the saved Backed lists", async () => {
   assert.equal(reloaded, true);
   assert.deepEqual(backedLists(), []);
 });
+
+/** Alice taps Back, the button leaves the page, and another tab signs out before the reply is used. */
+async function signOutElsewhereAfterTap(during: () => void) {
+  stored.clear();
+  await load(alice);
+  afterSupport = () => {
+    during();
+    for (const s of slots) (s as Effect | undefined)?.cleanup?.();
+  };
+  button().click();
+}
+
+function otherTabSignsOut() {
+  who = null;
+  session.clearBacked();
+  stored.set("sparkz:session-changed", "signed-out-elsewhere");
+}
+
+test("a sign-out in another tab, with the read after a back failing, saves nothing", async () => {
+  await signOutElsewhereAfterTap(() => {
+    otherTabSignsOut();
+    meDown = true;
+  });
+  await pause();
+  meDown = false;
+  assert.deepEqual(backedLists(), []);
+});
+
+test("a read answered before a sign-out in another tab, but arriving after it, saves nothing", async () => {
+  let release = () => {};
+  await signOutElsewhereAfterTap(() => (release = holdNextRead()));
+  await pause();
+  otherTabSignsOut();
+  release();
+  await pause();
+  assert.deepEqual(backedLists(), []);
+});
+
+test("a sign-out the server never hears still stops a late save", async () => {
+  let release = () => {};
+  await signOutElsewhereAfterTap(() => (release = holdNextRead()));
+  await pause();
+  const online = globalThis.fetch;
+  globalThis.fetch = (async () => {
+    throw new TypeError("offline");
+  }) as typeof fetch;
+  await assert.rejects(session.signOut());
+  globalThis.fetch = online;
+  release();
+  await pause();
+  assert.deepEqual(backedLists(), []);
+});
+
+test("sign-out also removes the list saved before lists had an account id", async () => {
+  stored.clear();
+  stored.set("sparkz:backed-songs", JSON.stringify(["song-1"]));
+  await session.signOut();
+  assert.equal(stored.has("sparkz:backed-songs"), false);
+});

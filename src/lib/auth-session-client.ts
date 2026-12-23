@@ -5,6 +5,7 @@ import { boosterIds } from "@/lib/boost-state";
 // the server; these turn a Farcaster proof into the httpOnly server session.
 
 import { GOOGLE_ATTEMPT_KEY, googleAuthorizeUrl, type GoogleAttempt } from "@/lib/google-web";
+import { SIGNED_IN_COOKIE } from "@/lib/sign-in-results";
 
 type Json = {
   ok: boolean;
@@ -199,6 +200,7 @@ export async function googleTokenSignIn(idToken: string, link: boolean): Promise
     headers: { "content-type": "application/json" },
     body: JSON.stringify(link ? { idToken, link: true } : { idToken }),
   }).catch(() => null);
+  if (j?.ok) sessionChanged();
   return j?.ok ? null : (j?.error ?? "Sign-in failed. Try again.");
 }
 
@@ -220,6 +222,7 @@ export async function emailCodeVerify(email: string, code: string, link: boolean
     headers: { "content-type": "application/json" },
     body: JSON.stringify(link ? { email, code, link: true } : { email, code }),
   });
+  if (j.ok) sessionChanged();
   return j.ok ? null : (j.error ?? "Sign-in failed");
 }
 
@@ -258,8 +261,22 @@ export function sessionStamp(): string | null {
   }
 }
 
-// Called after a sign-in or sign-out that does not itself reload the page.
-function sessionChanged() {
+// An Apple or GitHub sign-in on the web comes back as a redirect, which no call above sees.
+// The callback leaves a short-lived marker (lib/sign-in-results.ts); the first page to read it
+// stamps the change, so other tabs hear of it.
+export function noteRedirectSignIn() {
+  try {
+    if (!document.cookie.split("; ").includes(`${SIGNED_IN_COOKIE}=1`)) return;
+    document.cookie = `${SIGNED_IN_COOKIE}=; Max-Age=0; Path=/`;
+  } catch {
+    return;
+  }
+  sessionChanged();
+}
+
+// Called after every sign-in and sign-out, including the ones that reload the page: another
+// tab may have a back in flight.
+export function sessionChanged() {
   // A read already on its way may answer for the old session.
   backerIdsInFlight = null;
   try {

@@ -97,6 +97,8 @@ let afterSupport: (() => void) | null = null;
 /** While set, the next session read is answered for who was signed in when asked, but not until it resolves. */
 let holdMe: Promise<void> | null = null;
 let meReads = 0;
+/** While set, the accepted support reply does not reach the browser until it resolves. */
+let holdSupport: Promise<void> | null = null;
 
 function holdNextRead(): () => void {
   let release = () => {};
@@ -123,11 +125,18 @@ globalThis.fetch = (async (url: string) => {
     return reply(200, { ok: true });
   }
   if (url === "/api/account/delete") return reply(200, { ok: true });
+  if (url === "/api/auth/email/verify" || url === "/api/auth/google/native") {
+    who = bob;
+    return reply(200, { ok: true });
+  }
   assert.equal(url, "/api/partners/songchainn/support");
   if (!who) return reply(401, { ok: false });
   const accepted = reply(200, { ok: true, data: { counted: true, backerIds: boosterIds(who as SessionClaims) } });
   afterSupport?.();
   afterSupport = null;
+  const held = holdSupport;
+  holdSupport = null;
+  await held;
   return accepted;
 }) as typeof fetch;
 
@@ -481,4 +490,56 @@ test("sign-out also removes the list saved before lists had an account id", asyn
   stored.set("sparkz:backed-songs", JSON.stringify(["song-1"]));
   await session.signOut();
   assert.equal(stored.has("sparkz:backed-songs"), false);
+});
+
+// Sign-ins that reload the page still have to tell a tab whose back is in flight.
+const otherTabSignIns: [string, () => Promise<unknown>][] = [
+  ["email", () => session.emailCodeVerify("bob@example.com", "123456", false)],
+  ["Google", () => session.googleTokenSignIn("token", false)],
+  [
+    "an Apple or GitHub redirect",
+    async () => {
+      who = bob;
+      const doc = { cookie: "sparkz_signed_in=1" };
+      Object.assign(globalThis, { document: doc });
+      await refreshMe();
+      delete (globalThis as { document?: unknown }).document;
+      assert.match(doc.cookie, /Max-Age=0/);
+    },
+  ],
+];
+
+for (const [name, signIn] of otherTabSignIns) {
+  test(`sign-in by ${name} in another tab, with the read after a back failing, saves nothing`, async () => {
+    let release = () => {};
+    holdSupport = new Promise<void>((r) => (release = r));
+    await signOutElsewhereAfterTap(() => {});
+    await pause();
+    await signIn();
+    meDown = true;
+    release();
+    await pause();
+    meDown = false;
+    assert.deepEqual(backedLists(), []);
+  });
+
+  test(`sign-in by ${name} in another tab stops a back whose read was answered before it`, async () => {
+    let release = () => {};
+    await signOutElsewhereAfterTap(() => (release = holdNextRead()));
+    await pause();
+    await signIn();
+    release();
+    await pause();
+    assert.deepEqual(backedLists(), []);
+  });
+}
+
+test("a failed session read after a back shows Backed but saves nothing", async () => {
+  stored.clear();
+  await load(alice);
+  afterSupport = () => (meDown = true);
+  await tap();
+  meDown = false;
+  assert.equal(button().label, "Backed");
+  assert.deepEqual(backedLists(), []);
 });

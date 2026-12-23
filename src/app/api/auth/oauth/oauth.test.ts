@@ -134,6 +134,10 @@ test("callback: signs in to a new account and clears the state cookie", async ()
   const claims = readSessionClaims(cookieValue(res, SESSION_COOKIE));
   assert.ok(claims?.accountId);
   assert.equal(cookieValue(res, OAUTH_STATE_COOKIE), "");
+  // The page that lands reads this to tell other tabs, so it must not be httpOnly.
+  const marker = res.headers.getSetCookie().find((c) => c.startsWith("sparkz_signed_in=1"));
+  assert.ok(marker);
+  assert.doesNotMatch(marker, /httponly/i);
   assert.deepEqual(tables.account_identities.map((r) => `${r.provider}:${r.subject}`), ["google:user-1"]);
 });
 
@@ -149,6 +153,7 @@ test("callback: refuses a missing or mismatched state, or a state for another pr
     const res = await GET(r, ctx("google"));
     assert.match(res.headers.get("location") as string, /signin=failed/);
     assert.equal(cookieValue(res, SESSION_COOKIE), undefined);
+    assert.equal(cookieValue(res, "sparkz_signed_in"), undefined);
   }
   assert.equal(exchanged.length, 0);
 });

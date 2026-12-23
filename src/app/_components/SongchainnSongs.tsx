@@ -157,8 +157,8 @@ export function BackButton({ songId, title }: { songId: string; title: string })
         asked = checks.current;
         viewer = await currentBackerIds();
       } while (asked !== checks.current);
-      // With no answer, the accepted account is taken to be here still, unless there
-      // has been a sign-in or sign-out since the tap.
+      // With no answer, the accepted account is shown as here still, unless there has been a
+      // sign-in or sign-out since the tap, but nothing is saved.
       // The stored stamp also shows a change made in another tab after this button has left
       // the page, and one made after the read above was answered.
       const changed = sessionStamp() !== stampBefore;
@@ -173,7 +173,7 @@ export function BackButton({ songId, title }: { songId: string; title: string })
       }
       // Saved only while the account the server accepted is still here: after a sign-out or
       // an account switch nothing of theirs is left in the browser.
-      rememberBacked(songId, accepted);
+      if (viewer) rememberBacked(songId, accepted);
       backedBy.current = accepted;
       setState("done");
       setNote(json.data?.counted ? `You are backing ${title}. It counts on SONGCHAINN too.` : "You already back this song. Once per person.");

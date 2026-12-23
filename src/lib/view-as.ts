@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useProfile } from "@farcaster/auth-kit";
 import { mergeSessionProfile } from "@/lib/session-profile";
-import { clearBacked } from "@/lib/auth-session-client";
+import { clearBacked, noteRedirectSignIn } from "@/lib/auth-session-client";
 import { boosterIds } from "@/lib/boost-state";
 
 // "View as": lets an admin see Sparkz the way other people see it (Zaal, 2026-11-12:
@@ -48,6 +48,7 @@ const meListeners = new Set<() => void>();
 
 function loadMe(): Promise<Me> {
   if (!mePromise) {
+    noteRedirectSignIn();
     let ids: string[] | null = null;
     const mine: Promise<Me> = fetch("/api/auth/me")
       .then((r) => r.json())

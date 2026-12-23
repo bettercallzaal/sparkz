@@ -87,6 +87,7 @@ const COLABS: Colab[] = [
       "An artist's Clanker token can be attached to their Hearth, only once Base confirms that artist made it.",
     ],
     build: [
+      { label: "SONGCHAINN", href: SONGCHAINN_SITE, note: "Stream the songs and support the artists" },
       { label: "SONGCHAINN Hearth", href: `https://trysparkz.com${SONGCHAINN_HEARTH}`, note: "The songs, the artists and the live signal" },
       { label: "Artists feed", href: `${SONGCHAINN_SITE}/feed/artists.json`, note: "Every artist's profile, open JSON, no key" },
       { label: "Signal feed", href: `${SONGCHAINN_SITE}/feed/signal.json`, note: "Today's top 10 and the latest moments" },

@@ -5,7 +5,7 @@ import { badRequest, forbidCrossSite, ok, serverError, zodError } from "@/lib/ht
 import { hasSongchainnToken, isSongchainnScoped, partnerSparkSchema } from "@/lib/partner-songchainn";
 import type { Spark } from "@/lib/supabase/types";
 
-// POST /api/partners/songchainn/sparks - songchainn.xyz lights a live Spark:
+// POST /api/partners/songchainn/sparks - songchainn.com lights a live Spark:
 //   on the songchainn Hearth when an artist joins ("<artist> joined SONGCHAINN"), or
 //   on an artist Hearth it opened when a song is released.
 // Partner token only, and only on SONGCHAINN-scoped Hearths (lib/partner-songchainn.ts).

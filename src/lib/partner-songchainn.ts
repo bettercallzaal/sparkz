@@ -66,7 +66,8 @@ export const partnerHearthSchema = z
     artist_id: z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/),
     name: z.string().trim().min(1).max(80),
     bio: z.string().trim().max(500).optional(),
-    image: httpsUrl.optional(),
+    // A picture on the lapsed address is saved on songchainn.com, like a link.
+    image: httpsUrl.transform(currentSongchainnLink).optional(),
     link: songchainnLink,
     /** The artist's own wallet: owns and runs the Hearth, no Farcaster needed. */
     owner_wallet: z

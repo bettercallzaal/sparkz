@@ -5,9 +5,18 @@
 export const SONGCHAINN_SITE = "https://www.songchainn.com";
 export const SONGCHAINN_HEARTH = "/c/songchainn";
 
-const LAPSED = /^https?:\/\/(?:www\.)?songchainn\.xyz(?=[/?#]|$)/i;
+const LAPSED_HOST = "songchainn.xyz";
 
-/** Where a stored link should go today: the same page on songchainn.com. */
+/**
+ * Where a stored link should go today: the same page on songchainn.com. The link is read with
+ * URL, so a dot after the host, a subdomain, a port or encoded letters cannot slip past. Every
+ * other link comes back exactly as given.
+ */
 export function songchainnLink(url: string): string {
-  return url.replace(LAPSED, SONGCHAINN_SITE);
+  if (!URL.canParse(url)) return url;
+  const { protocol, hostname, pathname, search, hash } = new URL(url);
+  if (protocol !== "https:" && protocol !== "http:") return url;
+  const host = hostname.replace(/\.+$/, "");
+  if (host !== LAPSED_HOST && !host.endsWith(`.${LAPSED_HOST}`)) return url;
+  return `${SONGCHAINN_SITE}${pathname === "/" ? "" : pathname}${search}${hash}`;
 }

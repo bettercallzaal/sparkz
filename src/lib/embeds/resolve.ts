@@ -207,11 +207,9 @@ const httpsOrNull = (v: unknown) => (typeof v === "string" && /^https:\/\//.test
 
 /** Resolve a link into a snapshot. Throws EmbedError for links that cannot be shown. */
 export async function resolveMedia(input: string, deps: ResolveDeps = {}): Promise<MediaSnapshot> {
-  // songchainn.xyz lapsed: move such a link to songchainn.com before it is read or stored. The
-  // parsed form is checked so ":443" cannot slip past; every other link stays as typed.
-  const parsed = URL.canParse(input) ? new URL(input).href : input;
-  const moved = songchainnLink(parsed);
-  const raw = moved === parsed ? input : moved;
+  // songchainn.xyz lapsed: move such a link to songchainn.com before it is read or stored.
+  // Every other link stays as typed.
+  const raw = songchainnLink(input);
   const hit = providerFor(raw);
   if (hit) {
     const { provider: p, url } = hit;

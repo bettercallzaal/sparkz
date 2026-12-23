@@ -209,3 +209,17 @@ test("a saved songchainn.xyz link is read and stored on songchainn.com, never on
     assert.deepEqual(seen, [stored], raw);
   }
 });
+
+test("every spelling of an old link is read and stored on songchainn.com", async () => {
+  for (const raw of [
+    "https://songchainn.xyz./n3m3sis",
+    "https://music.songchainn.xyz/n3m3sis",
+    "https://songchainn.xyz:8443/n3m3sis",
+    "https://songch%61inn.xyz/n3m3sis",
+  ]) {
+    const seen: string[] = [];
+    const snap = await resolveMedia(raw, { fetchFn: fakeFetch({}, seen), lookupFn: publicDns });
+    assert.equal(snap.url, "https://www.songchainn.com/n3m3sis", raw);
+    assert.deepEqual(seen, ["https://www.songchainn.com/n3m3sis"], raw);
+  }
+});

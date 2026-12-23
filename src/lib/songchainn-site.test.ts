@@ -18,3 +18,26 @@ test("links to anywhere else are left alone", () => {
     assert.equal(songchainnLink(u), u);
   }
 });
+
+test("every spelling of the lapsed address moves to songchainn.com", () => {
+  const page = `${SONGCHAINN_SITE}/n3m3sis?x=1#y`;
+  for (const u of [
+    "https://songchainn.xyz./n3m3sis?x=1#y", // a dot after the host
+    "https://www.songchainn.xyz./n3m3sis?x=1#y",
+    "https://music.songchainn.xyz/n3m3sis?x=1#y", // any other subdomain
+    "https://a.b.songchainn.xyz/n3m3sis?x=1#y",
+    "https://songchainn.xyz:443/n3m3sis?x=1#y", // a port
+    "https://songchainn.xyz:8443/n3m3sis?x=1#y",
+    "https://songch%61inn.xyz/n3m3sis?x=1#y", // encoded letters
+    "https://SONGCHAINN.XYZ/n3m3sis?x=1#y",
+    "https://user:pw@songchainn.xyz/n3m3sis?x=1#y",
+  ]) {
+    assert.equal(songchainnLink(u), page, u);
+  }
+});
+
+test("text that is not a web link is left alone", () => {
+  for (const u of ["", "songchainn.xyz", "/c/songchainn", "mailto:a@songchainn.xyz", "https://songchainn.xyz.evil.example./a"]) {
+    assert.equal(songchainnLink(u), u);
+  }
+});

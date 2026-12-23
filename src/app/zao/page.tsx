@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { canonicalOrigin } from "@/lib/origin";
+import { loadPublicHearths } from "@/lib/public-hearths";
+import { CREATORZ_FOLD, creatorzName } from "@/lib/zao-seed";
 import JoinTeamForm from "@/app/_components/JoinTeamForm";
 import FirstHat from "@/app/_components/FirstHat";
 
@@ -39,11 +41,14 @@ export const metadata: Metadata = {
   },
 };
 
+// Read per request: the zao-devz card's name comes from the live row.
+export const dynamic = "force-dynamic";
+
 const RETURNS = ["Revenue share", "Data", "IP rights"];
 
 // The ZAO's Hearths (scripts/seed-zao-projects.mjs creates them).
 const PROJECTS = [
-  { slug: "zao-devz", name: "ZAO DEVZ", body: "The builders. Open-source tools for artists." },
+  { slug: CREATORZ_FOLD.slug, name: CREATORZ_FOLD.from_name, body: "The builders and creators. Open-source tools for artists." },
   { slug: "iman-afrikah", name: "IMan Afrikah", body: "Zambian artist and DJ. Back the music, catch the next set." },
   { slug: "zabal", name: "ZABAL", body: "The ZABAL community. Boost, climb, share the pool." },
   { slug: "coc-concertz", name: "COC Concertz", body: "The concert series. Back the next show before the lineup drops." },
@@ -79,7 +84,10 @@ const FACTS = [
   { label: "The lab", value: "zaoos.com", href: "https://zaoos.com" },
 ];
 
-export default function ZaoPage() {
+export default async function ZaoPage() {
+  const liveName = creatorzName(await loadPublicHearths());
+  const projects = PROJECTS.map((p) => (p.slug === CREATORZ_FOLD.slug ? { ...p, name: liveName } : p));
+
   return (
     <main className="mx-auto max-w-2xl px-4 py-16 space-y-14">
       {/* Header */}
@@ -170,7 +178,7 @@ export default function ZaoPage() {
           The ZAO&apos;s own projects, each one a Hearth. Back them now and show up for their next Spark.
         </p>
         <div className="grid sm:grid-cols-3 gap-4">
-          {PROJECTS.map(({ slug, name, body }) => (
+          {projects.map(({ slug, name, body }) => (
             <Link
               key={slug}
               href={`/c/${slug}`}
@@ -202,7 +210,7 @@ export default function ZaoPage() {
           wallet address (0x, on Base) into the form. This is the team list: the people who were
           here from the start.
         </p>
-        <JoinTeamForm sparks={PROJECTS.map(({ slug, name }) => ({ slug, name }))} />
+        <JoinTeamForm sparks={projects.map(({ slug, name }) => ({ slug, name }))} />
       </section>
 
       {/* CTAs */}

@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import Flame from "./Flame";
 import SparkCount from "./SparkCount";
+import { currentBackerIds, onSessionChange } from "@/lib/auth-session-client";
 import { SONGCHAINN_HEARTH } from "@/lib/songchainn-site";
 import { useSongPlayer } from "./SongPlayer";
 import { clock, type SongAudio } from "./useSongAudio";
@@ -41,7 +43,11 @@ export const songHref = (s: SongRow) => s.hearthHref ?? SONGCHAINN_HEARTH;
 
 type BackState = "idle" | "busy" | "done" | "signin" | "error";
 
-/** Songs this browser has backed, so "Backed" shows on the next visit too (Zaal, 21 Dec). */
+/**
+ * Songs backed from this browser, so "Backed" shows on the next visit too (Zaal, 21 Dec).
+ * One list per account id (BACKED_KEY:<id>): a browser can be shared, so a list with no
+ * account on it belongs to nobody and is not read.
+ */
 export const BACKED_KEY = "sparkz:backed-songs";
 
 /** The backed song ids kept in this browser; anything unreadable counts as none. */
@@ -55,35 +61,76 @@ export function readBacked(raw: string | null): string[] {
   }
 }
 
-function rememberBacked(songId: string) {
+function storedBacked(id: string): string[] {
   try {
-    const ids = readBacked(window.localStorage.getItem(BACKED_KEY));
-    if (!ids.includes(songId)) window.localStorage.setItem(BACKED_KEY, JSON.stringify([...ids, songId].slice(-500)));
+    return readBacked(window.localStorage.getItem(`${BACKED_KEY}:${id}`));
+  } catch {
+    return [];
+  }
+}
+
+function rememberBacked(songId: string, accountIds: string[]) {
+  try {
+    for (const id of accountIds) {
+      const songs = storedBacked(id);
+      if (!songs.includes(songId)) window.localStorage.setItem(`${BACKED_KEY}:${id}`, JSON.stringify([...songs, songId].slice(-500)));
+    }
   } catch {}
 }
 
 export function BackButton({ songId, title }: { songId: string; title: string }) {
   const [state, setState] = useState<BackState>("idle");
   const [note, setNote] = useState<string | null>(null);
+  const pathname = usePathname();
+  // Whose "Backed" is on screen.
+  const backedBy = useRef<string[]>([]);
+  // Counts the session checks started, and the sign-ins and sign-outs heard, so that an
+  // answer for an account that has since gone is not used.
+  const checks = useRef(0);
+  const switches = useRef(0);
 
-  // Already backed from this browser: show Backed straight away, no tap needed.
+  // Show Backed only for the signed-in account. Asked again on a new page, on a sign-in or
+  // sign-out, and when the tab is returned to, because the player bar's button stays
+  // mounted while accounts change.
   useEffect(() => {
-    let raw: string | null = null;
-    try { raw = window.localStorage.getItem(BACKED_KEY); } catch {}
-    // Read once from this browser after hydration, so the server and browser match.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (readBacked(raw).includes(songId)) setState((s) => (s === "idle" ? "done" : s));
-  }, [songId]);
+    let live = true;
+    const check = async () => {
+      const asked = ++checks.current;
+      const ids = await currentBackerIds();
+      // Only the newest answer counts: an older one may be for the account before.
+      if (!live || asked !== checks.current || !ids) return;
+      const mine = ids.some((id) => backedBy.current.includes(id) || storedBacked(id).includes(songId));
+      backedBy.current = mine ? ids : [];
+      setState((s) => (s === "busy" ? s : mine ? "done" : s === "done" ? "idle" : s));
+    };
+    // After a sign-in or sign-out the old "Backed" comes off at once: if the read that
+    // follows fails, "Back" is the safe thing to show.
+    const changed = () => {
+      switches.current++;
+      setState((s) => (s === "done" ? "idle" : s));
+      setNote(null);
+      void check();
+    };
+    void check();
+    window.addEventListener("focus", check);
+    const unsubscribe = onSessionChange(changed);
+    return () => {
+      live = false;
+      unsubscribe();
+      window.removeEventListener("focus", check);
+    };
+  }, [songId, pathname]);
 
   const back = async () => {
     setState("busy");
+    const switchesBefore = switches.current;
     try {
       const res = await fetch("/api/partners/songchainn/support", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ kind: "song", id: songId }),
       });
-      const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; data?: { counted?: boolean } } | null;
+      const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; data?: { counted?: boolean; backerIds?: string[] } } | null;
       if (res.status === 401) {
         setState("signin");
         setNote("Sign in to back this song.");
@@ -94,8 +141,28 @@ export function BackButton({ songId, title }: { songId: string; title: string })
         setNote(json?.error ?? "Could not back it. Try again.");
         return;
       }
+      // Saved for the account the server accepted, not whoever is signed in by now.
+      const accepted = json.data?.backerIds ?? [];
+      rememberBacked(songId, accepted);
+      // Ask who is here now, and ask again if a newer check started while waiting.
+      let asked: number;
+      let viewer: string[] | null;
+      do {
+        asked = checks.current;
+        viewer = await currentBackerIds();
+      } while (asked !== checks.current);
+      // With no answer, the accepted account is taken to be here still, unless there
+      // has been a sign-in or sign-out since the tap.
+      const gone = viewer ? !viewer.some((id) => accepted.includes(id)) : switches.current !== switchesBefore;
+      if (gone) {
+        const mine = !!viewer && viewer.some((id) => storedBacked(id).includes(songId));
+        backedBy.current = mine && viewer ? viewer : [];
+        setState(mine ? "done" : "idle");
+        setNote(null);
+        return;
+      }
+      backedBy.current = accepted;
       setState("done");
-      rememberBacked(songId);
       setNote(json.data?.counted ? `You are backing ${title}. It counts on SONGCHAINN too.` : "You already back this song. Once per person.");
     } catch {
       setState("error");
@@ -117,7 +184,7 @@ export function BackButton({ songId, title }: { songId: string; title: string })
         <Flame className={`h-3.5 w-3.5 ${state === "done" ? "flame-pop" : ""}`} />
         {state === "done" ? "Backed" : state === "busy" ? "Backing" : "Back"}
       </button>
-      {note ? (
+      {note && state !== "idle" ? (
         <span role="status" className="max-w-[14rem] text-right text-[11px] text-muted">
           {state === "signin" ? <Link href="/profile" className="text-accent hover:underline">{note}</Link> : note}
         </span>

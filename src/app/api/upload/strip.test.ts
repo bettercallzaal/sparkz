@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 import { SESSION_COOKIE, mintSession } from "@/lib/session";
 import { setServiceClientForTests } from "@/lib/supabase/server";
 import { fakeClient } from "@/lib/db/fake-client";
-import { JPEG_WITH_GPS, PNG_WITH_GPS, WEBP_WITH_GPS, GIF_WITH_GPS, FAKE_SECRETS } from "@/lib/image-fixtures";
+import { JPEG_WITH_GPS, PNG_WITH_GPS, WEBP_WITH_GPS, GIF_WITH_GPS, FAKE_SECRETS, WITH_ICC, readIcc, FAKE_OWNER } from "@/lib/image-fixtures";
 
 // What /api/upload hands to public storage carries no photo metadata (ORD-2511).
 const KEY = "test-only-session-secret-0123456789abcdef"; // throwaway, never a real secret
@@ -55,6 +55,21 @@ for (const [type, fixture] of [
     assert.equal(stored.length, 1);
     const after = Buffer.from(stored[0]).toString("latin1");
     for (const secret of FAKE_SECRETS) assert.ok(!after.includes(secret), `${secret} was stored`);
+  });
+}
+
+for (const type of ["image/jpeg", "image/png", "image/webp", "image/gif"] as const) {
+  test(`${type}: the stored colour profile names nobody`, async () => {
+    const { POST } = await import("./route");
+    const seen = (bytes: Uint8Array) => {
+      const { name, icc } = readIcc(bytes, type)!;
+      // Text in a profile is ASCII or UTF-16, so drop the zero bytes before looking.
+      return (name + Buffer.from(icc).toString("latin1")).replaceAll("\0", "");
+    };
+    assert.ok(seen(WITH_ICC[type]()).includes(FAKE_OWNER), "the fixture names somebody");
+
+    assert.equal((await POST(upload(WITH_ICC[type](), type))).status, 201);
+    assert.ok(!seen(stored[0]).includes("FAKE"), "the name was stored");
   });
 }
 

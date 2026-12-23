@@ -1,11 +1,14 @@
 // Takes the metadata out of a picture before /api/upload makes it public (ORD-2511): a
-// phone photo carries GPS position, time and device. Nothing is decoded or re-encoded:
+// phone photo carries GPS position, time and device. No pixel is decoded or re-encoded:
 // the file is walked block by block and only what is needed to draw it is copied, so the
 // pixels, the type and animation are unchanged and the file does not grow. Anything not on
 // a keep list goes, including bytes after the end of the image. The one thing carried over
 // from EXIF is the orientation, rewritten on its own, so a sideways photo still shows
-// upright. Returns null when the file cannot be read through; the caller must then refuse
+// upright. A colour profile is rewritten without its names (lib/icc-clean.ts). Returns null when the file cannot be read through; the caller must then refuse
 // it rather than store it as it came.
+
+import { deflateSync, inflateSync } from "node:zlib";
+import { cleanIcc } from "@/lib/icc-clean";
 
 type Bytes = Uint8Array;
 type Image = "image/png" | "image/jpeg" | "image/gif" | "image/webp";
@@ -58,9 +61,25 @@ function jpegSegment(marker: number, payload: Bytes): Bytes {
   return join([new Uint8Array([0xff, marker, len >> 8, len & 0xff]), payload]);
 }
 
+// A profile too big for one segment is split over several, numbered from 1.
+function iccSegments(found: Map<number, Bytes>): Bytes[] {
+  const inOrder = Array.from({ length: found.size }, (_, i) => found.get(i + 1));
+  if (!found.size || inOrder.some((p) => !p)) return [];
+  const clean = cleanIcc(join(inOrder as Bytes[]));
+  if (!clean) return [];
+  const room = 0xffff - 2 - 14;
+  const count = Math.ceil(clean.length / room);
+  return Array.from({ length: count }, (_, i) => {
+    const head = join([ascii("ICC_PROFILE\0"), new Uint8Array([i + 1, count])]);
+    return jpegSegment(0xe2, join([head, clean.subarray(i * room, (i + 1) * room)]));
+  });
+}
+
 function stripJpeg(b: Bytes): Uint8Array<ArrayBuffer> | null {
   const parts: Bytes[] = [];
   let orientation: number | null = null;
+  const profile = new Map<number, Bytes>(); // ICC segments by their sequence number
+  let profileAt = 0; // where the profile goes back in
   let at = 2;
   while (at + 2 <= b.length) {
     if (b[at] !== 0xff) return null;
@@ -70,6 +89,7 @@ function stripJpeg(b: Bytes): Uint8Array<ArrayBuffer> | null {
       continue;
     }
     if (marker === 0xd9) {
+      parts.splice(profileAt, 0, ...iccSegments(profile));
       const exif = orientation
         ? [jpegSegment(0xe1, join([ascii("Exif\0\0"), orientationTiff(orientation)]))]
         : [];
@@ -91,9 +111,12 @@ function stripJpeg(b: Bytes): Uint8Array<ArrayBuffer> | null {
       }
     } else if (marker >= 0xe1 && marker <= 0xef) {
       // Colour only: the ICC profile, and Adobe's colour transform flag.
-      const icc = marker === 0xe2 && text(payload, 0, 12) === "ICC_PROFILE\0";
-      const adobe = marker === 0xee && text(payload, 0, 5) === "Adobe";
-      if (icc || adobe) parts.push(b.subarray(at, end));
+      if (marker === 0xe2 && text(payload, 0, 12) === "ICC_PROFILE\0" && payload.length >= 14) {
+        if (!profile.size) profileAt = parts.length;
+        profile.set(payload[12], payload.subarray(14));
+      } else if (marker === 0xee && text(payload, 0, 5) === "Adobe") {
+        parts.push(b.subarray(at, end));
+      }
     } else if (marker >= 0xc0 && marker <= 0xdf) {
       // Frame, tables and scans. A scan's compressed data runs to the next real marker.
       if (marker === 0xda) {
@@ -124,6 +147,26 @@ const PNG_KEEP = new Set(
   "IHDR PLTE IDAT IEND tRNS cHRM gAMA iCCP sBIT sRGB cICP mDCV cLLI bKGD pHYs sPLT hIST acTL fcTL fdAT".split(" "),
 );
 
+function pngChunk(type: string, data: Bytes): Bytes {
+  const body = join([ascii(type), data]);
+  return join([u32(data.length, false), body, u32(crc32(body), false)]);
+}
+
+// An iCCP chunk is a profile name, a zero, a compression method and the zlib'd profile.
+function cleanIccp(data: Bytes): Bytes | null {
+  const nul = data.indexOf(0);
+  if (nul < 0 || data[nul + 1] !== 0) return null;
+  let profile: Bytes;
+  try {
+    // The cap stops a small file from unpacking into gigabytes.
+    profile = inflateSync(data.subarray(nul + 2), { maxOutputLength: 8 * 1024 * 1024 });
+  } catch {
+    return null; // unreadable or too big: the profile is dropped
+  }
+  const clean = cleanIcc(profile);
+  return clean && join([ascii("icc\0\0"), deflateSync(clean, { level: 9 })]);
+}
+
 function stripPng(b: Bytes): Uint8Array<ArrayBuffer> | null {
   const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const parts: Bytes[] = [];
@@ -134,11 +177,15 @@ function stripPng(b: Bytes): Uint8Array<ArrayBuffer> | null {
     if (end > b.length) return null;
     const type = text(b, at + 4, 4);
     if (type === "eXIf") orientation ??= orientationOf(b.subarray(at + 8, end - 4));
-    if (PNG_KEEP.has(type)) parts.push(b.subarray(at, end));
+    if (type === "iCCP") {
+      const data = cleanIccp(b.subarray(at + 8, end - 4));
+      if (data) parts.push(pngChunk(type, data));
+    } else if (PNG_KEEP.has(type)) {
+      parts.push(b.subarray(at, end));
+    }
     if (type === "IEND") {
       if (orientation) {
-        const body = join([ascii("eXIf"), orientationTiff(orientation)]);
-        parts.splice(1, 0, join([u32(body.length - 4, false), body, u32(crc32(body), false)]));
+        parts.splice(1, 0, pngChunk("eXIf", orientationTiff(orientation)));
       }
       return join([b.subarray(0, 8), ...parts]);
     }
@@ -176,6 +223,8 @@ function stripWebp(b: Bytes): Uint8Array<ArrayBuffer> | null {
   const exif = all.find((c) => c.type === "EXIF");
   const extended = all.some((c) => c.type === "VP8X");
   const orientation = exif && extended ? orientationOf(exif.data) : null;
+  const found = all.find((c) => c.type === "ICCP");
+  const icc = found ? cleanIcc(found.data) : null;
 
   const parts: Bytes[] = [];
   for (const { type, data } of all) {
@@ -183,7 +232,8 @@ function stripWebp(b: Bytes): Uint8Array<ArrayBuffer> | null {
     if (type === "VP8X") {
       if (data.length < 10) return null;
       const header = data.slice();
-      header[0] = (header[0] & ~0x0c) | (orientation ? 0x08 : 0); // no XMP; EXIF only if rewritten
+      // No XMP; EXIF only if rewritten; the profile flag only if one is written.
+      header[0] = (header[0] & ~0x2c) | (orientation ? 0x08 : 0) | (icc ? 0x20 : 0);
       parts.push(chunk(type, header));
     } else if (type === "ANMF") {
       // An animation frame: 16 bytes of placement, then chunks of its own.
@@ -191,6 +241,8 @@ function stripWebp(b: Bytes): Uint8Array<ArrayBuffer> | null {
       if (!inner) return null;
       const kept = inner.filter((c) => FRAME_KEEP.has(c.type)).map((c) => chunk(c.type, c.data));
       parts.push(chunk(type, join([data.subarray(0, 16), ...kept])));
+    } else if (type === "ICCP") {
+      if (icc && data === found?.data) parts.push(chunk(type, icc));
     } else {
       parts.push(chunk(type, data));
     }
@@ -209,8 +261,27 @@ function afterSubBlocks(b: Bytes, at: number): number {
   return -1;
 }
 
+// The bytes inside a run of sub-blocks that afterSubBlocks has already walked.
+function subBlockData(b: Bytes, at: number): Uint8Array<ArrayBuffer> {
+  const parts: Bytes[] = [];
+  for (; b[at]; at += b[at] + 1) parts.push(b.subarray(at + 1, at + 1 + b[at]));
+  return join(parts);
+}
+
+// A GIF application extension holding the profile, or null if it cannot be read.
+function gifIccExtension(data: Bytes): Bytes | null {
+  const clean = cleanIcc(data);
+  if (!clean) return null;
+  const parts: Bytes[] = [new Uint8Array([0x21, 0xff, 11]), ascii("ICCRGBG1012")];
+  for (let i = 0; i < clean.length; i += 255) {
+    const block = clean.subarray(i, i + 255);
+    parts.push(new Uint8Array([block.length]), block);
+  }
+  return join([...parts, new Uint8Array(1)]);
+}
+
 const tableBytes = (flags: number) => (flags & 0x80 ? 3 * (2 << (flags & 7)) : 0);
-const GIF_APPS = new Set(["NETSCAPE2.0", "ANIMEXTS1.0", "ICCRGBG1012"]); // looping and colour
+const GIF_LOOPS = new Set(["NETSCAPE2.0", "ANIMEXTS1.0"]);
 
 function stripGif(b: Bytes): Uint8Array<ArrayBuffer> | null {
   let at = 13 + tableBytes(b[10]);
@@ -233,8 +304,13 @@ function stripGif(b: Bytes): Uint8Array<ArrayBuffer> | null {
       if (at < 0) return null;
       if (label === 0xf9) control = b.subarray(start, at);
       else if (label === 0x01) control = null; // plain text: dropped along with its control block
-      else if (label === 0xff && b[start + 2] === 11 && GIF_APPS.has(text(b, start + 3, 11))) {
-        parts.push(b.subarray(start, at));
+      else if (label === 0xff && b[start + 2] === 11) {
+        const app = text(b, start + 3, 11);
+        if (GIF_LOOPS.has(app)) parts.push(b.subarray(start, at));
+        else if (app === "ICCRGBG1012") {
+          const icc = gifIccExtension(subBlockData(b, start + 14));
+          if (icc) parts.push(icc);
+        }
       }
     } else {
       return null;

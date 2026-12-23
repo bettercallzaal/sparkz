@@ -6,6 +6,7 @@ import {
   FAKE_SECRETS, JPEG_WITH_GPS, PNG_WITH_GPS, WEBP_WITH_GPS, GIF_WITH_GPS,
   PLAIN_JPEG, PLAIN_PNG, PLAIN_WEBP, PLAIN_GIF,
   fakeExif, jpegSegment, webpChunk, riff,
+  WITH_ICC, ICC_PROFILE, ICC_WHITE, readIcc,
 } from "@/lib/image-fixtures";
 
 const latin1 = (b: Uint8Array) => Buffer.from(b).toString("latin1");
@@ -55,7 +56,7 @@ for (const [type, , tagged] of CASES.slice(0, 3)) {
 
 test("image/jpeg: the colour profile stays; other APP data goes", () => {
   const jpg = PLAIN_JPEG();
-  const icc = jpegSegment(0xe2, new Uint8Array(Buffer.from("ICC_PROFILE\0\x01\x01profile", "latin1")));
+  const icc = jpegSegment(0xe2, new Uint8Array(Buffer.concat([Buffer.from("ICC_PROFILE\0\x01\x01", "latin1"), ICC_PROFILE()])));
   const mpf = jpegSegment(0xe2, new Uint8Array(Buffer.from(`MPF\0${FAKE_SECRETS[0]}`, "latin1")));
   const out = latin1(stripMetadata(new Uint8Array(Buffer.concat([jpg.subarray(0, 2), icc, mpf, jpg.subarray(2)])), "image/jpeg")!);
   assert.ok(out.includes("ICC_PROFILE"));
@@ -85,3 +86,24 @@ test("image/webp: metadata inside an animation frame goes too", () => {
 test("image/gif: the loop extension stays", () => {
   assert.ok(latin1(stripMetadata(GIF_WITH_GPS(), "image/gif")!).includes("NETSCAPE2.0"));
 });
+
+for (const type of ["image/jpeg", "image/png", "image/webp", "image/gif"] as const) {
+  test(`${type}: the profile is rewritten with its colour tag intact, once`, () => {
+    const out = stripMetadata(WITH_ICC[type](), type)!;
+    const { name, icc } = readIcc(out, type)!;
+    assert.equal(name, type === "image/png" ? "icc" : "");
+    assert.equal(sniffImage(out), type);
+    assert.ok(Buffer.from(icc).includes(Buffer.from(ICC_WHITE)));
+    assert.equal(Buffer.from(icc).readUInt32BE(0), icc.length);
+    assert.deepEqual(stripMetadata(out, type), out);
+  });
+
+  test(`${type}: a profile that cannot be read is dropped`, () => {
+    const junk = new Uint8Array(Buffer.from(`${FAKE_SECRETS[0]} not a profile`, "latin1"));
+    const out = stripMetadata(WITH_ICC[type](junk), type)!;
+    assert.equal(readIcc(out, type), null);
+    assert.ok(clean(out));
+    // WebP also says in its header whether a profile follows.
+    if (type === "image/webp") assert.equal(out[20] & 0x20, 0);
+  });
+}

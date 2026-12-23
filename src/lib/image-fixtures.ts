@@ -1,6 +1,8 @@
 // Test-only pictures, made for these tests: a 4x2 red rectangle in each accepted type,
 // with invented metadata spliced in. No real photo and no real location.
 
+import { deflateSync, inflateSync } from "node:zlib";
+
 const b64 = (s: string) => new Uint8Array(Buffer.from(s, "base64"));
 const ascii = (s: string) => new Uint8Array(Buffer.from(s, "latin1"));
 const join = (...parts: Uint8Array[]) => new Uint8Array(Buffer.concat(parts));
@@ -119,4 +121,106 @@ export function GIF_WITH_GPS(): Uint8Array<ArrayBuffer> {
     gif.subarray(head),
     ascii(FAKE_SECRETS[0]), // after the trailer
   );
+}
+
+// An ICC profile that names a person in every place a profile has room for text: the
+// header, the description, copyright and device tags, a private tag, the padding between
+// tags and after the last one. The one colour tag (wtpt) is what has to survive.
+export const FAKE_OWNER = "FAKEOWNER-Studio";
+export const ICC_WHITE = join(ascii("XYZ \0\0\0\0"), u32be(0xf6d6), u32be(0x10000), u32be(0xd32d));
+
+const utf16be = (s: string) => new Uint8Array(Buffer.from(s, "utf16le").swap16());
+const mluc = (s: string) =>
+  join(ascii("mluc\0\0\0\0"), u32be(1), u32be(12), ascii("enUS"), u32be(s.length * 2), u32be(28), utf16be(s));
+
+export function ICC_PROFILE(): Uint8Array<ArrayBuffer> {
+  const tags: [string, Uint8Array][] = [
+    ["desc", mluc(FAKE_OWNER)],
+    ["cprt", ascii(`text\0\0\0\0${FAKE_OWNER}\0`)],
+    ["dmnd", mluc(FAKE_OWNER)],
+    ["zzzz", ascii(`text\0\0\0\0${FAKE_OWNER}\0`)],
+    ["wtpt", ICC_WHITE],
+  ];
+  let at = 128 + 4 + 12 * tags.length;
+  const table: Uint8Array[] = [];
+  const data: Uint8Array[] = [];
+  for (const [name, body] of tags) {
+    table.push(join(ascii(name), u32be(at), u32be(body.length)));
+    const padded = join(body, ascii("FAKE"), new Uint8Array((4 - (body.length % 4)) % 4));
+    data.push(padded);
+    at += padded.length;
+  }
+  const out = join(new Uint8Array(128), u32be(tags.length), ...table, ...data, ascii(FAKE_OWNER));
+  const view = new DataView(out.buffer);
+  view.setUint32(0, out.length);
+  view.setUint32(8, 0x04300000); // version 4.3
+  out.set(ascii("mntrRGB XYZ "), 12);
+  out.set(ascii("acsp"), 36);
+  // CMM, platform, manufacturer, model, creator: four characters each.
+  for (const field of [4, 40, 48, 52, 80]) out.set(ascii("FAKE"), field);
+  out.set(ascii("FAKEOWNER-ID-000"), 84); // profile ID
+  out.set(ascii(FAKE_OWNER), 100); // reserved
+  return out;
+}
+
+const GIF_HEAD = 13 + 3 * 4;
+
+// Each plain picture with ICC_PROFILE() spliced in the way that type carries a profile.
+export const WITH_ICC = {
+  "image/jpeg": (icc = ICC_PROFILE()) => {
+    const jpg = PLAIN_JPEG();
+    const half = icc.length >> 1; // a profile can be split over several segments
+    const part = (n: number, bytes: Uint8Array) =>
+      jpegSegment(0xe2, join(ascii("ICC_PROFILE\0"), new Uint8Array([n, 2]), bytes));
+    return join(jpg.subarray(0, 2), part(1, icc.subarray(0, half)), part(2, icc.subarray(half)), jpg.subarray(2));
+  },
+  "image/png": (icc = ICC_PROFILE()) => {
+    const png = PLAIN_PNG();
+    const iccp = join(ascii(`${FAKE_OWNER}\0\0`), new Uint8Array(deflateSync(icc)));
+    return join(png.subarray(0, 33), pngChunk("iCCP", iccp), png.subarray(33));
+  },
+  "image/webp": (icc = ICC_PROFILE()) => {
+    const vp8x = new Uint8Array([0x20, 0, 0, 0, 3, 0, 0, 1, 0, 0]); // flag 0x20: has a profile
+    return riff(webpChunk("VP8X", vp8x), webpChunk("ICCP", icc), PLAIN_WEBP().subarray(12));
+  },
+  "image/gif": (icc = ICC_PROFILE()) => {
+    const gif = PLAIN_GIF();
+    const blocks: Uint8Array[] = [];
+    for (let i = 0; i < icc.length; i += 255) {
+      const block = icc.subarray(i, i + 255);
+      blocks.push(new Uint8Array([block.length]), block);
+    }
+    return join(
+      gif.subarray(0, GIF_HEAD),
+      new Uint8Array([0x21, 0xff, 11]), ascii("ICCRGBG1012"), ...blocks, new Uint8Array([0]),
+      gif.subarray(GIF_HEAD),
+    );
+  },
+};
+
+// The profile a picture built or cleaned from WITH_ICC carries, read back out of it, plus
+// the PNG's profile name. Null when there is none.
+export function readIcc(bytes: Uint8Array, type: keyof typeof WITH_ICC): { name: string; icc: Uint8Array } | null {
+  const b = Buffer.from(bytes);
+  const found = (icc: Uint8Array, name = "") => ({ name, icc: new Uint8Array(icc) });
+  if (type === "image/jpeg") {
+    const parts: Buffer[] = [];
+    for (let at = 2; b[at + 1] !== 0xda; at += 2 + b.readUInt16BE(at + 2)) {
+      if (b[at + 1] === 0xe2) parts.push(b.subarray(at + 18, at + 2 + b.readUInt16BE(at + 2)));
+    }
+    return parts.length ? found(Buffer.concat(parts)) : null;
+  }
+  if (type === "image/gif") {
+    let at = b.indexOf("ICCRGBG1012") + 11;
+    if (at < 11) return null;
+    const parts: Buffer[] = [];
+    for (; b[at]; at += b[at] + 1) parts.push(b.subarray(at + 1, at + 1 + b[at]));
+    return found(Buffer.concat(parts));
+  }
+  const at = b.indexOf(type === "image/png" ? "iCCP" : "ICCP");
+  if (at < 0) return null;
+  if (type === "image/webp") return found(b.subarray(at + 8, at + 8 + b.readUInt32LE(at + 4)));
+  const data = b.subarray(at + 4, at + 4 + b.readUInt32BE(at - 4));
+  const nul = data.indexOf(0);
+  return found(inflateSync(data.subarray(nul + 2)), data.subarray(0, nul).toString("latin1"));
 }

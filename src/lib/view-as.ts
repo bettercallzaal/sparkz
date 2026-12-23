@@ -3,6 +3,8 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useProfile } from "@farcaster/auth-kit";
 import { mergeSessionProfile } from "@/lib/session-profile";
+import { clearBacked, noteRedirectSignIn } from "@/lib/auth-session-client";
+import { boosterIds } from "@/lib/boost-state";
 
 // "View as": lets an admin see Sparkz the way other people see it (Zaal, 2026-11-12:
 // "a button to view as Zaal, view as guest, view as ZAO member").
@@ -46,8 +48,14 @@ const meListeners = new Set<() => void>();
 
 function loadMe(): Promise<Me> {
   if (!mePromise) {
+    noteRedirectSignIn();
+    let ids: string[] | null = null;
     const mine: Promise<Me> = fetch("/api/auth/me")
       .then((r) => r.json())
+      .then((j) => {
+        if (j?.ok && j.data) ids = boosterIds(j.data);
+        return j;
+      })
       .then((j) => ({
         fid: j?.ok && typeof j.data?.fid === "number" ? j.data.fid : null,
         address: j?.ok && typeof j.data?.address === "string" ? j.data.address.toLowerCase() : null,
@@ -63,6 +71,9 @@ function loadMe(): Promise<Me> {
       .then((me) => {
         // A newer read has started (refreshMe): its answer counts, not this one.
         if (mePromise !== mine) return me;
+        // The header asks on every page, so an account change by a redirect or reload
+        // (Apple, Google, GitHub, email) drops the last account's Backed lists here.
+        if (ids) clearBacked(ids);
         meValue = me;
         meListeners.forEach((l) => l());
         return me;

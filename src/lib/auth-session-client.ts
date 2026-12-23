@@ -5,6 +5,7 @@ import { boosterIds } from "@/lib/boost-state";
 // the server; these turn a Farcaster proof into the httpOnly server session.
 
 import { GOOGLE_ATTEMPT_KEY, googleAuthorizeUrl, type GoogleAttempt } from "@/lib/google-web";
+import { SIGNED_IN_COOKIE } from "@/lib/sign-in-results";
 
 type Json = {
   ok: boolean;
@@ -110,8 +111,37 @@ export async function inMiniApp(): Promise<boolean> {
 }
 
 export async function signOut(): Promise<void> {
-  await call("/api/auth/logout", { method: "POST" });
-  sessionChanged();
+  try {
+    await call("/api/auth/logout", { method: "POST" });
+  } finally {
+    // Even when the server cannot be reached: this may be a shared device.
+    clearBacked();
+    // Stamped here too, so a back still in flight does not save its list again.
+    sessionChanged();
+  }
+}
+
+// Songs backed from this browser, one list per account id: BACKED_KEY:<id> (SongchainnSongs.tsx).
+export const BACKED_KEY = "sparkz:backed-songs";
+
+function backedKeys(): string[] {
+  try {
+    const all = Array.from({ length: window.localStorage.length }, (_, i) => window.localStorage.key(i));
+    return all.filter((k): k is string => !!k?.startsWith(`${BACKED_KEY}:`));
+  } catch {
+    return [];
+  }
+}
+
+// Remove the lists of everyone but `keep` (the ids of whoever is signed in now), so the next
+// person on a shared device cannot read what another account backed.
+export function clearBacked(keep: string[] = []) {
+  const kept = keep.map((id) => `${BACKED_KEY}:${id}`);
+  try {
+    // The list from before lists had an account id belongs to nobody.
+    window.localStorage.removeItem(BACKED_KEY);
+    for (const k of backedKeys()) if (!kept.includes(k)) window.localStorage.removeItem(k);
+  } catch {}
 }
 
 // The session's Sparkz account id (Apple, Google, GitHub or email sign-in), or null.
@@ -170,6 +200,7 @@ export async function googleTokenSignIn(idToken: string, link: boolean): Promise
     headers: { "content-type": "application/json" },
     body: JSON.stringify(link ? { idToken, link: true } : { idToken }),
   }).catch(() => null);
+  if (j?.ok) sessionChanged();
   return j?.ok ? null : (j?.error ?? "Sign-in failed. Try again.");
 }
 
@@ -191,6 +222,7 @@ export async function emailCodeVerify(email: string, code: string, link: boolean
     headers: { "content-type": "application/json" },
     body: JSON.stringify(link ? { email, code, link: true } : { email, code }),
   });
+  if (j.ok) sessionChanged();
   return j.ok ? null : (j.error ?? "Sign-in failed");
 }
 
@@ -203,7 +235,12 @@ export function currentBackerIds(): Promise<string[] | null> {
   if (backerIdsInFlight) return backerIdsInFlight;
   const asked: Promise<string[] | null> = fetch("/api/auth/me", { credentials: "include" })
     .then((r) => r.json())
-    .then((j) => (j?.ok && j.data ? boosterIds(j.data) : null))
+    .then((j) => {
+      const ids = j?.ok && j.data ? boosterIds(j.data) : null;
+      // Only a read that is still current may say whose lists go.
+      if (ids && backerIdsInFlight === asked) clearBacked(ids);
+      return ids;
+    })
     .catch(() => null)
     .finally(() => {
       if (backerIdsInFlight === asked) backerIdsInFlight = null;
@@ -214,14 +251,40 @@ export function currentBackerIds(): Promise<string[] | null> {
 // Set in this browser when the session changes, to tell other tabs. Holds only a time.
 const SESSION_CHANGED = "sparkz:session-changed";
 
-// Called after a sign-in or sign-out that does not itself reload the page.
-function sessionChanged() {
+// When the session last changed in this browser, in any tab. Compare two reads to tell
+// whether there was a sign-in or sign-out in between.
+export function sessionStamp(): string | null {
+  try {
+    return window.localStorage.getItem(SESSION_CHANGED);
+  } catch {
+    return null;
+  }
+}
+
+// An Apple or GitHub sign-in on the web comes back as a redirect, which no call above sees.
+// The callback leaves a short-lived marker (lib/sign-in-results.ts); the first page to read it
+// stamps the change, so other tabs hear of it.
+export function noteRedirectSignIn() {
+  try {
+    if (!document.cookie.split("; ").includes(`${SIGNED_IN_COOKIE}=1`)) return;
+    document.cookie = `${SIGNED_IN_COOKIE}=; Max-Age=0; Path=/`;
+  } catch {
+    return;
+  }
+  sessionChanged();
+}
+
+// Called after every sign-in and sign-out, including the ones that reload the page: another
+// tab may have a back in flight.
+export function sessionChanged() {
   // A read already on its way may answer for the old session.
   backerIdsInFlight = null;
   try {
     window.dispatchEvent(new Event(SESSION_CHANGED));
     window.localStorage.setItem(SESSION_CHANGED, String(Date.now()));
   } catch {}
+  // A sign-in may be a different account, on a page with no Back button to notice.
+  if (backedKeys().length) void currentBackerIds();
 }
 
 // The last other-tab change acted on: every listener is handed the same event.

@@ -2,6 +2,10 @@
 // (/profile?signin=<code>, set by /api/auth/oauth/<provider>/callback), and the plain
 // sentence each one shows. Pure and browser-safe, so the page and the server share it.
 
+// Set by the OAuth callback on a good sign-in and cleared by the page that lands
+// (noteRedirectSignIn, lib/auth-session-client.ts). Holds nothing about the person.
+export const SIGNED_IN_COOKIE = "sparkz_signed_in";
+
 export const SIGN_IN_RESULTS = [
   "ok",
   "linked",

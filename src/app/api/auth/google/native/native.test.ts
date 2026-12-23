@@ -122,6 +122,25 @@ test("refuses any audience that is not the iOS client id", async () => {
   assert.equal(cookieValue(res, SESSION_COOKIE), undefined);
 });
 
+test("the website's own client id is accepted, with or without the iOS one", async () => {
+  process.env.SPARKZ_GOOGLE_WEB_CLIENT_ID = "123-web.apps.googleusercontent.com";
+  try {
+    for (const iosToo of [true, false]) {
+      if (!iosToo) delete process.env.SPARKZ_GOOGLE_IOS_CLIENT_ID;
+      const s = await startNonce();
+      const res = await POST(
+        req("POST", { idToken: token({ nonce: s.nonce, aud: "123-web.apps.googleusercontent.com" }) }, { [GOOGLE_NONCE_COOKIE]: s.cookie }),
+      );
+      assert.equal(res.status, 200);
+    }
+    const s = await startNonce();
+    const res = await POST(req("POST", { idToken: token({ nonce: s.nonce }) }, { [GOOGLE_NONCE_COOKIE]: s.cookie }));
+    assert.equal(res.status, 401, "an iOS token is refused once the iOS id is off");
+  } finally {
+    delete process.env.SPARKZ_GOOGLE_WEB_CLIENT_ID;
+  }
+});
+
 test("accepts the bare accounts.google.com issuer form too", async () => {
   const s = await startNonce();
   const res = await POST(req("POST", { idToken: token({ nonce: s.nonce, iss: "accounts.google.com" }) }, { [GOOGLE_NONCE_COOKIE]: s.cookie }));

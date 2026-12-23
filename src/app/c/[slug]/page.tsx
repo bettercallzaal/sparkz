@@ -315,7 +315,7 @@ export default async function HearthPage({
   const litBy = litSlug && litSlug !== hearth.slug ? await loadTorch(litSlug, blockedByOwners) : null;
   const torch = isTorch(hearth);
   // A Hearth SONGCHAINN lit shows the artist's SONGCHAINN profile and songs; SONGCHAINN's own
-  // Hearth shows the signal. Read live from songchainn.xyz; a failed read leaves them out.
+  // Hearth shows the signal. Read live from songchainn.com; a failed read leaves them out.
   const scLit = (hearth.metadata as { partner?: unknown } | null)?.partner === SONGCHAINN_PARTNER;
   const scHome = hearth.slug === songchainnHearthSlug();
   const [scArtists, scSignal] = scLit || scHome ? await Promise.all([scLit ? loadScArtists() : null, loadScSignal()]) : [null, null];

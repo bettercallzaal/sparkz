@@ -1,9 +1,10 @@
 import type { NextRequest } from "next/server";
+import { songchainnLink as currentSongchainnLink } from "@/lib/songchainn-site";
 import { z } from "zod";
 import { safeEqual } from "@/lib/safe-equal";
 
 // SONGCHAINN as a Sparkz partner (Zaal, 2 Dec 2026: "Making hearths also available as
-// sparkz is great", "Very modular"). songchainn.xyz's server sends SPARKZ_SONGCHAINN_TOKEN
+// sparkz is great", "Very modular"). songchainn.com's server sends SPARKZ_SONGCHAINN_TOKEN
 // in the x-sparkz-partner-token header to:
 //   - open a creator Hearth for an artist it has verified (one per artist, idempotent), and
 //   - light Sparks on the songchainn Hearth ("<artist> joined SONGCHAINN") and on the
@@ -47,13 +48,15 @@ export function isSongchainnScoped(h: { slug: string; metadata?: unknown }): boo
   return (h.metadata as { partner?: unknown } | null | undefined)?.partner === SONGCHAINN_PARTNER;
 }
 
-// Links on these Hearths and Sparks point back at songchainn.xyz: SONGCHAINN stays the
-// product, Sparkz mirrors it (research doc 2756).
+// Links on these Hearths and Sparks point back at songchainn.com: SONGCHAINN stays the
+// product, Sparkz mirrors it (research doc 2756). The old songchainn.xyz is still taken, so a
+// SONGCHAINN server that has not moved yet keeps working; it is saved as songchainn.com.
 const songchainnLink = z
   .string()
   .url()
   .max(500)
-  .refine((u) => /^https:\/\/(www\.)?songchainn\.xyz(\/|$)/i.test(u), "Links must be https://songchainn.xyz pages.");
+  .refine((u) => /^https:\/\/(www\.)?songchainn\.(com|xyz)(\/|$)/i.test(u), "Links must be https://songchainn.com pages.")
+  .transform(currentSongchainnLink);
 
 const httpsUrl = z.string().url().max(500).refine((u) => u.startsWith("https://"), "Must be https.");
 

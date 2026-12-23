@@ -17,6 +17,9 @@ export const metadata: Metadata = {
 //   My Hearths   /api/me/hearths  FID, wallet or account (Apple, Google, GitHub)
 //   team, list   /api/team, /api/waitlist   public, no sign-in
 //   hats         FirstHat         the visitor's own wallet signs the claim
+//   sign-in      OtherSignIn hides the web buttons in the iPhone app. The App Store has 1.0.1
+//                (checked 23 Dec 2026); native Apple comes in 1.0.2. Update the account
+//                column when 1.0.2 is on the Store.
 //   open Hearth  admin-created
 //   run Hearth   requireHearthOwner, canManageHearth   session FID equal to owner_fid, or
 //                session wallet equal to owner_wallet (no Farcaster needed)
@@ -27,7 +30,7 @@ export const TIERS: { key: Tier; name: string; how: string }[] = [
   { key: "email", name: "With an email", how: "Join the list" },
   { key: "wallet", name: "Crypto wallet", how: "Sign in with your wallet" },
   { key: "farcaster", name: "Farcaster", how: "Sign in with Farcaster" },
-  { key: "account", name: "Google, Apple or GitHub", how: "On the website. In the iPhone app, Apple only" },
+  { key: "account", name: "Google, Apple or GitHub", how: "On the website. Not in the App Store iPhone app yet" },
 ];
 
 export const ROWS: { feature: string; tiers: Tier[]; note?: string }[] = [

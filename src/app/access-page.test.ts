@@ -54,6 +54,11 @@ test("Google, Apple and GitHub are a live way in, with their own column", () => 
   assert.match(src, /key: "account", name: "Google, Apple or GitHub"/);
 });
 
+test("the account column says it is not in the App Store iPhone app yet", () => {
+  assert.match(src, /key: "account"[^}]*how: "On the website\. Not in the App Store iPhone app yet"/);
+  assert.doesNotMatch(src, /Apple only/);
+});
+
 test("an Apple, Google or GitHub account can boost and see backings, not claim or run", () => {
   assert.match(row("Boost a Hearth"), /"account"/);
   assert.match(row("See the Hearths you back on My Hearths"), /"account"/);

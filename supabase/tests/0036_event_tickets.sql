@@ -4,7 +4,7 @@ do $$
 declare
   h uuid; ev uuid; r record; first_ticket uuid; n integer;
 begin
-  insert into hearths (slug, name) values ('ticket-test', 'Ticket test') returning id into h;
+  insert into hearths (slug, type, name) values ('ticket-test', 'culture', 'Ticket test') returning id into h;
   insert into hearth_events (hearth_id, created_by, name, place, starts_at, ends_at, capacity)
   values (h, 'fid:1', 'Test night', 'Lusaka', now() + interval '1 day', now() + interval '2 days', 2)
   returning id into ev;

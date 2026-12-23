@@ -10,8 +10,8 @@ import {
   loadScArtists,
   loadScSignal,
   songEmbedUrl,
-  songPageUrl,
 } from "./songchainn-feed";
+import { SONGCHAINN_SITE } from "./songchainn-site";
 
 const artist = {
   id: "8",
@@ -75,18 +75,17 @@ test("one artist with their songs; an unsafe slug is never fetched", async () =>
     asked = url;
     return new Response(JSON.stringify({ artist, songs: [song] }));
   });
-  assert.equal(asked, "https://www.songchainn.xyz/feed/faith.json");
+  assert.equal(asked, `${SONGCHAINN_SITE}/feed/faith.json`);
   assert.equal(one?.songs[0].title, "NO SEATS");
   let called = false;
   assert.equal(await loadScArtist("../admin", async () => { called = true; return new Response("{}"); }), null);
   assert.equal(called, false);
 });
 
-test("player and page addresses are rebuilt on songchainn.xyz, not taken as sent", async () => {
+test("player addresses are rebuilt on SONGCHAINN's own site, not taken as sent", async () => {
   const one = await loadScArtist("faith", answer({ artist, songs: [{ ...song, embed_url: "https://evil.example/x", page_url: "https://evil.example/y" }] }));
   const s = one!.songs[0];
-  assert.equal(songEmbedUrl(s), "https://www.songchainn.xyz/embed/faith/no-seats");
-  assert.equal(songPageUrl(s), "https://www.songchainn.xyz/faith/no-seats");
+  assert.equal(songEmbedUrl(s), `${SONGCHAINN_SITE}/embed/faith/no-seats`);
 });
 
 test("the Hearths of today's top 10 artists glow", async () => {
@@ -154,4 +153,39 @@ test("listen: one failed artist is left out; a failed list is null", async () =>
   );
   assert.deepEqual(one?.map((r) => r.hearth_slug), ["faith"]);
   assert.equal(await loadListenArtists(new Set(["faith"]), listenFetcher({})), null);
+});
+
+// A song shared by two artists that misses the first artist's top LISTEN_PER_ARTIST still
+// shows on the second artist's row (sparkz 626 follow-up).
+test("listen: a shared song outside the first artist's cap still shows on the next row", async () => {
+  const many = Array.from({ length: LISTEN_PER_ARTIST }, (_, i) => ({ ...song, id: `p${i}`, plays: 1000 + i }));
+  const collab = { ...song, id: "collab", plays: 5 };
+  const rows = await loadListenArtists(
+    new Set(["faith", "prp"]),
+    listenFetcher({
+      "/feed/artists.json": {
+        artists: [
+          { ...artist, id: "9", name: "PRP", slug: "prp", hearth_slug: "prp", plays: 90 },
+          { ...artist, plays: 10 },
+        ],
+      },
+      "/feed/prp.json": { artist: { ...artist, slug: "prp" }, songs: [...many, collab] },
+      "/feed/faith.json": { artist, songs: [collab, { ...song, id: "f1", plays: 1 }] },
+    }),
+  );
+  assert.deepEqual(rows?.map((r) => r.hearth_slug), ["prp", "faith"]);
+  assert.equal(rows?.[0].songs.length, LISTEN_PER_ARTIST);
+  assert.equal(rows?.[0].songs.some((s) => s.id === "collab"), false);
+  assert.deepEqual(rows?.[1].songs.map((s) => s.id), ["collab", "f1"]);
+});
+
+test("listen: a song listed twice in one artist's feed shows once", async () => {
+  const rows = await loadListenArtists(
+    new Set(["faith"]),
+    listenFetcher({
+      "/feed/artists.json": { artists: [artist] },
+      "/feed/faith.json": { artist, songs: [song, song, { ...song, id: "f1", plays: 1 }] },
+    }),
+  );
+  assert.deepEqual(rows?.[0].songs.map((s) => s.id), [song.id, "f1"]);
 });

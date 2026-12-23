@@ -32,7 +32,7 @@ test("a signed-in backer's song backing reaches SONGCHAINN with the partner toke
   const sc = songchainn();
   const res = await handleSupport(post({ kind: "song", id: "56" }, mintSession(19640)), sc.send);
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { ok: true, data: { counted: true } });
+  assert.deepEqual(await res.json(), { ok: true, data: { counted: true, backerIds: ["fid:19640"] } });
   assert.equal(sc.calls.length, 1);
   assert.equal(sc.calls[0].url, SONGCHAINN_SUPPORT_URL);
   assert.equal((sc.calls[0].init.headers as Record<string, string>)[PARTNER_TOKEN_HEADER], TOKEN);

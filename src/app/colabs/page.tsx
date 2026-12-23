@@ -1,3 +1,4 @@
+import { SONGCHAINN_HEARTH, SONGCHAINN_SITE } from "@/lib/songchainn-site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { canonicalOrigin } from "@/lib/origin";
@@ -86,9 +87,10 @@ const COLABS: Colab[] = [
       "An artist's Clanker token can be attached to their Hearth, only once Base confirms that artist made it.",
     ],
     build: [
-      { label: "songchainn.xyz", href: "https://www.songchainn.xyz", note: "Listen, follow artists and release songs" },
-      { label: "Artists feed", href: "https://www.songchainn.xyz/feed/artists.json", note: "Every artist's profile, open JSON, no key" },
-      { label: "Signal feed", href: "https://www.songchainn.xyz/feed/signal.json", note: "Today's top 10 and the latest moments" },
+      { label: "SONGCHAINN", href: SONGCHAINN_SITE, note: "Stream the songs and support the artists" },
+      { label: "SONGCHAINN Hearth", href: `https://trysparkz.com${SONGCHAINN_HEARTH}`, note: "The songs, the artists and the live signal" },
+      { label: "Artists feed", href: `${SONGCHAINN_SITE}/feed/artists.json`, note: "Every artist's profile, open JSON, no key" },
+      { label: "Signal feed", href: `${SONGCHAINN_SITE}/feed/signal.json`, note: "Today's top 10 and the latest moments" },
       { label: "Sparkz on SONGCHAINN", href: "https://trysparkz.com/t/songchainn", note: "The SONGCHAINN Torch and the Hearths it lit" },
     ],
   },

@@ -176,11 +176,12 @@ test("readMeta ignores non-https images", () => {
   assert.equal(readMeta('<meta property="og:image" content="http://x.example/a.png">').image, null);
 });
 
-test("a SONGCHAINN song link plays: the player page and the song page, on both hosts", () => {
+test("a SONGCHAINN song link plays: the player page and the song page, on the new and the old address", () => {
   for (const [page, player] of [
-    ["https://www.songchainn.xyz/embed/n3m3sis/block-is-hot", "https://www.songchainn.xyz/embed/n3m3sis/block-is-hot"],
-    ["https://songchainn.xyz/embed/n3m3sis/block-is-hot", "https://www.songchainn.xyz/embed/n3m3sis/block-is-hot"],
-    ["https://songchainn.xyz/n3m3sis/block-is-hot", "https://www.songchainn.xyz/embed/n3m3sis/block-is-hot"],
+    ["https://www.songchainn.xyz/embed/n3m3sis/block-is-hot", "https://www.songchainn.com/embed/n3m3sis/block-is-hot"],
+    ["https://songchainn.xyz/embed/n3m3sis/block-is-hot", "https://www.songchainn.com/embed/n3m3sis/block-is-hot"],
+    ["https://songchainn.com/n3m3sis/block-is-hot", "https://www.songchainn.com/embed/n3m3sis/block-is-hot"],
+    ["https://songchainn.xyz/n3m3sis/block-is-hot", "https://www.songchainn.com/embed/n3m3sis/block-is-hot"],
   ]) {
     const hit = providerFor(page);
     assert.equal(hit?.provider.id, "songchainn", page);

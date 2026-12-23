@@ -20,6 +20,7 @@ import { SONGCHAINN_PARTNER } from "@/lib/partner-songchainn";
 import { glowingHearths, loadScArtists, loadScSignal, type ScArtist } from "@/lib/songchainn-feed";
 import SparkCount from "@/app/_components/SparkCount";
 import SongchainnSignal from "@/app/_components/SongchainnSignal";
+import { songchainnLink } from "@/lib/songchainn-site";
 import Flame from "@/app/_components/Flame";
 
 export const dynamic = "force-dynamic";
@@ -82,7 +83,10 @@ export default async function TorchPage({ params }: { params: Promise<{ slug: st
     .map((h) => ({ ...h, sc: byHearth.get(h.slug) ?? null }))
     .sort((a, b) => (b.sc?.plays ?? -1) - (a.sc?.plays ?? -1));
   const meta = hearth.metadata as { links?: { website?: string } };
-  const site = httpsHref(meta.links?.website);
+  const safeSite = httpsHref(meta.links?.website);
+  const siteHref = safeSite && songchainnLink(safeSite);
+  // Its own Hearth is linked right next to this, so a site that leads there is left out.
+  const site = siteHref === `/c/${hearth.slug}` ? null : siteHref;
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">

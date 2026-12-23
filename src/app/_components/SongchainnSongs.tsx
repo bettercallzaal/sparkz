@@ -1,13 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import Flame from "./Flame";
 import SparkCount from "./SparkCount";
-import { clock, useSongAudio, type SongAudio } from "./useSongAudio";
+import { currentBackerIds, onSessionChange } from "@/lib/auth-session-client";
+import { SONGCHAINN_HEARTH } from "@/lib/songchainn-site";
+import { useSongPlayer } from "./SongPlayer";
+import { clock, type SongAudio } from "./useSongAudio";
 
 // A SONGCHAINN artist's songs on their Hearth (or the day's top 10 on the Torch page): tap a
-// song and SONGCHAINN's own player opens in place, one at a time, sandboxed like every other
-// player on Sparkz (MediaEmbed.tsx). Nothing third-party loads until somebody presses play.
+// song and Sparkz's own player starts (SongBar.tsx, at the bottom of every page). A song without
+// a file Sparkz may play opens SONGCHAINN's player in place, sandboxed like every other player
+// on Sparkz (MediaEmbed.tsx). Nothing third-party loads until somebody presses play.
 // "Back" is a free support signal sent through /api/partners/songchainn/support, and it
 // counts on SONGCHAINN too. Every address here was built on the server from checked slugs.
 
@@ -21,7 +27,6 @@ export interface SongRow {
   embedUrl: string;
   /** The song file Sparkz plays itself; without one, SONGCHAINN's player opens instead. */
   audioUrl?: string | null;
-  pageUrl: string;
   /** All-time streams on SONGCHAINN. */
   plays: number;
   playsLabel: string;
@@ -29,25 +34,103 @@ export interface SongRow {
   rank?: number;
   /** Streams in the last seven days, for the daily top 10. */
   weekLabel?: string;
-  /** The Hearth this song lives on, when the list spans artists. */
+  /** The Hearth this song lives on, when the list spans artists. Null: no open Hearth. */
   hearthHref?: string | null;
 }
 
+/** Where a song's name leads: the artist's Hearth, or SONGCHAINN's when theirs is not open. */
+export const songHref = (s: SongRow) => s.hearthHref ?? SONGCHAINN_HEARTH;
+
 type BackState = "idle" | "busy" | "done" | "signin" | "error";
+
+/**
+ * Songs backed from this browser, so "Backed" shows on the next visit too (Zaal, 21 Dec).
+ * One list per account id (BACKED_KEY:<id>): a browser can be shared, so a list with no
+ * account on it belongs to nobody and is not read.
+ */
+export const BACKED_KEY = "sparkz:backed-songs";
+
+/** The backed song ids kept in this browser; anything unreadable counts as none. */
+export function readBacked(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const v: unknown = JSON.parse(raw);
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(-500) : [];
+  } catch {
+    return [];
+  }
+}
+
+function storedBacked(id: string): string[] {
+  try {
+    return readBacked(window.localStorage.getItem(`${BACKED_KEY}:${id}`));
+  } catch {
+    return [];
+  }
+}
+
+function rememberBacked(songId: string, accountIds: string[]) {
+  try {
+    for (const id of accountIds) {
+      const songs = storedBacked(id);
+      if (!songs.includes(songId)) window.localStorage.setItem(`${BACKED_KEY}:${id}`, JSON.stringify([...songs, songId].slice(-500)));
+    }
+  } catch {}
+}
 
 export function BackButton({ songId, title }: { songId: string; title: string }) {
   const [state, setState] = useState<BackState>("idle");
   const [note, setNote] = useState<string | null>(null);
+  const pathname = usePathname();
+  // Whose "Backed" is on screen.
+  const backedBy = useRef<string[]>([]);
+  // Counts the session checks started, and the sign-ins and sign-outs heard, so that an
+  // answer for an account that has since gone is not used.
+  const checks = useRef(0);
+  const switches = useRef(0);
+
+  // Show Backed only for the signed-in account. Asked again on a new page, on a sign-in or
+  // sign-out, and when the tab is returned to, because the player bar's button stays
+  // mounted while accounts change.
+  useEffect(() => {
+    let live = true;
+    const check = async () => {
+      const asked = ++checks.current;
+      const ids = await currentBackerIds();
+      // Only the newest answer counts: an older one may be for the account before.
+      if (!live || asked !== checks.current || !ids) return;
+      const mine = ids.some((id) => backedBy.current.includes(id) || storedBacked(id).includes(songId));
+      backedBy.current = mine ? ids : [];
+      setState((s) => (s === "busy" ? s : mine ? "done" : s === "done" ? "idle" : s));
+    };
+    // After a sign-in or sign-out the old "Backed" comes off at once: if the read that
+    // follows fails, "Back" is the safe thing to show.
+    const changed = () => {
+      switches.current++;
+      setState((s) => (s === "done" ? "idle" : s));
+      setNote(null);
+      void check();
+    };
+    void check();
+    window.addEventListener("focus", check);
+    const unsubscribe = onSessionChange(changed);
+    return () => {
+      live = false;
+      unsubscribe();
+      window.removeEventListener("focus", check);
+    };
+  }, [songId, pathname]);
 
   const back = async () => {
     setState("busy");
+    const switchesBefore = switches.current;
     try {
       const res = await fetch("/api/partners/songchainn/support", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ kind: "song", id: songId }),
       });
-      const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; data?: { counted?: boolean } } | null;
+      const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; data?: { counted?: boolean; backerIds?: string[] } } | null;
       if (res.status === 401) {
         setState("signin");
         setNote("Sign in to back this song.");
@@ -58,6 +141,27 @@ export function BackButton({ songId, title }: { songId: string; title: string })
         setNote(json?.error ?? "Could not back it. Try again.");
         return;
       }
+      // Saved for the account the server accepted, not whoever is signed in by now.
+      const accepted = json.data?.backerIds ?? [];
+      rememberBacked(songId, accepted);
+      // Ask who is here now, and ask again if a newer check started while waiting.
+      let asked: number;
+      let viewer: string[] | null;
+      do {
+        asked = checks.current;
+        viewer = await currentBackerIds();
+      } while (asked !== checks.current);
+      // With no answer, the accepted account is taken to be here still, unless there
+      // has been a sign-in or sign-out since the tap.
+      const gone = viewer ? !viewer.some((id) => accepted.includes(id)) : switches.current !== switchesBefore;
+      if (gone) {
+        const mine = !!viewer && viewer.some((id) => storedBacked(id).includes(songId));
+        backedBy.current = mine && viewer ? viewer : [];
+        setState(mine ? "done" : "idle");
+        setNote(null);
+        return;
+      }
+      backedBy.current = accepted;
       setState("done");
       setNote(json.data?.counted ? `You are backing ${title}. It counts on SONGCHAINN too.` : "You already back this song. Once per person.");
     } catch {
@@ -80,12 +184,68 @@ export function BackButton({ songId, title }: { songId: string; title: string })
         <Flame className={`h-3.5 w-3.5 ${state === "done" ? "flame-pop" : ""}`} />
         {state === "done" ? "Backed" : state === "busy" ? "Backing" : "Back"}
       </button>
-      {note ? (
+      {note && state !== "idle" ? (
         <span role="status" className="max-w-[14rem] text-right text-[11px] text-muted">
-          {state === "signin" ? <a href="/profile" className="text-accent hover:underline">{note}</a> : note}
+          {state === "signin" ? <Link href="/profile" className="text-accent hover:underline">{note}</Link> : note}
         </span>
       ) : null}
     </div>
+  );
+}
+
+/** Previous, Shuffle, Repeat this song and Next for Sparkz's own player. */
+export function QueueControls({
+  shuffle,
+  onShuffle,
+  onNext,
+  onPrev,
+  repeatOne,
+  onRepeatOne,
+}: {
+  shuffle: boolean;
+  onShuffle: (on: boolean) => void;
+  onNext: () => void;
+  onPrev: () => void;
+  repeatOne: boolean;
+  onRepeatOne: (on: boolean) => void;
+}) {
+  const pill = "inline-flex min-h-9 items-center rounded-full border px-3 text-xs font-medium transition-colors";
+  const off = "border-border text-muted hover:border-accent hover:text-foreground";
+  const lit = "border-accent bg-accent/15 text-accent";
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <button type="button" onClick={onPrev} className={`${pill} ${off}`}>
+        Previous
+      </button>
+      <button type="button" onClick={() => onShuffle(!shuffle)} aria-pressed={shuffle} className={`${pill} ${shuffle ? lit : off}`}>
+        {shuffle ? "Shuffle on" : "Shuffle"}
+      </button>
+      <button type="button" onClick={() => onRepeatOne(!repeatOne)} aria-pressed={repeatOne} aria-label="Repeat this song" className={`${pill} ${repeatOne ? lit : off}`}>
+        {repeatOne ? "Repeat one" : "Repeat"}
+      </button>
+      <button type="button" onClick={onNext} className={`${pill} ${off}`}>
+        Next
+      </button>
+    </div>
+  );
+}
+
+/** Volume for Sparkz's own player, kept in this browser. */
+export function VolumeControl({ player }: { player: SongAudio }) {
+  return (
+    <label className="flex items-center gap-2 text-[11px] text-muted">
+      <span>Volume</span>
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.05}
+        value={player.volume}
+        onChange={(e) => player.setVolume(Number(e.target.value))}
+        aria-label="Volume"
+        className="h-1 w-24 cursor-pointer accent-[var(--accent)]"
+      />
+    </label>
   );
 }
 
@@ -111,7 +271,7 @@ export function SongProgress({ player, title }: { player: SongAudio; title: stri
 
 export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; label: string }) {
   const [playing, setPlaying] = useState<string | null>(null);
-  const player = useSongAudio();
+  const { player, tap } = useSongPlayer();
   if (songs.length === 0) return null;
 
   return (
@@ -128,7 +288,15 @@ export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; la
               ) : null}
               <button
                 type="button"
-                onClick={() => (s.audioUrl ? player.toggle(s.id, s.audioUrl) : setPlaying(open ? null : s.id))}
+                onClick={() => {
+                  if (s.audioUrl) {
+                    setPlaying(null);
+                    tap(s, songs);
+                  } else {
+                    player.stop();
+                    setPlaying(open ? null : s.id);
+                  }
+                }}
                 aria-label={sounding ? `Pause ${s.title}` : `Play ${s.title}`}
                 className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-black/40"
               >
@@ -145,23 +313,18 @@ export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; la
                 </span>
               </button>
               <div className="min-w-0 flex-1">
-                <a href={s.pageUrl} target="_blank" rel="noopener noreferrer" className="block truncate text-sm font-medium hover:text-accent">
+                <Link href={songHref(s)} className="block truncate text-sm font-medium hover:text-accent">
                   {s.title}
-                </a>
+                </Link>
                 <p className="truncate text-xs text-muted">
-                  {s.hearthHref ? <a href={s.hearthHref} className="hover:text-foreground">{s.artist}</a> : s.artist}
+                  {s.hearthHref ? <Link href={s.hearthHref} className="hover:text-foreground">{s.artist}</Link> : s.artist}
                   {s.weekLabel ? ` · ${s.weekLabel} this week` : ""}
                 </p>
                 <SparkCount n={s.plays} className="text-sm" />
               </div>
               <BackButton songId={s.id} title={s.title} />
             </div>
-            {open && own ? (
-              <div className="mt-2">
-                <SongProgress player={player} title={s.title} />
-                {player.error ? <p className="mt-1 text-[11px] text-muted">This song would not load here. <a href={s.pageUrl} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">Play it on SONGCHAINN</a></p> : null}
-              </div>
-            ) : open ? (
+            {open && !own ? (
               <div className="mt-2 overflow-hidden rounded-lg border border-border bg-card">
                 <iframe
                   src={s.embedUrl}

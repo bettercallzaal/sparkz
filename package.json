@@ -59,7 +59,7 @@
     "typescript": "^5"
   },
   "overrides": {
-    "@solana/errors@^8": {
+    "@solana/errors": {
       "commander": "^14.0.3"
     }
   }

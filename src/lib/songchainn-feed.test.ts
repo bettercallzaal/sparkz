@@ -154,3 +154,38 @@ test("listen: one failed artist is left out; a failed list is null", async () =>
   assert.deepEqual(one?.map((r) => r.hearth_slug), ["faith"]);
   assert.equal(await loadListenArtists(new Set(["faith"]), listenFetcher({})), null);
 });
+
+// A song shared by two artists that misses the first artist's top LISTEN_PER_ARTIST still
+// shows on the second artist's row (sparkz 626 follow-up).
+test("listen: a shared song outside the first artist's cap still shows on the next row", async () => {
+  const many = Array.from({ length: LISTEN_PER_ARTIST }, (_, i) => ({ ...song, id: `p${i}`, plays: 1000 + i }));
+  const collab = { ...song, id: "collab", plays: 5 };
+  const rows = await loadListenArtists(
+    new Set(["faith", "prp"]),
+    listenFetcher({
+      "/feed/artists.json": {
+        artists: [
+          { ...artist, id: "9", name: "PRP", slug: "prp", hearth_slug: "prp", plays: 90 },
+          { ...artist, plays: 10 },
+        ],
+      },
+      "/feed/prp.json": { artist: { ...artist, slug: "prp" }, songs: [...many, collab] },
+      "/feed/faith.json": { artist, songs: [collab, { ...song, id: "f1", plays: 1 }] },
+    }),
+  );
+  assert.deepEqual(rows?.map((r) => r.hearth_slug), ["prp", "faith"]);
+  assert.equal(rows?.[0].songs.length, LISTEN_PER_ARTIST);
+  assert.equal(rows?.[0].songs.some((s) => s.id === "collab"), false);
+  assert.deepEqual(rows?.[1].songs.map((s) => s.id), ["collab", "f1"]);
+});
+
+test("listen: a song listed twice in one artist's feed shows once", async () => {
+  const rows = await loadListenArtists(
+    new Set(["faith"]),
+    listenFetcher({
+      "/feed/artists.json": { artists: [artist] },
+      "/feed/faith.json": { artist, songs: [song, song, { ...song, id: "f1", plays: 1 }] },
+    }),
+  );
+  assert.deepEqual(rows?.[0].songs.map((s) => s.id), [song.id, "f1"]);
+});

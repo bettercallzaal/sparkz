@@ -85,6 +85,13 @@ export const CREATORZ_FOLD = {
   bio: "The builders and creators of The ZAO. Open-source tools for artists and the people who make things with them: ZAO MixZ, the ZAO bots, ZAOresearch and more.",
 } as const;
 
+// The name /zao shows for that Hearth: whatever the live row holds, so the page agrees with
+// the Hearth it links to whether the fold has run or not. With no readable row it keeps the
+// old name rather than claim a rename that may not have happened.
+export function creatorzName(hearths: readonly { slug: string; name: string }[]): string {
+  return hearths.find((h) => h.slug === CREATORZ_FOLD.slug)?.name ?? CREATORZ_FOLD.from_name;
+}
+
 // Live Hearths that had no owner on 12 Nov 2026 (read from /api/capsules). Filled only
 // where owner_fid IS NULL; an existing owner is never changed.
 export const OWNER_BACKFILL: { slug: string; owner_fid: number }[] = [

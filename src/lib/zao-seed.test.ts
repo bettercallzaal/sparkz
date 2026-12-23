@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CREATORZ_FOLD, OWNER_BACKFILL, ZAO_HEARTHS } from "./zao-seed";
+import { CREATORZ_FOLD, creatorzName, OWNER_BACKFILL, ZAO_HEARTHS } from "./zao-seed";
 import { ADMIN_FIDS } from "./admin-identities";
 import { ALPHA_FIDS } from "./alpha-access";
 
@@ -42,4 +42,14 @@ test("the fold renames only the old-named zao-devz row, to what the seed holds",
   assert.equal(CREATORZ_FOLD.from_name, "ZAO DEVZ");
   assert.equal(CREATORZ_FOLD.name, creatorz.name);
   assert.equal(CREATORZ_FOLD.bio, creatorz.bio);
+});
+
+test("the zao-devz card takes its name from the live row, before and after the fold", () => {
+  const other = { slug: "zabal", name: "ZABAL" };
+  assert.equal(creatorzName([other, { slug: "zao-devz", name: "ZAO DEVZ" }]), "ZAO DEVZ");
+  assert.equal(creatorzName([other, { slug: "zao-devz", name: "ZAO Creatorz" }]), "ZAO Creatorz");
+});
+
+test("with no readable zao-devz row the card does not claim the new name", () => {
+  assert.equal(creatorzName([]), "ZAO DEVZ");
 });

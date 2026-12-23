@@ -117,6 +117,16 @@ t("a later withdrawal with a short head fails", evaluate(H, [c(ok8), c(`I retrac
 t("a later withdrawal with no head fails", evaluate(H, [c(ok8), c("Withdrawing the CLEAN above.")]), false, /withdrawn/);
 t("a new exact CLEAN after a withdrawal passes", evaluate(H, [c(ok8), c("Withdrawing the CLEAN above."), c(ok8)]), true);
 
+// An edited CLEAN does not count: its text may not be what the grader posted.
+const at = (body, created_at, updated_at) => ({ ...c(body), created_at, updated_at });
+const T0 = "2026-12-23T10:00:00Z";
+const T1 = "2026-12-23T11:00:00Z";
+t("an unedited CLEAN with timestamps passes", evaluate(H, [at(ok8, T0, T0)]), true);
+t("an edited CLEAN fails", evaluate(H, [at(ok8, T0, T1)]), false, /was edited/);
+t("an older unedited CLEAN does not stand in for a later edited one",
+  evaluate(H, [at(ok8, T0, T0), at(ok8, T0, T1)]), false, /was edited/);
+t("a new unedited CLEAN after an edited one passes", evaluate(H, [at(ok8, T0, T1), at(ok8, T1, T1)]), true);
+
 // ORD-2525 item 4: an unreadable page must not leave an older pass standing.
 const env = { GITHUB_REPOSITORY: "o/r", PR_NUMBER: "1" };
 const fake = (failOn) => {

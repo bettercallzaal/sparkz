@@ -11,7 +11,8 @@
 //   [<lane>, <machine>] grader (...), head <40-hex>: **CLEAN**
 // Unbolded, trailing words ("pending"), quoted and "Example:" lines do not pass. The LAST
 // comment that names the full head decides. It also fails if that comment has a line starting
-// "withdrawn" (or retracted, revoked, rescinded), or a later comment withdraws it.
+// "withdrawn" (or retracted, revoked, rescinded), or a later comment withdraws it. An edited
+// CLEAN (updated_at differs from created_at) does not pass; post it again as a new comment.
 //
 // NEEDS_WORK wins (ORD-2387, ORD-2525): a comment that says needs work in any spelling and
 // names the head (7+ hex, any case) refuses, however many CLEANs come after it. This is read
@@ -89,6 +90,8 @@ export function evaluate(headSha, comments, priorStatuses = []) {
     return fail(stale ? `verdict at a stale head, none at ${short}` : `no verdict comment for head ${short}`);
   }
   if (cleanSha(ok[at].body) !== headSha) return fail(`latest comment naming ${short} has no exact CLEAN line`);
+  if (ok[at].updated_at !== ok[at].created_at)
+    return fail(`CLEAN comment for ${short} was edited; post it again as a new comment`);
   // A withdrawal need not name the full head: later comments count if they name it short, or say CLEAN.
   const withdrawn = WITHDRAWN_LINE.test(ok[at].body) || ok.slice(at + 1).some(
     (c) => WITHDRAWS.test(c.body) && (namesHead(c.body, headSha) || /\bCLEAN\b/i.test(c.body)),

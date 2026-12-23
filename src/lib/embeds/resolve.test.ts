@@ -195,3 +195,17 @@ test("SONGCHAINN pages that are not one song never become a player", () => {
     assert.equal(hit ? hit.provider.embed(hit.url) : null, null, u);
   }
 });
+
+test("a saved songchainn.xyz link is read and stored on songchainn.com, never on the lapsed address", async () => {
+  for (const [raw, stored] of [
+    ["https://songchainn.xyz/n3m3sis/block-is-hot", "https://www.songchainn.com/n3m3sis/block-is-hot"],
+    ["https://www.songchainn.xyz/embed/n3m3sis/block-is-hot", "https://www.songchainn.com/embed/n3m3sis/block-is-hot"],
+    ["https://songchainn.xyz:443/n3m3sis/block-is-hot", "https://www.songchainn.com/n3m3sis/block-is-hot"],
+    ["https://songchainn.xyz/n3m3sis", "https://www.songchainn.com/n3m3sis"],
+  ]) {
+    const seen: string[] = [];
+    const snap = await resolveMedia(raw, { fetchFn: fakeFetch({}, seen), lookupFn: publicDns });
+    assert.equal(snap.url, stored, raw);
+    assert.deepEqual(seen, [stored], raw);
+  }
+});

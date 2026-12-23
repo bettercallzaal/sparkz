@@ -77,7 +77,10 @@ export async function POST(req: NextRequest) {
           throw err;
         }
       }
-      if (media.length) meta.media = media;
+      // An old songchainn.xyz link resolves to its songchainn.com address, so two typed links
+      // can give one snapshot address; keep the first (the page keys on it).
+      const unique = media.filter((m, i) => media.findIndex((x) => x.url === m.url) === i);
+      if (unique.length) meta.media = unique;
       else delete meta.media;
     }
 

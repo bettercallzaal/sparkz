@@ -2,6 +2,7 @@ import { lookup as dnsLookup } from "node:dns/promises";
 import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
 import { Readable } from "node:stream";
+import { songchainnLink } from "../songchainn-site";
 import { providerFor, type ProviderId } from "./providers";
 
 // Turns a link into a media snapshot (research doc 2491, PR 1). Resolved once, when an owner
@@ -205,7 +206,12 @@ const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim().slice(
 const httpsOrNull = (v: unknown) => (typeof v === "string" && /^https:\/\//.test(v) ? v : null);
 
 /** Resolve a link into a snapshot. Throws EmbedError for links that cannot be shown. */
-export async function resolveMedia(raw: string, deps: ResolveDeps = {}): Promise<MediaSnapshot> {
+export async function resolveMedia(input: string, deps: ResolveDeps = {}): Promise<MediaSnapshot> {
+  // songchainn.xyz lapsed: move such a link to songchainn.com before it is read or stored. The
+  // parsed form is checked so ":443" cannot slip past; every other link stays as typed.
+  const parsed = URL.canParse(input) ? new URL(input).href : input;
+  const moved = songchainnLink(parsed);
+  const raw = moved === parsed ? input : moved;
   const hit = providerFor(raw);
   if (hit) {
     const { provider: p, url } = hit;

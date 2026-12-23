@@ -19,6 +19,9 @@ jobs:
           node-version: 20
       - name: Install (clean, from the lockfile)
         run: npm ci
+      # legacy-peer-deps lets npm ci pass with a peer outside its declared range.
+      - name: Peer range check (@base-org/account, reads the lockfile only)
+        run: npm ls --package-lock-only @base-org/account --all
       - name: Audit (fails on a critical advisory in production dependencies)
         run: npm audit --omit=dev --audit-level=critical
       - name: Typecheck

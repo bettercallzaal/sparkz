@@ -14,7 +14,7 @@ test("only a Google client id counts", () => {
   process.env.SPARKZ_GOOGLE_WEB_CLIENT_ID = "off";
   assert.equal(googleWebClientId(), null);
   delete process.env.SPARKZ_GOOGLE_WEB_CLIENT_ID;
-  assert.match(googleWebClientId() ?? "", /^541798318088-/, "the built-in id shared with SONGCHAINN");
+  assert.match(googleWebClientId() ?? "", /^561544149402-/, "the built-in Sparkz id");
   process.env.SPARKZ_GOOGLE_WEB_CLIENT_ID = " 123-web.apps.googleusercontent.com ";
   assert.equal(googleWebClientId(), "123-web.apps.googleusercontent.com");
 });

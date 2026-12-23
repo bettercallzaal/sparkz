@@ -11,6 +11,10 @@ const saved = (o: object) => JSON.stringify({ state: "s1", link: false, next: nu
 test("only a Google client id counts", () => {
   process.env.SPARKZ_GOOGLE_WEB_CLIENT_ID = "https://evil.example/";
   assert.equal(googleWebClientId(), null);
+  process.env.SPARKZ_GOOGLE_WEB_CLIENT_ID = "off";
+  assert.equal(googleWebClientId(), null);
+  delete process.env.SPARKZ_GOOGLE_WEB_CLIENT_ID;
+  assert.match(googleWebClientId() ?? "", /^541798318088-/, "the built-in id shared with SONGCHAINN");
   process.env.SPARKZ_GOOGLE_WEB_CLIENT_ID = " 123-web.apps.googleusercontent.com ";
   assert.equal(googleWebClientId(), "123-web.apps.googleusercontent.com");
 });

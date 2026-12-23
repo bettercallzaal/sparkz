@@ -188,9 +188,9 @@ export default function ZaoPage() {
       <section id="hat">
         <h2 className="text-xl font-bold mb-2">Get your member badge</h2>
         <p className="text-muted text-sm mb-5 leading-relaxed">
-          Membership in The ZAO is a member badge that stays with you and cannot be
-          transferred. The badge is free. Claiming it takes one confirm from the account you
-          sign in with, and you cover a small processing fee of a fraction of a cent.
+          Membership in The ZAO is a member badge, the ZAO Member hat below, that stays with you
+          and cannot be transferred. The badge is free. To claim it you connect a wallet and
+          confirm in it, and you cover a small processing fee of a fraction of a cent.
         </p>
         <FirstHat />
       </section>
@@ -199,8 +199,9 @@ export default function ZaoPage() {
       <section id="join">
         <h2 className="text-xl font-bold mb-2">Join the team</h2>
         <p className="text-muted text-sm mb-5 leading-relaxed">
-          Put your name on a ZAO Hearth. Nothing to buy and nothing to sign in with; the form asks for the account address where your credit should go. This is the
-          team list: the people who were here from the start.
+          Put your name on a ZAO Hearth. Nothing to buy and no wallet to connect: you type your
+          wallet address (0x, on Base) into the form. This is the team list: the people who were
+          here from the start.
         </p>
         <JoinTeamForm sparks={PROJECTS.map(({ slug, name }) => ({ slug, name }))} />
       </section>

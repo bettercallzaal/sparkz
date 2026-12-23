@@ -142,6 +142,21 @@ export function fakeClient(tables: FakeTables, unique: FakeUnique = {}) {
   return {
     from: (table: string) => new FakeQuery(tables, table, unique),
     async rpc(name: string, args: Record<string, unknown>) {
+      // The same rules and order as claim_event_ticket in migration 0036, whose own test is
+      // supabase/tests/0036_event_tickets.sql.
+      if (name === "claim_event_ticket") {
+        const answer = (outcome: string, ticket_id: unknown = null) => ({ data: [{ outcome, ticket_id }], error: null });
+        const ev = (tables.hearth_events ??= []).find((e) => e.id === args.p_event_id);
+        if (!ev) return answer("missing");
+        const tickets = (tables.event_tickets ??= []);
+        const mine = tickets.find((t) => t.event_id === ev.id && t.holder_id === args.p_holder_id);
+        if (mine) return answer("already", mine.id);
+        if (ev.cancelled_at || Date.parse(String(ev.ends_at)) <= Date.now()) return answer("closed");
+        if (tickets.filter((t) => t.event_id === ev.id).length >= Number(ev.capacity)) return answer("full");
+        const id = crypto.randomUUID();
+        tickets.push({ id, event_id: ev.id, holder_id: args.p_holder_id, door_name: String(args.p_door_name).trim(), claimed_at: new Date().toISOString(), checked_in_at: null });
+        return answer("claimed", id);
+      }
       if (name !== "join_waitlist_with_limits") throw new Error(`unsupported fake rpc ${name}`);
       const rows = (tables.waitlist ??= []);
       const now = Date.now();

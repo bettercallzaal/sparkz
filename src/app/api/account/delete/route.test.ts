@@ -418,3 +418,18 @@ test("more backing rows than the server returns per query: every one is anonymis
   }
   assert.equal(tables.hearth_backers.filter((b) => b.backer_id === `fid:${ME}` || b.backer_id === `acct:${ACCOUNT}`).length, 0);
 });
+
+test("an FID session: event tickets it holds go, name included; events it set up stay without the link", async () => {
+  tables.event_tickets = [
+    { id: "e1", event_id: "ev", holder_id: `fid:${ME}`, door_name: "My Name" },
+    { id: "e2", event_id: "ev", holder_id: `fid:${OTHER}`, door_name: "Theirs" },
+  ];
+  tables.hearth_events = [
+    { id: "ev", hearth_id: THEIRS, created_by: `fid:${ME}`, name: "Night" },
+    { id: "ev2", hearth_id: THEIRS, created_by: `fid:${OTHER}`, name: "Day" },
+  ];
+  const { POST } = await import("./route");
+  assert.equal((await POST(req({ fid: ME }))).status, 200);
+  assert.deepEqual(tables.event_tickets.map((t) => t.id), ["e2"]);
+  assert.deepEqual(tables.hearth_events.map((e) => e.created_by), ["deleted", `fid:${OTHER}`]);
+});

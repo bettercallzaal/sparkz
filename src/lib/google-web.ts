@@ -53,7 +53,7 @@ export function readGoogleReturn(hash: string, saved: string | null): GoogleRetu
   } catch {
     attempt = null;
   }
-  const next = safeReturnPath(attempt?.next) ?? "/me";
+  const next = safeReturnPath(attempt?.next) ?? "/profile";
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   if (!attempt || typeof attempt.state !== "string" || !attempt.state || params.get("state") !== attempt.state) {
     return { ok: false, cancelled: false, next };

@@ -32,7 +32,7 @@ test("a good return gives the token and where to go", () => {
   assert.deepEqual(readGoogleReturn("#state=s1&id_token=a.b.c", saved({ next: "/c/zabal#boost", link: true })), {
     ok: true, idToken: "a.b.c", link: true, next: "/c/zabal#boost",
   });
-  assert.equal(readGoogleReturn("#state=s1&id_token=a.b.c", saved({})).next, "/me");
+  assert.equal(readGoogleReturn("#state=s1&id_token=a.b.c", saved({})).next, "/profile");
 });
 
 test("a return this browser did not start is refused", () => {
@@ -43,5 +43,5 @@ test("a return this browser did not start is refused", () => {
 });
 
 test("saying no at Google goes back quietly, and never to another site", () => {
-  assert.deepEqual(readGoogleReturn("#state=s1&error=access_denied", saved({ next: "//evil.example" })), { ok: false, cancelled: true, next: "/me" });
+  assert.deepEqual(readGoogleReturn("#state=s1&error=access_denied", saved({ next: "//evil.example" })), { ok: false, cancelled: true, next: "/profile" });
 });

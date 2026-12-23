@@ -24,22 +24,29 @@ test("no em dashes or emojis", () => {
   assert.doesNotMatch(all, /\p{Extended_Pictographic}/u);
 });
 
-test("Member badges says only that it opens soon, and no tech names the sign-in or bounties", () => {
-  const badges = COMING.filter((c) => /badge/i.test(c.title + c.body));
-  assert.deepEqual(badges, [{ title: "Member badges", body: "Member badges open soon." }]);
-  assert.ok(!FEATURES.some((f) => /\b(hats?|badges?)\b/i.test(f.title + f.body)));
-  assert.ok(!COMING.some((c) => /\bhats?\b/i.test(c.title + c.body)));
-  const copy = [...FEATURES, ...COMING].map((f) => f.title + " " + f.body).join("\n");
-  assert.doesNotMatch(copy, /wallet|farcaster|\bbase\b/i);
+test("Hats says only that it opens soon", () => {
+  const hats = COMING.filter((c) => /hat/i.test(c.title + c.body));
+  assert.deepEqual(hats, [{ title: "Hats", body: "Hats open soon." }]);
+  assert.ok(!FEATURES.some((f) => /\bhats?\b/i.test(f.title + f.body)));
 });
 
-test("the sign-in copy matches the app: Apple stays in the iPhone app, only GitHub is missing", () => {
+test("the bounty copy says who pays and does not promise an amount on every bounty", () => {
+  // hearth-bounties.ts returns chain: null when the chain read fails, so no amount shows.
+  const bounties = FEATURES.find((f) => f.id === "bounties");
+  assert.ok(bounties);
+  assert.match(bounties.body, /pay the reward themselves/);
+  assert.doesNotMatch(bounties.body, /amount shows/i);
+});
+
+test("the sign-in copy matches the app: Apple stays in the iPhone app, Google and GitHub are missing", () => {
   // OtherSignIn.tsx: in the iPhone app the web buttons are hidden, Apple shows as a native button.
+  // The web ways are named plainly so nobody has to guess which account counts.
   const signIn = FEATURES.find((f) => f.id === "sign-in");
   assert.ok(signIn);
   assert.doesNotMatch(signIn.body, /Apple and GitHub buttons are hidden|Apple[^.]*\bhidden\b/i);
   assert.match(signIn.body, /iPhone app, Apple sign-in uses the phone's own Apple button/);
-  assert.match(signIn.body, /GitHub is not offered there yet/);
+  for (const way of ["Farcaster", "crypto wallet", "Apple", "Google", "GitHub"]) assert.match(signIn.body, new RegExp(way));
+  assert.match(signIn.body, /Google and GitHub are not offered there yet/);
 });
 
 test("every live feature has at least one link", () => {

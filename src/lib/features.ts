@@ -48,12 +48,14 @@ export const FEATURES: readonly Feature[] = [
     ],
   },
   // src/app/_components/OtherSignIn.tsx; live GET /api/auth/providers: apple and github on,
-  // email and google off. The iPhone app hides the web buttons; Apple shows there as the
-  // phone's own Apple button (native.ts nativeAppleAvailable), and GitHub is not offered yet.
+  // email off; Google is on for the website through googleWeb (lib/google-web.ts) even while
+  // providers.google reads false. The iPhone app hides the web buttons; Apple shows there as
+  // the phone's own Apple button (native.ts nativeAppleAvailable), and Google (no googleNative)
+  // and GitHub are not offered yet.
   {
     id: "sign-in",
     title: "Sign in your way",
-    body: "On the web: sign in with Apple, GitHub or an account you already use. In the iPhone app, Apple sign-in uses the phone's own Apple button, and GitHub is not offered there yet.",
+    body: "On the web: sign in with Farcaster, a crypto wallet, Apple, Google or GitHub. In the iPhone app, Apple sign-in uses the phone's own Apple button, and Google and GitHub are not offered there yet.",
     links: [{ label: "Sign in", href: "/profile" }],
   },
   // src/app/api/boost/route.ts: any signed-in person can boost (ALPHA_LOCK is false in
@@ -68,7 +70,7 @@ export const FEATURES: readonly Feature[] = [
   {
     id: "bounties",
     title: "Bounties with poidh",
-    body: "Every Hearth has a Bounties tab. Owners post open bounties and pay the reward themselves from their own account. The amount shows on each bounty. Sparkz never holds the reward.",
+    body: "Every Hearth has a Bounties tab. Owners post open bounties and pay the reward themselves from their own account. Sparkz never holds the reward.",
     links: [{ label: "How bounties work", href: "/colabs" }],
   },
   // src/app/empire/, /colabs; live.
@@ -124,7 +126,7 @@ export const COMING: readonly { title: string; body: string }[] = [
     title: "Credit for every merged pull request",
     body: "Each merged PR becomes a contribution record, credited through the Respect Game.",
   },
-  { title: "Member badges", body: "Member badges open soon." },
+  { title: "Hats", body: "Hats open soon." },
 ];
 
 export const MCP_TOOLS: readonly { name: string; does: string }[] = [

@@ -18,7 +18,7 @@
 // names the head (7+ hex, any case) refuses, however many CLEANs come after it. This is read
 // loosely on purpose, so it also catches a note such as "fixed the NEEDS_WORK, head is <sha>".
 // Not blocking: an exact or legacy CLEAN at this head that mentions one in its body, and a
-// verdict line about another head. Only a new head clears it.
+// verdict line that names only other heads. Only a new head clears it.
 //
 // Sticky (Codex, d3b448d9): every NEEDS_WORK failure this gate publishes starts its status
 // description with "NEEDS_WORK at". On each run the gate reads its own earlier statuses on the
@@ -61,7 +61,7 @@ export function needsWorkAt(headSha, comments) {
     const g = v ? null : LEGACY_FORM.exec(line);
     const sha = (v?.[1] || g?.[2] || "").toLowerCase();
     const word = (v?.[2] || g?.[1] || "").toUpperCase();
-    if (sha && !head.startsWith(sha)) continue; // a verdict about another head
+    if (sha && !namesHead(line, head)) continue; // the verdict line names only other heads
     if (word === "CLEAN" && !NEEDS.test(line.replace(EARLIER_NEEDS, ""))) continue;
     if (sha || namesHead(c.body, head)) out.push(line.trim().slice(0, 160));
   }

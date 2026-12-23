@@ -106,6 +106,14 @@ t("a legacy VERDICT: CLEAN whose body says NEEDS_WORK does not block",
 t("an old-head NEEDS_WORK that also names this head does not block",
   evaluate(H, [c(`VERDICT: NEEDS_WORK at ${H2.slice(0, 8)}\n\nmerge base ${H}`), c(ok8)]), true);
 
+// A verdict line can name an older head before the one it grades. Skip it only if no head on it matches.
+for (const [name, body] of [
+  ["an older head named before the graded one", `Seat evaluator re-verdict (fix after head ${H2.slice(0, 8)}), head ${H}: **NEEDS_WORK**`],
+  ["this head named before an older one", `Seat evaluator verdict (x), head ${H.slice(0, 8)}: NEEDS_WORK, was head ${H2.slice(0, 8)}`],
+  ["a legacy line naming an older head first", `VERDICT: NEEDS_WORK at ${H2.slice(0, 8)}, still broken at ${H.slice(0, 8)}`],
+  ["a line that opens with 'CLEAN up after head'", `Seat evaluator re-verdict (CLEAN up after head ${H2.slice(0, 8)}), head ${H}: **NEEDS_WORK**`],
+]) t(`${name}: NEEDS_WORK after CLEAN fails`, evaluate(H, [c(ok8), c(body)]), false, NW);
+
 // ORD-2525 item 3: withdrawn, pending or example CLEAN is not CLEAN.
 const EX = /exact CLEAN line|no verdict/;
 t("an example line is not a verdict", evaluate(H, [c(`Example: ${ok8}`)]), false, EX);
@@ -152,6 +160,26 @@ for (const [name, failOn] of [["comments", "/comments"], ["statuses", "/statuses
   assert.deepEqual(f.posted.map((p) => p.state), ["pending", "success"]);
   console.log(`ok ${++n} - a readable PR posts pending then success`);
 }
+// Comments and statuses past the first page of 100 are read.
+const paged = async (comments, statuses = []) => {
+  const posted = [];
+  await run(env, async (path, init) => {
+    if (init?.method === "POST") return posted.push(JSON.parse(init.body));
+    if (path.includes("/pulls/")) return { head: { sha: H } };
+    const rows = path.includes("/comments") ? comments : statuses;
+    const page = Number(new URL(path, "https://x").searchParams.get("page"));
+    return rows.slice((page - 1) * 100, page * 100);
+  });
+  return posted.at(-1);
+};
+const filler = Array.from({ length: 100 }, () => c("chatter"));
+assert.equal((await paged([...filler, c(ok8)])).state, "success");
+console.log(`ok ${++n} - a CLEAN on comment page 2 passes`);
+assert.match((await paged([c(ok8), ...filler.slice(1), c(seat(H, "**NEEDS_WORK**"))])).description, NW);
+console.log(`ok ${++n} - a NEEDS_WORK on comment page 2 fails`);
+assert.match((await paged([c(ok8)], [...Array(100).fill(st("success", "CLEAN")), nwStatus])).description, /was recorded/);
+console.log(`ok ${++n} - a recorded NEEDS_WORK on status page 2 sticks`);
+
 const yml = readFileSync(new URL("../workflows/grade-gate.yml", import.meta.url), "utf8");
 assert.match(yml, /types: \[created, edited, deleted\]/);
 console.log(`ok ${++n} - deleting a comment re-runs the check`);

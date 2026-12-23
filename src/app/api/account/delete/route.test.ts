@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { SESSION_COOKIE, mintSession, mintAddressSession, mintAccountSession } from "@/lib/session";
 import { setServiceClientForTests } from "@/lib/supabase/server";
-import { fakeClient, type FakeTables } from "@/lib/db/fake-client";
+import { fakeClient, setFakeMaxRows, type FakeTables } from "@/lib/db/fake-client";
 
 // In-app account deletion (App Store guideline 5.1.1(v)), against an in-memory database.
 const KEY = "test-only-session-secret-0123456789abcdef"; // throwaway, never a real secret
@@ -13,7 +13,8 @@ const THIRD = 9000;
 const WALLET = "0x" + "ab".repeat(20);
 const ACCOUNT = "44444444-4444-4444-8444-444444444444";
 // ME's own Farcaster record on the Hypersnap node (stubbed fetch below): its username and
-// the primary address it set. team_signups has no fid, so the delete matches through these.
+// the primary address it set. team_signups has no fid, so the delete matches through the
+// primary address (never the free-text handle).
 const MY_USERNAME = "me-name";
 const MY_PRIMARY = "0x" + "cd".repeat(20);
 const AWAKE = "11111111-1111-4111-8111-111111111111";
@@ -29,6 +30,7 @@ let nodeDown = false;
 
 afterEach(() => {
   globalThis.fetch = realFetch;
+  setFakeMaxRows(null);
   nodeDown = false;
 });
 
@@ -51,8 +53,8 @@ beforeEach(() => {
     ],
     team_signups: [
       { id: "t1", hearth_id: THEIRS, wallet: WALLET, name: "x" },
-      // ME signed up with only a Farcaster session: by handle (typed in another case) and
-      // by its primary address.
+      // Someone typed ME's handle (in another case) with their own wallet: not ME's row.
+      // ME's own row is the one with its primary address.
       { id: "t2", hearth_id: THEIRS, wallet: "0x" + "11".repeat(20), name: "me", handle: "Me-Name" },
       { id: "t3", hearth_id: AWAKE, wallet: MY_PRIMARY, name: "me", handle: null },
       // Someone else, whose handle only starts like ME's.
@@ -184,11 +186,12 @@ test("an FID session: Hearths it opened lose the email and IP hash saved at crea
   assert.deepEqual(asleep?.metadata, { review: "approved", farcaster: { username: "mine" } });
 });
 
-test("an FID session (no wallet): team sign-ups matched by its Farcaster username and primary address go", async () => {
+test("an FID session (no wallet): team sign-ups on its Farcaster primary address go; a similar or equal handle on another wallet stays", async () => {
   const { POST } = await import("./route");
   const res = await POST(req({ fid: ME }));
   assert.equal(res.status, 200);
-  assert.deepEqual(tables.team_signups.map((t) => t.id), ["t1", "t4"]);
+  assert.deepEqual(tables.team_signups.map((t) => t.id), ["t1", "t2", "t4"]);
+  assert.equal(tables.team_signups.find((t) => t.id === "t2")?.handle, "Me-Name");
 });
 
 test("an FID session with the Farcaster node down: the rest of the delete still runs", async () => {
@@ -278,4 +281,140 @@ test("two deleted accounts that boosted the same Hearth stay distinct (boost uni
   const boosts = tables.hearth_backers.filter((b) => b.kind === "boost" && b.hearth_id === THEIRS);
   assert.equal(boosts.length, 4);
   assert.equal(new Set(boosts.map((b) => b.backer_id)).size, boosts.length);
+});
+
+test("every identity key of the account is covered, not only the session's", async () => {
+  // A Farcaster session whose Sparkz account also has a wallet, an email and its own id.
+  const LINKED = "0x" + "9a".repeat(20);
+  tables.accounts = [{ id: ACCOUNT }];
+  tables.account_identities = [
+    { account_id: ACCOUNT, provider: "farcaster", subject: String(ME) },
+    { account_id: ACCOUNT, provider: "wallet", subject: LINKED },
+    { account_id: ACCOUNT, provider: "email", subject: "me@x.y" },
+  ];
+  tables.hearth_backers.push(
+    { id: "a1", hearth_id: THEIRS, backer_kind: "user", backer_id: `acct:${ACCOUNT}`, kind: "boost", metadata: { ip_hash: "h" } },
+    { id: "a2", hearth_id: THEIRS, backer_kind: "wallet", backer_id: LINKED, kind: "collectable", metadata: { email: "me@x.y", edition: 1 } },
+  );
+  tables.team_signups.push({ id: "t5", hearth_id: THEIRS, wallet: LINKED, name: "me" });
+  tables.content_reports.push({ id: "r4", reporter_id: LINKED, target_type: "hearth", target_id: THEIRS, hearth_id: THEIRS });
+  tables.user_blocks.push({ id: "k4", blocker_id: `acct:${ACCOUNT}`, blocked_id: `fid:${OTHER}` });
+  tables.follows.push({ follower_id: LINKED, followee_id: `fid:${OTHER}` }, { follower_id: `fid:${OTHER}`, followee_id: `acct:${ACCOUNT}` });
+  tables.hearths.push({ id: "55555555-5555-4555-8555-555555555555", slug: "linked-asleep", name: "L", status: "dormant", owner_wallet: LINKED, metadata: { owner_email: "me@x.y" } });
+  const { POST } = await import("./route");
+  const res = await POST(req({ fid: ME }));
+  assert.equal(res.status, 200);
+  assert.equal(tables.hearth_backers.find((b) => b.id === "a1")?.backer_id, "deleted:a1");
+  const a2 = tables.hearth_backers.find((b) => b.id === "a2");
+  assert.equal(a2?.backer_id, LINKED);
+  assert.deepEqual(a2?.metadata, { edition: 1 });
+  assert.equal(tables.team_signups.some((t) => t.id === "t5"), false);
+  assert.equal(tables.content_reports.some((r) => r.id === "r4"), false);
+  assert.equal(tables.user_blocks.some((b) => b.id === "k4"), false);
+  assert.deepEqual(tables.follows, [{ follower_id: `fid:${OTHER}`, followee_id: `fid:${THIRD}` }]);
+  assert.equal(tables.hearths.find((h) => h.slug === "linked-asleep")?.owner_wallet, null);
+  assert.deepEqual(tables.hearths.find((h) => h.slug === "linked-asleep")?.metadata, {});
+  assert.equal(tables.accounts.length, 0);
+  assert.equal(tables.account_identities.length, 0);
+});
+
+test("an awake Hearth owned by a linked wallet blocks the delete and nothing is removed", async () => {
+  const LINKED = "0x" + "9a".repeat(20);
+  tables.accounts = [{ id: ACCOUNT }];
+  tables.account_identities = [
+    { account_id: ACCOUNT, provider: "farcaster", subject: String(ME) },
+    { account_id: ACCOUNT, provider: "wallet", subject: LINKED },
+  ];
+  tables.hearths.push({ id: "66666666-6666-4666-8666-666666666667", slug: "linked-awake", name: "LA", status: "spark", owner_wallet: LINKED });
+  const { POST } = await import("./route");
+  assert.equal((await POST(req({ fid: ME }))).status, 409);
+  assert.equal(tables.accounts.length, 1);
+  assert.equal(tables.follows.length, 3);
+});
+
+// A client that fails the first delete (or update) on one table, then behaves.
+function failingOnce(table: string, op: "delete" | "update") {
+  const base = fakeClient(tables) as unknown as { from: (t: string) => Record<string, unknown> };
+  let armed = true;
+  return {
+    ...base,
+    from(t: string) {
+      const q = base.from(t) as Record<string, (...a: unknown[]) => Record<string, unknown>>;
+      if (t !== table) return q;
+      const orig = q[op].bind(q);
+      q[op] = (...a: unknown[]) => {
+        const r = orig(...a);
+        if (armed) {
+          armed = false;
+          r.then = (ok: (v: unknown) => unknown, fail: (e: unknown) => unknown) =>
+            Promise.resolve({ data: null, error: { message: "boom" } }).then(ok, fail);
+        }
+        return r;
+      };
+      return q;
+    },
+  };
+}
+
+test("a retry after a failure part way completes the delete", async () => {
+  tables.accounts = [{ id: ACCOUNT }];
+  tables.account_identities = [
+    { account_id: ACCOUNT, provider: "farcaster", subject: String(ME) },
+    { account_id: ACCOUNT, provider: "email", subject: "me@x.y" },
+  ];
+  setServiceClientForTests(failingOnce("follows", "delete"));
+  const { POST } = await import("./route");
+  assert.equal((await POST(req({ fid: ME }))).status, 500);
+  // Part way: the account is still there to be found, and the session is not cleared.
+  assert.equal(tables.accounts.length, 1);
+  assert.equal((await POST(req({ fid: ME }))).status, 200);
+  assert.equal(tables.accounts.length, 0);
+  assert.equal(tables.account_identities.length, 0);
+  assert.equal(tables.hearth_backers.find((b) => b.id === "b1")?.backer_id, "deleted:b1");
+  assert.deepEqual(tables.follows, [{ follower_id: `fid:${OTHER}`, followee_id: `fid:${THIRD}` }]);
+  assert.equal(tables.hearths.find((h) => h.id === ASLEEP)?.owner_fid, null);
+});
+
+test("a retry after the account row failed to delete leaves no orphan account", async () => {
+  tables.accounts = [{ id: ACCOUNT }];
+  tables.account_identities = [
+    { account_id: ACCOUNT, provider: "farcaster", subject: String(ME) },
+    { account_id: ACCOUNT, provider: "email", subject: "me@x.y" },
+  ];
+  setServiceClientForTests(failingOnce("accounts", "delete"));
+  const { POST } = await import("./route");
+  assert.equal((await POST(req({ fid: ME }))).status, 500);
+  assert.equal((await POST(req({ fid: ME }))).status, 200);
+  assert.equal(tables.accounts.length, 0);
+  assert.equal(tables.account_identities.length, 0);
+});
+
+test("more backing rows than the server returns per query: every one is anonymised (Codex, 1fee09a3)", async () => {
+  // PostgREST caps each select (Supabase max-rows). Set the cap far below the row count, so
+  // one unpaginated read across all identities would leave rows linked to the person.
+  setFakeMaxRows(3);
+  const MANY = 23;
+  const pad = (i: number) => String(i).padStart(3, "0");
+  for (let i = 0; i < MANY; i++) {
+    tables.hearth_backers.push(
+      { id: `mf${pad(i)}`, hearth_id: THEIRS, backer_kind: "user", backer_id: `fid:${ME}`, kind: "boost", metadata: { ip_hash: `f${i}` } },
+      { id: `mw${pad(i)}`, hearth_id: THEIRS, backer_kind: "wallet", backer_id: WALLET, kind: "backing", amount_or_qty: i, metadata: { email: `w${i}@x.y`, tier: "t" } },
+      { id: `ma${pad(i)}`, hearth_id: THEIRS, backer_kind: "user", backer_id: `acct:${ACCOUNT}`, kind: "boost", metadata: { fid: ME } },
+    );
+  }
+  const { POST } = await import("./route");
+  const res = await POST(req({ account: { accountId: ACCOUNT, fid: ME, address: WALLET } }));
+  assert.equal(res.status, 200);
+  setFakeMaxRows(null);
+  assert.equal(tables.hearth_backers.length, ROWS + 3 * MANY, "no backing row is deleted");
+  for (const b of tables.hearth_backers) {
+    const id = String(b.id);
+    if (id.startsWith("mf") || id.startsWith("ma")) {
+      assert.equal(b.backer_id, `deleted:${id}`, `${id} is anonymised`);
+    } else if (id.startsWith("mw")) {
+      assert.equal(b.backer_id, WALLET, `${id} keeps the wallet`);
+      assert.deepEqual(b.metadata, { tier: "t" }, `${id} loses personal metadata`);
+    }
+  }
+  assert.equal(tables.hearth_backers.filter((b) => b.backer_id === `fid:${ME}` || b.backer_id === `acct:${ACCOUNT}`).length, 0);
 });

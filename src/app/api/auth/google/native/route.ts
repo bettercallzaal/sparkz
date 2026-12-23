@@ -15,7 +15,7 @@ import {
 import { linkTo, signInWith, type AccountView } from "@/lib/accounts";
 import { accountSessionValue } from "@/lib/account-sign-in";
 import { APPLE_NONCE_MAX_AGE, consumeStoredNonce, newNonce, storeNonce } from "@/lib/apple-native";
-import { GOOGLE_NONCE_COOKIE, googleNativeEnabled, verifyGoogleIdToken } from "@/lib/google-native";
+import { GOOGLE_NONCE_COOKIE, googleTokenEnabled, verifyGoogleIdToken } from "@/lib/google-native";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +31,9 @@ export const dynamic = "force-dynamic";
 //      user's account, or with link: true add Google to the signed-in person's account.
 //      The same Google user gets the same account as the web flow (provider "google").
 //
-// 404 until SPARKZ_GOOGLE_IOS_CLIENT_ID (a public id, not a secret) is set.
+// The website posts here too, from /auth/google (lib/google-web.ts).
+//
+// 404 until the iOS or the web client id (public ids, not secrets) is set.
 
 const bodySchema = z
   .object({
@@ -57,7 +59,7 @@ export async function GET(req: NextRequest) {
   try {
     const crossSite = forbidCrossSite(req);
     if (crossSite) return crossSite;
-    if (!sessionConfigured() || !googleNativeEnabled()) return notFound();
+    if (!sessionConfigured() || !googleTokenEnabled()) return notFound();
     if (memoryLimitHit(`auth:${clientIpHash(req)}`, SIGN_IN_LIMIT, SIGN_IN_WINDOW_MS)) {
       return tooManyRequests("Too many sign-in attempts. Wait a few minutes and try again.");
     }
@@ -76,7 +78,7 @@ export async function POST(req: NextRequest) {
   try {
     const crossSite = forbidCrossSite(req);
     if (crossSite) return crossSite;
-    if (!sessionConfigured() || !googleNativeEnabled()) return notFound();
+    if (!sessionConfigured() || !googleTokenEnabled()) return notFound();
     if (memoryLimitHit(`auth:${clientIpHash(req)}`, SIGN_IN_LIMIT, SIGN_IN_WINDOW_MS)) {
       return tooManyRequests("Too many sign-in attempts. Wait a few minutes and try again.");
     }

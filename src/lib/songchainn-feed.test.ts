@@ -10,8 +10,8 @@ import {
   loadScArtists,
   loadScSignal,
   songEmbedUrl,
-  songPageUrl,
 } from "./songchainn-feed";
+import { SONGCHAINN_SITE } from "./songchainn-site";
 
 const artist = {
   id: "8",
@@ -75,18 +75,17 @@ test("one artist with their songs; an unsafe slug is never fetched", async () =>
     asked = url;
     return new Response(JSON.stringify({ artist, songs: [song] }));
   });
-  assert.equal(asked, "https://www.songchainn.xyz/feed/faith.json");
+  assert.equal(asked, `${SONGCHAINN_SITE}/feed/faith.json`);
   assert.equal(one?.songs[0].title, "NO SEATS");
   let called = false;
   assert.equal(await loadScArtist("../admin", async () => { called = true; return new Response("{}"); }), null);
   assert.equal(called, false);
 });
 
-test("player and page addresses are rebuilt on songchainn.xyz, not taken as sent", async () => {
+test("player addresses are rebuilt on SONGCHAINN's own site, not taken as sent", async () => {
   const one = await loadScArtist("faith", answer({ artist, songs: [{ ...song, embed_url: "https://evil.example/x", page_url: "https://evil.example/y" }] }));
   const s = one!.songs[0];
-  assert.equal(songEmbedUrl(s), "https://www.songchainn.xyz/embed/faith/no-seats");
-  assert.equal(songPageUrl(s), "https://www.songchainn.xyz/faith/no-seats");
+  assert.equal(songEmbedUrl(s), `${SONGCHAINN_SITE}/embed/faith/no-seats`);
 });
 
 test("the Hearths of today's top 10 artists glow", async () => {

@@ -12,7 +12,7 @@ import {
 import { slugify } from "@/lib/slug";
 import { uniqueSlug } from "@/lib/slug-server";
 
-// POST /api/partners/songchainn/hearths - songchainn.xyz opens a creator Hearth for an
+// POST /api/partners/songchainn/hearths - songchainn.com opens a creator Hearth for an
 // artist it verified. Partner token only (lib/partner-songchainn.ts), never a session.
 //
 // Idempotent on artist_id: a second call returns the Hearth the first one made. It may

@@ -83,3 +83,11 @@ test("the /audit page reads the admin list", () => {
   // After signing in, the page loads the list again instead of staying empty.
   assert.match(src, /onSignedIn=\{\(\) => \{[^}]*void load\(\);/);
 });
+
+test("the /audit page says the list is empty only after it loaded", () => {
+  const src = readFileSync(new URL("../../audit/page.tsx", import.meta.url), "utf8");
+  // Signed out, refused or a server error must not read as "there are no candidates".
+  assert.match(src, /\{loaded && hearths\.length === 0 && \(/);
+  assert.match(src, /setHearths\([^\n]*\);\s*setLoaded\(true\);/);
+  assert.match(src, /catch \(e\) \{\s*setLoaded\(false\);/);
+});

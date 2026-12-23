@@ -5,6 +5,17 @@ with another company's server. This page says what it can do, what it cannot, an
 it is changed. Code: `src/lib/partner-songchainn.ts`, routes under
 `src/app/api/partners/songchainn/`.
 
+## Which Hearths it reaches
+
+A SONGCHAINN Hearth, in this page, is any of these:
+
+- SONGCHAINN's own Hearth, opened by hand;
+- a Hearth the partner opened;
+- an existing Hearth an admin linked to a SONGCHAINN artist
+  (`POST /api/admin/partner-link`, which sets `metadata.partner` and
+  `metadata.songchainn_artist_id`). Linking keeps the Hearth's review state and owner, so
+  the token works on a linked Hearth exactly as on one the partner opened, approved or not.
+
 ## What the token is trusted to do
 
 The token is used in both directions, in the `x-sparkz-partner-token` header.
@@ -13,13 +24,13 @@ songchainn.com's server sends it to Sparkz, on three routes:
 
 - `POST /api/partners/songchainn/hearths`: open one creator Hearth per artist it has
   verified (idempotent on `artist_id`), with an optional owner wallet. On a Hearth it
-  opened before (found by `artist_id`), it fills an owner wallet, bio, picture or parent
-  Hearth that is still empty, approved Hearths included.
+  opened before, or one an admin linked (both found by `artist_id`), it fills an owner
+  wallet, bio, picture or parent Hearth that is still empty, approved Hearths included.
 - `POST /api/partners/songchainn/sparks`: light a Spark (moment, event or token) on the
-  SONGCHAINN Hearth and on the Hearths it opened.
+  SONGCHAINN Hearth and on the Hearths it opened or an admin linked.
 - `POST /api/partners/songchainn/token`: attach a Clanker V5 token on Base to a Hearth it
-  opened, only while the Hearth has no token, and only if Base shows the token's current
-  creator is that Hearth's owner wallet.
+  opened or an admin linked, only while the Hearth has no token, and only if Base shows
+  the token's current creator is that Hearth's owner wallet.
 
 Sparkz sends it to SONGCHAINN, on one route:
 
@@ -30,12 +41,13 @@ Sparkz sends it to SONGCHAINN, on one route:
 ## What it cannot do
 
 - It is not admin and never passes `isAdmin()`.
-- It cannot approve a Hearth: partner Hearths open as `review: "pending"` and only Zaal
-  approves them.
+- It cannot approve a Hearth: Hearths the partner opens start as `review: "pending"` and
+  only Zaal approves them.
 - It cannot launch a token or deploy an Empire.
 - Its writes reach no Hearth other than the SONGCHAINN Hearth and those marked
   `metadata.partner: "songchainn"`.
-- It does not replace an owner wallet that is already set. The check and the write are two
+- It does not replace an owner wallet that is already set. It can add one to a Hearth that
+  has a Farcaster owner but no wallet (see below). The check and the write are two
   steps, so two calls racing on a Hearth with no owner can each set one; the last write
   wins. Making the update conditional on the wallet still being empty would close that.
 - Links it writes must be `https://songchainn.com` pages. The old `songchainn.xyz` is
@@ -48,7 +60,9 @@ Anyone holding it could:
 - open pending Hearths in SONGCHAINN's name;
 - set their own wallet as owner of any SONGCHAINN Hearth that has none yet, approved ones
   included. Signing in with that wallet then gives them everything a Hearth owner can do
-  on it;
+  on it. This includes a Hearth that already has a Farcaster owner and no wallet, such as
+  a linked one: it then has two owners, because the Farcaster owner and the wallet can
+  each manage it;
 - fill an empty bio, picture or parent Hearth on those Hearths;
 - attach a Clanker V5 token they created to a SONGCHAINN Hearth that has no token and
   whose owner wallet is theirs, including one they have just claimed as above;

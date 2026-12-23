@@ -16,6 +16,12 @@ import { OTHER_PLAYER_EVENT } from "./useSongAudio";
 
 const SANDBOX = "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation";
 
+// The link to open, share and show: allowlisted, with an old SONGCHAINN address made current.
+function currentUrl(raw: string): string | null {
+  const allowed = allowedMediaUrl(raw);
+  return allowed && songchainnLink(allowed);
+}
+
 const isHttps = (u: string | null): u is string => typeof u === "string" && u.startsWith("https://");
 
 // Under each item: "Open in <platform>" (for hosts whose frames block audio, like Farcaster
@@ -24,11 +30,11 @@ const isHttps = (u: string | null): u is string => typeof u === "string" && u.st
 function Footer({ media, sharePath, shareText }: { media: MediaSnapshot; sharePath?: string; shareText?: string }) {
   const name = PROVIDERS.find((p) => p.id === media.provider)?.name;
   // Only an allowlisted host is linked or put in the second embed; anything else is dropped.
-  const safe = allowedMediaUrl(media.url);
+  const safe = currentUrl(media.url);
   return (
     <div className="mt-1 flex items-center justify-between gap-3 px-1 text-xs text-muted">
       {safe ? (
-        <a href={songchainnLink(safe)} target="_blank" rel="noopener noreferrer" className="hover:text-accent">
+        <a href={safe} target="_blank" rel="noopener noreferrer" className="hover:text-accent">
           {name ? `Open in ${name}` : "Open link"}
         </a>
       ) : (
@@ -107,11 +113,11 @@ export default function MediaEmbed({
     );
   }
 
-  const cardHref = allowedMediaUrl(media.url);
+  const cardHref = currentUrl(media.url);
   const Card = cardHref ? "a" : "div";
   return (
     <Card
-      {...(cardHref ? { href: songchainnLink(cardHref), target: "_blank", rel: "noopener noreferrer" } : {})}
+      {...(cardHref ? { href: cardHref, target: "_blank", rel: "noopener noreferrer" } : {})}
       className="flex items-center gap-3 rounded-lg border border-border bg-card p-3 hover:border-accent"
     >
       {isHttps(media.image) ? (

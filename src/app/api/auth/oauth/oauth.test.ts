@@ -49,6 +49,7 @@ beforeEach(() => {
   process.env.SPARKZ_GOOGLE_CLIENT_SECRET = "test-only-client-secret";
   process.env.SPARKZ_GITHUB_CLIENT_ID = "test-only-gh-id";
   process.env.SPARKZ_GITHUB_CLIENT_SECRET = "test-only-gh-secret";
+  process.env.SPARKZ_GOOGLE_WEB_CLIENT_ID = "off";
   tables = { accounts: [], account_identities: [] };
   setServiceClientForTests(fakeClient(tables));
   resetMemoryLimits();
@@ -67,6 +68,7 @@ afterEach(() => {
     "SPARKZ_GOOGLE_CLIENT_SECRET",
     "SPARKZ_GITHUB_CLIENT_ID",
     "SPARKZ_GITHUB_CLIENT_SECRET",
+    "SPARKZ_GOOGLE_WEB_CLIENT_ID",
   ]) {
     delete process.env[k];
   }
@@ -227,6 +229,17 @@ test("providers: all off with no keys; on with keys, and lists what a session ha
     body.data.linked.map((l: { provider: string }) => l.provider).sort(),
     ["farcaster", "github"],
   );
+});
+
+test("providers: googleWeb gives the public id only while the usual Google keys are off", async () => {
+  const { GET } = await import("../providers/route");
+  process.env.SPARKZ_GOOGLE_WEB_CLIENT_ID = "123-web.apps.googleusercontent.com";
+  let body = await (await GET(get("/api/auth/providers"))).json();
+  assert.equal("googleWeb" in body.data, false);
+  delete process.env.SPARKZ_GOOGLE_CLIENT_SECRET;
+  body = await (await GET(get("/api/auth/providers"))).json();
+  assert.equal(body.data.googleWeb, "123-web.apps.googleusercontent.com");
+  assert.equal("googleNative" in body.data, false);
 });
 
 test("providers: googleNative shows only while the iOS client id is set", async () => {

@@ -8,7 +8,7 @@ const BASE = canonicalOrigin();
 const OG = `${BASE}/api/og?title=${encodeURIComponent("The ZAO")}&subtitle=${encodeURIComponent("Music first · Community second · Technology third")}`;
 
 const DESCRIPTION =
-  "Sparkz is part of The ZAO - ZTalent Artist Organization - a decentralized impact network bringing revenue share, data, and IP rights back to artists. Music first.";
+  "Sparkz is part of The ZAO - ZTalent Artist Organization - a network bringing revenue share, data, and IP rights back to artists. Music first.";
 
 export const metadata: Metadata = {
   title: "The ZAO - Sparkz",
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "The ZAO - Sparkz",
-    description: "The creator collective Sparkz is part of. Music first, community second, technology third.",
+    description: "The network Sparkz is part of. Music first, community second, technology third.",
     images: [OG],
   },
   other: {
@@ -72,7 +72,7 @@ const PRINCIPLES = [
 
 const FACTS = [
   { label: "ZAO stands for", value: "ZTalent Artist Organization" },
-  { label: "What it is", value: "A decentralized impact network" },
+  { label: "What it is", value: "A network" },
   { label: "First domain", value: "Music" },
   { label: "Founded by", value: "Zaal (BetterCallZaal)" },
   { label: "Website", value: "thezao.xyz", href: "https://www.thezao.xyz" },
@@ -85,13 +85,12 @@ export default function ZaoPage() {
       {/* Header */}
       <section>
         <p className="text-accent text-sm font-semibold mb-3 uppercase tracking-wider">
-          The collective
+          The network
         </p>
         <h1 className="text-4xl font-bold mb-4">The ZAO</h1>
         <p className="text-muted text-lg leading-relaxed">
-          Sparkz is part of The ZAO, the creator collective behind it. The ZAO is a
-          decentralized impact network that brings revenue share, data, and IP rights
-          back to artists. Music is its first domain.
+          Sparkz is part of The ZAO, the network behind it. The ZAO brings revenue
+          share, data, and IP rights back to artists. Music is its first domain.
         </p>
         <p className="text-muted text-sm mt-3">
           Its priority stack is music first, community second, technology third. Sparkz
@@ -186,11 +185,11 @@ export default function ZaoPage() {
 
       {/* The first free hat: connect, then claim the ZAO Member hat from your own wallet */}
       <section id="hat">
-        <h2 className="text-xl font-bold mb-2">Get your first hat</h2>
+        <h2 className="text-xl font-bold mb-2">Get your member badge</h2>
         <p className="text-muted text-sm mb-5 leading-relaxed">
-          Membership in The ZAO is a hat on Hats Protocol. Connect a wallet and claim the ZAO
-          Member hat straight from your own wallet. Free and soulbound, the network fee is a
-          fraction of a cent.
+          Membership in The ZAO is a member badge, the ZAO Member hat below, that you cannot
+          send or sell to anyone. The badge is free. When claiming opens, you connect a wallet
+          and confirm in it, and you cover a small processing fee of a fraction of a cent.
         </p>
         <FirstHat />
       </section>
@@ -199,8 +198,9 @@ export default function ZaoPage() {
       <section id="join">
         <h2 className="text-xl font-bold mb-2">Join the team</h2>
         <p className="text-muted text-sm mb-5 leading-relaxed">
-          Put your name and wallet on a ZAO Hearth. No wallet connect, nothing to buy. This is the
-          team list: the people who were here from the start.
+          Put your name on a ZAO Hearth. Nothing to buy and no wallet to connect: you type your
+          wallet address (0x, on Base) into the form. This is the team list: the people who were
+          here from the start.
         </p>
         <JoinTeamForm sparks={PROJECTS.map(({ slug, name }) => ({ slug, name }))} />
       </section>

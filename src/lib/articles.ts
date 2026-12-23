@@ -28,6 +28,8 @@ export function listArticles(): Article[] {
 }
 
 export function getArticle(slug: string): Article | null {
+  // Lowercase words and hyphens only, so a slug can never leave the articles folder.
+  if (!/^[a-z0-9-]+$/.test(slug)) return null;
   if (HIDDEN_ARTICLES.has(slug)) return null;
   try {
     return parseArticle(slug, readFileSync(join(DIR, `${slug}.md`), "utf8"));

@@ -44,3 +44,12 @@ test("settings read rejects an admin wallet that is not zaal.eth before database
   assert.equal(res.status, 403);
   assert.equal(reads, 0);
 });
+
+test("settings write answers malformed JSON with a 400, before database access", async () => {
+  const { POST } = await import("./route");
+  const headers = new Headers({ origin: "https://trysparkz.com", "sec-fetch-site": "same-origin", "content-type": "application/json" });
+  headers.set("cookie", `${SESSION_COOKIE}=${mintSession(19640)}`);
+  const res = await POST(new NextRequest("https://trysparkz.com/api/admin/settings", { method: "POST", headers, body: "{not json" }));
+  assert.equal(res.status, 400);
+  assert.equal(reads, 0);
+});

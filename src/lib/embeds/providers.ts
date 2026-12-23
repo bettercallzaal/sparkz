@@ -152,18 +152,18 @@ export const PROVIDERS: Provider[] = [
     referrerPolicy: "strict-origin-when-cross-origin",
   },
   {
-    // SONGCHAINN (songchainn.xyz), the ZAO artists' music home. A song's player page
+    // SONGCHAINN (songchainn.com, songchainn.xyz before 23 Dec 2026), the ZAO artists' music home. A song's player page
     // (/embed/<artist>/<song>) and its song page (/<artist>/<song>) both play here; SONGCHAINN
     // lets any site frame the player (frame-ancestors *). Licence (IMan, 10 Dec 2026): IMan and
     // Zaal play free as marketing; anyone else streaming must hold 10,000 of that song's coin,
-    // stated in songchainn.xyz/feed.json. No coin is live yet, so nothing is checked here.
+    // stated in songchainn.com/feed.json. No coin is live yet, so nothing is checked here.
     id: "songchainn",
     name: "SONGCHAINN",
-    hosts: ["songchainn.xyz", "www.songchainn.xyz"],
+    hosts: ["songchainn.com", "www.songchainn.com", "songchainn.xyz", "www.songchainn.xyz"],
     embed: (u) => {
       const m = u.pathname.match(/^\/(?:embed\/)?([a-z0-9-]{1,60})\/([a-z0-9-]{1,80})\/?$/);
       if (!m || ["feed", "embed", "api", "admin"].includes(m[1])) return null;
-      return `https://www.songchainn.xyz/embed/${m[1]}/${m[2]}`;
+      return `https://www.songchainn.com/embed/${m[1]}/${m[2]}`;
     },
     oembed: null, // title and art from the page's Open Graph tags
     height: 200,
@@ -197,5 +197,5 @@ export const PLAYER_HOSTS = [
   "https://embed.music.apple.com",
   "https://www.tiktok.com",
   "https://dj.thezao.com",
-  "https://www.songchainn.xyz",
+  "https://www.songchainn.com",
 ];

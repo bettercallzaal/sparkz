@@ -172,6 +172,8 @@ class MiniWindow extends EventTarget {
   document: MiniDocument;
   localStorage: Pick<Storage, "getItem" | "setItem">;
   HTMLElement = MiniNode;
+  // So an auto-open that reads the path fails on the assertions below, not by crashing.
+  location = { pathname: "/" };
   HTMLIFrameElement = function HTMLIFrameElement() {};
   Node = MiniNode;
   getComputedStyle = () => ({ getPropertyValue: () => "" });

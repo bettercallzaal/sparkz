@@ -2,14 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useViewer } from "@/lib/view-as";
+import { useViewer, useViewerProfile } from "@/lib/view-as";
 import { FEEDBACK_URL } from "./feedback-url";
 
 const LINKS = [
   { href: "/explore", label: "Explore" },
   { href: "/explore?music=1", label: "Listen" },
   { href: "/demo", label: "How it works" },
-  { href: "/profile", label: "Sign in" },
 ];
 
 const LINK_CLASS =
@@ -19,8 +18,10 @@ const LINK_CLASS =
 export default function MobileNav() {
   const [open, setOpen] = useState(false);
   // Any verified session (Farcaster, a wallet, Apple, GitHub, Google or email), same
-  // read as Boost. A Farcaster-only label would be wrong for the other ways in.
+  // read as Boost, or a Farcaster sign-in the server read has not caught up with.
+  const { isAuthenticated } = useViewerProfile();
   const { hasSession } = useViewer();
+  const links = [...LINKS, { href: "/profile", label: isAuthenticated || hasSession ? "Account" : "Sign in" }];
 
   return (
     <div className="sm:hidden web-only">
@@ -56,14 +57,14 @@ export default function MobileNav() {
           />
           <nav className="absolute inset-x-0 top-14 z-50 border-b border-border bg-background/95 backdrop-blur-md">
             <ul className="mx-auto flex max-w-5xl flex-col px-4 py-2">
-              {LINKS.map((l) => (
+              {links.map((l) => (
                 <li key={l.href}>
                   <Link
                     href={l.href}
                     onClick={() => setOpen(false)}
                     className={LINK_CLASS}
                   >
-                    {l.href === "/profile" && hasSession ? "Account" : l.label}
+                    {l.label}
                   </Link>
                 </li>
               ))}

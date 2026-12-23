@@ -1,7 +1,8 @@
 import SongchainnSongs, { type SongRow } from "./SongchainnSongs";
 import Flame from "./Flame";
 import SparkCount from "./SparkCount";
-import { artistPageUrl, formatCount, songEmbedUrl, songPageUrl, type ScArtist, type ScSong } from "@/lib/songchainn-feed";
+import { formatCount, songEmbedUrl, type ScArtist, type ScSong } from "@/lib/songchainn-feed";
+import { SONGCHAINN_SITE } from "@/lib/songchainn-site";
 
 // A SONGCHAINN artist's Hearth looks like their SONGCHAINN profile (IMan, 13 Dec 2026: "it
 // must match their songchainn profiles, and their catalogs"): their cover, picture, bio and
@@ -17,7 +18,6 @@ export function toSongRows(songs: readonly ScSong[]): SongRow[] {
     artwork: s.artwork,
     embedUrl: songEmbedUrl(s),
     audioUrl: s.audio_url,
-    pageUrl: songPageUrl(s),
     plays: s.plays,
     playsLabel: formatCount(s.plays),
   }));
@@ -62,7 +62,7 @@ export default function SongchainnProfile({
             </p>
           </div>
           <a
-            href={artistPageUrl(artist)}
+            href={`${SONGCHAINN_SITE}/${artist.slug}`}
             target="_blank"
             rel="noopener noreferrer"
             className="shrink-0 rounded-md border border-border px-3 py-1.5 text-xs text-muted hover:border-accent hover:text-foreground"

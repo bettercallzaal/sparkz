@@ -1,3 +1,4 @@
+import { FUND_NOTE, isCrowdstakeFundUrl } from "@/lib/hearth-fund";
 import type { Metadata } from "next";
 import { httpsHref } from "@/lib/safe-href";
 import Link from "next/link";
@@ -61,6 +62,7 @@ import { hearthPageGate } from "@/lib/hearth-page-gate";
 import HearthVotePanel from "@/app/_components/HearthVotePanel";
 import { publicRecord } from "@/lib/hearth-vote-store";
 import { canVeto } from "@/lib/hearth-proposals";
+import { songchainnLink } from "@/lib/songchainn-site";
 
 export const dynamic = "force-dynamic";
 
@@ -302,6 +304,7 @@ export default async function HearthPage({
       farcaster?: string;
       discord?: string;
       bounties?: string;
+      fund?: string;
     };
   };
   const image = hearthLogo(hearth);
@@ -312,7 +315,7 @@ export default async function HearthPage({
   const litBy = litSlug && litSlug !== hearth.slug ? await loadTorch(litSlug, blockedByOwners) : null;
   const torch = isTorch(hearth);
   // A Hearth SONGCHAINN lit shows the artist's SONGCHAINN profile and songs; SONGCHAINN's own
-  // Hearth shows the signal. Read live from songchainn.xyz; a failed read leaves them out.
+  // Hearth shows the signal. Read live from songchainn.com; a failed read leaves them out.
   const scLit = (hearth.metadata as { partner?: unknown } | null)?.partner === SONGCHAINN_PARTNER;
   const scHome = hearth.slug === songchainnHearthSlug();
   const [scArtists, scSignal] = scLit || scHome ? await Promise.all([scLit ? loadScArtists() : null, loadScSignal()]) : [null, null];
@@ -337,9 +340,13 @@ export default async function HearthPage({
       ["Bounties", links.bounties],
     ] as const
   ).flatMap(([label, raw]) => {
-    const href = httpsHref(raw);
-    return href ? [{ label, href }] : [];
+    const safe = httpsHref(raw);
+    const href = safe && songchainnLink(safe);
+    // Never a link from a Hearth to itself.
+    return href && href !== `/c/${hearth.slug}` ? [{ label, href }] : [];
   });
+  // The crowdstake fund (lib/hearth-fund.ts): its own button with the risk note, not a plain link.
+  const fundHref = typeof links.fund === "string" && isCrowdstakeFundUrl(links.fund) ? links.fund : null;
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
@@ -491,6 +498,19 @@ export default async function HearthPage({
                 {l.label} -&gt;
               </a>
             ))}
+          </div>
+        )}
+        {fundHref && (
+          <div className="mt-4 rounded-md border border-border p-3">
+            <a
+              href={fundHref}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-block rounded-md bg-accent px-3 py-1 text-xs font-medium text-background hover:opacity-90"
+            >
+              Fund this Hearth -&gt;
+            </a>
+            <p className="mt-2 text-xs text-muted">{FUND_NOTE}</p>
           </div>
         )}
       </header>

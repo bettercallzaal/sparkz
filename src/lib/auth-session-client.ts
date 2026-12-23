@@ -2,6 +2,8 @@
 // auth-kit's own "signed in" state lives only in the browser and proves nothing to
 // the server; these turn a Farcaster proof into the httpOnly server session.
 
+import { GOOGLE_ATTEMPT_KEY, googleAuthorizeUrl, type GoogleAttempt } from "@/lib/google-web";
+
 type Json = {
   ok: boolean;
   data?: { fid?: number | null; nonce?: string; address?: string | null; admin?: boolean };
@@ -119,6 +121,8 @@ export interface SignInOptions {
   linked: { provider: string; label: string | null }[];
   /** True when the server accepts native Google sign-in (the iPhone app). */
   googleNative?: boolean;
+  /** The website's Google client id, when Google runs without a secret (lib/google-web.ts). */
+  googleWeb?: string;
 }
 
 // Which ways beyond Farcaster and a wallet are switched on, and which this person has
@@ -132,7 +136,34 @@ export async function signInOptions(): Promise<SignInOptions> {
     providers: { ...off.providers, ...j.data.providers },
     linked: Array.isArray(j.data.linked) ? j.data.linked : [],
     googleNative: j.data.googleNative === true,
+    ...(typeof j.data.googleWeb === "string" ? { googleWeb: j.data.googleWeb } : {}),
   };
+}
+
+// Go to Google to pick an account (lib/google-web.ts). Returns only on failure.
+export async function googleWebStart(clientId: string, link: boolean, next?: string): Promise<string | null> {
+  const j = await call("/api/auth/google/native");
+  const nonce = j.data?.nonce;
+  if (!j.ok || typeof nonce !== "string") return j.error ?? "Could not start Google sign-in.";
+  const state = crypto.randomUUID();
+  try {
+    const attempt: GoogleAttempt = { state, link, next: next ?? null };
+    sessionStorage.setItem(GOOGLE_ATTEMPT_KEY, JSON.stringify(attempt));
+  } catch {
+    return "This browser blocks storage, so Google sign-in cannot finish.";
+  }
+  window.location.assign(googleAuthorizeUrl({ clientId, origin: window.location.origin, nonce, state }));
+  return null;
+}
+
+// Sign in, or (link) add Google, with the ID token Google sent back. Null on success.
+export async function googleTokenSignIn(idToken: string, link: boolean): Promise<string | null> {
+  const j = await call("/api/auth/google/native", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(link ? { idToken, link: true } : { idToken }),
+  }).catch(() => null);
+  return j?.ok ? null : (j?.error ?? "Sign-in failed. Try again.");
 }
 
 // Email a sign-in code. Returns null when sent, or the server's error message.

@@ -17,10 +17,11 @@ const LINK_CLASS =
 // Mobile nav disclosure (shown < sm; the full nav shows inline on larger screens).
 export default function MobileNav() {
   const [open, setOpen] = useState(false);
+  // Any verified session (Farcaster, a wallet, Apple, GitHub, Google or email), same
+  // read as Boost, or a Farcaster sign-in the server read has not caught up with.
   const { isAuthenticated } = useViewerProfile();
   const { hasSession } = useViewer();
-  // The Me page has every way to sign in, so the link does not name one of them.
-  const links = [...LINKS, { href: "/profile", label: isAuthenticated || hasSession ? "Me" : "Sign in" }];
+  const links = [...LINKS, { href: "/profile", label: isAuthenticated || hasSession ? "Account" : "Sign in" }];
 
   return (
     <div className="sm:hidden web-only">

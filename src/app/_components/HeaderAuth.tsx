@@ -51,10 +51,12 @@ export default function HeaderAuth() {
     );
   }
 
-  // Until the server has said who this is, keep the space but do not show "Sign in" to
-  // somebody who already is.
+  // Phones on the web keep one header action (Try Sparkz) plus the menu, which carries
+  // Sign in. The iPhone app hides both of those (web-only), so there this link stays
+  // (app-sign-in, shell.css). Until the server has said who this is, keep the space but do
+  // not show "Sign in" to somebody who already is.
   return (
-    <Link href="/profile" className={`${ready ? "" : "invisible "}inline-flex min-h-11 items-center px-2 text-sm text-muted hover:text-foreground active:text-foreground sm:min-h-0 sm:px-0`}>
+    <Link href="/profile" className={`${ready ? "" : "invisible "}app-sign-in hidden min-h-11 items-center px-2 text-sm text-muted hover:text-foreground active:text-foreground sm:inline-flex sm:min-h-0 sm:px-0`}>
       Sign in
     </Link>
   );

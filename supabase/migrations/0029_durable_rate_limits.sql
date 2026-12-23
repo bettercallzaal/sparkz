@@ -44,7 +44,7 @@ begin
   where id in (
     select id from rate_limit_hits
     where hit_at < now() - interval '1 day'
-    limit 100
+    limit 100 for update skip locked
   );
 
   select count(*) into hit_count

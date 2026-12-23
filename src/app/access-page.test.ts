@@ -57,7 +57,7 @@ test("Google, Apple and GitHub are a live way in, with their own column", () => 
 test("an Apple, Google or GitHub account can boost and see backings, not claim or run", () => {
   assert.match(row("Boost a Hearth"), /"account"/);
   assert.match(row("See the Hearths you back on My Hearths"), /"account"/);
-  assert.doesNotMatch(row("Claim your free member badge"), /"account"/);
+  assert.doesNotMatch(row("Claim the free ZAO Member hat"), /"account"/);
   assert.doesNotMatch(row("See your activity and backings on Me"), /"account"/);
   assert.doesNotMatch(row("Run your Hearth: Sparks, bounties, settings"), /"account"/);
 });
@@ -65,6 +65,15 @@ test("an Apple, Google or GitHub account can boost and see backings, not claim o
 test("the wallet and Farcaster columns are named by the real method", () => {
   assert.match(src, /key: "wallet", name: "Crypto wallet"/);
   assert.match(src, /key: "farcaster", name: "Farcaster"/);
+});
+
+test("the hat is called a hat, and the page says it opens soon", () => {
+  assert.doesNotMatch(src, /badge/i);
+  assert.match(src, /feature: "Claim the free ZAO Member hat"[^}]*note: "Opens soon\./);
+});
+
+test("joining a team says it needs a wallet address", () => {
+  assert.match(src, /feature: "Join a Spark's team"[^}]*note: "[^"]*wallet address/);
 });
 
 test("no em dash in the page copy", () => {

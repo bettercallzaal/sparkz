@@ -33,9 +33,9 @@ export const TIERS: { key: Tier; name: string; how: string }[] = [
 export const ROWS: { feature: string; tiers: Tier[]; note?: string }[] = [
   { feature: "Browse every Hearth and Spark", tiers: ["out", "email", "wallet", "farcaster", "account"] },
   { feature: "Join the Sparkz list", tiers: ["out", "email", "wallet", "farcaster", "account"] },
-  { feature: "Join a Spark's team", tiers: ["out", "email", "wallet", "farcaster", "account"], note: "Add your name and where to send your credit" },
+  { feature: "Join a Spark's team", tiers: ["out", "email", "wallet", "farcaster", "account"], note: "Add your name and a crypto wallet address for your credit" },
   { feature: "Boost a Hearth", tiers: ["wallet", "farcaster", "account"], note: "Free, one boost per Hearth" },
-  { feature: "Claim your free member badge", tiers: ["wallet"], note: "The badge is free. You confirm first and cover a tiny network fee, under a cent" },
+  { feature: "Claim the free ZAO Member hat", tiers: ["wallet"], note: "Opens soon. The hat is free. You will confirm first and cover a tiny network fee, under a cent" },
   { feature: "See your activity and backings on Me", tiers: ["farcaster"] },
   { feature: "See the Hearths you back on My Hearths", tiers: ["wallet", "farcaster", "account"] },
   { feature: "Open a Hearth", tiers: [], note: "Admins create Hearths" },

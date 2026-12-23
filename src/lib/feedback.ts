@@ -40,9 +40,10 @@ function plainBlock(text: string): string {
 }
 
 // GitHub does not turn mentions in a title into notifications, but an "@name" there still
-// reads as one, so it is dropped.
+// reads as one, so it is dropped. A web address can turn into a link
+// where the title is copied, such as an email, so it is taken out too.
 function titleFrom(text: string): string {
-  const line = text.replace(/[\s\u0000-\u001f]+/g, " ").replace(/@/g, "").trim();
+  const line = text.replace(/[\s\u0000-\u001f]+/g, " ").replace(/@/g, "").replace(/(https?:\/\/|www\.)\S+/gi, "[link]").trim();
   return `feedback: ${line.length > 70 ? `${line.slice(0, 67).trimEnd()}...` : line}`;
 }
 

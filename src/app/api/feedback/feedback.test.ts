@@ -107,3 +107,10 @@ test("a token pasted with a line break is refused and never reaches the log", as
   assert.match(logged[0], /TypeError/);
   assert.doesNotMatch(logged[0], /test-token|fake-/);
 });
+
+test("web addresses are left out of the title and kept in the block", () => {
+  const text = "see https://evil.example/x?a=1 and HTTP://b.example or www.c.example";
+  const { title, body } = feedbackIssue({ text });
+  assert.equal(title, "feedback: see [link] and [link] or [link]");
+  assert.ok(body.includes(text));
+});

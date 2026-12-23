@@ -171,16 +171,18 @@ function stripPng(b: Bytes): Uint8Array<ArrayBuffer> | null {
   const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
   const parts: Bytes[] = [];
   let orientation: number | null = null;
+  let profileSeen = false; // a PNG may hold one profile; any after the first is dropped
   let at = 8;
   while (at + 12 <= b.length) {
     const end = at + 12 + view.getUint32(at);
     if (end > b.length) return null;
     const type = text(b, at + 4, 4);
     if (type === "eXIf") orientation ??= orientationOf(b.subarray(at + 8, end - 4));
-    if (type === "iCCP") {
+    if (type === "iCCP" && !profileSeen) {
+      profileSeen = true;
       const data = cleanIccp(b.subarray(at + 8, end - 4));
       if (data) parts.push(pngChunk(type, data));
-    } else if (PNG_KEEP.has(type)) {
+    } else if (type !== "iCCP" && PNG_KEEP.has(type)) {
       parts.push(b.subarray(at, end));
     }
     if (type === "IEND") {
@@ -288,6 +290,7 @@ function stripGif(b: Bytes): Uint8Array<ArrayBuffer> | null {
   if (at > b.length) return null;
   const parts: Bytes[] = [b.subarray(0, at)];
   let control: Bytes | null = null; // a graphic control block waits for its image
+  let profileSeen = false; // one profile, as in a PNG
   while (at < b.length) {
     const start = at;
     if (b[at] === 0x3b) return join([...parts, b.subarray(at, at + 1)]);
@@ -307,7 +310,8 @@ function stripGif(b: Bytes): Uint8Array<ArrayBuffer> | null {
       else if (label === 0xff && b[start + 2] === 11) {
         const app = text(b, start + 3, 11);
         if (GIF_LOOPS.has(app)) parts.push(b.subarray(start, at));
-        else if (app === "ICCRGBG1012") {
+        else if (app === "ICCRGBG1012" && !profileSeen) {
+          profileSeen = true;
           const icc = gifIccExtension(subBlockData(b, start + 14));
           if (icc) parts.push(icc);
         }

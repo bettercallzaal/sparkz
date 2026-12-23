@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 import { SESSION_COOKIE, mintSession } from "@/lib/session";
 import { setServiceClientForTests } from "@/lib/supabase/server";
 import { fakeClient } from "@/lib/db/fake-client";
-import { JPEG_WITH_GPS, PNG_WITH_GPS, WEBP_WITH_GPS, GIF_WITH_GPS, FAKE_SECRETS, WITH_ICC, readIcc, FAKE_OWNER } from "@/lib/image-fixtures";
+import { JPEG_WITH_GPS, PNG_WITH_GPS, WEBP_WITH_GPS, GIF_WITH_GPS, FAKE_SECRETS, WITH_ICC, readIcc, FAKE_OWNER, ICC_WHITE, iccOf } from "@/lib/image-fixtures";
 
 // What /api/upload hands to public storage carries no photo metadata (ORD-2511).
 const KEY = "test-only-session-secret-0123456789abcdef"; // throwaway, never a real secret
@@ -79,3 +79,15 @@ test("a file that cannot be read through is refused and nothing is stored", asyn
   assert.equal((await POST(upload(cut, "image/jpeg"))).status, 400);
   assert.equal(stored.length, 0);
 });
+
+for (const type of ["image/jpeg", "image/png", "image/webp", "image/gif"] as const) {
+  test(`${type}: text after a colour tag's value is not stored`, async () => {
+    const { POST } = await import("./route");
+    const long = new Uint8Array(Buffer.concat([ICC_WHITE, Buffer.from(FAKE_OWNER)]));
+    const profile = iccOf([{ name: "wtpt", body: long }]);
+    assert.equal((await POST(upload(WITH_ICC[type](profile), type))).status, 201);
+    const { icc } = readIcc(stored[0], type)!;
+    assert.ok(!Buffer.from(icc).includes("FAKE"), "the name was stored");
+    assert.ok(Buffer.from(icc).includes(Buffer.from(ICC_WHITE)));
+  });
+}

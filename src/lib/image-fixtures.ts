@@ -224,3 +224,25 @@ export function readIcc(bytes: Uint8Array, type: keyof typeof WITH_ICC): { name:
   const nul = data.indexOf(0);
   return found(inflateSync(data.subarray(nul + 2)), data.subarray(0, nul).toString("latin1"));
 }
+
+// A profile holding exactly the tags given. An entry may claim its own offset and size, to
+// overlap another tag or to reach past what its type needs.
+export function iccOf(tags: { name: string; body?: Uint8Array; at?: number; size?: number }[]): Uint8Array<ArrayBuffer> {
+  let at = 128 + 4 + 12 * tags.length;
+  const table: Uint8Array[] = [];
+  const data: Uint8Array[] = [];
+  for (const tag of tags) {
+    const body = tag.body ?? new Uint8Array(0);
+    table.push(join(ascii(tag.name), u32be(tag.at ?? at), u32be(tag.size ?? body.length)));
+    const padded = join(body, new Uint8Array((4 - (body.length % 4)) % 4));
+    data.push(padded);
+    at += padded.length;
+  }
+  const out = join(new Uint8Array(128), u32be(tags.length), ...table, ...data);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, out.length);
+  view.setUint32(8, 0x04300000);
+  out.set(ascii("mntrRGB XYZ "), 12);
+  out.set(ascii("acsp"), 36);
+  return out;
+}

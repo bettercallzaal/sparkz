@@ -193,10 +193,20 @@ function sessionChanged() {
   } catch {}
 }
 
+// The last other-tab change acted on: every listener is handed the same event.
+let heard: Event | null = null;
+
 // Hear about a sign-in or sign-out, in this tab or another. Returns the unsubscribe.
 export function onSessionChange(listener: () => void): () => void {
   const fromOtherTab = (e: Event) => {
-    if ((e as StorageEvent).key === SESSION_CHANGED) listener();
+    if ((e as StorageEvent).key !== SESSION_CHANGED) return;
+    // A read already on its way may answer for the old session. Dropped once per change,
+    // so the listeners still share the new read.
+    if (e !== heard) {
+      heard = e;
+      backerIdsInFlight = null;
+    }
+    listener();
   };
   window.addEventListener(SESSION_CHANGED, listener);
   window.addEventListener("storage", fromOtherTab);

@@ -81,11 +81,25 @@ let who: Who = null;
 let meDown = false;
 /** Runs once, after the server has accepted a support request and before the browser hears. */
 let afterSupport: (() => void) | null = null;
+/** While set, the next session read is answered for who was signed in when asked, but not until it resolves. */
+let holdMe: Promise<void> | null = null;
+let meReads = 0;
+
+function holdNextRead(): () => void {
+  let release = () => {};
+  holdMe = new Promise<void>((r) => (release = r));
+  return release;
+}
 globalThis.fetch = (async (url: string) => {
   const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
   if (url === "/api/auth/me") {
+    meReads++;
     if (meDown) return reply(500, { ok: false });
-    return reply(200, { ok: true, data: { fid: who?.fid ?? null, address: who?.address ?? null, accountId: who?.accountId ?? null } });
+    const answer = reply(200, { ok: true, data: { fid: who?.fid ?? null, address: who?.address ?? null, accountId: who?.accountId ?? null } });
+    const held = holdMe;
+    holdMe = null;
+    await held;
+    return answer;
   }
   if (url === "/api/auth/logout") {
     who = null;
@@ -260,4 +274,78 @@ test("a sign-out in another tab frees the button", async () => {
   tab.dispatchEvent(Object.assign(new Event("storage"), { key: "sparkz:session-changed" }));
   await settle();
   assert.equal(button().label, "Back");
+});
+
+const otherTab = () => Object.assign(new Event("storage"), { key: "sparkz:session-changed" });
+
+test("a late session read after a back does not mark the next account Backed", async () => {
+  stored.clear();
+  await load(alice);
+  let release = () => {};
+  afterSupport = () => (release = holdNextRead());
+  await tap();
+  await session.exchangeSiwe("message", "signature");
+  await settle();
+  release();
+  await settle();
+  assert.equal(button().label, "Back");
+  assert.equal(button().disabled, false);
+  assert.equal(button().note, null);
+  await load(alice);
+  assert.equal(button().label, "Backed");
+});
+
+test("a sign-out in another tab is not answered by a read already on its way", async () => {
+  stored.clear();
+  await load(alice);
+  await tap();
+  const release = holdNextRead();
+  tab.dispatchEvent(new Event("focus"));
+  who = null;
+  tab.dispatchEvent(otherTab());
+  await settle();
+  release();
+  await settle();
+  assert.equal(button().label, "Back");
+  assert.equal(button().disabled, false);
+});
+
+test("a sign-out frees the button even when the next session read fails", async () => {
+  stored.clear();
+  await load(alice);
+  await tap();
+  meDown = true;
+  await session.signOut();
+  await settle();
+  meDown = false;
+  assert.equal(button().label, "Back");
+  assert.equal(button().disabled, false);
+  assert.equal(button().note, null);
+});
+
+test("a sign-out while a back is in flight, with the read failing, does not show Backed", async () => {
+  stored.clear();
+  await load(alice);
+  let release = () => {};
+  afterSupport = () => (release = holdNextRead());
+  await tap();
+  meDown = true;
+  await session.signOut();
+  await settle();
+  release();
+  await settle();
+  meDown = false;
+  assert.equal(button().label, "Back");
+  assert.equal(button().disabled, false);
+});
+
+test("buttons that hear one other-tab change still share one read", async () => {
+  const reads: Promise<unknown>[] = [];
+  const listen = () => void reads.push(session.currentBackerIds());
+  const stop = [session.onSessionChange(listen), session.onSessionChange(listen)];
+  meReads = 0;
+  tab.dispatchEvent(otherTab());
+  await Promise.all(reads);
+  stop.forEach((s) => s());
+  assert.equal(meReads, 1);
 });

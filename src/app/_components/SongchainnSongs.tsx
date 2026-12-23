@@ -84,25 +84,36 @@ export function BackButton({ songId, title }: { songId: string; title: string })
   const pathname = usePathname();
   // Whose "Backed" is on screen.
   const backedBy = useRef<string[]>([]);
+  // Counts the session checks started, and the sign-ins and sign-outs heard, so that an
+  // answer for an account that has since gone is not used.
+  const checks = useRef(0);
+  const switches = useRef(0);
 
   // Show Backed only for the signed-in account. Asked again on a new page, on a sign-in or
   // sign-out, and when the tab is returned to, because the player bar's button stays
   // mounted while accounts change.
   useEffect(() => {
     let live = true;
-    let latest = 0;
     const check = async () => {
-      const asked = ++latest;
+      const asked = ++checks.current;
       const ids = await currentBackerIds();
       // Only the newest answer counts: an older one may be for the account before.
-      if (!live || asked !== latest || !ids) return;
+      if (!live || asked !== checks.current || !ids) return;
       const mine = ids.some((id) => backedBy.current.includes(id) || storedBacked(id).includes(songId));
       backedBy.current = mine ? ids : [];
       setState((s) => (s === "busy" ? s : mine ? "done" : s === "done" ? "idle" : s));
     };
+    // After a sign-in or sign-out the old "Backed" comes off at once: if the read that
+    // follows fails, "Back" is the safe thing to show.
+    const changed = () => {
+      switches.current++;
+      setState((s) => (s === "done" ? "idle" : s));
+      setNote(null);
+      void check();
+    };
     void check();
     window.addEventListener("focus", check);
-    const unsubscribe = onSessionChange(() => void check());
+    const unsubscribe = onSessionChange(changed);
     return () => {
       live = false;
       unsubscribe();
@@ -112,6 +123,7 @@ export function BackButton({ songId, title }: { songId: string; title: string })
 
   const back = async () => {
     setState("busy");
+    const switchesBefore = switches.current;
     try {
       const res = await fetch("/api/partners/songchainn/support", {
         method: "POST",
@@ -132,10 +144,19 @@ export function BackButton({ songId, title }: { songId: string; title: string })
       // Saved for the account the server accepted, not whoever is signed in by now.
       const accepted = json.data?.backerIds ?? [];
       rememberBacked(songId, accepted);
-      const viewer = await currentBackerIds();
-      if (viewer && !viewer.some((id) => accepted.includes(id))) {
-        const mine = viewer.some((id) => storedBacked(id).includes(songId));
-        backedBy.current = mine ? viewer : [];
+      // Ask who is here now, and ask again if a newer check started while waiting.
+      let asked: number;
+      let viewer: string[] | null;
+      do {
+        asked = checks.current;
+        viewer = await currentBackerIds();
+      } while (asked !== checks.current);
+      // With no answer, the accepted account is taken to be here still, unless there
+      // has been a sign-in or sign-out since the tap.
+      const gone = viewer ? !viewer.some((id) => accepted.includes(id)) : switches.current !== switchesBefore;
+      if (gone) {
+        const mine = !!viewer && viewer.some((id) => storedBacked(id).includes(songId));
+        backedBy.current = mine && viewer ? viewer : [];
         setState(mine ? "done" : "idle");
         setNote(null);
         return;

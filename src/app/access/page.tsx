@@ -6,37 +6,40 @@ const BASE = canonicalOrigin();
 
 export const metadata: Metadata = {
   title: "What you can do - Sparkz",
-  description: "What you can do on Sparkz signed out, with an email, with a connected account, or with a social account.",
+  description: "What you can do on Sparkz signed out, with an email, with a crypto wallet, with Farcaster, or with Google, Apple or GitHub.",
   alternates: { canonical: `${BASE}/access` },
 };
 
 // Like a pricing page, but for how you sign in (Zaal, 25 Nov call: "if you link this, you
 // get these check mark features"). Keep each row true to the code it names:
 //   boost        /api/boost       session FID or wallet address
-//   my activity  /api/me/*        session FID only
+//   my activity  MyHome panels    session FID only
+//   My Hearths   /api/me/hearths  FID, wallet or account (Apple, Google, GitHub)
 //   team, list   /api/team, /api/waitlist   public, no sign-in
 //   hats         FirstHat         the visitor's own wallet signs the claim
 //   open Hearth  admin-created
 //   run Hearth   requireHearthOwner, canManageHearth   session FID equal to owner_fid, or
 //                session wallet equal to owner_wallet (no Farcaster needed)
-export type Tier = "out" | "email" | "wallet" | "farcaster";
+export type Tier = "out" | "email" | "wallet" | "farcaster" | "account";
 
 export const TIERS: { key: Tier; name: string; how: string }[] = [
   { key: "out", name: "Just looking", how: "No sign-in" },
-  { key: "email", name: "With an email", how: "Join the list. Google sign-in is coming" },
-  { key: "wallet", name: "With a connected account", how: "Sign in with an account you already use" },
-  { key: "farcaster", name: "With a social account", how: "Sign in with your social profile" },
+  { key: "email", name: "With an email", how: "Join the list" },
+  { key: "wallet", name: "Crypto wallet", how: "Sign in with your wallet" },
+  { key: "farcaster", name: "Farcaster", how: "Sign in with Farcaster" },
+  { key: "account", name: "Google, Apple or GitHub", how: "On the website. In the iPhone app, Apple only" },
 ];
 
 export const ROWS: { feature: string; tiers: Tier[]; note?: string }[] = [
-  { feature: "Browse every Hearth and Spark", tiers: ["out", "email", "wallet", "farcaster"] },
-  { feature: "Join the Sparkz list", tiers: ["out", "email", "wallet", "farcaster"] },
-  { feature: "Join a Spark's team", tiers: ["out", "email", "wallet", "farcaster"], note: "Add your name and where to send your credit" },
-  { feature: "Boost a Hearth", tiers: ["wallet", "farcaster"], note: "Free, one boost per Hearth" },
+  { feature: "Browse every Hearth and Spark", tiers: ["out", "email", "wallet", "farcaster", "account"] },
+  { feature: "Join the Sparkz list", tiers: ["out", "email", "wallet", "farcaster", "account"] },
+  { feature: "Join a Spark's team", tiers: ["out", "email", "wallet", "farcaster", "account"], note: "Add your name and where to send your credit" },
+  { feature: "Boost a Hearth", tiers: ["wallet", "farcaster", "account"], note: "Free, one boost per Hearth" },
   { feature: "Claim your free member badge", tiers: ["wallet"], note: "The badge is free. You confirm first and cover a tiny network fee, under a cent" },
   { feature: "See your activity and backings on Me", tiers: ["farcaster"] },
+  { feature: "See the Hearths you back on My Hearths", tiers: ["wallet", "farcaster", "account"] },
   { feature: "Open a Hearth", tiers: [], note: "Admins create Hearths" },
-  { feature: "Run your Hearth: Sparks, bounties, settings", tiers: ["wallet", "farcaster"], note: "Hearth owners, by the connected or social account that owns the Hearth" },
+  { feature: "Run your Hearth: Sparks, bounties, settings", tiers: ["wallet", "farcaster"], note: "Hearth owners, by the crypto wallet or Farcaster account that owns the Hearth" },
 ];
 
 // Drawn marks, not text symbols: an SVG tick for yes and a short line for no.

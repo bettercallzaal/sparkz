@@ -23,7 +23,6 @@ const config: CapacitorConfig = {
       // the session cookie in the same WebView. Apple/GitHub buttons remain hidden on iOS.
       "appleid.apple.com",
       "github.com",
-      "sparkz.lol",
       "*.vercel.app",
       "*.supabase.co",
       // Sign in with Farcaster relay + Warpcast web fallback

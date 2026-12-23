@@ -144,3 +144,18 @@ test("Spark input: moment, event or token only, songchainn.xyz links, no status 
   assert.equal(partnerSparkSchema.safeParse({ ...good, chain_ref: {} }).success, false);
   assert.equal(partnerSparkSchema.safeParse({ ...good, link: "https://songchainn.xyz.evil.example/" }).success, false);
 });
+
+test("Hearth input: a picture on the old address is saved on songchainn.com; other pictures are kept", () => {
+  const good = { artist_id: "3", name: "IMan Afrikah", link: "https://songchainn.com/iman-afrikah" };
+  for (const [image, saved] of [
+    ["https://songchainn.xyz/a.png", "https://www.songchainn.com/a.png"],
+    ["https://www.songchainn.xyz./a.png?v=2", "https://www.songchainn.com/a.png?v=2"],
+    ["https://cdn.songchainn.xyz:8443/art/a.png", "https://www.songchainn.com/art/a.png"],
+    ["https://songch%61inn.xyz/a.png", "https://www.songchainn.com/a.png"],
+    ["https://images.example.com/a.png", "https://images.example.com/a.png"],
+  ]) {
+    const parsed = partnerHearthSchema.safeParse({ ...good, image });
+    assert.equal(parsed.success && parsed.data.image, saved, image);
+  }
+  assert.equal(partnerHearthSchema.safeParse({ ...good, image: "http://songchainn.xyz/a.png" }).success, false);
+});

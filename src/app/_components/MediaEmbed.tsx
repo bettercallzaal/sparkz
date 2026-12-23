@@ -58,7 +58,7 @@ export default function MediaEmbed({
   shareText?: string;
 }) {
   const [playing, setPlaying] = useState(autoPlay);
-  const label = media.title ?? media.url;
+  const label = media.title ?? songchainnLink(media.url);
   const footer = <Footer media={media} sharePath={sharePath} shareText={shareText} />;
 
   if (media.kind === "player" && isHttps(media.embedUrl)) {

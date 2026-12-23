@@ -539,7 +539,7 @@ Full walkthrough (env vars, keys, migrations, one at a time): [SETUP.md](docs/SE
 
 > **TL;DR** Vercel auto-deploys `main`; PR-only, never push direct.
 
-Vercel + the two domains (trysparkz.com / sparkz.lol). PR-only to `main`; the GitHub integration auto-deploys on merge. Full steps: [DEPLOY.md](docs/DEPLOY.md).
+Vercel, on one domain (trysparkz.com). PR-only to `main`; the GitHub integration auto-deploys on merge. Full steps: [DEPLOY.md](docs/DEPLOY.md).
 
 ## Security
 

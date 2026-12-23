@@ -40,7 +40,7 @@ export function zodError(result: z.ZodError) {
 
 // Hosts that serve this app. The mini app runs on trysparkz.com inside the
 // Farcaster iframe, so its requests carry that Origin too.
-const APP_ORIGINS = new Set([CANONICAL_URL, "https://sparkz.lol", "https://www.sparkz.lol"]);
+const APP_ORIGINS = new Set([CANONICAL_URL]);
 
 // CSRF guard for state-changing routes that act on the session cookie. The cookie is
 // SameSite=None (it must survive the Farcaster iframe), so the browser attaches it

@@ -49,7 +49,8 @@ begin
   end;
   foreach bad in array array[
     '["fid:15", null]', '["fid:15", 15]', '["bogus"]', '["fid:15", ""]', '["fid:0"]', '["acct:abc"]',
-    '["0x00000000000000000000000000000000000000AA"]', '["fid:15 "]', '{"id": "fid:15"}'
+    '["0x00000000000000000000000000000000000000AA"]', '["fid:15 "]', '{"id": "fid:15"}',
+    '["fid:123456789012345678901"]'
   ] loop
     begin
       perform claim_event_ticket(ev, bad::jsonb, 'Nobody');
@@ -61,6 +62,8 @@ begin
   update hearth_events set capacity = 5, cancelled_at = now() where id = ev;
   select * into r from claim_event_ticket(ev, '["fid:13"]', 'Dee');
   assert r.outcome = 'closed', 'a cancelled event gives no tickets';
+  select * into r from claim_event_ticket(ev, '["fid:12345678901234567890"]', 'Dee');
+  assert r.outcome = 'closed', 'a 20 digit fid is a known form, the same limit as the app';
   update hearth_events set cancelled_at = null, starts_at = now() - interval '2 days', ends_at = now() - interval '1 day' where id = ev;
   select * into r from claim_event_ticket(ev, '["fid:13"]', 'Dee');
   assert r.outcome = 'closed', 'a finished event gives no tickets';

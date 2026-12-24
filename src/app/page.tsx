@@ -27,7 +27,7 @@ const GOALS = [
   },
   {
     h: "Owned by its people",
-    p: "Open source and member-owned. Contributors earn through The ZAO; nobody rents you a login.",
+    p: "Open source and member-owned. It is part of The ZAO, and nobody rents you a login.",
   },
 ];
 

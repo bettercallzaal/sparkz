@@ -112,8 +112,9 @@ async function refusedNickname(nickname: string, ids: string[]) {
 
 // Writes the profile to every id of the person. The nickname sits on one row only: the row
 // that already has a name reading the same, else the caller's own; when no nickname is
-// given, the row with the current one. That row is written first and every other row is
-// cleared after it, so an older nickname cannot come back, not even when a write fails.
+// given, the row with the current one. Every other row is cleared, oldest first. A kept or
+// new nickname is written before that and a removed one is cleared after it, so an older
+// nickname cannot come back, not even when a write fails.
 async function saveProfile(me: string, ids: string[], nickname: string | null | undefined, visibility: string | undefined) {
   const supabase = getServiceClient();
   const rows = (await savedRows(ids)).profiles;
@@ -123,8 +124,10 @@ async function saveProfile(me: string, ids: string[], nickname: string | null | 
   const now = new Date().toISOString();
   const none = { nickname: null, nickname_key: null };
   const sameName = nickname ? rows.find((r) => r.nickname && nicknameKey(r.nickname) === nicknameKey(nickname)) : undefined;
-  const holder = nickname === undefined ? (current.holder ?? me) : (sameName?.person_id ?? me);
-  for (const id of [holder, ...ids.filter((other) => other !== holder)]) {
+  const holder = nickname == null ? (current.holder ?? me) : (sameName?.person_id ?? me);
+  const age = (id: string) => Date.parse(rows.find((r) => r.person_id === id)?.updated_at ?? "") || 0;
+  const others = ids.filter((id) => id !== holder).sort((a, b) => age(a) - age(b));
+  for (const id of nickname === null ? [...others, holder] : [holder, ...others]) {
     const changes: Record<string, unknown> = { visibility: level, updated_at: now };
     if (id !== holder) Object.assign(changes, none);
     else if (nickname !== undefined) Object.assign(changes, nickname === null ? none : { nickname, nickname_key: nicknameKey(nickname) });

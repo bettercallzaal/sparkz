@@ -149,11 +149,12 @@ test("a person can try only so many nicknames in ten minutes; other settings sti
   assert.equal(await go({ nickname: null }), 200);
 });
 
-test("rewriting the current nickname from another sign-in never brings the older one back, even when a write fails", async () => {
+test("rewriting, replacing or clearing the nickname from another sign-in never brings the older one back, even when a write fails", async () => {
   link("farcaster", String(ME));
   link("wallet", WALLET);
   const { PUT } = await import("./route");
-  for (const failAt of [1, 2, 0]) {
+  const kept: Record<string, unknown[]> = { Newname: [WALLET, "Newname"], Third: [`fid:${ME}`, "Third"], none: [] };
+  for (const nickname of ["Newname", "Third", null]) for (const failAt of [1, 2, 0]) {
     tables.profiles.splice(0, tables.profiles.length,
       { person_id: `fid:${ME}`, nickname: "OldName", nickname_key: "oldname", visibility: "public", updated_at: "2026-01-01T00:00:00Z" },
       { person_id: WALLET, nickname: "NewName", nickname_key: "newname", visibility: "public", updated_at: "2026-05-01T00:00:00Z" });
@@ -172,11 +173,11 @@ test("rewriting the current nickname from another sign-in never brings the older
         return q;
       },
     });
-    const res = await PUT(req(mintSession(ME)!, "PUT", { nickname: "Newname" }));
+    const res = await PUT(req(mintSession(ME)!, "PUT", { nickname }));
     assert.equal(res.status, failAt ? 500 : 200);
     // The key is unique in the database, so the rewrite has to land on the row that has it.
-    if (!failAt) assert.deepEqual(tables.profiles.filter((r) => r.nickname).map((r) => [r.person_id, r.nickname]), [[WALLET, "Newname"]]);
-    assert.match(String(await feedLabel()), /^new ?name backed H$/i, `write ${failAt}`);
+    if (!failAt) assert.deepEqual(tables.profiles.filter((r) => r.nickname).flatMap((r) => [r.person_id, r.nickname]), kept[nickname ?? "none"]);
+    assert.doesNotMatch(String(await feedLabel()), /old/i, `${nickname}, write ${failAt}`);
   }
 });
 

@@ -25,7 +25,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
       "While an email code waits to be typed, we keep a keyed hash of your email and of the code, never the code itself. It expires after 10 minutes and is deleted when used or after 5 wrong tries.",
       "What you put into a Hearth: its name, bio, links, tags, images you upload, and boosts or backing you record. Hearth pages are public, so treat this as public content. Anyone can look around Sparkz without signing in; boosting needs sign-in.",
       "A nickname, who can see it, and who can see each of your wallets, if you set them on the Me page. Wallets start as private.",
-      "When you boost or back a Hearth, your nickname, or your Farcaster username if you have none, shows on that Hearth's page and in the live feed, for past boosts too. Turn on Private backer on the Me page to show as a number instead. The Hearth's owner can still see who you are.",
+      "When you boost or back a Hearth, your nickname shows on that Hearth's page and in the live feed, for past boosts too. If you have no nickname, or the person looking is not allowed to see it, your Farcaster username shows instead. Turn on Private backer on the Me page to show as a number, to the Hearth's owner too.",
       "A one-way hash of your IP address, used only to rate-limit actions like boosting. We do not store the IP itself.",
     ],
   },

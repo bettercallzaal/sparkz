@@ -17,7 +17,7 @@ async function main(): Promise<void> {
   const farcaster = config.neynar
     ? new NeynarClient(config.neynar.apiKey, config.neynar.signerUuid)
     : null;
-  const deps = { config, sparkz, farcaster, log };
+  const deps = { config, sparkz, farcaster, log, proposed: new Set<string>() };
 
   log.info(
     `Sparkz agent up - capsule=${config.capsuleSlug} autonomy=${config.autonomy} ` +

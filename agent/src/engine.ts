@@ -30,7 +30,13 @@ export interface EngineDeps {
   sparkz: SparkzClient;
   farcaster: NeynarClient | null;
   log: Logger;
+  // Signal ids that already got a proposal. Kept across ticks so a drafted signal
+  // pings a human once, not every tick. index.ts passes one Set for the process.
+  proposed?: Set<string>;
 }
+
+// Fallback memory when a caller does not pass its own Set.
+const defaultProposed = new Set<string>();
 
 export interface TickResult {
   capsule: string;
@@ -54,13 +60,19 @@ export async function runOnce(deps: EngineDeps): Promise<TickResult> {
     skipped: 0,
   };
 
+  const proposed = deps.proposed ?? defaultProposed;
+  // Forget signals that are no longer pending (approved, published or rejected).
+  const pendingIds = new Set(pending.map((s) => s.id));
+  for (const id of proposed) if (!pendingIds.has(id)) proposed.delete(id);
+
   if (!pending.length) {
     log.info(`[${capsule.slug}] no drafted signals awaiting action`);
     return result;
   }
 
   for (const signal of pending) {
-    const outcome = await processSignal(deps, capsule, signal);
+    const castsLeft = config.maxCastsPerTick - result.published;
+    const outcome = await processSignal(deps, capsule, signal, proposed, castsLeft);
     if (outcome === "publish") result.published += 1;
     else if (outcome === "propose") result.proposed += 1;
     else result.skipped += 1;
@@ -77,6 +89,8 @@ async function processSignal(
   deps: EngineDeps,
   capsule: Capsule,
   signal: Signal,
+  proposed: Set<string>,
+  castsLeft: number,
 ): Promise<Decision | "skip"> {
   const { config, sparkz, farcaster, log } = deps;
   const picked = pickBest(signal.drafts ?? [], capsule);
@@ -90,14 +104,23 @@ async function processSignal(
   const preview = best.draft.draft_text.slice(0, 80).replace(/\n/g, " ");
 
   if (decision === "propose") {
+    if (proposed.has(signal.id)) return "skip"; // already proposed, wait for a human
+    proposed.add(signal.id); // reserved before the await, so an overlapping tick skips it
     log.info(
       `[${capsule.slug}] PROPOSE (conf ${confidence.toFixed(2)}) signal ${signal.id}: "${preview}..."`,
     );
-    await notify(deps, capsule, signal, best, confidence);
+    if (!(await notify(deps, capsule, signal, best, confidence))) {
+      proposed.delete(signal.id); // nobody was told, try again next tick
+      return "skip";
+    }
     return "propose";
   }
 
   // decision === "publish"
+  if (castsLeft <= 0) {
+    log.info(`[${capsule.slug}] cast cap (${config.maxCastsPerTick}/tick) reached, signal ${signal.id} waits`);
+    return "skip";
+  }
   if (config.dryRun) {
     log.info(`[${capsule.slug}] DRY-RUN would publish + cast: "${preview}..."`);
     return "publish";
@@ -127,15 +150,16 @@ async function processSignal(
 }
 
 // Send a proposal to a human (Discord webhook if configured; always logs).
+// Returns false when a configured webhook did not accept it.
 async function notify(
   deps: EngineDeps,
   capsule: Capsule,
   signal: Signal,
   best: Scored,
   confidence: number,
-): Promise<void> {
+): Promise<boolean> {
   const { config } = deps;
-  if (!config.discordWebhook) return;
+  if (!config.discordWebhook) return true;
   const approveUrl = `${config.apiBase}/admin?capsule=${capsule.id}&signal=${signal.id}`;
   const content =
     `**Sparkz agent proposal - ${capsule.name}** (confidence ${confidence.toFixed(2)})\n` +
@@ -150,8 +174,10 @@ async function notify(
       signal: AbortSignal.timeout(8_000),
     });
     if (!res.ok) console.error(`[agent] discord proposal notify failed: HTTP ${res.status}`);
+    return res.ok;
   } catch (err) {
     // Best-effort: the proposal is already in the console log. Say the notify failed.
     console.error("[agent] discord proposal notify failed:", err);
+    return false;
   }
 }

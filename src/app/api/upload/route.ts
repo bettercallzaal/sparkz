@@ -5,6 +5,7 @@ import { ok, badRequest, serverError, forbidCrossSite, tooManyRequests } from "@
 import { isAdmin, requireAdmin, requireHearthOwner } from "@/lib/auth";
 import { HEARTH_UPLOAD_LIMIT, releaseOrLog, reserveHearthUpload } from "@/lib/upload-cap";
 import { sniffImage } from "@/lib/image-sniff";
+import { stripMetadata } from "@/lib/image-strip";
 
 const BUCKET = "empire-logos";
 const MAX_BYTES = 2 * 1024 * 1024; // 2 MB
@@ -29,7 +30,8 @@ const EXT_BY_MIME: Record<string, string> = {
 //   - the owner of a Hearth (or an admin), with a `hearth_id` field: the Hearth's
 //     picture, from the Manage page. requireHearthOwner checks the verified session.
 // The file's first bytes must match an accepted image type (lib/image-sniff.ts); the
-// browser-declared File.type alone is not trusted.
+// browser-declared File.type alone is not trusted. What gets stored is never the file as it
+// came: its metadata (GPS, time, device) is removed first (lib/image-strip.ts).
 // A Hearth owner may upload HEARTH_UPLOAD_LIMIT pictures per Hearth per rolling day
 // (lib/upload-cap.ts, counted in Postgres); the next answers 429. Admins are not capped.
 export async function POST(req: NextRequest) {
@@ -53,8 +55,12 @@ export async function POST(req: NextRequest) {
     if (file.size > MAX_BYTES) return badRequest("file too large (max 2MB)");
     const ext = EXT_BY_MIME[file.type];
     if (!ext) return badRequest("unsupported image type (png, jpeg, webp, gif)");
-    const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
-    if (sniffImage(head) !== file.type) return badRequest("the file is not a valid image of that type");
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const type = sniffImage(bytes);
+    if (!type || type !== file.type) return badRequest("the file is not a valid image of that type");
+    const stripped = stripMetadata(bytes, type);
+    if (!stripped) return badRequest("the image is damaged and could not be processed");
+    const picture = new Blob([stripped], { type });
 
     // Counted only once the file is valid, so a rejected file does not use up the day.
     let reservation: string | null = null;
@@ -72,7 +78,7 @@ export async function POST(req: NextRequest) {
     }
 
     try {
-      return await store(file, ext);
+      return await store(picture, type, ext);
     } catch (err) {
       if (reservation) await releaseOrLog(reservation);
       throw err;
@@ -82,20 +88,20 @@ export async function POST(req: NextRequest) {
   }
 }
 
-async function store(file: File, ext: string) {
+async function store(picture: Blob, type: string, ext: string) {
   const key = `${crypto.randomUUID()}.${ext}`;
 
   if (dbBackend() === "neon") {
     // A random key and addRandomSuffix off: the name is ours, never the caller's, and an
     // existing blob is never overwritten (put refuses by default).
-    const blob = await put(`${BUCKET}/${key}`, file, { access: "public", contentType: file.type, addRandomSuffix: false });
+    const blob = await put(`${BUCKET}/${key}`, picture, { access: "public", contentType: type, addRandomSuffix: false });
     return ok({ url: blob.url }, 201);
   }
 
   const supabase = getServiceClient();
   const { error } = await supabase.storage
     .from(BUCKET)
-    .upload(key, file, { contentType: file.type, upsert: false });
+    .upload(key, picture, { contentType: type, upsert: false });
   if (error) throw error;
 
   const { data } = supabase.storage.from(BUCKET).getPublicUrl(key);

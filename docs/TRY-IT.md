@@ -22,7 +22,7 @@ FID and the listed testers can sign in (`src/lib/alpha-access.ts`).
 ## 1. Make Sparkz yours (start here)
 
 1. **Me, then the Admin card, then "Set up the ZAO Hearths"** (#359).
-   - It adds ZAO DEVZ, IMan Afrikah and ZAO Festivals if they are missing.
+   - It adds ZAO CreatorZ, IMan Afrikah and ZAO Festivals if they are missing.
    - It makes you the owner of ZABAL, ZABAL Gamez, CoC ConcertZ and Sparkz where nobody owns them.
    - It says what it added. Tapping it twice is safe.
 2. **Home** now lists your Hearths. On any Hearth with no owner, an admin also sees **"Make me the owner"** next to Share and Boost.

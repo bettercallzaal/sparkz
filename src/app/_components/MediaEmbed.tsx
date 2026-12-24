@@ -4,7 +4,9 @@ import { useState } from "react";
 import type { MediaSnapshot } from "@/lib/embeds/resolve";
 import { PROVIDERS } from "@/lib/embeds/providers";
 import { allowedMediaUrl } from "@/lib/hearth-media-meta";
+import { songchainnLink } from "@/lib/songchainn-site";
 import ShareButton from "./ShareButton";
+import { OTHER_PLAYER_EVENT } from "./useSongAudio";
 
 // One stored media snapshot (doc 2491). A player shows a facade first (cover, title, play
 // button) and only loads the provider's iframe when tapped, so a page with several links
@@ -14,6 +16,12 @@ import ShareButton from "./ShareButton";
 
 const SANDBOX = "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation";
 
+// The link to open, share and show: allowlisted, with an old SONGCHAINN address made current.
+function currentUrl(raw: string): string | null {
+  const allowed = allowedMediaUrl(raw);
+  return allowed && songchainnLink(allowed);
+}
+
 const isHttps = (u: string | null): u is string => typeof u === "string" && u.startsWith("https://");
 
 // Under each item: "Open in <platform>" (for hosts whose frames block audio, like Farcaster
@@ -22,7 +30,7 @@ const isHttps = (u: string | null): u is string => typeof u === "string" && u.st
 function Footer({ media, sharePath, shareText }: { media: MediaSnapshot; sharePath?: string; shareText?: string }) {
   const name = PROVIDERS.find((p) => p.id === media.provider)?.name;
   // Only an allowlisted host is linked or put in the second embed; anything else is dropped.
-  const safe = allowedMediaUrl(media.url);
+  const safe = currentUrl(media.url);
   return (
     <div className="mt-1 flex items-center justify-between gap-3 px-1 text-xs text-muted">
       {safe ? (
@@ -50,7 +58,7 @@ export default function MediaEmbed({
   shareText?: string;
 }) {
   const [playing, setPlaying] = useState(autoPlay);
-  const label = media.title ?? media.url;
+  const label = media.title ?? songchainnLink(media.url);
   const footer = <Footer media={media} sharePath={sharePath} shareText={shareText} />;
 
   if (media.kind === "player" && isHttps(media.embedUrl)) {
@@ -59,7 +67,7 @@ export default function MediaEmbed({
         <div>
         <div className="overflow-hidden rounded-lg border border-border bg-card">
           <iframe
-            src={media.embedUrl}
+            src={songchainnLink(media.embedUrl)}
             title={label}
             height={media.height ?? 200}
             className="block w-full"
@@ -77,7 +85,10 @@ export default function MediaEmbed({
       <div>
       <button
         type="button"
-        onClick={() => setPlaying(true)}
+        onClick={() => {
+          window.dispatchEvent(new Event(OTHER_PLAYER_EVENT));
+          setPlaying(true);
+        }}
         className="flex w-full items-center gap-3 rounded-lg border border-border bg-card p-3 text-left hover:border-accent"
         aria-label={`Play ${label}`}
       >
@@ -102,7 +113,7 @@ export default function MediaEmbed({
     );
   }
 
-  const cardHref = allowedMediaUrl(media.url);
+  const cardHref = currentUrl(media.url);
   const Card = cardHref ? "a" : "div";
   return (
     <Card

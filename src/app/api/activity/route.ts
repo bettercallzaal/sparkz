@@ -118,9 +118,11 @@ export async function GET(req: NextRequest) {
         .map((b) => b.backer_id),
     );
 
-    const { count: receiptCount } = await supabase
+    const { count: receiptCount, error: countErr } = await supabase
       .from("meme_receipts")
       .select("id", { count: "exact", head: true });
+    // A failed count answers 500, not a headline of zero receipts.
+    if (countErr) throw countErr;
 
     const res: ActivityResponse = {
       stats: {

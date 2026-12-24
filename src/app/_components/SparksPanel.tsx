@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Spark } from "@/lib/supabase/types";
 import { httpsHref } from "@/lib/safe-href";
+import { songchainnLink } from "@/lib/songchainn-site";
 import ReportMenu from "./ReportMenu";
 import TermsNote from "./TermsNote";
 
@@ -124,7 +125,7 @@ export default function SparksPanel({
                 </a>
               )}
               {httpsHref(s.link) && (
-                <a href={httpsHref(s.link) ?? undefined} target="_blank" rel="noreferrer" className="text-accent hover:underline">
+                <a href={songchainnLink(httpsHref(s.link) ?? "")} target="_blank" rel="noreferrer" className="text-accent hover:underline">
                   Open link
                 </a>
               )}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { OWNER_BACKFILL, ZAO_HEARTHS } from "./zao-seed";
+import { CREATORZ_FOLD, creatorzName, OWNER_BACKFILL, ZAO_HEARTHS } from "./zao-seed";
 import { ADMIN_FIDS } from "./admin-identities";
 import { ALPHA_FIDS } from "./alpha-access";
 
@@ -28,9 +28,28 @@ test("IMan owns his own Hearth", () => {
   assert.ok(iman && ALPHA_FIDS.has(iman.owner_fid));
 });
 
-test("ZAO Builders is seeded once, owned by IMan, and leaves ZAO DEVZ untouched", () => {
-  const builders = ZAO_HEARTHS.filter((h) => h.slug === "zao-builders");
-  assert.equal(builders.length, 1);
-  assert.ok(ALPHA_FIDS.has(builders[0].owner_fid));
-  assert.ok(ZAO_HEARTHS.some((h) => h.slug === "zao-devz" && h.name === "ZAO DEVZ"));
+test("ZAO CreatorZ is one Hearth on the live zao-devz slug, with no separate ZAO Builders", () => {
+  assert.equal(ZAO_HEARTHS.filter((h) => h.slug === "zao-builders").length, 0);
+  assert.equal(ZAO_HEARTHS.filter((h) => /builders|devz/i.test(h.name)).length, 0);
+  const creatorz = ZAO_HEARTHS.filter((h) => h.name === "ZAO CreatorZ");
+  assert.equal(creatorz.length, 1);
+  assert.equal(creatorz[0].slug, "zao-devz");
+});
+
+test("the fold renames only the old-named zao-devz row, to what the seed holds", () => {
+  const creatorz = ZAO_HEARTHS.find((h) => h.slug === CREATORZ_FOLD.slug);
+  assert.ok(creatorz);
+  assert.equal(CREATORZ_FOLD.from_name, "ZAO DEVZ");
+  assert.equal(CREATORZ_FOLD.name, creatorz.name);
+  assert.equal(CREATORZ_FOLD.bio, creatorz.bio);
+});
+
+test("the zao-devz card takes its name from the live row, before and after the fold", () => {
+  const other = { slug: "zabal", name: "ZABAL" };
+  assert.equal(creatorzName([other, { slug: "zao-devz", name: "ZAO DEVZ" }]), "ZAO DEVZ");
+  assert.equal(creatorzName([other, { slug: "zao-devz", name: "ZAO CreatorZ" }]), "ZAO CreatorZ");
+});
+
+test("with no readable zao-devz row the card does not claim the new name", () => {
+  assert.equal(creatorzName([]), "ZAO DEVZ");
 });

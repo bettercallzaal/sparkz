@@ -1,18 +1,19 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { searchListen } from "@/lib/listen-search";
 import Link from "next/link";
 import Avatar from "@/app/_components/Avatar";
 import Flame from "@/app/_components/Flame";
-import { BackButton, SANDBOX, type SongRow } from "@/app/_components/SongchainnSongs";
+import { BackButton, SANDBOX, songHref, type SongRow } from "@/app/_components/SongchainnSongs";
+import { useSongPlayer } from "@/app/_components/SongPlayer";
 import SparkCount, { Embers, useOnScreen } from "@/app/_components/SparkCount";
 import type { DirectoryItem } from "@/lib/directory";
 
 // Listen (/explore?music=1), laid out the way SONGCHAINN's Discover page is: covers in rows
 // that scroll sideways, each row with a name, never one long list (IMan, 14 Dec 2026). Top 10
-// today, the Hearths, then a row per Hearth. One player, held at the bottom of the screen, is
-// SONGCHAINN's own (sandboxed, loaded only on a tap). It reports a play to
-// SONGCHAINN after 30 seconds heard, so listening here adds a stream. The words are Sparkz's own (IMan, 14 Dec 2026): an artist's
+// today, the Hearths, then a row per Hearth. The player is Sparkz's own (SongBar.tsx, on every
+// page). A song without a file Sparkz may play opens SONGCHAINN's own player instead. The words are Sparkz's own (IMan, 14 Dec 2026): an artist's
 // page is a Hearth, SONGCHAINN is the Torch, and stream counts burn but still say streams.
 
 export interface ListenArtistRow {
@@ -58,14 +59,14 @@ function Shelf({ title, note, href, children }: { title: string; note?: string; 
   );
 }
 
-function SongCard({ song, playing, onPlay }: { song: SongRow; playing: boolean; onPlay: (s: SongRow) => void }) {
+function SongCard({ song, playing, sounding, onPlay }: { song: SongRow; playing: boolean; sounding: boolean; onPlay: (s: SongRow) => void }) {
   const [ref, live] = useOnScreen<HTMLDivElement>();
   return (
     <div ref={ref}>
       <button
         type="button"
         onClick={() => onPlay(song)}
-        aria-label={`Play ${song.title} by ${song.artist}, ${song.plays} streams`}
+        aria-label={`${sounding ? "Pause" : "Play"} ${song.title} by ${song.artist}, ${song.plays} streams`}
         aria-pressed={playing}
         className={`group relative block aspect-square w-full overflow-hidden rounded-xl border bg-card ${playing ? "spark-glow border-accent" : "border-border"}`}
       >
@@ -80,7 +81,11 @@ function SongCard({ song, playing, onPlay }: { song: SongRow; playing: boolean; 
         <Embers n={song.plays} live={live} burst={playing} />
         <SparkCount stacked n={song.plays} className="absolute bottom-2 left-2 text-base sm:text-lg" />
         <span className="absolute bottom-2 right-2 grid h-9 w-9 place-items-center rounded-full bg-accent text-black shadow-lg">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></svg>
+          {sounding ? (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+          ) : (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" /></svg>
+          )}
         </span>
       </button>
       <p className="mt-2 truncate text-sm font-medium">{song.title}</p>
@@ -93,20 +98,29 @@ function SongCard({ song, playing, onPlay }: { song: SongRow; playing: boolean; 
 
 export default function ListenClient({ top, artists, hearths }: ListenData & { hearths: DirectoryItem[] }) {
   const [q, setQ] = useState("");
-  const [now, setNow] = useState<SongRow | null>(null);
+  // A song only SONGCHAINN's own player can play.
+  const [framed, setFramed] = useState<SongRow | null>(null);
 
   const own = artists.filter((a) => a.songs.length >= OWN_ROW);
   const shared = artists.filter((a) => a.songs.length < OWN_ROW).flatMap((a) => a.songs);
   const term = q.trim().toLowerCase();
-  const found = term
-    ? artists.flatMap((a) => a.songs.filter((s) => `${s.title} ${s.artist} ${a.name}`.toLowerCase().includes(term)))
-    : [];
-  const card = (s: SongRow) => <SongCard song={s} playing={now?.id === s.id} onPlay={setNow} />;
-  const row = (songs: SongRow[]) => songs.map((s) => <li key={s.id} className="w-36 shrink-0 snap-start sm:w-44">{card(s)}</li>);
+  const found = searchListen(term, top, artists);
+  const { player, tap } = useSongPlayer();
+  const nowId = player.id ?? framed?.id;
+  // The tap itself starts the sound: Sparkz plays the file in the same tap, nothing to press next.
+  const play = (s: SongRow, list: SongRow[]) => {
+    if (s.audioUrl) tap(s, list);
+    else player.stop();
+    setFramed(s.audioUrl ? null : s);
+  };
+  const card = (s: SongRow, list: SongRow[]) => (
+    <SongCard song={s} playing={nowId === s.id} sounding={nowId === s.id && (s.audioUrl ? !player.paused : true)} onPlay={(x) => play(x, list)} />
+  );
+  const row = (songs: SongRow[]) => songs.map((s) => <li key={s.id} className="w-36 shrink-0 snap-start sm:w-44">{card(s, songs)}</li>);
 
   return (
     <>
-    <main className={`mx-auto w-full max-w-5xl flex-1 px-4 py-8 ${now ? "pb-56" : ""}`}>
+    <main className={`mx-auto w-full max-w-5xl flex-1 px-4 py-8 ${framed ? "pb-56" : ""}`}>
       <div className="mb-5 flex items-center gap-2">
         <Flame className="h-7 w-7 flame-live" />
         <div>
@@ -129,7 +143,7 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
             {found.length === 0 ? "No songs match that. Try another name." : `${found.length} ${found.length === 1 ? "song" : "songs"}`}
           </p>
           <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-5">
-            {found.map((s) => <li key={s.id} className="min-w-0">{card(s)}</li>)}
+            {found.map((s) => <li key={s.id} className="min-w-0">{card(s, found)}</li>)}
           </ul>
         </section>
       ) : (
@@ -166,24 +180,23 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
 
       {/* Outside <main>: main carries a transform (page fade-in), which would pin this to the
           end of the page instead of the screen. */}
-      {now ? (
+      {framed ? (
         <section aria-label="Player" className="listen-player fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background px-4 pb-3 pt-2">
           <div className="mx-auto max-w-5xl">
             <div className="flex items-center justify-between gap-3">
-              <a href={now.pageUrl} target="_blank" rel="noopener noreferrer" className="min-w-0 truncate text-sm hover:text-accent">
-                {now.title} <span className="text-muted">by {now.artist}</span>
-              </a>
+              <Link href={songHref(framed)} className="min-w-0 truncate text-sm hover:text-accent">
+                {framed.title} <span className="text-muted">by {framed.artist}</span>
+              </Link>
               <div className="flex shrink-0 items-center gap-2">
-                <SparkCount key={`count-${now.id}`} n={now.plays} className="text-base" />
-                <BackButton key={now.id} songId={now.id} title={now.title} />
-                <button type="button" onClick={() => setNow(null)} aria-label="Close the player" className="grid h-9 w-9 place-items-center rounded-full border border-border text-muted hover:text-foreground">&times;</button>
+                <SparkCount key={`count-${framed.id}`} n={framed.plays} className="text-base" />
+                <BackButton key={framed.id} songId={framed.id} title={framed.title} />
+                <button type="button" onClick={() => setFramed(null)} aria-label="Close the player" className="grid h-9 w-9 place-items-center rounded-full border border-border text-muted hover:text-foreground">&times;</button>
               </div>
             </div>
-            {/* autoplay=1 asks SONGCHAINN's player to start on the tap that opened it. */}
             <iframe
-              key={now.id}
-              src={`${now.embedUrl}?autoplay=1`}
-              title={`${now.title} by ${now.artist}`}
+              key={framed.id}
+              src={`${framed.embedUrl}?autoplay=1`}
+              title={`${framed.title} by ${framed.artist}`}
               height={122}
               className="mt-2 block w-full rounded-lg"
               sandbox={SANDBOX}

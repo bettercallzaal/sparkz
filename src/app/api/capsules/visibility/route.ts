@@ -34,11 +34,13 @@ export async function GET(req: NextRequest) {
     if (!data) return badRequest("hearth not found");
 
     const hearth = data as Hearth;
-    const { count } = await supabase
+    const { count, error: countErr } = await supabase
       .from("hearth_backers")
       .select("id", { count: "exact", head: true })
       .eq("hearth_id", hearthId)
       .like("backer_id", "%@%");
+    // A failed count answers 500, not a Hearth with no email backers.
+    if (countErr) throw countErr;
 
     return ok({
       hearth_id: hearth.id,

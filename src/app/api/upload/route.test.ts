@@ -5,13 +5,14 @@ import { SESSION_COOKIE, mintSession } from "@/lib/session";
 import { setServiceClientForTests } from "@/lib/supabase/server";
 import { fakeClient, type FakeTables } from "@/lib/db/fake-client";
 import { HEARTH_UPLOAD_LIMIT } from "@/lib/upload-cap";
+import { PNG_WITH_GPS } from "@/lib/image-fixtures";
 
 // /api/upload caps a Hearth's picture uploads per rolling day (lib/upload-cap.ts).
 const KEY = "test-only-session-secret-0123456789abcdef"; // throwaway, never a real secret
 const OWNER = 424242; // a signed-in non-admin who owns the Hearth
 const ADMIN = 19640; // in ADMIN_FIDS
 const HEARTH = "11111111-1111-4111-8111-111111111111";
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52]);
+const PNG = PNG_WITH_GPS(); // a whole picture: the route refuses one it cannot read through
 
 let tables: FakeTables;
 let stored: string[];

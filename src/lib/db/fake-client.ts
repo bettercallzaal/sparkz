@@ -11,6 +11,13 @@ type Filter = { col: string; op: "eq" | "in" | "ilike" | "lt" | "gt" | "gte" | "
 
 export type FakeTables = Record<string, Row[]>;
 
+// PostgREST's max-rows: a select returns at most this many rows whatever .limit() asks for
+// (Supabase defaults to 1000). Null is no cap. Tests set it low to prove a route pages.
+let maxRows: number | null = null;
+export function setFakeMaxRows(n: number | null): void {
+  maxRows = n;
+}
+
 // Optional unique constraints, as column lists per table. An insert that repeats a key answers
 // Postgres' error 23505 (unique_violation) and stores nothing, like the real database.
 export type FakeUnique = Record<string, string[][]>;
@@ -113,6 +120,7 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
         out = [...out].sort((a, b) => (String(a[c]) < String(b[c]) ? -1 : 1) * (this.asc ? 1 : -1));
       }
       if (this.limitN !== null) out = out.slice(0, this.limitN);
+      if (maxRows !== null) out = out.slice(0, maxRows);
     }
     if (this.one === "single") {
       return out.length === 1 ? { data: out[0], error: null } : { data: null, error: { message: `expected 1 row, got ${out.length}` } };

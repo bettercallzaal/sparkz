@@ -30,6 +30,26 @@ test("Hats says only that it opens soon", () => {
   assert.ok(!FEATURES.some((f) => /\bhats?\b/i.test(f.title + f.body)));
 });
 
+test("the bounty copy says who pays and does not promise an amount on every bounty", () => {
+  // hearth-bounties.ts returns chain: null when the chain read fails, so no amount shows.
+  const bounties = FEATURES.find((f) => f.id === "bounties");
+  assert.ok(bounties);
+  // Real money: CreateBountyForm.tsx sends ETH on Base from the owner's wallet, plus gas.
+  assert.match(bounties.body, /pay the reward in ETH on Base from their own crypto wallet, plus a network fee/);
+  assert.doesNotMatch(bounties.body, /amount shows/i);
+});
+
+test("the sign-in copy matches the app: the App Store iPhone app has no Apple, Google or GitHub", () => {
+  // OtherSignIn.tsx: in the iPhone app the web buttons are hidden. The native Apple button is in
+  // 1.0.2; the App Store still has 1.0.1.
+  // The web ways are named plainly so nobody has to guess which account counts.
+  const signIn = FEATURES.find((f) => f.id === "sign-in");
+  assert.ok(signIn);
+  assert.doesNotMatch(signIn.body, /Apple and GitHub buttons are hidden|Apple[^.]*\bhidden\b/i);
+  for (const way of ["Farcaster", "crypto wallet", "Apple", "Google", "GitHub"]) assert.match(signIn.body, new RegExp(way));
+  assert.match(signIn.body, /Apple, Google and GitHub sign-in are not in the App Store version of the iPhone app yet/);
+});
+
 test("every live feature has at least one link", () => {
   for (const f of FEATURES) assert.ok(f.links.length > 0, f.id);
 });

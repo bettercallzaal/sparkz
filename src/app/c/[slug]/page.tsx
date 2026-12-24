@@ -1,3 +1,4 @@
+import { FUND_NOTE, isCrowdstakeFundUrl } from "@/lib/hearth-fund";
 import type { Metadata } from "next";
 import { httpsHref } from "@/lib/safe-href";
 import Link from "next/link";
@@ -51,7 +52,7 @@ import { canManageHearth } from "@/lib/can-manage";
 import { viewerBoosted } from "@/lib/boost-state";
 import { blockedOwnerOf, hearthOwnerIdentity } from "@/lib/moderation";
 import { loadChildren, loadParent } from "@/lib/hearth-family";
-import { isTorch, litBySlug, loadTorch } from "@/lib/torches";
+import { isTorch, litBySlug, loadLitHearths, loadTorch } from "@/lib/torches";
 import { SONGCHAINN_PARTNER, songchainnHearthSlug } from "@/lib/partner-songchainn";
 import { artistForHearth, glowingHearths, loadScArtist, loadScArtists, loadScSignal } from "@/lib/songchainn-feed";
 import SongchainnProfile from "@/app/_components/SongchainnProfile";
@@ -61,6 +62,7 @@ import { hearthPageGate } from "@/lib/hearth-page-gate";
 import HearthVotePanel from "@/app/_components/HearthVotePanel";
 import { publicRecord } from "@/lib/hearth-vote-store";
 import { canVeto } from "@/lib/hearth-proposals";
+import { songchainnLink } from "@/lib/songchainn-site";
 
 export const dynamic = "force-dynamic";
 
@@ -302,6 +304,7 @@ export default async function HearthPage({
       farcaster?: string;
       discord?: string;
       bounties?: string;
+      fund?: string;
     };
   };
   const image = hearthLogo(hearth);
@@ -312,13 +315,15 @@ export default async function HearthPage({
   const litBy = litSlug && litSlug !== hearth.slug ? await loadTorch(litSlug, blockedByOwners) : null;
   const torch = isTorch(hearth);
   // A Hearth SONGCHAINN lit shows the artist's SONGCHAINN profile and songs; SONGCHAINN's own
-  // Hearth shows the signal. Read live from songchainn.xyz; a failed read leaves them out.
+  // Hearth shows the signal. Read live from songchainn.com; a failed read leaves them out.
   const scLit = (hearth.metadata as { partner?: unknown } | null)?.partner === SONGCHAINN_PARTNER;
   const scHome = hearth.slug === songchainnHearthSlug();
   const [scArtists, scSignal] = scLit || scHome ? await Promise.all([scLit ? loadScArtists() : null, loadScSignal()]) : [null, null];
   const scMatch = scLit ? artistForHearth(hearth.slug, scArtists) : null;
   const scProfile = scMatch ? await loadScArtist(scMatch.slug) : null;
   const scGlowing = glowingHearths(scSignal).has(hearth.slug);
+  // The signal links only to Hearths anyone can open (see SongchainnSignal).
+  const scOpen = scHome && scSignal ? new Set((await loadLitHearths(SONGCHAINN_PARTNER, unionSets(blocked, blockedByOwners))).map((h) => h.slug)) : new Set<string>();
   const pending = meta.review === "pending";
   const isCreator = hearth.type === "creator";
   const tags = Array.isArray(meta.tags) ? meta.tags : [];
@@ -335,9 +340,13 @@ export default async function HearthPage({
       ["Bounties", links.bounties],
     ] as const
   ).flatMap(([label, raw]) => {
-    const href = httpsHref(raw);
-    return href ? [{ label, href }] : [];
+    const safe = httpsHref(raw);
+    const href = safe && songchainnLink(safe);
+    // Never a link from a Hearth to itself.
+    return href && href !== `/c/${hearth.slug}` ? [{ label, href }] : [];
   });
+  // The crowdstake fund (lib/hearth-fund.ts): its own button with the risk note, not a plain link.
+  const fundHref = typeof links.fund === "string" && isCrowdstakeFundUrl(links.fund) ? links.fund : null;
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
@@ -491,10 +500,23 @@ export default async function HearthPage({
             ))}
           </div>
         )}
+        {fundHref && (
+          <div className="mt-4 rounded-md border border-border p-3">
+            <a
+              href={fundHref}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-block rounded-md bg-accent px-3 py-1 text-xs font-medium text-background hover:opacity-90"
+            >
+              Fund this Hearth -&gt;
+            </a>
+            <p className="mt-2 text-xs text-muted">{FUND_NOTE}</p>
+          </div>
+        )}
       </header>
 
       {scProfile ? <SongchainnProfile artist={scProfile.artist} songs={scProfile.songs} glowing={scGlowing} /> : null}
-      {scHome && scSignal ? <SongchainnSignal signal={scSignal} /> : null}
+      {scHome && scSignal ? <SongchainnSignal signal={scSignal} openHearths={scOpen} /> : null}
 
       {/* Stats only once there is something to count; an all-zero row is noise. */}
       {backers.length + boostCount > 0 && (

@@ -5,6 +5,7 @@ import type { NextRequest } from "next/server";
 import { sessionClaims } from "@/lib/session";
 import { PRIVATE_NO_STORE_HEADERS } from "@/lib/blocked-by-owner";
 import { loadOgHearth } from "@/lib/og-hearth";
+import { capOgText, OG_SUBTITLE_MAX, OG_TITLE_MAX } from "@/lib/og-text";
 
 // Branded 3:2 card - the Farcaster Mini App embed image + default OG/share image.
 // Two modes:
@@ -67,7 +68,7 @@ function Card({
       </div>
 
       <div style={{ display: "flex", fontSize: 88, fontWeight: 700, marginTop: 34, lineHeight: 1.02, maxWidth: 1000 }}>
-        {title}
+        {capOgText(title, OG_TITLE_MAX)}
       </div>
 
       {chips && chips.length > 0 && (
@@ -93,7 +94,7 @@ function Card({
       )}
 
       <div style={{ display: "flex", fontSize: 36, color: "#a8a29e", marginTop: 28, maxWidth: 1000 }}>
-        {subtitle}
+        {capOgText(subtitle, OG_SUBTITLE_MAX)}
       </div>
 
       {stats && stats.length > 0 && (

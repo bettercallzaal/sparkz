@@ -43,6 +43,7 @@ create index if not exists event_tickets_holder_idx on event_tickets(holder_id);
 -- p_holder_ids is a JSON list of every identity the person signs in with, the current one
 -- first: ["fid:10", "0xabc...", "acct:<id>"]. Linking a sign-in changes which identity is
 -- current, so a ticket under any of them is theirs. New tickets are saved under the first.
+-- Any other form is refused, an address with capitals too: it would count as a new person.
 -- It is jsonb, not text[], because the Neon client sends a list argument as JSON text.
 -- outcome: claimed, already, full, closed (cancelled or over), missing.
 create or replace function claim_event_ticket(
@@ -63,8 +64,12 @@ begin
     raise exception 'p_holder_ids must be a JSON list' using errcode = '22023';
   end if;
   if jsonb_array_length(p_holder_ids) = 0
-     or exists (select 1 from jsonb_array_elements(p_holder_ids) e where jsonb_typeof(e) <> 'string') then
-    raise exception 'p_holder_ids must hold at least one identity, all text' using errcode = '22023';
+     or exists (
+       select 1 from jsonb_array_elements(p_holder_ids) e
+       where jsonb_typeof(e) <> 'string'
+          or e #>> '{}' !~ '^(fid:[1-9][0-9]{0,15}|0x[0-9a-f]{40}|acct:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$'
+     ) then
+    raise exception 'p_holder_ids must hold at least one identity, each a known form' using errcode = '22023';
   end if;
 
   select * into ev from hearth_events where id = p_event_id for update;

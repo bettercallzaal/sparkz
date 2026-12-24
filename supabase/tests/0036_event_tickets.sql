@@ -2,7 +2,7 @@
 -- database. Every check raises on failure. The whole file is rolled back.
 do $$
 declare
-  h uuid; ev uuid; r record; first_ticket uuid; n integer;
+  h uuid; ev uuid; r record; first_ticket uuid; n integer; bad text;
 begin
   insert into hearths (slug, type, name) values ('ticket-test', 'culture', 'Ticket test') returning id into h;
   insert into hearth_events (hearth_id, created_by, name, place, starts_at, ends_at, capacity)
@@ -17,25 +17,25 @@ begin
   select * into r from claim_event_ticket(ev, '["fid:10"]', 'Ada again');
   assert r.outcome = 'already' and r.ticket_id = first_ticket, 'a second claim returns the same ticket';
 
-  select * into r from claim_event_ticket(ev, '["acct:abc"]', 'Ben');
+  select * into r from claim_event_ticket(ev, '["acct:00000000-0000-4000-8000-000000000001"]', 'Ben');
   assert r.outcome = 'claimed', 'second person';
   select * into r from claim_event_ticket(ev, '["fid:12"]', 'Cam');
   assert r.outcome = 'full' and r.ticket_id is null, 'the event is full';
   select * into r from claim_event_ticket(ev, '["fid:10"]', 'Ada');
   assert r.outcome = 'already', 'a holder still sees their ticket when the event is full';
   -- Ada links a wallet and an account, so another identity comes first. Same person, same ticket.
-  select * into r from claim_event_ticket(ev, '["0x00000000000000000000000000000000000000aa", "acct:ada", "fid:10"]', 'Ada');
+  select * into r from claim_event_ticket(ev, '["0x00000000000000000000000000000000000000aa", "acct:00000000-0000-4000-8000-000000000002", "fid:10"]', 'Ada');
   assert r.outcome = 'already' and r.ticket_id = first_ticket, 'a linked sign-in is the same person';
   select count(*) into n from event_tickets where event_id = ev;
   assert n = 2, 'never more tickets than seats';
 
   -- The same with a seat free, so "already" cannot come from the event being full.
   update hearth_events set capacity = 4 where id = ev;
-  select * into r from claim_event_ticket(ev, '["acct:ada", "fid:10"]', 'Ada');
+  select * into r from claim_event_ticket(ev, '["acct:00000000-0000-4000-8000-000000000002", "fid:10"]', 'Ada');
   assert r.outcome = 'already' and r.ticket_id = first_ticket, 'a linked sign-in never takes a second seat';
-  select * into r from claim_event_ticket(ev, '["acct:eve", "fid:14"]', 'Eve');
+  select * into r from claim_event_ticket(ev, '["acct:00000000-0000-4000-8000-000000000003", "fid:14"]', 'Eve');
   assert r.outcome = 'claimed', 'a person with two identities gets one ticket';
-  assert (select holder_id from event_tickets where id = r.ticket_id) = 'acct:eve', 'saved under the first identity';
+  assert (select holder_id from event_tickets where id = r.ticket_id) = 'acct:00000000-0000-4000-8000-000000000003', 'saved under the first identity';
 
   begin
     perform claim_event_ticket(ev, '[]', 'Nobody');
@@ -47,11 +47,16 @@ begin
     raise exception 'no list was accepted';
   exception when invalid_parameter_value then null;
   end;
-  begin
-    perform claim_event_ticket(ev, '["fid:15", null]', 'Nobody');
-    raise exception 'a list with an empty identity was accepted';
-  exception when invalid_parameter_value then null;
-  end;
+  foreach bad in array array[
+    '["fid:15", null]', '["fid:15", 15]', '["bogus"]', '["fid:15", ""]', '["fid:0"]', '["acct:abc"]',
+    '["0x00000000000000000000000000000000000000AA"]', '["fid:15 "]', '{"id": "fid:15"}'
+  ] loop
+    begin
+      perform claim_event_ticket(ev, bad::jsonb, 'Nobody');
+      raise exception 'a bad identity list was accepted: %', bad;
+    exception when invalid_parameter_value then null;
+    end;
+  end loop;
 
   update hearth_events set capacity = 5, cancelled_at = now() where id = ev;
   select * into r from claim_event_ticket(ev, '["fid:13"]', 'Dee');

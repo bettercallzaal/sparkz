@@ -59,7 +59,7 @@ SQL
   echo "ok      $what"
 }
 race "two people, one seat" 1 '["fid:20"]' '["fid:21"]' full
-race "one person, two sign-ins at once" 5 '["fid:22", "acct:cy"]' '["acct:cy", "fid:22"]' already
+race "one person, two sign-ins at once" 5 '["fid:22", "acct:00000000-0000-4000-8000-000000000004"]' '["acct:00000000-0000-4000-8000-000000000004", "fid:22"]' already
 
 # Who may run it. The roles are made here because a plain Postgres has none; the grants
 # stand for what Supabase gives new functions by default. All of it is rolled back.

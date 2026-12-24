@@ -50,7 +50,9 @@ export async function POST(req: NextRequest) {
   const auth = authorize(req);
   if (auth.response) return auth.response;
   try {
-    const parsed = input.safeParse(await req.json());
+    const body: unknown = await req.json().catch(() => undefined);
+    if (body === undefined) return badRequest("Invalid JSON");
+    const parsed = input.safeParse(body);
     if (!parsed.success) return badRequest("Invalid input");
     const raw = parsed.data.testflightUrl?.trim() || undefined;
     if (raw && !iosBetaUrl(raw)) return badRequest("Use a public testflight.apple.com/join link, or leave it blank to turn the link off.");

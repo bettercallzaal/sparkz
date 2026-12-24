@@ -5,6 +5,8 @@ import { getArticle, listArticles } from "@/lib/articles";
 import { canonicalOrigin } from "@/lib/origin";
 
 export const dynamic = "force-static";
+// Only the slugs built by generateStaticParams; any other path is a 404.
+export const dynamicParams = false;
 
 export function generateStaticParams() {
   return listArticles().map((a) => ({ slug: a.slug }));

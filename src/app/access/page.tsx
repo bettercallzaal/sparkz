@@ -6,37 +6,43 @@ const BASE = canonicalOrigin();
 
 export const metadata: Metadata = {
   title: "What you can do - Sparkz",
-  description: "What you can do on Sparkz signed out, with an email, with a wallet, or with Farcaster.",
+  description: "What you can do on Sparkz signed out, with an email, with a crypto wallet, with Farcaster, or with Google, Apple or GitHub.",
   alternates: { canonical: `${BASE}/access` },
 };
 
 // Like a pricing page, but for how you sign in (Zaal, 25 Nov call: "if you link this, you
 // get these check mark features"). Keep each row true to the code it names:
 //   boost        /api/boost       session FID or wallet address
-//   my activity  /api/me/*        session FID only
+//   my activity  MyHome panels    session FID only
+//   My Hearths   /api/me/hearths  FID, wallet or account (Apple, Google, GitHub)
 //   team, list   /api/team, /api/waitlist   public, no sign-in
 //   hats         FirstHat         the visitor's own wallet signs the claim
+//   sign-in      OtherSignIn hides the web buttons in the iPhone app. The App Store has 1.0.1
+//                (checked 23 Dec 2026); native Apple comes in 1.0.2. Update the account
+//                column when 1.0.2 is on the Store.
 //   open Hearth  admin-created
 //   run Hearth   requireHearthOwner, canManageHearth   session FID equal to owner_fid, or
 //                session wallet equal to owner_wallet (no Farcaster needed)
-export type Tier = "out" | "email" | "wallet" | "farcaster";
+export type Tier = "out" | "email" | "wallet" | "farcaster" | "account";
 
 export const TIERS: { key: Tier; name: string; how: string }[] = [
   { key: "out", name: "Just looking", how: "No sign-in" },
-  { key: "email", name: "Email", how: "Join the list. Google sign-in is coming" },
-  { key: "wallet", name: "Wallet", how: "Sign in with Ethereum" },
+  { key: "email", name: "With an email", how: "Join the list" },
+  { key: "wallet", name: "Crypto wallet", how: "Sign in with your wallet" },
   { key: "farcaster", name: "Farcaster", how: "Sign in with Farcaster" },
+  { key: "account", name: "Google, Apple or GitHub", how: "On the website. Not in the App Store iPhone app yet" },
 ];
 
 export const ROWS: { feature: string; tiers: Tier[]; note?: string }[] = [
-  { feature: "Browse every Hearth and Spark", tiers: ["out", "email", "wallet", "farcaster"] },
-  { feature: "Join the Sparkz list", tiers: ["out", "email", "wallet", "farcaster"] },
-  { feature: "Join a Spark's team", tiers: ["out", "email", "wallet", "farcaster"], note: "Add your name and wallet to the list" },
-  { feature: "Boost a Hearth", tiers: ["wallet", "farcaster"], note: "Free, one boost per Hearth" },
-  { feature: "Claim a free hat", tiers: ["wallet"], note: "Your wallet signs, you pay a little gas" },
+  { feature: "Browse every Hearth and Spark", tiers: ["out", "email", "wallet", "farcaster", "account"] },
+  { feature: "Join the Sparkz list", tiers: ["out", "email", "wallet", "farcaster", "account"] },
+  { feature: "Join a Spark's team", tiers: ["out", "email", "wallet", "farcaster", "account"], note: "Add your name and a crypto wallet address for your credit" },
+  { feature: "Boost a Hearth", tiers: ["wallet", "farcaster", "account"], note: "Free, one boost per Hearth" },
+  { feature: "Claim the free ZAO Member hat", tiers: ["wallet"], note: "Opens soon. The hat is free. You will confirm first and cover a tiny network fee, under a cent" },
   { feature: "See your activity and backings on Me", tiers: ["farcaster"] },
+  { feature: "See the Hearths you back on My Hearths", tiers: ["wallet", "farcaster", "account"] },
   { feature: "Open a Hearth", tiers: [], note: "Admins create Hearths" },
-  { feature: "Run your Hearth: Sparks, bounties, settings", tiers: ["wallet", "farcaster"], note: "Hearth owners, by the wallet or Farcaster account that owns the Hearth" },
+  { feature: "Run your Hearth: Sparks, bounties, settings", tiers: ["wallet", "farcaster"], note: "Hearth owners, by the crypto wallet or Farcaster account that owns the Hearth" },
 ];
 
 // Drawn marks, not text symbols: an SVG tick for yes and a short line for no.
@@ -97,8 +103,8 @@ export default function AccessPage() {
 
       <section className="space-y-2 text-sm text-muted">
         <p>
-          Sparkz never asks for your seed phrase or private key. Anything that costs money or goes on-chain is
-          signed by you, in your own wallet.
+          Sparkz never asks for a secret recovery phrase or a password for your money. Anything that costs money,
+          even a tiny fee, asks you to confirm first.
         </p>
         <p>
           Questions? See{" "}

@@ -7,6 +7,11 @@
 html[data-shell="ios"] .web-only {
   display: none !important;
 }
+/* The header's Sign in is hidden on narrow web screens because the phone menu carries it.
+   The app has no phone menu, so it shows here. */
+html[data-shell="ios"] .app-sign-in {
+  display: inline-flex;
+}
 html[data-shell="ios"] body {
   padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
 }
@@ -31,4 +36,9 @@ html[data-native-chrome] .tab-bar {
 }
 html[data-native-chrome] body {
   padding-bottom: var(--cap-native-navigation-bottom, env(safe-area-inset-bottom));
+}
+
+/* Listen's player sits above the iPhone tab bar, not under it. */
+html[data-shell="ios"] .listen-player {
+  bottom: calc(3.5rem + env(safe-area-inset-bottom));
 }

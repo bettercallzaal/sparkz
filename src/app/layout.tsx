@@ -8,6 +8,7 @@ import Footer from "./_components/Footer";
 import Providers from "./_components/Providers";
 import NativeShell from "./_components/NativeShell";
 import TabBar from "./_components/TabBar";
+import SongBar from "./_components/SongBar";
 import NativeChrome from "./_components/NativeChrome";
 import { ViewAsBar } from "./_components/ViewAs";
 import Onboarding from "./_components/Onboarding";
@@ -116,8 +117,9 @@ export default function RootLayout({
           <Header />
           {children}
           <Footer />
+          <SongBar />
           <TabBar />
-          {/* First-run intro, once per device (lib/onboarding.ts). */}
+          {/* Intro, opened from /support (lib/onboarding.ts). */}
           <Onboarding />
         </Providers>
       </body>

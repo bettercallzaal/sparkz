@@ -4,6 +4,7 @@ import { dbBackend, getServiceClient } from "@/lib/supabase/server";
 import { ok, badRequest, serverError, forbidCrossSite } from "@/lib/http";
 import { requireAdmin, requireHearthOwner } from "@/lib/auth";
 import { sniffImage } from "@/lib/image-sniff";
+import { stripMetadata } from "@/lib/image-strip";
 
 const BUCKET = "empire-logos";
 const MAX_BYTES = 2 * 1024 * 1024; // 2 MB
@@ -28,7 +29,8 @@ const EXT_BY_MIME: Record<string, string> = {
 //   - the owner of a Hearth (or an admin), with a `hearth_id` field: the Hearth's
 //     picture, from the Manage page. requireHearthOwner checks the verified session.
 // The file's first bytes must match an accepted image type (lib/image-sniff.ts); the
-// browser-declared File.type alone is not trusted.
+// browser-declared File.type alone is not trusted. What gets stored is never the file as it
+// came: its metadata (GPS, time, device) is removed first (lib/image-strip.ts).
 export async function POST(req: NextRequest) {
   // Defence in depth (issue #381): refuse a cross-site POST with 403 before anything else.
   const crossSite = forbidCrossSite(req);
@@ -50,22 +52,26 @@ export async function POST(req: NextRequest) {
     if (file.size > MAX_BYTES) return badRequest("file too large (max 2MB)");
     const ext = EXT_BY_MIME[file.type];
     if (!ext) return badRequest("unsupported image type (png, jpeg, webp, gif)");
-    const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
-    if (sniffImage(head) !== file.type) return badRequest("the file is not a valid image of that type");
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const type = sniffImage(bytes);
+    if (!type || type !== file.type) return badRequest("the file is not a valid image of that type");
+    const stripped = stripMetadata(bytes, type);
+    if (!stripped) return badRequest("the image is damaged and could not be processed");
+    const picture = new Blob([stripped], { type });
 
     const key = `${crypto.randomUUID()}.${ext}`;
 
     if (dbBackend() === "neon") {
       // A random key and addRandomSuffix off: the name is ours, never the caller's, and an
       // existing blob is never overwritten (put refuses by default).
-      const blob = await put(`${BUCKET}/${key}`, file, { access: "public", contentType: file.type, addRandomSuffix: false });
+      const blob = await put(`${BUCKET}/${key}`, picture, { access: "public", contentType: type, addRandomSuffix: false });
       return ok({ url: blob.url }, 201);
     }
 
     const supabase = getServiceClient();
     const { error } = await supabase.storage
       .from(BUCKET)
-      .upload(key, file, { contentType: file.type, upsert: false });
+      .upload(key, picture, { contentType: type, upsert: false });
     if (error) throw error;
 
     const { data } = supabase.storage.from(BUCKET).getPublicUrl(key);

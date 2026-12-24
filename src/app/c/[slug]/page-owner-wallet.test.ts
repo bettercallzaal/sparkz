@@ -63,6 +63,13 @@ const LIB_DEFAULTS: Record<string, string> = {
   RESPECT_LEADERBOARD_HEARTH_SLUG: "'__none__'",
   SESSION_COOKIE: "'sparkz_session'",
   MAX_RESPECT_PEOPLE: "10",
+  SONGCHAINN_PARTNER: "'songchainn'",
+  songchainnHearthSlug: "() => 'songchainn'",
+  loadScArtists: "async () => null",
+  loadScArtist: "async () => null",
+  loadScSignal: "async () => null",
+  artistForHearth: "() => null",
+  glowingHearths: "() => new Set()",
 };
 
 function runTest(hearth: Record<string, unknown>, viewer: unknown, admin = false, blocked: string[] = []) {

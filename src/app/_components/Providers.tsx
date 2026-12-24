@@ -2,6 +2,7 @@
 
 import { AuthKitProvider } from "@farcaster/auth-kit";
 import "@farcaster/auth-kit/styles.css";
+import SongPlayerProvider from "./SongPlayer";
 import { ToastProvider } from "./toast";
 import UsageAnalytics from "./UsageAnalytics";
 import { CANONICAL_HOST, CANONICAL_URL } from "@/lib/origin";
@@ -22,7 +23,7 @@ export default function Providers({ children }: { children: React.ReactNode }) {
     <AuthKitProvider config={config}>
       <ToastProvider>
         <UsageAnalytics />
-        {children}
+        <SongPlayerProvider>{children}</SongPlayerProvider>
       </ToastProvider>
     </AuthKitProvider>
   );

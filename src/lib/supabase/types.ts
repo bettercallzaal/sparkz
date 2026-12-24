@@ -112,6 +112,7 @@ export interface Spark {
   status: SparkStatus;
   goal_metric: "backers" | "boosts" | null;
   goal_target: number | null;
+  occurred_at: string;
   starts_at: string | null;
   ends_at: string | null;
   link: string | null;

@@ -1,4 +1,5 @@
 import { createPublicKey, verify as cryptoVerify, type JsonWebKey } from "node:crypto";
+import { googleWebClientId } from "@/lib/google-web";
 
 // Native Google sign-in for the iPhone app (ORD-1337). Google refuses its web sign-in
 // inside an app WebView, so the app shows Google's own sheet and hands the ID token it
@@ -10,7 +11,9 @@ import { createPublicKey, verify as cryptoVerify, type JsonWebKey } from "node:c
 // Google's `sub` is the same for the web client and the iOS client of one Cloud project,
 // so one Google user is one Sparkz account on the web and in the app.
 //
-// Needs one public value on the server, the iOS OAuth client id; no secret. Server-only.
+// The website uses the same check with its own public client id (lib/google-web.ts).
+//
+// Needs public client ids only; no secret. Server-only.
 
 export const GOOGLE_ISSUERS: readonly string[] = ["https://accounts.google.com", "accounts.google.com"];
 export const GOOGLE_KEYS_URL = "https://www.googleapis.com/oauth2/v3/certs";
@@ -18,14 +21,23 @@ export const GOOGLE_NONCE_COOKIE = "sparkz_google_nonce";
 export const MAX_TOKEN_AGE_SECONDS = 10 * 60;
 export const MAX_CLOCK_SKEW_SECONDS = 60;
 
-export function googleNativeAudiences(): string[] {
-  const ios = process.env.SPARKZ_GOOGLE_IOS_CLIENT_ID?.trim();
-  return ios ? [ios] : [];
+function iosClientId(): string | null {
+  return process.env.SPARKZ_GOOGLE_IOS_CLIENT_ID?.trim() || null;
 }
 
-// Off until the iOS client id is set; the routes then answer 404.
+/** Our own client ids: the only audiences an ID token may name. */
+export function googleTokenAudiences(): string[] {
+  return [iosClientId(), googleWebClientId()].filter((id): id is string => id !== null);
+}
+
+// The iPhone app's Google button: off until the iOS client id is set.
 export function googleNativeEnabled(): boolean {
-  return googleNativeAudiences().length > 0;
+  return iosClientId() !== null;
+}
+
+// The route that checks ID tokens: on with either client id, 404 with neither.
+export function googleTokenEnabled(): boolean {
+  return googleTokenAudiences().length > 0;
 }
 
 type GoogleJwk = JsonWebKey & { kid?: string; alg?: string };
@@ -98,7 +110,7 @@ export async function verifyGoogleIdToken(
   if (typeof claims.iss !== "string" || !GOOGLE_ISSUERS.includes(claims.iss)) return { ok: false, reason: "issuer" };
   // Google sends aud as one string. An array (which could also list a stranger's client)
   // is refused outright.
-  if (typeof claims.aud !== "string" || !googleNativeAudiences().includes(claims.aud)) {
+  if (typeof claims.aud !== "string" || !googleTokenAudiences().includes(claims.aud)) {
     return { ok: false, reason: "audience" };
   }
   if (typeof claims.exp !== "number" || !Number.isFinite(claims.exp) || claims.exp <= nowSeconds) {

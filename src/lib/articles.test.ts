@@ -9,3 +9,9 @@ test("articles about token issuance stay out of public blog routes", () => {
   assert.equal(getArticle("clanker-graduation-rail"), null);
   assert.equal(getArticle("start-with-a-spark"), null);
 });
+
+test("an article slug outside lowercase words and hyphens never reaches the file read", () => {
+  for (const slug of ["../README", "..%2fREADME", "README", "a/b", "a.b", ""]) {
+    assert.equal(getArticle(slug), null, slug);
+  }
+});

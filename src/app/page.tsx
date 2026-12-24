@@ -103,7 +103,7 @@ export default async function Home() {
           </div>
         </section>
 
-        <div className="mx-auto grid max-w-5xl gap-8 px-4 pb-10 lg:grid-cols-[2fr_3fr] lg:items-start">
+        <div className="mx-auto max-w-5xl space-y-8 px-4 pb-10">
           {/* The live feed first: the page should show it is alive before the list (desk #249). */}
           <section aria-labelledby="live-heading">
             <h2 id="live-heading" className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">

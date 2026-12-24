@@ -125,6 +125,10 @@ test("the not-found page is not saved, so a deleted Hearth is reopened once at m
   assert.deepEqual(pageAction(onMissing), { do: "save", record: record("/c/gone") });
   const notFound = readFileSync(join(process.cwd(), "src", "app", "not-found.tsx"), "utf8");
   assert.match(notFound, /<main data-not-found /);
+  // The page can load after its address was saved, so it also clears the saved page itself.
+  assert.match(notFound, /<ForgetLastPage \/>/);
+  const forget = readFileSync(join(process.cwd(), "src", "app", "_components", "ForgetLastPage.tsx"), "utf8");
+  assert.match(forget, /useEffect\(\(\) => \{\s*forgetLastPage\(\);\s*\}, \[\]\);/);
 });
 
 test("the website without the app never saves and never reopens", () => {

@@ -1,3 +1,4 @@
+import { FUND_NOTE, isCrowdstakeFundUrl } from "@/lib/hearth-fund";
 import type { Metadata } from "next";
 import { httpsHref } from "@/lib/safe-href";
 import Link from "next/link";
@@ -15,6 +16,8 @@ import { maskBacker } from "@/lib/sanitize";
 import HearthActions from "@/app/_components/HearthActions";
 import PendingApprove from "@/app/_components/PendingApprove";
 import Flame from "@/app/_components/Flame";
+import FirstHat from "@/app/_components/FirstHat";
+import { hearthHatConfig } from "@/lib/hats";
 import SparkLit from "@/app/_components/SparkLit";
 import HearthViewEvent from "@/app/_components/HearthViewEvent";
 import EmpireLeaderboard from "@/app/_components/EmpireLeaderboard";
@@ -45,15 +48,21 @@ import { cookies } from "next/headers";
 import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
 import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
 import { canViewHearth } from "@/lib/hearth-visibility";
+import { canManageHearth } from "@/lib/can-manage";
 import { viewerBoosted } from "@/lib/boost-state";
 import { blockedOwnerOf, hearthOwnerIdentity } from "@/lib/moderation";
 import { loadChildren, loadParent } from "@/lib/hearth-family";
-import { isTorch, litBySlug, loadTorch } from "@/lib/torches";
+import { isTorch, litBySlug, loadLitHearths, loadTorch } from "@/lib/torches";
+import { SONGCHAINN_PARTNER, songchainnHearthSlug } from "@/lib/partner-songchainn";
+import { artistForHearth, glowingHearths, loadScArtist, loadScArtists, loadScSignal } from "@/lib/songchainn-feed";
+import SongchainnProfile from "@/app/_components/SongchainnProfile";
+import SongchainnSignal from "@/app/_components/SongchainnSignal";
 import { unionSets } from "@/lib/blocked-by-owner";
 import { hearthPageGate } from "@/lib/hearth-page-gate";
 import HearthVotePanel from "@/app/_components/HearthVotePanel";
 import { publicRecord } from "@/lib/hearth-vote-store";
 import { canVeto } from "@/lib/hearth-proposals";
+import { songchainnLink } from "@/lib/songchainn-site";
 
 export const dynamic = "force-dynamic";
 
@@ -206,12 +215,21 @@ export default async function HearthPage({
   if (!gate.visible) notFound();
   const blockedByOwners = gate.blockedBy;
   const ownerIdentity = hearthOwnerIdentity(hearth);
+  // The owner wallet reaches client components only for the owner or an admin, who need it to
+  // show owner-only controls. Everyone else gets null, so it is not in their page payload.
+  const ownerWalletForViewer = canManageHearth(
+    { fid: viewer?.fid ?? null, address: viewer?.address ?? null, admin },
+    hearth.owner_fid,
+    hearth.owner_wallet,
+  )
+    ? hearth.owner_wallet
+    : null;
   const alreadyBoosted = viewerBoosted(backers, viewer);
   // The viewer blocked this Hearth's owner (migration 0009): show nothing of theirs, only
   // a way to unblock.
   const blocked = await viewerBlockedOwners();
   const blockedOwner = blockedOwnerOf(hearth, blocked);
-  if (blockedOwner) {
+  if (blockedOwner !== null) {
     return (
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
         <Link href="/explore" className="text-sm text-muted hover:text-foreground">
@@ -223,7 +241,7 @@ export default async function HearthPage({
             Their Hearths and Sparks are hidden from you. Unblock to see this Hearth again.
           </p>
           <div className="mt-4">
-            <UnblockButton blockedId={blockedOwner} />
+            <UnblockButton hearthId={hearth.id} />
           </div>
         </section>
       </main>
@@ -286,6 +304,7 @@ export default async function HearthPage({
       farcaster?: string;
       discord?: string;
       bounties?: string;
+      fund?: string;
     };
   };
   const image = hearthLogo(hearth);
@@ -295,6 +314,16 @@ export default async function HearthPage({
   const litSlug = litBySlug(hearth.metadata);
   const litBy = litSlug && litSlug !== hearth.slug ? await loadTorch(litSlug, blockedByOwners) : null;
   const torch = isTorch(hearth);
+  // A Hearth SONGCHAINN lit shows the artist's SONGCHAINN profile and songs; SONGCHAINN's own
+  // Hearth shows the signal. Read live from songchainn.com; a failed read leaves them out.
+  const scLit = (hearth.metadata as { partner?: unknown } | null)?.partner === SONGCHAINN_PARTNER;
+  const scHome = hearth.slug === songchainnHearthSlug();
+  const [scArtists, scSignal] = scLit || scHome ? await Promise.all([scLit ? loadScArtists() : null, loadScSignal()]) : [null, null];
+  const scMatch = scLit ? artistForHearth(hearth.slug, scArtists) : null;
+  const scProfile = scMatch ? await loadScArtist(scMatch.slug) : null;
+  const scGlowing = glowingHearths(scSignal).has(hearth.slug);
+  // The signal links only to Hearths anyone can open (see SongchainnSignal).
+  const scOpen = scHome && scSignal ? new Set((await loadLitHearths(SONGCHAINN_PARTNER, unionSets(blocked, blockedByOwners))).map((h) => h.slug)) : new Set<string>();
   const pending = meta.review === "pending";
   const isCreator = hearth.type === "creator";
   const tags = Array.isArray(meta.tags) ? meta.tags : [];
@@ -311,9 +340,13 @@ export default async function HearthPage({
       ["Bounties", links.bounties],
     ] as const
   ).flatMap(([label, raw]) => {
-    const href = httpsHref(raw);
-    return href ? [{ label, href }] : [];
+    const safe = httpsHref(raw);
+    const href = safe && songchainnLink(safe);
+    // Never a link from a Hearth to itself.
+    return href && href !== `/c/${hearth.slug}` ? [{ label, href }] : [];
   });
+  // The crowdstake fund (lib/hearth-fund.ts): its own button with the risk note, not a plain link.
+  const fundHref = typeof links.fund === "string" && isCrowdstakeFundUrl(links.fund) ? links.fund : null;
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
@@ -336,7 +369,7 @@ export default async function HearthPage({
 
       <header className="mb-6 mt-4">
         <div className="flex items-start gap-4">
-          <Avatar name={hearth.name} image={image} className="h-16 w-16 text-2xl" />
+          <Avatar name={hearth.name} image={image ?? scMatch?.image ?? null} className={`h-16 w-16 text-2xl ${scGlowing ? "spark-glow" : ""}`} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight">{hearth.name}</h1>
@@ -346,7 +379,7 @@ export default async function HearthPage({
               <span className="rounded-md bg-accent/20 px-2 py-0.5 text-[10px] uppercase tracking-wide text-accent">
                 {hearthStatusLabel(hearth.status)}
               </span>
-              <OwnerBadge ownerFid={hearth.owner_fid} ownerWallet={hearth.owner_wallet} />
+              <OwnerBadge ownerFid={hearth.owner_fid} ownerWallet={ownerWalletForViewer} />
               <FollowButton fid={hearth.owner_fid} />
             </div>
           </div>
@@ -361,7 +394,7 @@ export default async function HearthPage({
               targetId={hearth.id}
               hearthId={hearth.id}
               ownerFid={hearth.owner_fid}
-              ownerWallet={hearth.owner_wallet}
+              ownerWallet={ownerWalletForViewer}
               hasOwner={ownerIdentity !== null}
             />
           </div>
@@ -370,7 +403,7 @@ export default async function HearthPage({
           slug={hearth.slug}
           name={hearth.name}
           ownerFid={hearth.owner_fid}
-          ownerWallet={hearth.owner_wallet}
+          ownerWallet={ownerWalletForViewer}
           channel={fc?.channel ?? undefined}
         />
         {parent && (
@@ -467,7 +500,23 @@ export default async function HearthPage({
             ))}
           </div>
         )}
+        {fundHref && (
+          <div className="mt-4 rounded-md border border-border p-3">
+            <a
+              href={fundHref}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-block rounded-md bg-accent px-3 py-1 text-xs font-medium text-background hover:opacity-90"
+            >
+              Fund this Hearth -&gt;
+            </a>
+            <p className="mt-2 text-xs text-muted">{FUND_NOTE}</p>
+          </div>
+        )}
       </header>
+
+      {scProfile ? <SongchainnProfile artist={scProfile.artist} songs={scProfile.songs} glowing={scGlowing} /> : null}
+      {scHome && scSignal ? <SongchainnSignal signal={scSignal} openHearths={scOpen} /> : null}
 
       {/* Stats only once there is something to count; an all-zero row is noise. */}
       {backers.length + boostCount > 0 && (
@@ -485,6 +534,14 @@ export default async function HearthPage({
         <p className="mb-3 text-xs text-muted">Back the work with a free boost.</p>
         <BoostForm hearthId={hearth.id} initialBoosted={alreadyBoosted} boostCount={boostCount} />
       </section>
+
+      {/* Per-Hearth hat (Zaal, week focus 5 Dec): shown only when an operator gave this Hearth
+          its own hat. The member claims it from their own wallet, free, on Optimism. */}
+      {!pending && hearthHatConfig(hearth.metadata) && (
+        <section className="mb-8">
+          <FirstHat hearth={hearth.slug} hearthName={hearth.name} boosted={alreadyBoosted} />
+        </section>
+      )}
 
       <HearthVotePanel
         hearthId={hearth.id}
@@ -622,7 +679,7 @@ export default async function HearthPage({
                 hearthId={hearth.id}
                 counts={{ backers: backers.length, boosts: boostCount }}
                 ownerFid={hearth.owner_fid}
-                ownerWallet={hearth.owner_wallet}
+                ownerWallet={ownerWalletForViewer}
                 hasOwner={ownerIdentity !== null}
               />
             ),
@@ -635,7 +692,7 @@ export default async function HearthPage({
                 hearthId={hearth.id}
                 hearthName={hearth.name}
                 ownerFid={hearth.owner_fid == null ? null : Number(hearth.owner_fid)}
-                ownerWallet={hearth.owner_wallet}
+                ownerWallet={ownerWalletForViewer}
               />
             ),
           },

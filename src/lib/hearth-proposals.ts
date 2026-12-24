@@ -95,6 +95,17 @@ export function publicVoterCode(voterId: string, proposalId: string, secret: str
   return createHmac("sha256", secret).update(`sparkz-hearth-vote:${proposalId}:${voterId}`).digest("hex").slice(0, 10);
 }
 
+/**
+ * What a voter is told after a vote is recorded. With no receipt (no secret set on the
+ * server) the vote still counts, so say that plainly instead of saying nothing.
+ */
+export function voteRecordedWords(choice: unknown, receipt: unknown): { text: string; code: string | null } {
+  const picked = choice === "yes" ? " You voted Yes." : choice === "no" ? " You voted No." : "";
+  const code = typeof receipt === "string" && /^[0-9a-f]{10}$/.test(receipt) ? receipt : null;
+  if (!code) return { text: `Vote recorded.${picked} Ballot codes are not switched on yet, so there is no code to keep.`, code: null };
+  return { text: `Vote recorded.${picked} Keep your ballot code. It is shown once, and it is how you find your vote in the count below.`, code };
+}
+
 export interface StoredVote {
   voter_id: string;
   choice: string;

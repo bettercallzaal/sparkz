@@ -12,8 +12,12 @@ test("no Origin header and no fetch-site hint is not cross-site (server-to-serve
 });
 
 test("our own origins are same-site", () => {
-  for (const origin of ["https://trysparkz.com", "https://sparkz.lol", "https://www.sparkz.lol"]) {
-    assert.equal(isCrossSite(req({ origin })), false, origin);
+  assert.equal(isCrossSite(req({ origin: "https://trysparkz.com" })), false);
+});
+
+test("sparkz.lol is no longer ours: both forms are cross-site", () => {
+  for (const origin of ["https://sparkz.lol", "https://www.sparkz.lol"]) {
+    assert.equal(isCrossSite(req({ origin })), true, origin);
   }
 });
 

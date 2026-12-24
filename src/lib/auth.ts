@@ -1,12 +1,12 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { timingSafeEqual } from "node:crypto";
 import { getServiceClient } from "@/lib/supabase/server";
 import { sessionClaims } from "@/lib/session";
 import { adminGate } from "@/lib/admin-gate";
 import { ownsHearth } from "@/lib/can-manage";
 
 import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
+import { safeEqual } from "@/lib/safe-equal";
 
 // Operator (admin) authz for the service-role API routes. Because the service client
 // BYPASSES RLS (checklist point 3), every mutating route must do its own authz
@@ -23,13 +23,6 @@ import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
 // Fails CLOSED: no session and no (configured, matching) token means no admin.
 
 export const ADMIN_TOKEN_HEADER = "x-sparkz-admin-token";
-
-function safeEqual(a: string, b: string): boolean {
-  const ab = Buffer.from(a);
-  const bb = Buffer.from(b);
-  if (ab.length !== bb.length) return false;
-  return timingSafeEqual(ab, bb);
-}
 
 // The background agent's machine credential. Scoped (backend review, 2026-11-19): it
 // opens only the routes the agent calls (requireAdminOrAgent / isAdminOrAgent below),

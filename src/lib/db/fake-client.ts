@@ -7,9 +7,16 @@
 // update here is atomic the way one UPDATE statement is in Postgres. Results are
 // { data, error } like the real client.
 type Row = Record<string, unknown>;
-type Filter = { col: string; op: "eq" | "in" | "ilike" | "lt" | "gt" | "gte"; v: unknown };
+type Filter = { col: string; op: "eq" | "in" | "ilike" | "lt" | "gt" | "gte" | "is"; v: unknown };
 
 export type FakeTables = Record<string, Row[]>;
+
+// PostgREST's max-rows: a select returns at most this many rows whatever .limit() asks for
+// (Supabase defaults to 1000). Null is no cap. Tests set it low to prove a route pages.
+let maxRows: number | null = null;
+export function setFakeMaxRows(n: number | null): void {
+  maxRows = n;
+}
 
 // Optional unique constraints, as column lists per table. An insert that repeats a key answers
 // Postgres' error 23505 (unique_violation) and stores nothing, like the real database.
@@ -64,6 +71,8 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
   gt(col: string, v: unknown): this { this.filters.push({ col, op: "gt", v }); return this; }
   gte(col: string, v: unknown): this { this.filters.push({ col, op: "gte", v }); return this; }
   in(col: string, v: unknown[]): this { this.filters.push({ col, op: "in", v }); return this; }
+  // .is(col, null): a missing key counts as null, as an absent column value would.
+  is(col: string, v: null | boolean): this { this.filters.push({ col, op: "is", v }); return this; }
   ilike(col: string, pattern: string): this { this.filters.push({ col, op: "ilike", v: likeRegex(pattern) }); return this; }
   // .or() (the public-review filter) is not modelled: every row passes. Tests that need it
   // filtered seed only rows that pass.
@@ -80,6 +89,7 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
       const raw = path.length === 2 ? (r[path[0]] as Row | null | undefined)?.[path[1]] : r[f.col];
       const v = path.length === 2 && raw !== undefined && raw !== null ? String(raw) : raw;
       if (f.op === "eq") return v === f.v;
+      if (f.op === "is") return (v ?? null) === f.v;
       if (f.op === "lt") return (v as number | string) < (f.v as number | string);
       if (f.op === "gt") return (v as number | string) > (f.v as number | string);
       if (f.op === "gte") return (v as number | string) >= (f.v as number | string);
@@ -110,6 +120,7 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
         out = [...out].sort((a, b) => (String(a[c]) < String(b[c]) ? -1 : 1) * (this.asc ? 1 : -1));
       }
       if (this.limitN !== null) out = out.slice(0, this.limitN);
+      if (maxRows !== null) out = out.slice(0, maxRows);
     }
     if (this.one === "single") {
       return out.length === 1 ? { data: out[0], error: null } : { data: null, error: { message: `expected 1 row, got ${out.length}` } };

@@ -12,6 +12,8 @@ import { requireAdmin } from "@/lib/auth";
 import { sessionFid } from "@/lib/session";
 import { NextResponse } from "next/server";
 import type { Hearth } from "@/lib/supabase/types";
+import { slugify } from "@/lib/slug";
+import { uniqueSlug } from "@/lib/slug-server";
 
 // POST /api/capsules/create-spark - admin-only Hearth creation.
 // Deliberately narrow and constrained: a visitor may only set name/bio/type/email.
@@ -117,32 +119,4 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     return serverError(err, "create-spark.POST");
   }
-}
-
-function slugify(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48);
-}
-
-// Append -2, -3, ... until the slug is free.
-async function uniqueSlug(
-  supabase: ReturnType<typeof getServiceClient>,
-  base: string,
-): Promise<string> {
-  for (let n = 0; n < 50; n++) {
-    const candidate = n === 0 ? base : `${base}-${n + 1}`;
-    const { data, error } = await supabase
-      .from("hearths")
-      .select("id")
-      .eq("slug", candidate)
-      .maybeSingle();
-    // A failed read must not read as "this slug is free".
-    if (error) throw error;
-    if (!data) return candidate;
-  }
-  // Extremely unlikely fallback.
-  return `${base}-${Date.now().toString(36)}`;
 }

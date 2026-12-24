@@ -7,18 +7,9 @@ import AdminSignIn from "@/app/_components/AdminSignIn";
 import ReportsQueue from "@/app/_components/ReportsQueue";
 import type { Hearth } from "@/lib/supabase/types";
 import { hearthLogo } from "@/lib/hearth-logo";
+import { apiResult as api } from "@/lib/api-client";
 
 export const dynamic = "force-dynamic";
-
-async function api<T>(url: string, body?: unknown): Promise<{ ok: boolean; status: number; data?: T; error?: string }> {
-  const res = await fetch(url, body ? {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  } : undefined);
-  const json = await res.json().catch(() => ({}));
-  return { ok: !!json.ok, status: res.status, data: json.data, error: json.error };
-}
 
 export default function PendingReview() {
   const [authed, setAuthed] = useState<boolean | null>(null);

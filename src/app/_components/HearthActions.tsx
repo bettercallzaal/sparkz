@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useViewer } from "@/lib/view-as";
 import { canManageHearth } from "@/lib/can-manage";
 import ShareButton from "./ShareButton";
-import { ClaimHearthButton } from "./AdminSetup";
 
 // The row of large actions under a Hearth's header: Share, and Edit for the
-// owner (Boost lives in its own box right below, one Boost per page). 44pt targets on phone. Pattern credit (design brief D1): Luma's host tools
+// owner. Admin-only actions such as "Make me the owner" live in the admin panel at
+// /admin/hearths, not on the public page (Zaal, 9 Dec 2026: "lets move this all to
+// admin panel") (Boost lives in its own box right below, one Boost per page). 44pt targets on phone. Pattern credit (design brief D1): Luma's host tools
 // put share and manage one tap from the event page.
 export default function HearthActions({
   slug,
@@ -25,7 +26,6 @@ export default function HearthActions({
   // The owner (by FID or wallet) or an admin: requireHearthOwner (lib/auth.ts) lets the
   // same people through on the server, so this only shows the button it allows.
   const viewer = useViewer();
-  const { admin } = viewer;
   const isOwner = viewer.ready && canManageHearth(viewer, ownerFid, ownerWallet);
   const btn =
     "inline-flex min-h-11 flex-1 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-medium active:bg-white/10 sm:flex-none";
@@ -42,9 +42,6 @@ export default function HearthActions({
         <Link href={`/c/${slug}/settings`} className={btn}>
           Edit
         </Link>
-      )}
-      {admin && ownerFid === null && !ownerWallet && (
-        <ClaimHearthButton slug={slug} className={btn} />
       )}
     </div>
   );

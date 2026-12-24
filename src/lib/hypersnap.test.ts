@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseProfile, parseEthVerifications, parseCast, parseInfo, toIso, nodeUrl, getNodeInfo, getFidByName, getVerifiedEthAddresses, DEFAULT_NODE_URL, NODE_TIMEOUT_MS } from "./hypersnap";
+import { parseProfile, parseEthVerifications, parseCast, parseInfo, toIso, nodeUrl, getNodeInfo, getFidByName, getVerifiedEthAddresses, DEFAULT_NODE_URL, NODE_TIMEOUT_MS, getProfile, fallbackUrl, DEFAULT_FALLBACK_URL } from "./hypersnap";
 
 const msg = (type: string, value: string) => ({
   hash: "0x1",
@@ -131,4 +131,47 @@ test("getVerifiedEthAddresses reads verified Ethereum addresses without the prim
     assert.deepEqual(await getVerifiedEthAddresses(7), ["0xabcdef0000000000000000000000000000000001"]);
   });
   assert.deepEqual(requested, ["/v1/verificationsByFid"]);
+});
+
+// ZAOresearch 2781: haatz stopped adding new FIDs after ~19 Nov 2026, so a newer account
+// reads as empty there. The profile read then asks Farcaster's own node.
+test("an account the first node has nothing for is read from the fallback node", async () => {
+  const hosts: string[] = [];
+  const byHost: typeof fetch = async (u) => {
+    const url = new URL(String(u));
+    hosts.push(url.host);
+    const messages = url.host.startsWith("snap.farcaster.xyz") ? [msg("USER_DATA_TYPE_USERNAME", "newcomer")] : [];
+    return new Response(JSON.stringify({ messages }), { status: 200 });
+  };
+  await withFetch(byHost, async () => {
+    const p = await getProfile(3359900);
+    assert.equal(p?.username, "newcomer");
+  });
+  assert.deepEqual(hosts, ["haatz.quilibrium.com", "snap.farcaster.xyz:3381"]);
+});
+
+test("an account the first node knows never touches the fallback", async () => {
+  const hosts: string[] = [];
+  const first: typeof fetch = async (u) => {
+    hosts.push(new URL(String(u)).host);
+    return new Response(JSON.stringify({ messages: [msg("USER_DATA_TYPE_USERNAME", "zaal")] }), { status: 200 });
+  };
+  await withFetch(first, async () => assert.equal((await getProfile(19640))?.username, "zaal"));
+  assert.deepEqual(hosts, ["haatz.quilibrium.com"]);
+});
+
+test("the fallback node can be turned off, and is never the same node twice", () => {
+  const keep = { node: process.env.HYPERSNAP_NODE_URL, fb: process.env.HYPERSNAP_FALLBACK_URL };
+  try {
+    delete process.env.HYPERSNAP_NODE_URL;
+    delete process.env.HYPERSNAP_FALLBACK_URL;
+    assert.equal(fallbackUrl(), DEFAULT_FALLBACK_URL);
+    process.env.HYPERSNAP_FALLBACK_URL = "off";
+    assert.equal(fallbackUrl(), null);
+    process.env.HYPERSNAP_FALLBACK_URL = DEFAULT_NODE_URL;
+    assert.equal(fallbackUrl(), null);
+  } finally {
+    if (keep.node === undefined) delete process.env.HYPERSNAP_NODE_URL; else process.env.HYPERSNAP_NODE_URL = keep.node;
+    if (keep.fb === undefined) delete process.env.HYPERSNAP_FALLBACK_URL; else process.env.HYPERSNAP_FALLBACK_URL = keep.fb;
+  }
 });

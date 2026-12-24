@@ -16,7 +16,7 @@ test("a caller cannot change the rate-limit bucket with X-Forwarded-For", () => 
   assert.equal(clientIpHash(spoofed), clientIpHash(original));
 });
 
-test("the rate-limit salt comes from the server env and falls back to the fixed salt", () => {
+test("the rate-limit salt comes from the server env and hashes salt:ip", () => {
   const before = process.env.RATE_LIMIT_SALT;
   const req = new NextRequest("https://trysparkz.com", {
     headers: { "x-vercel-forwarded-for": "203.0.113.10" },
@@ -25,16 +25,30 @@ test("the rate-limit salt comes from the server env and falls back to the fixed 
   try {
     process.env.RATE_LIMIT_SALT = "test-rate-limit-salt";
     const configured = clientIpHash(req);
-    assert.notEqual(configured, "");
-    process.env.RATE_LIMIT_SALT = "another-test-rate-limit-salt";
-    assert.notEqual(clientIpHash(req), configured);
-
-    delete process.env.RATE_LIMIT_SALT;
-    const fallback = createHash("sha256")
-      .update("sparkz-v1-rate-salt-immutable:203.0.113.10")
+    const expected = createHash("sha256")
+      .update("test-rate-limit-salt:203.0.113.10")
       .digest("hex")
       .slice(0, 32);
-    assert.equal(clientIpHash(req), fallback);
+    assert.equal(configured, expected);
+    process.env.RATE_LIMIT_SALT = "another-test-rate-limit-salt";
+    assert.notEqual(clientIpHash(req), configured);
+  } finally {
+    if (before === undefined) delete process.env.RATE_LIMIT_SALT;
+    else process.env.RATE_LIMIT_SALT = before;
+  }
+});
+
+test("a missing or empty RATE_LIMIT_SALT fails closed, naming the variable and never a value", () => {
+  const before = process.env.RATE_LIMIT_SALT;
+  const req = new NextRequest("https://trysparkz.com", {
+    headers: { "x-vercel-forwarded-for": "203.0.113.10" },
+  });
+
+  try {
+    delete process.env.RATE_LIMIT_SALT;
+    assert.throws(() => clientIpHash(req), /RATE_LIMIT_SALT/);
+    process.env.RATE_LIMIT_SALT = "";
+    assert.throws(() => clientIpHash(req), /RATE_LIMIT_SALT/);
   } finally {
     if (before === undefined) delete process.env.RATE_LIMIT_SALT;
     else process.env.RATE_LIMIT_SALT = before;

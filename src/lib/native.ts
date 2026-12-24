@@ -1,4 +1,5 @@
 import { Capacitor } from "@capacitor/core";
+import { sessionChanged } from "@/lib/auth-session-client";
 
 // Native extras for the iPhone app (the Capacitor shell that loads trysparkz.com):
 // the system share sheet and haptics. Every helper is a no-op on the website and on
@@ -95,7 +96,10 @@ export async function nativeAppleSignIn(link: boolean): Promise<NativeAppleResul
     body: JSON.stringify(link ? { identityToken, link: true } : { identityToken }),
   }).catch(() => null);
   const body = (await res?.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
-  if (body?.ok) return { ok: true };
+  if (body?.ok) {
+    sessionChanged();
+    return { ok: true };
+  }
   return { ok: false, cancelled: false, error: body?.error ?? "Sign-in failed. Try again." };
 }
 
@@ -139,6 +143,9 @@ export async function nativeGoogleSignIn(link: boolean): Promise<NativeAppleResu
     body: JSON.stringify(link ? { idToken, link: true } : { idToken }),
   }).catch(() => null);
   const body = (await res?.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
-  if (body?.ok) return { ok: true };
+  if (body?.ok) {
+    sessionChanged();
+    return { ok: true };
+  }
   return { ok: false, cancelled: false, error: body?.error ?? "Sign-in failed. Try again." };
 }

@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
       "@x402/svm/exact/client": x402Stub,
     },
   },
-  // Admin pages and their sign-in screen cannot be framed. The public app, including
+  // Admin pages, their sign-in screen and the Hearth owner settings pages cannot be framed. The public app, including
   // profile and mini-app routes, stays frameable while Farcaster client origins remain undecided.
   async headers() {
     return [
@@ -38,6 +38,20 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/admin-sign-in",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+        ],
+      },
+      {
+        source: "/c/:slug/settings",
+        headers: [
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Frame-Options", value: "DENY" },
+        ],
+      },
+      {
+        source: "/c/:slug/settings/:path*",
         headers: [
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
           { key: "X-Frame-Options", value: "DENY" },

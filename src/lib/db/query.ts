@@ -6,7 +6,7 @@
 // It implements only what the code uses (measured on main, 14 Nov 2026):
 //   from, select (column list or "*", with { count: "exact", head: true }), insert, update,
 //   upsert (onConflict), delete, eq, neq, gt, gte, lt, lte, like, is, in, not, filter,
-//   or (PostgREST filter string), order, limit, single, maybeSingle.
+//   or (PostgREST filter string), order, limit, range, single, maybeSingle.
 // Anything else throws, so a new call shape fails loudly in tests instead of returning
 // wrong rows. Column names and JSON paths are checked against a strict pattern and quoted;
 // every value is a bind parameter. Server-only, like the service client it replaces.
@@ -94,6 +94,7 @@ export class Query<T = unknown> implements PromiseLike<DbResult<T>> {
   private wheres: { sql: string; vals: unknown[] }[] = [];
   private orders: string[] = [];
   private limitN: number | null = null;
+  private offsetN = 0;
   private one: "single" | "maybe" | null = null;
 
   // Plain fields, not constructor parameter properties: Node's type stripping (npm test and
@@ -227,6 +228,16 @@ export class Query<T = unknown> implements PromiseLike<DbResult<T>> {
     return this;
   }
 
+  // supabase-js range(from, to): rows from..to inclusive, so LIMIT to-from+1 OFFSET from.
+  // The count from select(..., { count: "exact" }) stays the full filtered total.
+  range(from: number, to: number): this {
+    if (!Number.isInteger(from) || from < 0) throw new Error(`db: bad range start ${from}`);
+    if (!Number.isInteger(to) || to < from) throw new Error(`db: bad range end ${to}`);
+    this.limitN = to - from + 1;
+    this.offsetN = from;
+    return this;
+  }
+
   single(): this {
     this.one = "single";
     return this;
@@ -260,7 +271,8 @@ export class Query<T = unknown> implements PromiseLike<DbResult<T>> {
       const w = where();
       const tail =
         (this.orders.length ? ` ORDER BY ${this.orders.join(", ")}` : "") +
-        (this.limitN !== null ? ` LIMIT ${this.limitN}` : "");
+        (this.limitN !== null ? ` LIMIT ${this.limitN}` : "") +
+        (this.offsetN > 0 ? ` OFFSET ${this.offsetN}` : "");
       const countText = this.wantCount ? `SELECT count(*)::int AS count FROM ${t}${w}` : undefined;
       if (this.countHead) return { text: countText!, params };
       return { text: `SELECT ${selectList(this.columns)} FROM ${t}${w}${tail}`, params, countText, countParams: params };

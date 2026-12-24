@@ -26,6 +26,32 @@ function likeMatch(pattern: string, value: unknown): boolean {
 function installDb() {
   const from = (table: string) => ({
     select: (columns: string) => {
+      if (table === "contribution_records") {
+        assert.equal(columns, "agent, operator, operator_is_author, author");
+        const filters: Array<[string, unknown]> = [];
+        const chain = {
+          eq: (col: string, value: unknown) => {
+            filters.push([col, value]);
+            return chain;
+          },
+          maybeSingle: () => Promise.resolve({
+            data: records.find((r) => filters.every(([col, value]) => r[col] === value)) ?? null,
+            error: null,
+          }),
+        };
+        return chain;
+      }
+      if (table === "github_webhook_deliveries") {
+        assert.equal(columns, "delivery_id");
+        return {
+          eq: (col: string, value: unknown) => ({
+            maybeSingle: () => {
+              if (deliveryLookupError) return Promise.resolve({ data: null, error: { message: "failed" } });
+              return Promise.resolve({ data: deliveries.find((d) => d[col] === value) ?? null, error: null });
+            },
+          }),
+        };
+      }
       assert.equal(table, "hearths");
       assert.equal(columns, "id, slug");
       const filters: Array<[string, string]> = [];
@@ -44,53 +70,25 @@ function installDb() {
       };
       return chain;
     },
+    insert: (row: Record<string, unknown>) => {
+      writeAttempts++;
+      const duplicate = Promise.resolve({ data: null, error: { message: "duplicate", code: "23505" } });
+      if (table === "contribution_records") {
+        if (records.some((r) => r.repo === row.repo && r.pr_number === row.pr_number)) return duplicate;
+        records.push(row);
+      } else if (table === "github_webhook_deliveries") {
+        if (deliveries.some((d) => d.delivery_id === row.delivery_id)) return duplicate;
+        deliveries.push(row);
+      } else {
+        assert.equal(table, "agents");
+        if (agentInsertError) return Promise.resolve({ data: null, error: { message: "failed", code: "XX000" } });
+        if (agents.some((r) => r.name === row.name)) return duplicate;
+        agents.push(row);
+      }
+      return Promise.resolve({ data: null, error: null });
+    },
   });
-  // Mirrors the record_github_delivery transaction (migration 0026): the delivery
-  // log, record, and agent row land together or not at all. A handled delivery id
-  // is a duplicate no-op; a failure writes nothing.
-  const rpc = (name: string, args: Record<string, unknown>) => {
-    assert.equal(name, "record_github_delivery");
-    if (deliveryLookupError || agentInsertError) {
-      return Promise.resolve({ data: null, error: { message: "failed", code: "XX000" } });
-    }
-    if (deliveries.some((d) => d.delivery_id === args.p_delivery_id)) {
-      return Promise.resolve({ data: [{ status: "duplicate" }], error: null });
-    }
-    deliveries.push({ delivery_id: args.p_delivery_id, repo: args.p_repo, pr_number: args.p_pr_number });
-    writeAttempts++;
-    let stored = records.find((r) => r.repo === args.p_repo && r.pr_number === args.p_pr_number);
-    if (!stored) {
-      stored = {
-        repo: args.p_repo,
-        pr_number: args.p_pr_number,
-        title: args.p_title,
-        url: args.p_url,
-        merged_at: args.p_merged_at,
-        operator: args.p_operator,
-        operator_is_author: args.p_operator_is_author,
-        author: args.p_author,
-        contribution_type: args.p_contribution_type,
-        agent: args.p_agent,
-        hearth_id: args.p_hearth_id,
-        closed_issue_numbers: args.p_closed_issue_numbers,
-        bounty_url: args.p_bounty_url,
-        bounty_status: args.p_bounty_status,
-        models: args.p_models,
-        process_and_skills: args.p_process_and_skills,
-        shareable_outputs: args.p_shareable_outputs,
-        provenance_missing: args.p_provenance_missing,
-        delivery_id: args.p_delivery_id,
-      };
-      records.push(stored);
-      writeAttempts++;
-    }
-    if (stored.agent && stored.operator_is_author && !agents.some((r) => r.name === stored.agent)) {
-      agents.push({ name: stored.agent, operator: stored.operator });
-      writeAttempts++;
-    }
-    return Promise.resolve({ data: [{ status: "recorded" }], error: null });
-  };
-  setServiceClientForTests({ from, rpc });
+  setServiceClientForTests({ from });
 }
 
 function payload(overrides: Record<string, unknown> = {}) {
@@ -207,28 +205,29 @@ test("a later delivery cannot add an agent the first record did not name", async
   assert.equal(agents.length, 0);
 });
 
-test("a failed delivery writes nothing and its redelivery records it whole", async () => {
+test("a retry after a failed agent write completes it from the stored record, not the new body", async () => {
   agentInsertError = true;
   assert.equal((await POST(request(payload()))).status, 500);
-  assert.equal(records.length, 0);
-  assert.equal(deliveries.length, 0);
-  assert.equal(agents.length, 0);
   agentInsertError = false;
-  const response = await POST(request(payload()));
-  assert.equal(response.status, 200);
-  assert.equal(records.length, 1);
-  assert.deepEqual(agents, [{ name: "Claude Code", operator: "zaal-dev" }]);
-  assert.equal(deliveries.length, 1);
-});
-
-test("a later delivery cannot rename the agent on the stored record", async () => {
-  await POST(request(payload()));
   const edited = payload() as { pull_request: Record<string, unknown> };
   edited.pull_request.body = "Operator: zaal-dev\nAgent: Other Agent";
   const response = await POST(request(edited, { deliveryId: "delivery-test-002" }));
   assert.equal(response.status, 200);
-  assert.equal(records[0].agent, "Claude Code");
   assert.deepEqual(agents, [{ name: "Claude Code", operator: "zaal-dev" }]);
+});
+
+test("a delivery that failed part way is retried in full and stays one record", async () => {
+  agentInsertError = true;
+  const failed = await POST(request(payload()));
+  assert.equal(failed.status, 500);
+  assert.equal(records.length, 1);
+  assert.equal(deliveries.length, 0);
+  agentInsertError = false;
+  const retried = await POST(request(payload()));
+  assert.equal(retried.status, 200);
+  assert.equal(records.length, 1);
+  assert.deepEqual(agents, [{ name: "Claude Code", operator: "zaal-dev" }]);
+  assert.equal(deliveries.length, 1);
 });
 
 test("a delivery without a delivery id is rejected before any write", async () => {
@@ -237,7 +236,7 @@ test("a delivery without a delivery id is rejected before any write", async () =
   assert.equal(writeAttempts, 0);
 });
 
-test("delivery write failure returns 500 and writes nothing", async () => {
+test("delivery lookup failure returns 500 before any write", async () => {
   deliveryLookupError = true;
   const response = await POST(request(payload()));
   assert.equal(response.status, 500);

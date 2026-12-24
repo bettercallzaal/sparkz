@@ -9,8 +9,8 @@ import { sessionClaims } from "@/lib/session";
 export const dynamic = "force-dynamic";
 const fail = (error: string, status: number) => Response.json({ ok: false, error }, { status });
 
-// POST /api/event-tickets/check-in { event_id, ticket_id } - the Hearth's owner lets someone
-// in. event_id is the event at this door: a ticket for any other event is refused. The first
+// POST /api/event-tickets/check-in { event_id, ticket_id } - the Hearth's owner (or a Sparkz
+// admin) lets someone in. event_id is the event at this door: a ticket for any other event is refused. The first
 // scan checks the ticket in; every later scan says it was used, and when.
 export async function POST(req: NextRequest) {
   const crossSite = forbidCrossSite(req);

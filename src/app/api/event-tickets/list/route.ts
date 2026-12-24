@@ -8,7 +8,7 @@ import { badRequest, serverError } from "@/lib/http";
 export const dynamic = "force-dynamic";
 
 // GET /api/event-tickets/list?event_id=<uuid> - the door list as a CSV file, for the Hearth's
-// owner only. Names are personal data, so it is never cached.
+// owner or a Sparkz admin. Names are personal data, so it is never cached.
 export async function GET(req: NextRequest) {
   try {
     const id = z.string().uuid().safeParse(req.nextUrl.searchParams.get("event_id"));

@@ -153,6 +153,28 @@ test("the door list is for the owner only, complete past the row cap, and not ca
   assert.equal(lines.length, 8);
 });
 
+test("a Sparkz admin can run any Hearth's event like its owner; the agent token cannot", async () => {
+  const admin = { cookie: mintSession(19640) };
+  const made = await create(eventBody(), admin);
+  assert.equal(made.status, 201);
+  const id = (await made.json()).data.event_id as string;
+  const ticket = await makeTicket(id);
+  process.env.SPARKZ_AGENT_TOKEN = "throwaway-agent-token";
+  try {
+    const agent = { headers: { "x-sparkz-admin-token": "throwaway-agent-token" } };
+    assert.equal((await create(eventBody(), agent)).status, 401);
+    assert.equal((await checkIn({ event_id: id, ticket_id: ticket }, agent)).status, 401);
+    assert.equal((await cancel({ event_id: id }, agent)).status, 401);
+    const door = req(`/api/event-tickets/list?event_id=${id}`, agent);
+    assert.equal((await (await import("./list/route")).GET(door)).status, 401);
+  } finally {
+    delete process.env.SPARKZ_AGENT_TOKEN;
+  }
+  assert.equal((await checkIn({ event_id: id, ticket_id: ticket }, admin)).status, 200);
+  assert.ok((await (await list(id, admin.cookie)).text()).includes("Ada"));
+  assert.equal((await cancel({ event_id: id }, admin)).status, 200);
+});
+
 test("a name that looks like a spreadsheet formula is made plain text", () => {
   const csv = doorListCsv([{ id: "t", event_id: "e", holder_id: "h", door_name: '=HYPERLINK("x")', claimed_at: "2026-12-23", checked_in_at: null }]);
   assert.ok(csv.includes(`"'=HYPERLINK(""x"")"`));

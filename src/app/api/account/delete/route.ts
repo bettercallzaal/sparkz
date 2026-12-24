@@ -7,6 +7,7 @@ import { sessionClaims, clearSessionCookie } from "@/lib/session";
 import { viewerIdentity } from "@/lib/moderation";
 import { getProfile } from "@/lib/hypersnap";
 import { deleteAccountFor } from "@/lib/accounts";
+import { linkedBackerIds } from "@/lib/backer-ids";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,10 @@ export const dynamic = "force-dynamic";
 //       - a row keyed by the wallet keeps the wallet, as on-chain records do;
 //       - on every one of those rows, personal metadata keys (ip_hash, email, fid,
 //         fc_username...) go, so no row links the account to the wallet. Amount, unit,
-//         provider, provider_ref (txhash) and chain are untouched;
+//         provider, provider_ref (txhash) and chain are untouched.
+//     This covers every id linked to the account, not only the ones in this session;
+//   - backer_privacy rows (the private backer setting and its number, migration 0028) for
+//     all of those ids, so the shared number no longer ties them together;
 //   - team_signups rows whose wallet is the session address. team_signups has no fid
 //     column, so for an FID session the rows are matched through the account's own
 //     Farcaster record (the Hypersnap node): the handle it signed up with equal to its
@@ -130,13 +134,15 @@ export async function POST(req: NextRequest) {
     }
 
     // Nothing is deleted from hearth_backers; every row tied to the person is anonymised.
-    const backerIds = [
+    // Linked ids are read now, while the account that links them still exists.
+    const sessionIds = [
       fid ? `fid:${fid}` : null,
       address,
       claims.accountId ? `acct:${claims.accountId}` : null,
     ].filter((v): v is string => v !== null);
+    const backerIds = [...new Set([...(await linkedBackerIds(sessionIds)).values()].flat())];
     for (const backerId of backerIds) {
-      const keepsWallet = backerId === address;
+      const keepsWallet = /^0x/i.test(backerId);
       // Row by row, so each row's metadata loses the keys that can point back to a person
       // and keeps the rest.
       const { data: rows, error: rowsErr } = await supabase
@@ -211,6 +217,11 @@ export async function POST(req: NextRequest) {
         .eq("id", h.id);
       if (error) throw error;
     }
+
+    // The private backer setting of every linked id. Before the account goes, so a failed
+    // delete can be retried while the ids are still linked.
+    const { error: privacyErr } = await supabase.from("backer_privacy").delete().in("backer_id", backerIds);
+    if (privacyErr) throw privacyErr;
 
     // The account and its sign-in identities, last, once nothing above failed.
     await deleteAccountFor(claims);

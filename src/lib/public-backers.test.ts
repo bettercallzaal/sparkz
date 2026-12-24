@@ -64,8 +64,10 @@ test("labels: private rows win and need no name lookup; others fall back without
 });
 
 test("labels: a failed privacy read shows everyone as a supporter (fail closed)", async () => {
+  const base = fakeClient({ account_identities: [] });
   setServiceClientForTests({
-    from() {
+    from(table: string) {
+      if (table !== "backer_privacy") return base.from(table);
       return { select() { return { in: async () => ({ data: null, error: { message: "down" } }) }; } };
     },
   });

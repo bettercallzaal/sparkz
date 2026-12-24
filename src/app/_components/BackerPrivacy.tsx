@@ -58,7 +58,8 @@ export default function BackerPrivacy() {
         Private backer
       </label>
       <p id="backer-privacy-note" className="text-muted">
-        Your Farcaster name shows on the Hearths you back. Turn this on to show as a user number instead.
+        Your Farcaster name shows on the Hearths you back. Turn this on to show as a user number instead. It is
+        the same number on every Hearth. The owner of a Hearth you back still sees your name.
       </p>
       <p role="status" className="text-muted">{message}</p>
     </div>

@@ -1,4 +1,5 @@
-import { backerFid, linkedFids } from "./activity";
+import { backerFid } from "./activity";
+import { linkedBackerIds } from "./backer-ids";
 import { getProfile } from "./hypersnap";
 import { getServiceClient } from "./supabase/server";
 
@@ -44,22 +45,32 @@ async function privacyRows(ids: string[]): Promise<Map<string, PrivacyRow>> {
   return out;
 }
 
-// Labels for many backer ids at once. If the privacy read fails, every backer shows as
-// "a supporter" (fail closed: a private person is never named because a read failed).
+// Labels for many backer ids at once, each judged across all of that person's linked ids:
+// private on any of them is private on all, under one number (the lowest). If the linked
+// ids or the privacy rows can't be read, every backer shows as "a supporter" (fail closed:
+// a private person is never named because a read failed).
 export async function publicBackerLabels(backerIds: readonly string[]): Promise<Map<string, string>> {
   const ids = [...new Set(backerIds)];
-  let privacy: Map<string, PrivacyRow>;
+  let linked: Map<string, string[]>;
+  let rows: Map<string, PrivacyRow>;
   try {
-    privacy = await privacyRows(ids);
+    linked = await linkedBackerIds(ids);
+    rows = await privacyRows([...new Set([...linked.values()].flat())]);
   } catch (err) {
     console.warn("public-backers: privacy read failed, every backer shows as 'a supporter'", err);
     return new Map(ids.map((id) => [id, SUPPORTER]));
   }
-  const named = ids.filter((id) => !privacy.get(id)?.private);
-  const linked = await linkedFids(named);
+  const privacy = new Map<string, PrivacyRow>();
   const fidOf = new Map<string, number>();
-  for (const id of named) {
-    const fid = backerFid(id) ?? linked.get(id) ?? null;
+  for (const id of ids) {
+    const person = linked.get(id) ?? [id];
+    const own = person.flatMap((other) => rows.get(other) ?? []);
+    if (own.some((r) => r.private)) {
+      const numbers = own.map((r) => Number(r.public_number)).filter((n) => Number.isSafeInteger(n) && n > 0);
+      privacy.set(id, { backer_id: id, private: true, public_number: numbers.length ? Math.min(...numbers) : null });
+      continue;
+    }
+    const fid = backerFid(id) ?? person.map(backerFid).find((f) => f !== null) ?? null;
     if (fid !== null) fidOf.set(id, fid);
   }
   const names = new Map<number, string>();

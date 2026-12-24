@@ -75,3 +75,24 @@ test("still refuses with no session", async () => {
   assert.equal((await POST(req(null))).status, 401);
   assert.equal(tables.accounts.length, 2);
 });
+
+test("delete removes backer_privacy rows for every linked id and anonymises those boosts", async () => {
+  const wallet = "0x" + "ab".repeat(20);
+  tables.account_identities.push(
+    { account_id: ME, provider: "farcaster", subject: "4321" },
+    { account_id: ME, provider: "wallet", subject: wallet },
+  );
+  tables.hearth_backers.push({ id: "b3", hearth_id: HEARTH, backer_kind: "fid", backer_id: "fid:4321", kind: "boost", metadata: {} });
+  tables.backer_privacy = [
+    { backer_id: `acct:${ME}`, private: true, public_number: 3 },
+    { backer_id: "fid:4321", private: true, public_number: 3 },
+    { backer_id: wallet, private: true, public_number: 3 },
+    { backer_id: `acct:${OTHER}`, private: true, public_number: 4 },
+  ];
+  const { POST } = await import("./route");
+  // The session carries only the account id: the other two are found through the account.
+  const res = await POST(req(mintAccountSession({ accountId: ME, fid: null, address: null })));
+  assert.equal(res.status, 200);
+  assert.deepEqual(tables.backer_privacy.map((r) => r.backer_id), [`acct:${OTHER}`]);
+  assert.equal(tables.hearth_backers.find((b) => b.id === "b3")?.backer_id, "deleted:b3");
+});

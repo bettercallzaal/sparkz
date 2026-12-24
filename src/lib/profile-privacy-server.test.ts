@@ -69,3 +69,14 @@ test("handles and emails keep the old public mask", async () => {
   assert.equal(labels.get("@zaal"), "@zaal");
   assert.equal(labels.get("someone@example.com"), "a supporter");
 });
+
+test("with no profile row a public wallet shows, because a profile starts Public", async () => {
+  tables.wallet_visibility.push({ person_id: OWNER, address: OWNER, visibility: "public" });
+  assert.equal((await personLabels(STRANGER, [OWNER])).get(OWNER), "0x1111...1111");
+});
+
+test("a private backer is user #N in the owner's view too", async () => {
+  tables.profiles.push({ person_id: OWNER, nickname: "Zed", visibility: "public" });
+  tables.backer_privacy = [{ backer_id: OWNER, private: true, public_number: 9 }];
+  assert.equal((await personLabels(FRIEND, [OWNER])).get(OWNER), "user #9");
+});

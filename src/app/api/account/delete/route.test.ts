@@ -79,6 +79,19 @@ beforeEach(() => {
       { follower_id: `fid:${OTHER}`, followee_id: `fid:${ME}` },
       { follower_id: `fid:${OTHER}`, followee_id: `fid:${THIRD}` },
     ],
+    // Settings can sit under any id the person has used.
+    profiles: [
+      { person_id: `fid:${ME}`, nickname: "Me", visibility: "public" },
+      { person_id: WALLET, nickname: "Me wallet", visibility: "friends" },
+      { person_id: `acct:${ACCOUNT}`, nickname: "Me account", visibility: "private" },
+      { person_id: `fid:${OTHER}`, nickname: "Them", visibility: "public" },
+    ],
+    wallet_visibility: [
+      { person_id: `fid:${ME}`, address: MY_PRIMARY, visibility: "public" },
+      { person_id: WALLET, address: WALLET, visibility: "friends" },
+      { person_id: `acct:${ACCOUNT}`, address: WALLET, visibility: "private" },
+      { person_id: `fid:${OTHER}`, address: MY_PRIMARY, visibility: "private" },
+    ],
   };
   setServiceClientForTests(fakeClient(tables));
   globalThis.fetch = (async (input: string | URL | Request) => {
@@ -417,4 +430,12 @@ test("more backing rows than the server returns per query: every one is anonymis
     }
   }
   assert.equal(tables.hearth_backers.filter((b) => b.backer_id === `fid:${ME}` || b.backer_id === `acct:${ACCOUNT}`).length, 0);
+});
+
+test("the nickname and wallet choices go, under every id the person has", async () => {
+  const { POST } = await import("./route");
+  const res = await POST(req({ account: { accountId: ACCOUNT, fid: ME, address: WALLET } }));
+  assert.equal(res.status, 200);
+  assert.deepEqual(tables.profiles.map((r) => r.person_id), [`fid:${OTHER}`]);
+  assert.deepEqual(tables.wallet_visibility.map((r) => r.person_id), [`fid:${OTHER}`]);
 });

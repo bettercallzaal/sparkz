@@ -7,9 +7,11 @@ import { ViewAsSwitcher } from "@/app/_components/ViewAs";
 import Flame from "@/app/_components/Flame";
 import YourSparks from "@/app/_components/YourSparks";
 import HypersnapSigner from "@/app/_components/HypersnapSigner";
+import BackerPrivacy from "@/app/_components/BackerPrivacy";
 import DeleteAccount from "@/app/_components/DeleteAccount";
 import BlockedList from "@/app/_components/BlockedList";
 import FollowLists from "@/app/_components/FollowLists";
+import ProfilePrivacy from "@/app/_components/ProfilePrivacy";
 import TermsNote from "@/app/_components/TermsNote";
 import ReviewCodeBox from "@/app/_components/ReviewCodeBox";
 import OtherSignIn from "@/app/_components/OtherSignIn";
@@ -315,6 +317,8 @@ export default function ProfilePage() {
           </SettingsSection>
 
           <SettingsSection title="Privacy and data">
+            <ProfilePrivacy farcasterName={shownName} />
+            {serverFid !== null && <BackerPrivacy key={serverFid} />}
             <div className="px-3">
               <BlockedList />
             </div>

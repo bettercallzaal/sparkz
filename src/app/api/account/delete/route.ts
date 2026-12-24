@@ -30,6 +30,7 @@ export const dynamic = "force-dynamic";
 //     record (the Hypersnap node): the wallet equal to its primary address. The handle
 //     is free text anyone can type, so it is never matched. A node that is down matches
 //     nothing there; the rest of the delete still runs;
+//   - their nickname and visibility choices (profiles, wallet_visibility, migration 0038);
 //   - content_reports they filed, user_blocks they made (migration 0009), and follows in
 //     either direction (migration 0016). Blocks other people made of them stay: those are
 //     the other person's choice;
@@ -212,6 +213,12 @@ export async function POST(req: NextRequest) {
       if (followingErr) throw followingErr;
       const { error: followersErr } = await supabase.from("follows").delete().in("followee_id", identityKeys);
       if (followersErr) throw followersErr;
+
+      // Their nickname and who-can-see choices, which also frees the nickname.
+      const { error: profileErr } = await supabase.from("profiles").delete().in("person_id", identityKeys);
+      if (profileErr) throw profileErr;
+      const { error: walletErr } = await supabase.from("wallet_visibility").delete().in("person_id", identityKeys);
+      if (walletErr) throw walletErr;
     }
 
     // Sparks they lit stay on their Hearth; only the link to the person goes.

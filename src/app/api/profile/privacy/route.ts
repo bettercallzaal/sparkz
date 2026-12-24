@@ -6,14 +6,20 @@ import { sessionClaims } from "@/lib/session";
 import { viewerIdentity } from "@/lib/moderation";
 import { forbidCrossSite, ok, serverError, zodError } from "@/lib/http";
 import { ownedWallets } from "@/lib/profile-privacy-server";
-import { DEFAULT_VISIBILITY, nicknameSchema, normalizeAddress, visibilitySchema } from "@/lib/profile-privacy";
+import {
+  DEFAULT_PROFILE_VISIBILITY,
+  DEFAULT_WALLET_VISIBILITY,
+  nicknameSchema,
+  normalizeAddress,
+  visibilitySchema,
+} from "@/lib/profile-privacy";
 
 export const dynamic = "force-dynamic";
 
 // /api/profile/privacy - the signed-in person's own privacy settings (ORD-1176, migration
-// 0018): nickname, who sees the profile, and who sees each wallet. Only ever the caller's
+// 0038): nickname, who sees the profile, and who sees each wallet. Only ever the caller's
 // own: the person id comes from the verified session, never from the request. A person
-// with no saved row reads as the defaults: no nickname, profile Private, every wallet
+// with no saved row reads as the defaults: no nickname, profile Public, every wallet
 // Private. Wallet addresses go only to their owner, here, so the settings can name them.
 
 const signedOut = () => NextResponse.json({ ok: false, error: "Sign in to change your privacy" }, { status: 401 });
@@ -44,10 +50,10 @@ async function readSettings(me: string, owned: string[] | null) {
   const levels = new Map(((walletRows ?? []) as WalletRow[]).map((w) => [w.address, w.visibility]));
   return {
     nickname: p?.nickname ?? null,
-    visibility: p?.visibility ?? DEFAULT_VISIBILITY,
+    visibility: p?.visibility ?? DEFAULT_PROFILE_VISIBILITY,
     // Only wallets the server can prove are the caller's. Null when the Farcaster read
     // failed: the page says so instead of showing an empty list as "no wallets".
-    wallets: owned === null ? null : owned.map((address) => ({ address, visibility: levels.get(address) ?? DEFAULT_VISIBILITY })),
+    wallets: owned === null ? null : owned.map((address) => ({ address, visibility: levels.get(address) ?? DEFAULT_WALLET_VISIBILITY })),
   };
 }
 
@@ -114,7 +120,7 @@ export async function PUT(req: NextRequest) {
       if (input.visibility !== undefined) changes.visibility = input.visibility;
       const write = existing
         ? await supabase.from("profiles").update(changes).eq("person_id", me)
-        : await supabase.from("profiles").insert({ person_id: me, nickname: null, visibility: DEFAULT_VISIBILITY, ...changes });
+        : await supabase.from("profiles").insert({ person_id: me, nickname: null, visibility: DEFAULT_PROFILE_VISIBILITY, ...changes });
       if (write.error?.code === "23505") {
         return NextResponse.json({ ok: false, error: "That nickname is taken." }, { status: 409 });
       }

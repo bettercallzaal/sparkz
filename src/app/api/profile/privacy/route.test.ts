@@ -31,10 +31,10 @@ test("401 before any read or write", async () => {
   assert.deepEqual(tables.profiles, []);
 });
 
-test("a new person reads as Private with every wallet Private", async () => {
+test("a new person reads as a Public profile with every wallet Private", async () => {
   const { GET } = await import("./route");
   const body = await (await GET(req(ME))).json();
-  assert.deepEqual(body.data, { nickname: null, visibility: "private", wallets: [{ address: ME, visibility: "private" }] });
+  assert.deepEqual(body.data, { nickname: null, visibility: "public", wallets: [{ address: ME, visibility: "private" }] });
 });
 
 test("saving a nickname and levels writes only the caller's row", async () => {

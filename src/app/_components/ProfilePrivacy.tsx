@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 
 // ORD-1176 profile privacy, on Me under "Privacy and data". The nickname is what other
 // people see in place of a wallet; the profile and each wallet are Public, Friends only
-// (people you follow who follow you back) or Private. Everything starts Private.
+// (people you follow who follow you back) or Private. The profile starts Public and every
+// wallet Private. "Private backer", below this on the page, wins on backer lists.
 // Reads and saves /api/profile/privacy; the server decides which wallets are yours.
 type Level = "public" | "friends" | "private";
 type Settings = {
@@ -75,7 +76,7 @@ export default function ProfilePrivacy({ farcasterName }: { farcasterName?: stri
     <div className="space-y-4 px-3 py-2 text-sm">
       <div>
         <label htmlFor="privacy-nickname" className="font-medium">Nickname</label>
-        <p className="text-xs text-muted">What other people see instead of your wallet.</p>
+        <p className="text-xs text-muted">What other people see as your name. With Private backer on, backer lists show a number instead.</p>
         <div className="mt-2 flex gap-2">
           <input
             id="privacy-nickname"

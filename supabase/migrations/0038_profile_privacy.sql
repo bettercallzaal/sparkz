@@ -3,15 +3,15 @@
 -- nickname and choose who sees their profile and each of their wallets: public,
 -- friends (mutual follows, migration 0016) or private.
 --
--- Defaults are the private ones: a person with no row here shows no nickname and no
--- wallet to anyone else. Rows are written lazily the first time a person saves.
+-- A profile starts Public (Zaal, 10 Dec 2026: Sparkz is not private by default) and every
+-- wallet starts Private. A person with no row here has no nickname and shows no wallet. Rows are written lazily the first time a person saves.
 -- Only the server reads these tables (service role, through /api/profile/privacy and
 -- lib/profile-privacy-server.ts); RLS is on with no anon or authenticated policies.
 
 create table if not exists profiles (
   person_id text primary key check (char_length(person_id) between 5 and 64),
   nickname text check (nickname is null or char_length(nickname) between 2 and 32),
-  visibility text not null default 'private' check (visibility in ('public', 'friends', 'private')),
+  visibility text not null default 'public' check (visibility in ('public', 'friends', 'private')),
   updated_at timestamptz not null default now()
 );
 

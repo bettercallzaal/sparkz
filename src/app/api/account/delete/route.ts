@@ -86,6 +86,11 @@ const HEARTH_PERSONAL_KEYS = ["owner_email", "ip_hash"] as const;
 // end, since the server cap may be lower: the loop stops only on an empty page.
 const BACKER_PAGE = 500;
 
+// The site can be live before migration 0036 has made the ticket tables. No table means no
+// ticket to delete; any other error still stops the delete. 42P01 is Postgres' code for a
+// missing table, PGRST205 is PostgREST's.
+const noSuchTable = (error: { code?: string }) => error.code === "42P01" || error.code === "PGRST205";
+
 type OwnedHearth = { id: string; slug: string; name: string; status: string; metadata?: Record<string, unknown> | null };
 
 export async function POST(req: NextRequest) {
@@ -218,9 +223,9 @@ export async function POST(req: NextRequest) {
       // Event tickets hold the name they typed for the door, so the whole ticket goes.
       // Events they set up stay with the Hearth and lose the link to them.
       const { error: ticketErr } = await supabase.from("event_tickets").delete().in("holder_id", identityKeys);
-      if (ticketErr) throw ticketErr;
+      if (ticketErr && !noSuchTable(ticketErr)) throw ticketErr;
       const { error: eventErr } = await supabase.from("hearth_events").update({ created_by: "deleted" }).in("created_by", identityKeys);
-      if (eventErr) throw eventErr;
+      if (eventErr && !noSuchTable(eventErr)) throw eventErr;
     }
 
     // Sparks they lit stay on their Hearth; only the link to the person goes.

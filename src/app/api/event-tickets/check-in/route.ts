@@ -9,8 +9,9 @@ import { sessionClaims } from "@/lib/session";
 export const dynamic = "force-dynamic";
 const fail = (error: string, status: number) => Response.json({ ok: false, error }, { status });
 
-// POST /api/event-tickets/check-in { ticket_id } - the Hearth's owner lets someone in. The
-// first scan checks the ticket in; every later scan says it was used, and when.
+// POST /api/event-tickets/check-in { event_id, ticket_id } - the Hearth's owner lets someone
+// in. event_id is the event at this door: a ticket for any other event is refused. The first
+// scan checks the ticket in; every later scan says it was used, and when.
 export async function POST(req: NextRequest) {
   const crossSite = forbidCrossSite(req);
   if (crossSite) return crossSite;
@@ -19,15 +20,15 @@ export async function POST(req: NextRequest) {
     const parsed = checkInBody.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return zodError(parsed.error);
     const sb = getServiceClient();
-    const { data, error } = await sb.from("event_tickets").select("*").eq("id", parsed.data.ticket_id).maybeSingle();
-    if (error) throw error;
-    const ticket = data as EventTicket | null;
-    if (!ticket) return badRequest("ticket not found");
-    const event = await loadEvent(sb, ticket.event_id);
-    if (!event) return badRequest("ticket not found");
+    const event = await loadEvent(sb, parsed.data.event_id);
+    if (!event) return badRequest("event not found");
     const denied = await requireHearthOwner(req, event.hearth_id);
     if (denied) return denied;
     if (event.cancelled_at) return fail("This event was cancelled.", 409);
+    const { data, error } = await sb.from("event_tickets").select("*").eq("id", parsed.data.ticket_id).eq("event_id", event.id).maybeSingle();
+    if (error) throw error;
+    const ticket = data as EventTicket | null;
+    if (!ticket) return badRequest("This ticket is not for this event.");
 
     // One conditional update: of two scans at the same moment, only one matches the row.
     const { data: updated, error: upErr } = await sb

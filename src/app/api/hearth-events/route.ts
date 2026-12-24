@@ -4,6 +4,7 @@ import { getServiceClient } from "@/lib/supabase/server";
 import { requireHearthOwner } from "@/lib/auth";
 import { adminGateFor } from "@/lib/admin-gate";
 import { canViewHearth } from "@/lib/hearth-visibility";
+import { hiddenFromViewer, privateNoStore } from "@/lib/blocked-by-owner";
 import { createEventBody, openEvents } from "@/lib/event-tickets";
 import { ok, badRequest, serverError, zodError, forbidCrossSite } from "@/lib/http";
 import { viewerIdentity } from "@/lib/moderation";
@@ -22,7 +23,8 @@ export async function GET(req: NextRequest) {
     const h = data as { id: string; metadata: unknown; owner_fid: number | null; owner_wallet: string | null } | null;
     const claims = sessionClaims(req);
     if (!h || !canViewHearth(h.metadata, h.owner_fid, claims, adminGateFor(claims) === "admin", h.owner_wallet)) return badRequest("hearth not found");
-    return ok({ events: await openEvents(sb, h.id, new Date()) });
+    if (await hiddenFromViewer(claims, h)) return badRequest("hearth not found");
+    return privateNoStore(ok({ events: await openEvents(sb, h.id, new Date()) }));
   } catch (err) {
     return serverError(err, "hearth-events.GET");
   }

@@ -15,7 +15,8 @@
 #      says "run it ONCE"), so they are listed as skipped, not re-run.
 #   4. Every table in the public schema has row-level security enabled. Any table without
 #      it is listed and the check fails.
-#   5. Every file in supabase/tests/ passes, each in a transaction that is rolled back.
+#   5. Every file in supabase/tests/ passes: each .sql in a transaction that is rolled
+#      back, each .sh with the database URL as its argument.
 #
 # Fails closed: no psql, no URL, an unreachable database, a non-empty database, or zero
 # tables after the run are all failures, never a pass.
@@ -96,5 +97,10 @@ for file in "$ROOT"/supabase/tests/*.sql; do
   echo "test    $(basename "$file")"
   { echo "begin;"; cat "$file"; echo "rollback;"; } | psql "$URL" -v ON_ERROR_STOP=1 -q \
     || fail "$(basename "$file") failed"
+done
+# Tests that need more than one session at once, or their own roles. Each cleans up after itself.
+for file in "$ROOT"/supabase/tests/*.sh; do
+  echo "test    $(basename "$file")"
+  bash "$file" "$URL" || fail "$(basename "$file") failed"
 done
 echo "check-migrations: PASS"

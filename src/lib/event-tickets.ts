@@ -3,8 +3,18 @@
 // only the ticket's holder can see it, and only the event's Hearth owner can check it in.
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { resolveIdentities } from "@/lib/accounts";
+import { viewerIdentity } from "@/lib/moderation";
+import type { SessionClaims } from "@/lib/session";
 
 export const MAX_CAPACITY = 5000;
+
+// Claims per 10 minutes, per person and per network. A venue shares one address, so the
+// network limit is the wider one. Per server instance (lib/memory-limit.ts); the seats
+// themselves are counted in the database.
+export const CLAIM_LIMIT = 20;
+export const CLAIM_NETWORK_LIMIT = 100;
+export const CLAIM_WINDOW_MS = 10 * 60 * 1000;
 
 export interface HearthEvent {
   id: string;
@@ -58,7 +68,19 @@ export const createEventBody = z
   .refine((b) => (b.hat_id === undefined) === (b.hat_chain_id === undefined), { path: ["hat_id"], message: "A hat needs its chain" });
 
 export const claimBody = z.object({ event_id: z.string().uuid(), door_name: z.string().trim().min(1).max(60) }).strict();
-export const checkInBody = z.object({ ticket_id: z.string().uuid() }).strict();
+export const checkInBody = z.object({ event_id: z.string().uuid(), ticket_id: z.string().uuid() }).strict();
+export const cancelEventBody = z.object({ event_id: z.string().uuid() }).strict();
+
+/**
+ * Every identity this person signs in with, the current one first, in the form
+ * claim_event_ticket takes. A ticket claimed under any of them is theirs.
+ */
+export async function holderIds(claims: SessionClaims): Promise<string[]> {
+  const me = viewerIdentity(claims);
+  const ids = await resolveIdentities(claims);
+  const all = [...ids.fids.map((f) => `fid:${f}`), ...ids.addresses, ...ids.accountIds.map((a) => `acct:${a}`)];
+  return me ? [...new Set([me, ...all])] : [];
+}
 
 export async function loadEvent(sb: SupabaseClient, id: string): Promise<HearthEvent | null> {
   const { data, error } = await sb.from("hearth_events").select("*").eq("id", id).maybeSingle();

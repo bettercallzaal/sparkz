@@ -433,3 +433,27 @@ test("an FID session: event tickets it holds go, name included; events it set up
   assert.deepEqual(tables.event_tickets.map((t) => t.id), ["e2"]);
   assert.deepEqual(tables.hearth_events.map((e) => e.created_by), ["deleted", `fid:${OTHER}`]);
 });
+
+test("before migration 0036 the delete still finishes; any other ticket error stops it before the account goes", async () => {
+  const base = fakeClient(tables);
+  const failWith = (code: string, broken = ["event_tickets", "hearth_events"]) =>
+    setServiceClientForTests({
+      ...base,
+      from(t: string) {
+        const q = base.from(t);
+        if (broken.includes(t)) {
+          q.then = (yes, no) => Promise.resolve({ data: null, error: { message: "no table", code } }).then(yes, no);
+        }
+        return q;
+      },
+    });
+  const { POST } = await import("./route");
+  for (const table of ["event_tickets", "hearth_events"]) {
+    failWith("XX000", [table]);
+    assert.equal((await POST(req({ fid: ME }))).status, 500, table);
+  }
+  for (const code of ["42P01", "PGRST205"]) {
+    failWith(code);
+    assert.equal((await POST(req({ fid: ME }))).status, 200, code);
+  }
+});

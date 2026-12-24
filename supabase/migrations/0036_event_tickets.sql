@@ -28,7 +28,7 @@ create table if not exists event_tickets (
   event_id uuid not null references hearth_events(id) on delete cascade,
   -- One ticket per signed-in person: "fid:<n>", a lowercased address, or "acct:<id>".
   holder_id text not null check (char_length(holder_id) between 5 and 80),
-  -- The name the holder typed for the door list. Only the event's Hearth owner sees it.
+  -- The name the holder typed for the door list. The Hearth owner and Sparkz admins see it.
   door_name text not null check (char_length(door_name) between 1 and 60),
   claimed_at timestamptz not null default now(),
   checked_in_at timestamptz,
@@ -40,10 +40,15 @@ create index if not exists event_tickets_holder_idx on event_tickets(holder_id);
 -- Claim one ticket. Locking the event row makes count-then-insert serial for that event, so
 -- two people claiming the last ticket at the same moment cannot both get it. A second claim
 -- by the same person returns their existing ticket and never uses another seat.
+-- p_holder_ids is a JSON list of every identity the person signs in with, the current one
+-- first: ["fid:10", "0xabc...", "acct:<id>"]. Linking a sign-in changes which identity is
+-- current, so a ticket under any of them is theirs. New tickets are saved under the first.
+-- Any other form is refused, an address with capitals too: it would count as a new person.
+-- It is jsonb, not text[], because the Neon client sends a list argument as JSON text.
 -- outcome: claimed, already, full, closed (cancelled or over), missing.
 create or replace function claim_event_ticket(
   p_event_id uuid,
-  p_holder_id text,
+  p_holder_ids jsonb,
   p_door_name text
 ) returns table(outcome text, ticket_id uuid)
 language plpgsql
@@ -55,6 +60,18 @@ declare
   existing uuid;
   taken integer;
 begin
+  if p_holder_ids is null or jsonb_typeof(p_holder_ids) <> 'array' then
+    raise exception 'p_holder_ids must be a JSON list' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_holder_ids) = 0
+     or exists (
+       select 1 from jsonb_array_elements(p_holder_ids) e
+       where jsonb_typeof(e) <> 'string'
+          or e #>> '{}' !~ '^(fid:[1-9][0-9]{0,15}|0x[0-9a-f]{40}|acct:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$'
+     ) then
+    raise exception 'p_holder_ids must hold at least one identity, each a known form' using errcode = '22023';
+  end if;
+
   select * into ev from hearth_events where id = p_event_id for update;
   if not found then
     return query select 'missing'::text, null::uuid;
@@ -62,7 +79,9 @@ begin
   end if;
 
   select t.id into existing from event_tickets t
-  where t.event_id = p_event_id and t.holder_id = p_holder_id;
+  where t.event_id = p_event_id and p_holder_ids ? t.holder_id
+  order by t.claimed_at, t.id
+  limit 1;
   if existing is not null then
     return query select 'already'::text, existing;
     return;
@@ -80,23 +99,23 @@ begin
   end if;
 
   insert into event_tickets (event_id, holder_id, door_name)
-  values (p_event_id, p_holder_id, trim(p_door_name))
+  values (p_event_id, p_holder_ids->>0, trim(p_door_name))
   returning id into existing;
   return query select 'claimed'::text, existing;
 end;
 $$;
 
-revoke all on function claim_event_ticket(uuid, text, text) from public;
+revoke all on function claim_event_ticket(uuid, jsonb, text) from public;
 do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    execute 'revoke all on function claim_event_ticket(uuid, text, text) from anon';
+    execute 'revoke all on function claim_event_ticket(uuid, jsonb, text) from anon';
   end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
-    execute 'revoke all on function claim_event_ticket(uuid, text, text) from authenticated';
+    execute 'revoke all on function claim_event_ticket(uuid, jsonb, text) from authenticated';
   end if;
   if exists (select 1 from pg_roles where rolname = 'service_role') then
-    execute 'grant execute on function claim_event_ticket(uuid, text, text) to service_role';
+    execute 'grant execute on function claim_event_ticket(uuid, jsonb, text) to service_role';
   end if;
 end;
 $$;

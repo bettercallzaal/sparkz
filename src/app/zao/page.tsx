@@ -10,7 +10,7 @@ const BASE = canonicalOrigin();
 const OG = `${BASE}/api/og?title=${encodeURIComponent("The ZAO")}&subtitle=${encodeURIComponent("Music first · Community second · Technology third")}`;
 
 const DESCRIPTION =
-  "Sparkz is part of The ZAO - ZTalent Artist Organization - a network bringing revenue share, data, and IP rights back to artists. Music first.";
+  "Sparkz is part of The ZAO - ZTalent Artist Organization. The ZAO helps artists keep their credit, their data and their rights. Music first.";
 
 export const metadata: Metadata = {
   title: "The ZAO - Sparkz",
@@ -35,22 +35,22 @@ export const metadata: Metadata = {
     "fc:frame:button:1": "Explore Hearths",
     "fc:frame:button:1:action": "link",
     "fc:frame:button:1:target": `${BASE}/explore`,
-    "fc:frame:button:2": "thezao.xyz",
+    "fc:frame:button:2": "thezao.com",
     "fc:frame:button:2:action": "link",
-    "fc:frame:button:2:target": "https://www.thezao.xyz",
+    "fc:frame:button:2:target": "https://thezao.com",
   },
 };
 
 // Read per request: the zao-devz card's name comes from the live row.
 export const dynamic = "force-dynamic";
 
-const RETURNS = ["Revenue share", "Data", "IP rights"];
+const RETURNS = ["Credit", "Data", "Rights"];
 
 // The ZAO's Hearths (scripts/seed-zao-projects.mjs creates them).
 const PROJECTS = [
   { slug: CREATORZ_FOLD.slug, name: CREATORZ_FOLD.from_name, body: "The builders and creators. Open-source tools for artists." },
   { slug: "iman-afrikah", name: "IMan Afrikah", body: "Zambian artist and DJ. Back the music, catch the next set." },
-  { slug: "zabal", name: "ZABAL", body: "The ZABAL community. Boost, climb, share the pool." },
+  { slug: "zabal", name: "ZABAL", body: "The ZABAL community. Boost, climb and build it together." },
   { slug: "coc-concertz", name: "COC Concertz", body: "The concert series. Back the next show before the lineup drops." },
   { slug: "zao-festivals", name: "ZAO Festivals", body: "ZAOstock and every festival The ZAO throws. Back the festival, be there." },
 ];
@@ -62,8 +62,8 @@ const PRINCIPLES = [
     body: "Every project opens as a Hearth with real people around it. Sparks are the events that grow it.",
   },
   {
-    title: "Monetization tool, not a security",
-    body: "Splits are revenue share (utility), not \"shares in the creator.\" No moon talk, no promises.",
+    title: "Credit, not speculation",
+    body: "Sparkz records who helped. It sells no shares in a creator and makes no promises.",
   },
   {
     title: "Retention first",
@@ -80,7 +80,7 @@ const FACTS = [
   { label: "What it is", value: "A network" },
   { label: "First domain", value: "Music" },
   { label: "Founded by", value: "Zaal (BetterCallZaal)" },
-  { label: "Website", value: "thezao.xyz", href: "https://www.thezao.xyz" },
+  { label: "Website", value: "thezao.com", href: "https://thezao.com" },
   { label: "The lab", value: "zaoos.com", href: "https://zaoos.com" },
 ];
 
@@ -97,8 +97,8 @@ export default async function ZaoPage() {
         </p>
         <h1 className="text-4xl font-bold mb-4">The ZAO</h1>
         <p className="text-muted text-lg leading-relaxed">
-          Sparkz is part of The ZAO, the network behind it. The ZAO brings revenue
-          share, data, and IP rights back to artists. Music is its first domain.
+          Sparkz is part of The ZAO, the network behind it. The ZAO helps artists keep
+          their credit, their data and their rights. Music is its first domain.
         </p>
         <p className="text-muted text-sm mt-3">
           Its priority stack is music first, community second, technology third. Sparkz
@@ -216,12 +216,12 @@ export default async function ZaoPage() {
       {/* CTAs */}
       <section className="flex flex-wrap gap-3">
         <a
-          href="https://www.thezao.xyz"
+          href="https://thezao.com"
           target="_blank"
           rel="noreferrer"
           className="px-5 py-2.5 text-sm border border-border rounded-lg text-muted hover:text-foreground hover:border-border/80 transition-colors"
         >
-          thezao.xyz ↗
+          thezao.com ↗
         </a>
         <a
           href="https://zaoos.com"

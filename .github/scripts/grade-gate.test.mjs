@@ -183,4 +183,8 @@ console.log(`ok ${++n} - a recorded NEEDS_WORK on status page 2 sticks`);
 const yml = readFileSync(new URL("../workflows/grade-gate.yml", import.meta.url), "utf8");
 assert.match(yml, /types: \[created, edited, deleted\]/);
 console.log(`ok ${++n} - deleting a comment re-runs the check`);
+// Comment lines may name the refused triggers; the YAML itself may not.
+const code = yml.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+assert.doesNotMatch(code, /\bpull_request(_target)?\s*:/);
+console.log(`ok ${++n} - no pull_request trigger: GitHub refuses _target here, plain runs PR code with the token`);
 console.log(`all ${n} passed`);

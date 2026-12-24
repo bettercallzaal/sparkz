@@ -5,7 +5,7 @@ import { getServiceClient } from "@/lib/supabase/server";
 import { sessionClaims } from "@/lib/session";
 import { viewerIdentity } from "@/lib/moderation";
 import { privateNoStore } from "@/lib/blocked-by-owner";
-import { getFidByName, getNodeInfo, getProfile } from "@/lib/hypersnap";
+import { getProfile, usernameOwner } from "@/lib/hypersnap";
 import { backerFid } from "@/lib/activity";
 import { forbidCrossSite, ok, serverError, zodError } from "@/lib/http";
 import {
@@ -18,8 +18,11 @@ import {
   type WalletRow,
 } from "@/lib/profile-privacy-server";
 import {
+  looksLikeEns,
+  nicknameKey,
   nicknameSchema,
   normalizeAddress,
+  usernameLookalikes,
   visibilitySchema,
 } from "@/lib/profile-privacy";
 
@@ -72,60 +75,65 @@ async function readSettings(ids: string[], owned: string[] | null) {
   };
 }
 
-// Whether a nickname is free for this person: not saved by someone else, and not another
-// person's Farcaster username. Null when it is; otherwise the answer to send.
+// Whether a nickname is free for this person: it does not look like a name saved by someone
+// else, an ENS name or another person's Farcaster username. Null when it is; otherwise the
+// answer to send.
 async function refusedNickname(nickname: string, ids: string[]) {
-  // Unique ignoring case (index profiles_nickname_lower_idx). The nickname charset has no
-  // LIKE wildcards except "_", which is escaped.
   const { data, error } = await getServiceClient()
     .from("profiles")
     .select("person_id")
-    .ilike("nickname", nickname.replace(/_/g, "\\_"))
+    .eq("nickname_key", nicknameKey(nickname))
     .limit(ids.length + 1);
   if (error) throw error;
   if (((data ?? []) as { person_id: string }[]).some((r) => !ids.includes(r.person_id))) {
     return refuse("That nickname is taken.", 409);
   }
-  // An ENS name is somebody's identity: only the caller's own Farcaster username may be one.
-  if (/\.eth$/i.test(nickname)) {
-    for (const id of ids) {
-      const own = backerFid(id);
-      if (own !== null && (await getProfile(own))?.username?.toLowerCase() === nickname.toLowerCase()) return null;
-    }
+  // The caller's own Farcaster username, exactly, is always theirs to use.
+  const fids = ids.flatMap((id) => backerFid(id) ?? []);
+  for (const fid of fids) {
+    if ((await getProfile(fid))?.username?.toLowerCase() === nickname.toLowerCase()) return null;
+  }
+  // An ENS name is somebody's identity.
+  if (looksLikeEns(nickname)) {
     return refuse("A nickname cannot be an ENS name unless it is your Farcaster username.", 409);
   }
-  // Only a name that could be a Farcaster username is looked up.
-  if (!/^[a-z0-9][a-z0-9-]{0,15}$/i.test(nickname)) return null;
-  const fid = await getFidByName(nickname);
-  if (fid !== null) return ids.includes(`fid:${fid}`) ? null : refuse("That is someone else's Farcaster username.", 409);
-  // No owner found and no node answering are both null. Only the first frees the name.
-  if ((await getNodeInfo()) === null) return refuse("Could not check that name right now. Try again.", 503);
+  const owners = await Promise.all(usernameLookalikes(nickname).map((name) => usernameOwner(name)));
+  if (owners.some((o) => typeof o === "number" && !fids.includes(o))) {
+    return refuse("That is too close to someone else's Farcaster username.", 409);
+  }
+  // A lookup that failed does not mean the name is free.
+  if (owners.includes("unknown")) return refuse("Could not check that name right now. Try again.", 503);
   return null;
 }
 
-// Writes the profile to every id of the person. The nickname sits on one of them (me),
-// since it is unique across rows; visibility goes on all. An undefined nickname leaves
-// the saved one where it is.
+// Writes the profile to every id of the person. The nickname sits on one row only: the
+// caller's when a new one is given, else the row that already has the current one. Every
+// other row is cleared, so an older nickname cannot come back. That row is written first:
+// if a later write fails, the newest nickname is still the current one.
 async function saveProfile(me: string, ids: string[], nickname: string | null | undefined, visibility: string | undefined) {
   const supabase = getServiceClient();
   const rows = (await savedRows(ids)).profiles;
-  const level = visibility ?? mergeProfile(rows).visibility;
+  const current = mergeProfile(rows);
+  const level = visibility ?? current.visibility;
   const existing = new Set(rows.map((r) => r.person_id));
   const now = new Date().toISOString();
-  // A row of the caller's own that already holds this name has to let go of it first.
+  const none = { nickname: null, nickname_key: null };
+  const holder = nickname === undefined ? (current.holder ?? me) : me;
+  // A row of the caller's own whose name has the same key has to let go of it first.
   if (nickname) {
     for (const r of rows) {
-      if (r.person_id === me || r.nickname?.toLowerCase() !== nickname.toLowerCase()) continue;
-      const { error } = await supabase.from("profiles").update({ nickname: null }).eq("person_id", r.person_id);
+      if (r.person_id === holder || !r.nickname || nicknameKey(r.nickname) !== nicknameKey(nickname)) continue;
+      const { error } = await supabase.from("profiles").update(none).eq("person_id", r.person_id);
       if (error) throw error;
     }
   }
-  for (const id of [me, ...ids.filter((other) => other !== me)]) {
+  for (const id of [holder, ...ids.filter((other) => other !== holder)]) {
     const changes: Record<string, unknown> = { visibility: level, updated_at: now };
-    if (nickname !== undefined) changes.nickname = id === me ? nickname : null;
+    if (id !== holder) Object.assign(changes, none);
+    else if (nickname !== undefined) Object.assign(changes, nickname === null ? none : { nickname, nickname_key: nicknameKey(nickname) });
     const write = existing.has(id)
       ? await supabase.from("profiles").update(changes).eq("person_id", id)
-      : await supabase.from("profiles").insert({ person_id: id, nickname: null, ...changes });
+      : await supabase.from("profiles").insert({ person_id: id, ...none, ...changes });
     if (write.error) return write.error;
   }
   return null;
@@ -136,7 +144,7 @@ export async function GET(req: NextRequest) {
     const claims = sessionClaims(req);
     if (!claims || !viewerIdentity(claims)) return privateNoStore(signedOut());
     const ids = await personIds(claims);
-    return privateNoStore(ok(await readSettings(ids, await ownedWallets(claims))));
+    return privateNoStore(ok(await readSettings(ids, await ownedWallets(claims, ids))));
   } catch (err) {
     if (isMissingTable(err as { code?: string })) return notReady();
     return privateNoStore(serverError(err, "profile.privacy.GET"));
@@ -160,7 +168,7 @@ export async function PUT(req: NextRequest) {
     let owned: string[] | null = null;
     const walletUpdates: { address: string; visibility: string }[] = [];
     if (input.wallets?.length) {
-      owned = await ownedWallets(claims);
+      owned = await ownedWallets(claims, ids);
       if (owned === null) return refuse("Could not confirm your wallets right now. Try again.", 503);
       for (const w of input.wallets) {
         const address = normalizeAddress(w.address);
@@ -194,7 +202,7 @@ export async function PUT(req: NextRequest) {
       }
     }
 
-    return privateNoStore(ok(await readSettings(ids, owned ?? (await ownedWallets(claims)))));
+    return privateNoStore(ok(await readSettings(ids, owned ?? (await ownedWallets(claims, ids)))));
   } catch (err) {
     if (isMissingTable(err as { code?: string })) return notReady();
     return privateNoStore(serverError(err, "profile.privacy.PUT"));

@@ -22,8 +22,8 @@ const G = globalThis as unknown as { __hp: { hearth: unknown; viewer: unknown; a
 const LIB_DEFAULTS: Record<string, string> = {
   getServiceClient:
     "() => { const q = { select() { return q; }, eq() { return q; }, order() { return q; }, maybeSingle: async () => ({ data: globalThis.__hp.hearth }), then(res) { return Promise.resolve({ data: [] }).then(res); } }; return { from: (t) => (t === 'hearth_backers' ? { ...q, select() { return this; }, eq() { return this; }, order() { return this; }, then(res) { return Promise.resolve({ data: globalThis.__hp.backers ?? [] }).then(res); } } : q) }; }",
-  viewerIds: "async () => []",
-  publicBackerLabels: "async (ids) => new Map(ids.map((id) => [id, 'public-label']))",
+  viewerIds: "async (claims) => [`fid:${claims?.fid ?? 0}`]",
+  publicBackerLabels: "async (ids, viewer) => new Map(ids.map((id) => [id, `public-label for ${viewer}`]))",
   cookies: "async () => ({ get: () => ({ value: globalThis.__hp.viewer ? 'signed-in' : undefined }) })",
   notFound: "() => { throw Object.assign(new Error('NEXT_NOT_FOUND'), { digest: 'NEXT_NOT_FOUND' }); }",
   readSessionClaims: "() => globalThis.__hp.viewer",
@@ -164,6 +164,10 @@ test("HearthPage withholds owner_wallet from client component props for non-owne
       const out = await payload();
       assert.equal(out.includes("public-label"), true);
       assert.equal(out.includes("987654"), false);
+      // The labels are read for the person looking, so a block or a Friends only profile holds.
+      runTest(baseHearth(), { fid: 7, address: null });
+      G.__hp.backers = [{ id: "row-1", backer_id: "fid:987654", kind: "boost", metadata: {} }];
+      assert.equal((await payload()).includes("public-label for fid:7"), true);
     });
 
     await t.test("admin receives owner_wallet", async () => {

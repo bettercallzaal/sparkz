@@ -22,7 +22,7 @@ const LEVELS: { value: Level; label: string }[] = [
 
 const short = (a: string) => `${a.slice(0, 6)}...${a.slice(-4)}`;
 
-export default function ProfilePrivacy({ farcasterName }: { farcasterName?: string | null }) {
+export default function ProfilePrivacy({ farcasterName, privateBacker }: { farcasterName?: string | null; privateBacker: boolean }) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [nickname, setNickname] = useState("");
   const [status, setStatus] = useState<string | null>(null);
@@ -76,7 +76,7 @@ export default function ProfilePrivacy({ farcasterName }: { farcasterName?: stri
     <div className="space-y-4 px-3 py-2 text-sm">
       <div>
         <label htmlFor="privacy-nickname" className="font-medium">Nickname</label>
-        <p className="text-xs text-muted">What other people see as your name. With Private backer on, backer lists show a number instead.</p>
+        <p className="text-xs text-muted">What other people see as your name.{privateBacker ? " With Private backer on, backer lists show a number instead." : ""}</p>
         <div className="mt-2 flex gap-2">
           <input
             id="privacy-nickname"
@@ -104,7 +104,7 @@ export default function ProfilePrivacy({ farcasterName }: { farcasterName?: stri
 
       <LevelPicker
         label="Who sees your profile"
-        hint="Covers your nickname and wallets. Private does not hide your Farcaster name on the Hearths you back; Private backer does."
+        hint={`Covers your nickname and wallets.${privateBacker ? " Private does not hide your Farcaster name on the Hearths you back; Private backer does." : ""}`}
         value={settings.visibility}
         disabled={saving}
         onChange={(visibility) => save({ visibility })}

@@ -317,7 +317,7 @@ export default function ProfilePage() {
           </SettingsSection>
 
           <SettingsSection title="Privacy and data">
-            <ProfilePrivacy farcasterName={shownName} />
+            <ProfilePrivacy farcasterName={shownName} privateBacker={serverFid !== null} />
             {serverFid !== null && <BackerPrivacy key={serverFid} />}
             <div className="px-3">
               <BlockedList />

@@ -50,12 +50,45 @@ export function canSee(rel: Relationship, levels: readonly Visibility[]): boolea
 // The same words maskBacker uses (lib/sanitize.ts), so every surface reads alike.
 export const HIDDEN_PERSON = "a supporter";
 
+// Two nicknames with the same key look the same to a reader: case, spaces, dots, dashes
+// and underscores are dropped, and 0/o, 1/i/l and 5/s count as one letter. Stored next to
+// the nickname and unique (profiles.nickname_key, migration 0038), and used below for the
+// site's own labels.
+export function nicknameKey(nickname: string): string {
+  return nickname
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .replace(/0/g, "o")
+    .replace(/[1i]/g, "l")
+    .replace(/5/g, "s");
+}
+
 // Names that would read as one of the site's own labels ("a supporter", "user #5",
-// "Farcaster fid 1") or as Sparkz itself, however they are spaced. ENS names and other
-// people's Farcaster usernames are refused in /api/profile/privacy, which knows the caller.
+// "Farcaster fid 1", "Hearth owner") or as Sparkz itself. In a key, a number is made of the
+// digits plus o, l and s. ENS names and other people's Farcaster usernames are refused in
+// /api/profile/privacy, which knows the caller.
 export function isReservedNickname(nickname: string): boolean {
-  const plain = nickname.toLowerCase().replace(/[^a-z0-9]/g, "");
-  return /^(a)?supporter$|^user\d+$|^(farcaster)?fid\d+$/.test(plain) || plain.includes("sparkz");
+  const key = nicknameKey(nickname);
+  return /^a?supporters?$|^user[0-9ols]+$|^(farcaster)?fld[0-9ols]+$|^(the)?hearthowner$/.test(key) || key.includes("sparkz");
+}
+
+// Reads as an ENS name: "name.eth", also with a space or a trailing dot.
+export function looksLikeEns(nickname: string): boolean {
+  return /[ ._-]eth[ ._-]*$/i.test(nickname);
+}
+
+// The Farcaster usernames a nickname could be mistaken for: as typed, without its
+// separators, with a dash for them, and with digits, or a capital I or O inside a word, read
+// as the letter or digit they look like. Usernames are 1 to 16 of a-z, 0-9 and dash.
+export function usernameLookalikes(nickname: string): string[] {
+  const typed = [nickname, nickname.replace(/(?<=[A-Za-z0-9])I/g, "l"), nickname.replace(/(?<=[A-Za-z0-9])O/g, "0")];
+  const names = typed.flatMap((t) => {
+    const n = t.toLowerCase();
+    return [n, n.replace(/[^a-z0-9]/g, ""), n.replace(/[^a-z0-9]+/g, "-").replace(/-$/, "")];
+  });
+  const letters = (n: string, one: string) => n.replace(/0/g, "o").replace(/1/g, one).replace(/5/g, "s");
+  const all = names.flatMap((n) => [n, letters(n, "l"), letters(n, "i")]);
+  return [...new Set(all)].filter((n) => /^[a-z0-9][a-z0-9-]{0,15}$/.test(n));
 }
 
 // 2 to 32 characters, letters, digits, spaces, dot, dash and underscore, starting with a
@@ -67,6 +100,7 @@ export const nicknameSchema = z
   .max(32)
   .regex(/^[A-Za-z0-9][A-Za-z0-9 ._-]*$/, "Use letters, numbers, spaces, dots, dashes or underscores.")
   .refine((s) => !/^0x/i.test(s), "A nickname cannot look like a wallet address.")
+  .refine((s) => nicknameKey(s).length >= 2, "Use at least two letters or numbers.")
   .refine((s) => !isReservedNickname(s), "That nickname is reserved.");
 
 // A lowercased 0x address, or null.

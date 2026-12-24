@@ -231,6 +231,23 @@ export async function deleteAccounts(accountIds: string[]): Promise<void> {
   }
 }
 
+// A person's private backer setting and their accounts, in one database step (migration
+// 0028), so neither can go without the other. While 0028 is not applied yet there is no
+// setting to delete either, so only the accounts go. Any other error throws, and a retry
+// finds the person again.
+const MISSING_FUNCTION_CODES = new Set(["42883", "PGRST202"]);
+export async function deletePerson(identityKeys: string[], accountIds: string[]): Promise<void> {
+  // Argument order matters: the Neon client passes these by position.
+  const { error } = await getServiceClient().rpc("delete_person_accounts", {
+    p_backer_ids: identityKeys,
+    p_account_ids: accountIds,
+  });
+  if (!error) return;
+  if (!MISSING_FUNCTION_CODES.has(error.code ?? "")) throw error;
+  console.warn(`[sparkz:account.delete] delete_person_accounts is missing (${error.code}); deleting the accounts only until migration 0028 is applied`);
+  await deleteAccounts(accountIds);
+}
+
 export async function deleteAccountFor(claims: SessionClaims): Promise<void> {
   await deleteAccounts((await resolveIdentities(claims)).accountIds);
 }

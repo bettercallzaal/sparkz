@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { SESSION_COOKIE, mintAccountSession, mintSession } from "@/lib/session";
 import { setServiceClientForTests } from "@/lib/supabase/server";
-import { fakeClient, type FakeTables } from "@/lib/db/fake-client";
+import type { FakeTables } from "@/lib/db/fake-client";
+import { fakeClientWithAccountDelete } from "@/lib/db/fake-account-delete";
 
 // Account deletion for a person who signed in with Apple, Google, GitHub or email
 // (migration 0011): the account, every way in (the stored email too), and the link from
@@ -44,7 +45,7 @@ beforeEach(() => {
     user_blocks: [{ id: "k1", blocker_id: `acct:${ME}`, blocked_id: "fid:1" }],
     sparks: [],
   };
-  setServiceClientForTests(fakeClient(tables));
+  setServiceClientForTests(fakeClientWithAccountDelete(tables));
 });
 afterEach(() => setServiceClientForTests(null));
 
@@ -96,3 +97,58 @@ test("delete removes backer_privacy rows for every linked id and anonymises thos
   assert.deepEqual(tables.backer_privacy.map((r) => r.backer_id), [`acct:${OTHER}`]);
   assert.equal(tables.hearth_backers.find((b) => b.id === "b3")?.backer_id, "deleted:b3");
 });
+
+// The client, with every write and function call written down in order.
+function recording(rpc?: (name: string) => { data: null; error: { message: string; code: string } }) {
+  const base = fakeClientWithAccountDelete(tables);
+  const writes: string[] = [];
+  setServiceClientForTests({
+    from(table: string) {
+      const q = base.from(table);
+      for (const op of ["update", "delete"] as const) {
+        const run = q[op].bind(q) as (...a: unknown[]) => typeof q;
+        q[op] = (...a: unknown[]) => (writes.push(`${op} ${table}`), run(...a));
+      }
+      return q;
+    },
+    async rpc(name: string, args: Record<string, unknown>) {
+      writes.push(`rpc ${name}`);
+      return rpc ? rpc(name) : base.rpc(name, args);
+    },
+  });
+  return writes;
+}
+
+test("the setting and the account go in one call, after every other write", async () => {
+  tables.sparks = [{ id: "s1", created_by_fid: 4321 }];
+  tables.account_identities.push({ account_id: ME, provider: "farcaster", subject: "4321" });
+  const writes = recording();
+  const { POST } = await import("./route");
+  assert.equal((await POST(req(mintSession(4321)))).status, 200);
+  assert.ok(writes.length > 5, "the other writes were seen");
+  assert.equal(writes.at(-1), "rpc delete_person_accounts");
+  assert.deepEqual(writes.filter((w) => /backer_privacy|account/.test(w)), ["rpc delete_person_accounts"]);
+});
+
+test("a database error in that call answers 500, keeps the session and leaves both in place", async () => {
+  tables.backer_privacy = [{ backer_id: `acct:${ME}`, private: true, public_number: 3 }];
+  recording(() => ({ data: null, error: { message: "boom", code: "40001" } }));
+  const { POST } = await import("./route");
+  const res = await POST(req(mintAccountSession({ accountId: ME, fid: null, address: null })));
+  assert.equal(res.status, 500);
+  assert.equal(res.headers.get("set-cookie"), null);
+  assert.equal(tables.accounts.length, 2);
+  assert.equal(tables.backer_privacy.length, 1);
+});
+
+for (const code of ["42883", "PGRST202"]) {
+  test(`before migration 0028 is applied (${code}) the account still goes`, async () => {
+    const writes = recording(() => ({ data: null, error: { message: "no such function", code } }));
+    const { POST } = await import("./route");
+    const res = await POST(req(mintAccountSession({ accountId: ME, fid: null, address: null })));
+    assert.equal(res.status, 200);
+    assert.deepEqual(tables.accounts.map((a) => a.id), [OTHER]);
+    assert.deepEqual(tables.account_identities.map((r) => r.account_id), [OTHER]);
+    assert.equal(writes.some((w) => w.includes("backer_privacy")), false);
+  });
+}

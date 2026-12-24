@@ -8,7 +8,7 @@ import { fakeClient, type FakeTables } from "@/lib/db/fake-client";
 // Wallet sessions only, and the nickname lookup is stubbed, so no Farcaster read leaves the test.
 globalThis.fetch = (async (input: string | URL | Request) =>
   String(input instanceof Request ? input.url : input).includes("userNameProofByName")
-    ? new Response("{}", { status: 404 })
+    ? new Response('{"error_detail":"status: NotFound"}', { status: 400 })
     : new Response("{}", { status: 200 })) as typeof fetch;
 const ME = "0x1111111111111111111111111111111111111111";
 const OTHER = "0x2222222222222222222222222222222222222222";
@@ -60,10 +60,12 @@ test("a wallet that is not the caller's is refused and nothing is saved", async 
 });
 
 test("a nickname taken by someone else, in any case, is refused", async () => {
-  tables.profiles.push({ person_id: OTHER, nickname: "Zed", visibility: "public" });
   const { PUT } = await import("./route");
-  assert.equal((await PUT(req(ME, "PUT", { nickname: "zed" }))).status, 409);
-  assert.equal(tables.profiles.length, 1);
+  assert.equal((await PUT(req(OTHER, "PUT", { nickname: "John Smith 0" }))).status, 200);
+  for (const nickname of ["john smith 0", "JohnSmith0", "John  Smith.O", "J0hn 5mith o", "John-SmIth_0"]) {
+    assert.equal((await PUT(req(ME, "PUT", { nickname }))).status, 409, nickname);
+  }
+  assert.deepEqual(tables.profiles.map((r) => [r.person_id, r.nickname, r.nickname_key]), [[OTHER, "John Smith 0", "johnsmltho"]]);
 });
 
 test("unknown fields and bad levels are refused", async () => {

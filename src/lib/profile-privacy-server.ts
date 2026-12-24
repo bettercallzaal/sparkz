@@ -149,10 +149,11 @@ export async function walletRows(ids: readonly string[]): Promise<WalletRow[]> {
 
 // One person's profile from the rows under all their ids (they may have saved under one
 // sign-in before linking another): the newest nickname, and the strictest visibility.
-export function mergeProfile(rows: readonly ProfileRow[]): { nickname: string | null; visibility: Visibility } {
+export function mergeProfile(rows: readonly ProfileRow[]): { nickname: string | null; holder: string | null; visibility: Visibility } {
   const named = rows.filter((r) => r.nickname).sort((a, b) => String(b.updated_at ?? "").localeCompare(String(a.updated_at ?? "")));
   return {
     nickname: named[0]?.nickname ?? null,
+    holder: named[0]?.person_id ?? null, // the id whose row carries it
     visibility: rows.length
       ? strictest(rows.map((r) => asVisibility(r.visibility, DEFAULT_PROFILE_VISIBILITY)))
       : DEFAULT_PROFILE_VISIBILITY,
@@ -218,7 +219,15 @@ export async function personLabels(
   }
   const members = membersOf(people, same);
   const all = [...new Set([...members.values()].flat())];
-  const [rels, profiles, wallets] = await Promise.all([relationships(viewer, members), profileRows(all), walletRows(all)]);
+  let rels: Map<string, Relationship>;
+  let profiles: ProfileRow[];
+  let wallets: WalletRow[];
+  try {
+    [rels, profiles, wallets] = await Promise.all([relationships(viewer, members), profileRows(all), walletRows(all)]);
+  } catch (err) {
+    console.warn("profile-privacy: settings unread, nobody is named", err);
+    return new Map(ids.map((id) => [id, SUPPORTER]));
+  }
 
   const fidOf = (id: string): number | null => {
     const m = /^fid:(\d+)$/.exec(id);
@@ -259,15 +268,23 @@ export async function personLabels(
   return out;
 }
 
-// The wallets the server can prove belong to this session: the signed-in wallet, plus
-// the Farcaster custody and verified addresses for a FID. Null when the Farcaster read
-// failed, so a caller can refuse instead of treating "unknown" as "none".
-export async function ownedWallets(claims: SessionClaims): Promise<string[] | null> {
+// The wallets the server can prove belong to this person: the signed-in wallet, every
+// wallet linked to their account (ids, from personIds: each was signed for), and the
+// Farcaster custody and verified addresses of each of their FIDs. Null when a Farcaster
+// read failed, so a caller can refuse instead of treating "unknown" as "none".
+export async function ownedWallets(claims: SessionClaims, ids: readonly string[]): Promise<string[] | null> {
   const set = new Set<string>();
   const own = claims.address ? normalizeAddress(claims.address) : null;
   if (own) set.add(own);
-  if (claims.fid) {
-    const fromFarcaster = await getEthAddresses(claims.fid).catch(() => null);
+  const fids = new Set<number>(claims.fid ? [claims.fid] : []);
+  for (const id of ids) {
+    const wallet = normalizeAddress(id);
+    if (wallet) set.add(wallet);
+    const fid = /^fid:(\d+)$/.exec(id);
+    if (fid) fids.add(Number(fid[1]));
+  }
+  for (const fid of fids) {
+    const fromFarcaster = await getEthAddresses(fid).catch(() => null);
     if (fromFarcaster === null) return null;
     for (const a of fromFarcaster) {
       const n = normalizeAddress(a);

@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 import { SESSION_COOKIE, mintAccountSession, mintSession } from "@/lib/session";
 import { setServiceClientForTests } from "@/lib/supabase/server";
 import { fakeClient, type FakeTables } from "@/lib/db/fake-client";
+import { fakeClientWithAccountDelete } from "@/lib/db/fake-account-delete";
 
 // ORD-1176: one person under several sign-ins, reserved nicknames, and the site running
 // before migration 0038.
@@ -16,12 +17,14 @@ const SOMEONE = 8000;
 
 let tables: FakeTables;
 let nodeDown = false;
+let namesFail = false;
 const realFetch = globalThis.fetch;
 
 beforeEach(() => {
   process.env.SPARKZ_SESSION_SECRET = "test-only-session-secret-0123456789abcdef";
   process.env.HYPERSNAP_FALLBACK_URL = "off";
   nodeDown = false;
+  namesFail = false;
   tables = {
     accounts: [{ id: ACCOUNT }],
     account_identities: [],
@@ -45,8 +48,9 @@ beforeEach(() => {
     const name = u.searchParams.get("name");
     let body: unknown = { messages: [] };
     if (u.pathname.endsWith("/v1/userNameProofByName")) {
-      const fid = name === "alice" ? SOMEONE : name === "my-name" ? ME : null;
-      if (fid === null) return new Response("{}", { status: 404 });
+      if (namesFail) return new Response("oops", { status: 500 });
+      const fid = name === "alice" || name === "bill0" ? SOMEONE : name === "my-name" ? ME : null;
+      if (fid === null) return new Response('{"error_detail":"status: NotFound"}', { status: 400 });
       body = { fid };
     } else if (u.pathname.endsWith("/v1/userDataByFid") && Number(u.searchParams.get("fid")) === ME) {
       body = { messages: [{ data: { type: "MESSAGE_TYPE_USER_DATA_ADD", userDataBody: { type: "USER_DATA_TYPE_USERNAME", value: "my-name" } } }] };
@@ -122,11 +126,53 @@ test("a nickname cannot copy a site label, an ENS name or someone else's Farcast
   for (const nickname of ["a supporter", "A.Supporter", "user 5", "Farcaster fid 1", "Sparkz", "Sparkz team"]) {
     assert.equal((await PUT(req(mintSession(ME)!, "PUT", { nickname }))).status, 400, nickname);
   }
-  for (const nickname of ["vitalik.eth", "Alice"]) {
+  for (const nickname of ["a supp0rter", "a supporter.", "supporters", "user l0", "Farcaster fid l", "F1D 1", "5parkz", "S p a r k z", "Hearth owner", "A."]) {
+    assert.equal((await PUT(req(mintSession(ME)!, "PUT", { nickname }))).status, 400, nickname);
+  }
+  const copies = ["vitalik.eth.", "vitalik eth", "vitalik. eth", "vitalik.eth-", "al ice", "a l i c e", "alice.", "alice_", "alice-", "a.lice", "al1ce", "aIice", "BillO"];
+  for (const nickname of ["vitalik.eth", "Alice", ...copies]) {
     assert.equal((await PUT(req(mintSession(ME)!, "PUT", { nickname }))).status, 409, nickname);
   }
   assert.deepEqual(tables.profiles, []);
   assert.equal((await PUT(req(mintSession(ME)!, "PUT", { nickname: "my-name" }))).status, 200);
+  assert.equal((await PUT(req(mintSession(ME)!, "PUT", { nickname: "Kenneth Beth" }))).status, 200);
+});
+
+test("a username lookup that fails is not read as a free name, even while the node is up", async () => {
+  namesFail = true;
+  const { PUT } = await import("./route");
+  assert.equal((await PUT(req(account(), "PUT", { nickname: "alice" }))).status, 503);
+  assert.deepEqual(tables.profiles, []);
+});
+
+test("changing only the visibility keeps the current nickname and drops the older one for good", async () => {
+  link("farcaster", String(ME));
+  link("wallet", WALLET);
+  const older = { person_id: `fid:${ME}`, nickname: "OldName", nickname_key: "oldname", visibility: "public", updated_at: "2026-01-01T00:00:00Z" };
+  const newer = { person_id: WALLET, nickname: "NewName", nickname_key: "newname", visibility: "public", updated_at: "2026-05-01T00:00:00Z" };
+  const { PUT } = await import("./route");
+  for (const rows of [[older, newer], [newer, older]]) {
+    tables.profiles.splice(0, tables.profiles.length, ...rows.map((r) => ({ ...r })));
+    for (const visibility of ["friends", "public"]) {
+      const res = await PUT(req(account(ME, WALLET), "PUT", { visibility }));
+      assert.equal((await res.json()).data.nickname, "NewName");
+    }
+    assert.equal(await feedLabel(), "NewName backed H");
+    assert.deepEqual(tables.profiles.filter((r) => r.nickname || r.nickname_key).map((r) => r.nickname), ["NewName"]);
+  }
+});
+
+test("a wallet linked through another sign-in is listed and can be closed", async () => {
+  link("farcaster", String(ME));
+  link("wallet", WALLET);
+  tables.wallet_visibility.push({ person_id: WALLET, address: WALLET, visibility: "public" });
+  const { GET, PUT } = await import("./route");
+  const cookie = mintSession(ME)!;
+  assert.deepEqual((await (await GET(req(cookie))).json()).data.wallets, [{ address: WALLET, visibility: "public" }]);
+  const res = await PUT(req(cookie, "PUT", { wallets: [{ address: WALLET, visibility: "private" }] }));
+  assert.equal(res.status, 200);
+  assert.deepEqual([...new Set(tables.wallet_visibility.map((r) => r.visibility))], ["private"]);
+  assert.equal((await PUT(req(cookie, "PUT", { wallets: [{ address: THEM, visibility: "public" }] }))).status, 400);
 });
 
 test("with no node answering, a name that could be a username is not saved", async () => {
@@ -140,7 +186,7 @@ test("when the Farcaster wallets cannot be read, no wallet is proven", async () 
   nodeDown = true;
   const { GET, PUT } = await import("./route");
   const { ownedWallets } = await import("@/lib/profile-privacy-server");
-  assert.equal(await ownedWallets({ fid: ME, address: WALLET } as never), null);
+  assert.equal(await ownedWallets({ fid: ME, address: WALLET } as never, []), null);
   assert.equal((await (await GET(req(account(ME, WALLET)))).json()).data.wallets, null);
   const res = await PUT(req(account(ME, WALLET), "PUT", { wallets: [{ address: WALLET, visibility: "public" }] }));
   assert.equal(res.status, 503);
@@ -156,7 +202,7 @@ test("privacy answers are never cached", async () => {
 
 // The two tables of migration 0038 do not exist yet: every call on them answers as PostgREST does.
 function without0038() {
-  const base = fakeClient(tables);
+  const base = fakeClientWithAccountDelete(tables);
   const missing: Record<string, unknown> = {
     then: (done: (v: unknown) => unknown) => Promise.resolve({ data: null, error: { code: "PGRST205" } }).then(done),
   };
@@ -164,6 +210,7 @@ function without0038() {
     missing[m] = () => missing;
   }
   setServiceClientForTests({
+    ...base,
     from: (t: string) => (t === "profiles" || t === "wallet_visibility" ? (missing as never) : base.from(t)),
   });
 }

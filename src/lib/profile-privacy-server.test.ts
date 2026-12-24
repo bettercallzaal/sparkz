@@ -90,3 +90,25 @@ test("owner view: private backer on a linked id covers the wallet backing too", 
   tables.backer_privacy = [{ backer_id: "fid:7000", private: true, public_number: 4 }];
   assert.equal((await personLabels(FRIEND, [OWNER])).get(OWNER), "user #4");
 });
+
+// The client with every read of one table failing.
+function failing(table: string) {
+  const base = fakeClient(tables);
+  setServiceClientForTests({
+    from(t: string) {
+      const q = base.from(t);
+      if (t === table) q.then = (ok, fail) => Promise.resolve({ data: null, error: { message: "boom", code: "XX000" } }).then(ok, fail);
+      return q;
+    },
+  });
+}
+
+for (const table of ["backer_privacy", "account_identities", "profiles", "wallet_visibility", "follows", "user_blocks"]) {
+  test(`owner views name nobody when ${table} cannot be read`, async () => {
+    tables.profiles.push({ person_id: OWNER, nickname: "Zed", visibility: "public" });
+    tables.wallet_visibility.push({ person_id: OWNER, address: OWNER, visibility: "public" });
+    assert.equal((await personLabels(STRANGER, [OWNER])).get(OWNER), "Zed");
+    failing(table);
+    assert.deepEqual([...(await personLabels(STRANGER, [OWNER, "@zaal"])).values()], ["a supporter", "a supporter"]);
+  });
+}

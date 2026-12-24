@@ -56,7 +56,6 @@ set search_path = public, pg_temp
 as $$
 declare
   ev hearth_events%rowtype;
-  holders text[];
   existing uuid;
   taken integer;
 begin
@@ -67,8 +66,6 @@ begin
      or exists (select 1 from jsonb_array_elements(p_holder_ids) e where jsonb_typeof(e) <> 'string') then
     raise exception 'p_holder_ids must hold at least one identity, all text' using errcode = '22023';
   end if;
-  select array_agg(e.value order by e.ordinality) into holders
-  from jsonb_array_elements_text(p_holder_ids) with ordinality e;
 
   select * into ev from hearth_events where id = p_event_id for update;
   if not found then
@@ -77,7 +74,7 @@ begin
   end if;
 
   select t.id into existing from event_tickets t
-  where t.event_id = p_event_id and t.holder_id = any(holders)
+  where t.event_id = p_event_id and p_holder_ids ? t.holder_id
   order by t.claimed_at, t.id
   limit 1;
   if existing is not null then
@@ -97,7 +94,7 @@ begin
   end if;
 
   insert into event_tickets (event_id, holder_id, door_name)
-  values (p_event_id, holders[1], trim(p_door_name))
+  values (p_event_id, p_holder_ids->>0, trim(p_door_name))
   returning id into existing;
   return query select 'claimed'::text, existing;
 end;

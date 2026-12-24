@@ -241,3 +241,18 @@ test("cancel: owner only; then no list, no claims, nobody let in, and the door l
   assert.equal((await checkIn({ event_id: id, ticket_id: ticket }, { cookie: owner() })).status, 409);
   assert.ok((await (await list(id, owner())).text()).includes("Ada"));
 });
+
+test("the test database takes the same identity forms as migration 0036", async () => {
+  const event = await makeEvent({ capacity: 50 });
+  const db = fakeClientWithEventTickets(tables);
+  const ask = (id: unknown) => db.rpc("claim_event_ticket", { p_event_id: event, p_holder_ids: [id], p_door_name: "Ada" });
+  const good = ["fid:1", `fid:${"9".repeat(17)}`, "fid:12345678901234567890", `0x${"a".repeat(40)}`, "acct:11111111-1111-4111-8111-111111111111"];
+  for (const id of good) {
+    const { data, error } = await ask(id);
+    assert.equal(error, null, id);
+    assert.equal((data as { outcome: string }[])[0].outcome, "claimed", id);
+  }
+  const bad = ["fid:123456789012345678901", "fid:0", "fid:01", "fid:15 ", "bogus", "", `0x${"A".repeat(40)}`, "acct:abc", 15, null];
+  for (const id of bad) assert.equal((await ask(id)).error?.code, "22023", String(id));
+  assert.equal(tables.event_tickets.length, good.length);
+});

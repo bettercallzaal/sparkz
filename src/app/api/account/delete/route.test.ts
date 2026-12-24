@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { SESSION_COOKIE, mintSession, mintAddressSession, mintAccountSession } from "@/lib/session";
 import { setServiceClientForTests } from "@/lib/supabase/server";
-import { fakeClient, setFakeMaxRows, type FakeTables } from "@/lib/db/fake-client";
+import { setFakeMaxRows, type FakeTables } from "@/lib/db/fake-client";
+import { fakeClientWithAccountDelete } from "@/lib/db/fake-account-delete";
 
 // In-app account deletion (App Store guideline 5.1.1(v)), against an in-memory database.
 const KEY = "test-only-session-secret-0123456789abcdef"; // throwaway, never a real secret
@@ -80,7 +81,7 @@ beforeEach(() => {
       { follower_id: `fid:${OTHER}`, followee_id: `fid:${THIRD}` },
     ],
   };
-  setServiceClientForTests(fakeClient(tables));
+  setServiceClientForTests(fakeClientWithAccountDelete(tables));
   globalThis.fetch = (async (input: string | URL | Request) => {
     if (nodeDown) throw new Error("node down");
     const u = new URL(String(input instanceof Request ? input.url : input));
@@ -334,7 +335,7 @@ test("an awake Hearth owned by a linked wallet blocks the delete and nothing is 
 
 // A client that fails the first delete (or update) on one table, then behaves.
 function failingOnce(table: string, op: "delete" | "update") {
-  const base = fakeClient(tables) as unknown as { from: (t: string) => Record<string, unknown> };
+  const base = fakeClientWithAccountDelete(tables) as unknown as { from: (t: string) => Record<string, unknown> };
   let armed = true;
   return {
     ...base,
@@ -381,9 +382,21 @@ test("a retry after the account row failed to delete leaves no orphan account", 
     { account_id: ACCOUNT, provider: "farcaster", subject: String(ME) },
     { account_id: ACCOUNT, provider: "email", subject: "me@x.y" },
   ];
-  setServiceClientForTests(failingOnce("accounts", "delete"));
+  const base = fakeClientWithAccountDelete(tables);
+  let armed = true;
+  setServiceClientForTests({
+    ...base,
+    rpc: async (name: string, args: Record<string, unknown>) => {
+      if (!armed) return base.rpc(name, args);
+      armed = false;
+      return { data: null, error: { message: "boom", code: "40001" } };
+    },
+  });
   const { POST } = await import("./route");
   assert.equal((await POST(req({ fid: ME }))).status, 500);
+  // The error is not swallowed and not taken for a missing function: nothing went.
+  assert.equal(tables.accounts.length, 1);
+  assert.equal(tables.account_identities.length, 2);
   assert.equal((await POST(req({ fid: ME }))).status, 200);
   assert.equal(tables.accounts.length, 0);
   assert.equal(tables.account_identities.length, 0);

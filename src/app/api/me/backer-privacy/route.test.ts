@@ -131,3 +131,23 @@ test("POST: a second linked id takes the number the person already has", async (
   assert.equal(rows.length, 3);
   assert.deepEqual([...new Set(rows.map((r) => r.public_number))], [7]);
 });
+
+test("a failed read of the setting answers 500 and saves nothing", async () => {
+  const base = fakeClient({ backer_privacy: rows });
+  let writes = 0;
+  setServiceClientForTests({
+    from(table: string) {
+      const q = base.from(table);
+      if (table !== "backer_privacy") return q;
+      for (const op of ["insert", "update"] as const) {
+        const run = q[op].bind(q);
+        q[op] = (row) => (writes++, run(row));
+      }
+      q.then = (ok, fail) => Promise.resolve({ data: null, error: { message: "boom" } }).then(ok, fail);
+      return q;
+    },
+  });
+  assert.equal((await GET(request("GET", mintSession(42)))).status, 500);
+  assert.equal((await POST(request("POST", mintSession(42), { private: true }))).status, 500);
+  assert.equal(writes, 0);
+});

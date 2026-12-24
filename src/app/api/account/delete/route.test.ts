@@ -435,7 +435,9 @@ test("an FID session: event tickets it holds go, name included; events it set up
 });
 
 test("before migration 0036 the delete still finishes; any other ticket error stops it before the account goes", async () => {
-  const base = fakeClient(tables);
+  // The client beforeEach set, so this test keeps working when that one gains functions.
+  const { getServiceClient } = await import("@/lib/supabase/server");
+  const base = getServiceClient() as unknown as ReturnType<typeof import("@/lib/db/fake-client").fakeClient>;
   const failWith = (code: string, broken = ["event_tickets", "hearth_events"]) =>
     setServiceClientForTests({
       ...base,

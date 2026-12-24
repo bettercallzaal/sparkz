@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { SESSION_COOKIE, mintSession, mintAddressSession, mintAccountSession } from "@/lib/session";
 import { setServiceClientForTests } from "@/lib/supabase/server";
-import { fakeClient, setFakeMaxRows, type FakeTables } from "@/lib/db/fake-client";
+import { setFakeMaxRows, type FakeTables } from "@/lib/db/fake-client";
+import { fakeClientWithEventTickets } from "@/lib/db/fake-event-tickets";
 import { CLAIM_LIMIT, CLAIM_NETWORK_LIMIT, doorListCsv } from "@/lib/event-tickets";
 import { resetMemoryLimits } from "@/lib/memory-limit";
 
@@ -28,7 +29,7 @@ beforeEach(() => {
     hearth_events: [],
     event_tickets: [],
   };
-  setServiceClientForTests(fakeClient(tables));
+  setServiceClientForTests(fakeClientWithEventTickets(tables));
 });
 
 const HEADERS = { "content-type": "application/json", origin: "https://trysparkz.com", "sec-fetch-site": "same-origin" };
@@ -67,7 +68,7 @@ test("only the Hearth's owner sets up an event", async () => {
 });
 
 test("an event needs sane times, seats and a hat together with its chain", async () => {
-  const bad = [{ ends_at: at(day / 2) }, { starts_at: at(-2 * day), ends_at: at(-day) }, { capacity: 0 }, { capacity: 5001 }, { hat_id: "12" }, { hat_chain_id: 10 }, { created_by: "fid:1" }];
+  const bad = [{ ends_at: at(day / 2) }, { starts_at: at(-2 * day), ends_at: at(-day) }, { capacity: 0 }, { capacity: 5001 }, { hat_id: "12" }, { hat_chain_id: 10 }, { hat_id: "12", hat_chain_id: 2147483648 }, { created_by: "fid:1" }];
   for (const over of bad) assert.equal((await create(eventBody(over), { cookie: owner() })).status, 400, JSON.stringify(over));
   assert.equal(tables.hearth_events.length, 0);
   await makeEvent({ hat_id: "12", hat_chain_id: 10 });

@@ -61,7 +61,7 @@ export const createEventBody = z
     ends_at: z.string().datetime({ offset: true }),
     capacity: z.number().int().min(1).max(MAX_CAPACITY),
     hat_id: z.string().regex(/^[1-9][0-9]{0,77}$/).optional(),
-    hat_chain_id: z.number().int().positive().optional(),
+    hat_chain_id: z.number().int().positive().max(2147483647).optional(),
   })
   .strict()
   .refine((b) => Date.parse(b.ends_at) > Date.parse(b.starts_at), { path: ["ends_at"], message: "The end must be after the start" })

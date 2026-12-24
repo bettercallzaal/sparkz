@@ -1,10 +1,9 @@
 import { canonicalOrigin } from "@/lib/origin";
-import { loadPublicHearths } from "@/lib/public-hearths";
-import type { Hearth } from "@/lib/supabase/types";
+import { loadPublicHearthsResult, type PublicHearthsResult } from "@/lib/public-hearths";
 import type { ToolResult } from "./proof";
 
 // list_zao_projects: "the info for the ZAO" (Zaal, 26 Nov). The public Hearths and their
-// one-line descriptions, read through loadPublicHearths, the same read the public site's
+// one-line descriptions, read through loadPublicHearthsResult, the same read the public site's
 // landing surfaces use. Only public fields go out: name, slug, type, status, the one-line
 // bio and the page link. No owner, wallet, email, metadata or economic config.
 const ETH_ADDRESS = /0x[0-9a-fA-F]{40}/g;
@@ -17,11 +16,22 @@ function oneLine(bio: string | null | undefined): string | null {
   return first.length > 200 ? `${first.slice(0, 197)}...` : first;
 }
 
+export const PROJECTS_UNAVAILABLE = "The ZAO project list could not be loaded right now. Try again later.";
+
 export async function listZaoProjects(
-  load: () => Promise<Omit<Hearth, "owner_wallet">[]> = loadPublicHearths,
+  load: () => Promise<PublicHearthsResult> = () => loadPublicHearthsResult(),
 ): Promise<ToolResult> {
+  const list = await load();
+  // A failed read is reported as an error, never as an empty list.
+  if (list.status === "unavailable") {
+    return {
+      isError: true,
+      content: [{ type: "text", text: PROJECTS_UNAVAILABLE }],
+      structuredContent: { error: "unavailable" },
+    };
+  }
   const origin = canonicalOrigin();
-  const projects: ZaoProject[] = (await load())
+  const projects: ZaoProject[] = list.hearths
     .filter((h) => typeof h.slug === "string" && /^[a-z0-9][a-z0-9-]*$/.test(h.slug))
     .map((h) => ({
       slug: h.slug,

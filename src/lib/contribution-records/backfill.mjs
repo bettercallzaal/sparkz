@@ -1,3 +1,5 @@
+import { hearthSlugForRepo } from "./repo-map.mjs";
+
 export function field(body, label) {
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const value = body?.match(new RegExp(`^[\\t ]*${escaped}[\\t ]*:[\\t ]*([^\\r\\n]*)$`, "im"))?.[1]?.trim();
@@ -20,7 +22,10 @@ export function toRecord(repo, pr) {
   const agent = field(body, "Agent");
   const bountyUrl = field(body, "Bounty link");
   const githubUserId = Number.isSafeInteger(pr.user.id) && pr.user.id > 0 ? String(pr.user.id) : null;
-  const walletLookupGithubId = !operatorField || operatorField.toLowerCase() === pr.user.login.toLowerCase() ? githubUserId : null;
+  // The Operator line is free text in a public PR body. It only binds an agent to an operator,
+  // or allows a linked-wallet lookup, when it names the GitHub account that opened the PR.
+  const operatorIsAuthor = !operatorField || operatorField.toLowerCase() === pr.user.login.toLowerCase();
+  const walletLookupGithubId = operatorIsAuthor ? githubUserId : null;
   return {
     repo,
     pr_number: pr.number,
@@ -31,11 +36,13 @@ export function toRecord(repo, pr) {
     author: pr.user.login,
     githubUserId,
     walletLookupGithubId,
+    operatorIsAuthor,
     contribution_type: contributionType,
     agent,
     closed_issue_numbers: issueNumbers,
     bounty_url: bountyUrl,
-    bounty_status: bountyUrl ? (/^paid$/i.test(field(body, "Bounty status") ?? "") ? "paid" : "unfunded") : null,
+    // A PR body cannot mark its own bounty as paid; payment status is set by a trusted path only.
+    bounty_status: bountyUrl ? "unfunded" : null,
     models: field(body, "Models"),
     process_and_skills: field(body, "Skills and process"),
     shareable_outputs: field(body, "Shareable outputs"),
@@ -54,13 +61,17 @@ export function uniqueLinkedWallet(rows) {
 
 export async function hearthForRepo(sql, repo) {
   const parts = parseRepo(repo);
-  if (!parts) return null;
+  // Only repositories configured in the source-controlled mapping link a Hearth,
+  // and the database row must carry the slug the mapping names.
+  const slug = hearthSlugForRepo(repo);
+  if (!parts || !slug) return null;
   const rows = await sql`
-    SELECT id FROM hearths
+    SELECT id, slug FROM hearths
     WHERE lower(metadata->>'repo_owner') = lower(${parts.owner})
       AND lower(metadata->>'repo_name') = lower(${parts.name})
   `;
-  return uniqueHearthId(rows);
+  const id = uniqueHearthId(rows);
+  return id && rows[0]?.slug === slug ? id : null;
 }
 
 export async function linkedWalletForGithubUser(sql, githubUserId) {

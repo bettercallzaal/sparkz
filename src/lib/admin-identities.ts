@@ -14,8 +14,12 @@ export const ADMIN_FIDS: ReadonlySet<number> = new Set([19640, 1057869]);
 // Two independent RPCs agreed (publicnode, 1rpc). It is an EOA (no contract code at
 // that block). If zaal.eth is ever re-pointed, re-resolve and update this pin; it is
 // deliberately NOT resolved at runtime, so an ENS change cannot silently add an admin.
+// IMan Afrikah's wallet (added 2026-12-03 on Zaal's yes, TG 28698/28699), so IMan can
+// sign in to /admin with Sign-In with Ethereum when Farcaster sign-in fails. Same wallet
+// that locked the fef Empire launch and runs the WaveWarZ Africa Empire.
 export const ADMIN_ADDRESSES: ReadonlySet<string> = new Set([
   "0x7234c36a71ec237c2ae7698e8916e0735001e9af",
+  "0xf73485a61856ab07ad57152151db3ab99df9a8ea",
 ]);
 
 export function isAdminFid(fid: number | null | undefined): boolean {

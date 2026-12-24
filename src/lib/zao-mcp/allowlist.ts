@@ -23,4 +23,14 @@ export const ALLOWLIST: readonly Approval[] = [
     scope: "read",
     expires_at: "2027-02-28T23:59:59Z",
   },
+  // ORD-1233: the real Zoostr logo record. Convention: the end of the month about three
+  // months after approval (fixture: Nov 2026 to 2027-02-28), so Dec 2026 gives 2027-03-31.
+  {
+    contribution_id: "poidh-base-582-4675-zoostr-logo",
+    sha256: "ea9f2c6f9e45cc3af9808b5e97eda7ddfb448aeee589bedb350f9a53635bcdf9",
+    issuer: "sparkz",
+    audience: "zao-mcp",
+    scope: "read",
+    expires_at: "2027-03-31T23:59:59Z",
+  },
 ];

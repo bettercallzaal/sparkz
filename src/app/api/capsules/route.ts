@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/auth";
 import { sessionClaims } from "@/lib/session";
 import { blockedOwners } from "@/lib/blocks-server";
 import { withoutBlocked } from "@/lib/moderation";
+import { ownersWhoBlocked, privateNoStore, unionSets } from "@/lib/blocked-by-owner";
 import { publicHearth, PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
 import type { Hearth } from "@/lib/supabase/types";
 
@@ -46,11 +47,13 @@ export async function GET(req: NextRequest) {
     // Hearths of anyone the viewer blocked (migration 0009, as /api/directory), and
     // strip PII from metadata before it leaves the server.
     query = query.or(PUBLIC_REVIEW_FILTER);
-    const [{ data, error }, blocked] = await Promise.all([query, blockedOwners(sessionClaims(req))]);
+    // Also without the Hearths of owners who blocked the viewer; that read fails closed.
+    const claims = sessionClaims(req);
+    const [{ data, error }, blocked, blockedBy] = await Promise.all([query, blockedOwners(claims), ownersWhoBlocked(claims)]);
     if (error) throw error;
-    return ok(withoutBlocked((data as Hearth[]) ?? [], blocked).map(publicHearth));
+    return privateNoStore(ok(withoutBlocked((data as Hearth[]) ?? [], unionSets(blocked, blockedBy)).map(publicHearth)));
   } catch (err) {
-    return serverError(err, "hearths.GET");
+    return privateNoStore(serverError(err, "hearths.GET"));
   }
 }
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseBoostrStats } from "./boostr";
+import { BOOSTR_HEARTHS, parseBoostrStats, RESPECT_LEADERBOARD_HEARTH_SLUG } from "./boostr";
 
 const body = {
   success: true,
@@ -23,6 +23,18 @@ test("the crew is ranked by likes given, not followers, and idle members are lef
   assert.deepEqual(s.crew.map((c) => c.username), ["regular", "big"]);
   assert.equal(s.totalLikesGenerated, 22554);
   assert.equal(s.activeContributors, 76);
+});
+
+test("the Respect leaderboard Hearth does not show the Boostr card", () => {
+  assert.equal(RESPECT_LEADERBOARD_HEARTH_SLUG, "zao-fractal");
+  assert.equal(BOOSTR_HEARTHS.has(RESPECT_LEADERBOARD_HEARTH_SLUG), false);
+});
+
+test("all active crew members are available to the view-all list", () => {
+  const many = { ...body, stats: { ...body.stats, zabalUsers: Array.from({ length: 11 }, (_, i) => ({
+    fid: i + 1, username: `member${i}`, pfp_url: null, zabalLikesCount: 20 - i,
+  })) } };
+  assert.equal(parseBoostrStats(many)?.crew.length, 11);
 });
 
 test("one bad row (a null username) is skipped; the totals and the other rows still show", () => {

@@ -11,15 +11,14 @@ import {
   onOnboardingRequest,
   onboardingReducer,
   requestOnboarding,
-  shouldShowOnboarding,
   type SeenStore,
 } from "@/lib/onboarding";
 
-// First-run intro: three short screens, once per device, skippable on every screen, and
-// re-opened from /support with OnboardingReopen. Rules and copy live in lib/onboarding.ts.
-// Mounted once in the root layout. No animation of its own, so reduced motion needs no
-// special case; the dialog is a bottom sheet on phones (like DeleteAccount) and padded
-// for the iPhone home indicator.
+// Three short screens, skippable on every screen, opened from /support with
+// OnboardingReopen. It does not open on the first visit. Rules and copy live in
+// lib/onboarding.ts. Mounted once in the root layout. No animation of its own, so
+// reduced motion needs no special case; the dialog is a bottom sheet on phones (like
+// DeleteAccount) and padded for the iPhone home indicator.
 
 function browserStore(): SeenStore | null {
   try {
@@ -36,12 +35,9 @@ export default function Onboarding() {
   const dialogRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
-  // First visit opens it; the /support button opens it again. Runs after mount, so the server
-  // render and the first client render agree (both render nothing).
-  useEffect(() => {
-    if (shouldShowOnboarding(browserStore())) dispatch({ type: "open" });
-    return onOnboardingRequest(window, () => dispatch({ type: "open" }));
-  }, []);
+  // /support asks it to open. It stays closed on load, including the first visit, so the
+  // server render and the first client render agree (both render nothing).
+  useEffect(() => onOnboardingRequest(window, () => dispatch({ type: "open" })), []);
 
   // While open, give focus back to whatever had it once the intro closes.
   useEffect(() => {
@@ -118,7 +114,10 @@ export default function Onboarding() {
           id="onboarding-title"
           ref={headingRef}
           tabIndex={-1}
-          className="mt-3 text-xl font-bold tracking-tight focus:outline-none"
+          // Focus moves here so a screen reader reads the new screen. The global
+          // :focus-visible ring would draw a gold box around this heading; it is not a control.
+          style={{ outline: "none" }}
+          className="mt-3 text-xl font-bold tracking-tight"
         >
           {screen.title}
         </h2>
@@ -179,7 +178,7 @@ export default function Onboarding() {
   );
 }
 
-/** The button on /support that opens the intro again. */
+/** The button on /support that opens the intro. */
 export function OnboardingReopen() {
   return (
     <button
@@ -187,7 +186,7 @@ export function OnboardingReopen() {
       onClick={() => requestOnboarding(window)}
       className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm hover:border-accent"
     >
-      Show the intro again
+      Show the intro
     </button>
   );
 }

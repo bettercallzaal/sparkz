@@ -16,11 +16,12 @@ export type ContributionRecord = {
   author: string;
   githubUserId: string | null;
   walletLookupGithubId: string | null;
+  operatorIsAuthor: boolean;
   contribution_type: "human" | "ai" | "mixed" | null;
   agent: string | null;
   closed_issue_numbers: number[];
   bounty_url: string | null;
-  bounty_status: "paid" | "unfunded" | null;
+  bounty_status: "unfunded" | null;
   models: string | null;
   process_and_skills: string | null;
   shareable_outputs: string | null;

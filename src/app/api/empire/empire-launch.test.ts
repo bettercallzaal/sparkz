@@ -15,7 +15,7 @@ const ME = "0x1111111111111111111111111111111111111111";
 const OTHER = "0x3333333333333333333333333333333333333333";
 const TOKEN = "0x4444444444444444444444444444444444444b07";
 const TX = "0x" + "ab".repeat(32);
-const FACTORY = "0xE85A59c628F7d27878ACeB4bf3b35733630083a9";
+const FACTORY = "0x572e88D3cD7f23E4241EB6ceDD96667271bF09A0"; // Clanker V5 factory on Base
 const TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 
 const goodConfig = {
@@ -23,13 +23,14 @@ const goodConfig = {
   symbol: "ZOOSTR",
   image: "https://example.com/z.png",
   tokenAdmin: ME,
-  rewards: {
-    recipients: [
-      { admin: ME, recipient: ME, bps: 8000 },
-      { admin: EMPIRE_FEE_WALLET, recipient: EMPIRE_FEE_WALLET, bps: 2000 },
-    ],
-  },
+  chainId: 8453,
+  buyFee: 2,
+  sellFee: 2,
+  burn: 0,
+  integrator: { address: EMPIRE_FEE_WALLET, share: 20 },
+  antiSnipeEnabled: true,
 };
+const v5 = (tokenConfig: unknown) => ({ tokenConfig, clankerVersion: "v5", deployOptions: null, raw: {} });
 
 type Row = Record<string, unknown>;
 
@@ -88,7 +89,7 @@ beforeEach(() => {
     getServiceClient: () => db.client,
     getTokenConfig: async () => {
       empireCalls++;
-      return { tokenConfig: goodConfig, raw: {} };
+      return v5(goodConfig);
     },
     registerTokenEmpire: async () => {
       empireCalls++;
@@ -134,6 +135,8 @@ const configBody = (creator = ME) => ({
   symbol: "ZOOSTR",
   image_url: "https://example.com/z.png",
   creator,
+  buy_fee: 2,
+  sell_fee: 2,
 });
 const registerBody = (owner = ME) => ({
   hearth_id: HEARTH,
@@ -186,18 +189,7 @@ test("Empire down: 502 with a plain message, Empire's raw text never sent", asyn
 });
 
 test("Empire's config paying a stranger is refused on the server", async () => {
-  launchDeps.getTokenConfig = async () => ({
-    tokenConfig: {
-      ...goodConfig,
-      rewards: {
-        recipients: [
-          { admin: ME, recipient: ME, bps: 8000 },
-          { admin: OTHER, recipient: OTHER, bps: 2000 },
-        ],
-      },
-    },
-    raw: {},
-  });
+  launchDeps.getTokenConfig = async () => v5({ ...goodConfig, integrator: { address: OTHER, share: 20 } });
   const { POST } = await import("./token-config/route");
   const res = await POST(req("/api/empire/token-config", configBody()));
   assert.equal(res.status, 502);
@@ -481,7 +473,7 @@ test("Empire down at token-config: 502 and the launch lock is released, so a ret
 });
 
 test("refused Empire config at token-config: 502 and the launch lock is released", async () => {
-  launchDeps.getTokenConfig = async () => ({ tokenConfig: { ...goodConfig, tokenAdmin: OTHER, rewards: { recipients: [] } }, raw: {} });
+  launchDeps.getTokenConfig = async () => v5({ ...goodConfig, tokenAdmin: OTHER });
   const { POST } = await import("./token-config/route");
   assert.equal((await POST(req("/api/empire/token-config", configBody(ME)))).status, 502);
   assert.equal(econ().token_launch_lock_at, undefined);
@@ -578,4 +570,66 @@ test("release: a Hearth whose coin is recorded, or with nothing stuck, is 409", 
   assert.equal((await release(req("/api/empire/register-token/release", { hearth_id: HEARTH }))).status, 409);
   db.state.hearth.economic_config = { pending_deploy_tx: TX };
   assert.equal((await release(req("/api/empire/register-token/release", { hearth_id: HEARTH }))).status, 409);
+});
+
+// Clanker V5 (9 Dec 2026): v4 no longer launches, and Sparkz adds reward slots and the dev
+// buy's recipient on the server.
+test("V5: a Clanker v4 config from Empire is refused and the lock released", async () => {
+  launchDeps.getTokenConfig = async () => ({
+    tokenConfig: { ...goodConfig, vault: { percentage: 30 } },
+    clankerVersion: "v4",
+    deployOptions: null,
+    raw: {},
+  });
+  const { POST } = await import("./token-config/route");
+  const res = await POST(req("/api/empire/token-config", configBody(ME)));
+  assert.equal(res.status, 502);
+  assert.match((await res.json()).error, /v4/);
+  assert.equal(econ().token_launch_lock_at, undefined);
+});
+
+test("V5: the reward slot and dev buy asked for are in the config handed out", async () => {
+  const POOL = "0x6666666666666666666666666666666666666666";
+  let sent: Record<string, unknown> = {};
+  launchDeps.getTokenConfig = async (input) => {
+    sent = input as unknown as Record<string, unknown>;
+    return v5({ ...goodConfig, devBuy: { ethAmount: 0.05 } });
+  };
+  const { POST } = await import("./token-config/route");
+  const res = await POST(
+    req("/api/empire/token-config", {
+      ...configBody(ME),
+      reward_slots: [{ recipient: POOL, bps: 2500 }],
+      dev_buy_eth: 0.05,
+      dev_buy_recipient: POOL,
+    }),
+  );
+  assert.equal(res.status, 200);
+  assert.equal(sent.devBuyAmount, 0.05);
+  assert.equal(sent.buyFee, 2);
+  const cfg = (await res.json()).data.tokenConfig;
+  assert.deepEqual(cfg.rewards.recipients, [
+    { recipient: ME, admin: ME, bps: 7500 },
+    { recipient: POOL, admin: POOL, bps: 2500 },
+  ]);
+  assert.equal(cfg.devBuy.recipient, POOL);
+});
+
+test("V5: a dev buy Empire added on its own is refused", async () => {
+  launchDeps.getTokenConfig = async () => v5({ ...goodConfig, devBuy: { ethAmount: 1 } });
+  const { POST } = await import("./token-config/route");
+  assert.equal((await POST(req("/api/empire/token-config", configBody(ME)))).status, 502);
+});
+
+test("V5: bad shares are a 400 before Empire is asked", async () => {
+  const { POST } = await import("./token-config/route");
+  const cases = [
+    { ...configBody(ME), buy_fee: 11 },
+    { ...configBody(ME), burn_percent: 50, dividend_percent: 40 },
+    { ...configBody(ME), reward_slots: [{ recipient: ME, bps: 1000 }] },
+    { ...configBody(ME), reward_slots: [{ recipient: OTHER, bps: 10000 }] },
+    { ...configBody(ME), dev_buy_recipient: OTHER },
+  ];
+  for (const body of cases) assert.equal((await POST(req("/api/empire/token-config", body))).status, 400);
+  assert.equal(empireCalls, 0);
 });

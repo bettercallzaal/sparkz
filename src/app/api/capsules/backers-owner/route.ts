@@ -3,8 +3,6 @@ import { getServiceClient } from "@/lib/supabase/server";
 import { ok, badRequest, serverError } from "@/lib/http";
 import { requireHearthOwner } from "@/lib/auth";
 import { activityLabels } from "@/lib/activity";
-import { sessionClaims } from "@/lib/session";
-import { viewerIdentity } from "@/lib/moderation";
 import { backerStats, type StatRow } from "@/lib/backer-stats";
 
 export const dynamic = "force-dynamic";
@@ -14,9 +12,8 @@ const LIMIT = 200;
 // GET /api/capsules/backers-owner?hearth_id=... - the Backers view on a Hearth's
 // Manage page: totals plus the newest backers, for the owner or an admin
 // (requireHearthOwner, which refuses a missing or cross-site session before reading the
-// Hearth). Backers show as on the public page (lib/activity.ts): a signed-in backer as
-// their nickname or FID, an email as "a supporter", a wallet hidden unless its owner made
-// it visible to this viewer (ORD-1176). Emails and IP hashes never
+// Hearth). Backers are labelled by lib/activity.ts: a Farcaster backer, or an account or
+// wallet backer with a linked Farcaster sign-in, as @username; others as "a supporter". Emails and IP hashes never
 // leave the server.
 export async function GET(req: NextRequest) {
   try {
@@ -34,7 +31,7 @@ export async function GET(req: NextRequest) {
     if (error) throw error;
     const rows = (data as (StatRow & { id: string })[]) ?? [];
 
-    const labels = await activityLabels(rows.slice(0, 50).map((r) => r.backer_id), viewerIdentity(sessionClaims(req)));
+    const labels = await activityLabels(rows.slice(0, 50).map((r) => r.backer_id));
     return ok({
       stats: backerStats(rows),
       backers: rows.slice(0, 50).map((r) => ({

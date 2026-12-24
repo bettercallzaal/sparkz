@@ -2,6 +2,8 @@ import type { NextRequest } from "next/server";
 import { ok, serverError } from "@/lib/http";
 import { sessionClaims } from "@/lib/session";
 import { enabledProviders } from "@/lib/sign-in-providers";
+import { googleNativeEnabled, googleTokenEnabled } from "@/lib/google-native";
+import { googleWebClientId } from "@/lib/google-web";
 import { linkedMethods } from "@/lib/accounts";
 
 export const dynamic = "force-dynamic";
@@ -16,8 +18,16 @@ export async function GET(req: NextRequest) {
     const anyOn = providers.apple || providers.google || providers.github || providers.email;
     const claims = sessionClaims(req);
     // No database read while every provider is off, or for a signed-out visitor.
-    const linked = anyOn && claims ? await linkedMethods(claims) : [];
-    return ok({ providers, linked });
+    const linked = (anyOn || googleTokenEnabled()) && claims ? await linkedMethods(claims) : [];
+    // Present only when on: the iPhone app shows its native Google button only then.
+    // The website's Google button without a client secret, when the usual one is off.
+    const googleWeb = providers.google ? null : googleWebClientId();
+    return ok({
+      providers,
+      linked,
+      ...(googleNativeEnabled() ? { googleNative: true } : {}),
+      ...(googleWeb ? { googleWeb } : {}),
+    });
   } catch (err) {
     return serverError(err, "auth.providers.GET");
   }

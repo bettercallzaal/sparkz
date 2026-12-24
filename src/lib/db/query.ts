@@ -6,7 +6,7 @@
 // It implements only what the code uses (measured on main, 14 Nov 2026):
 //   from, select (column list or "*", with { count: "exact", head: true }), insert, update,
 //   upsert (onConflict), delete, eq, neq, gt, gte, lt, lte, like, is, in, not, filter,
-//   or (PostgREST filter string), order, limit, single, maybeSingle.
+//   or (PostgREST filter string), order, limit, range, single, maybeSingle.
 // Anything else throws, so a new call shape fails loudly in tests instead of returning
 // wrong rows. Column names and JSON paths are checked against a strict pattern and quoted;
 // every value is a bind parameter. Server-only, like the service client it replaces.
@@ -58,8 +58,21 @@ function selectList(columns: string): string {
     .join(", ");
 }
 
-/** JSON-encode objects and arrays (every such column in Sparkz is jsonb). */
-function toParam(v: unknown): unknown {
+/**
+ * Postgres array columns (for example integer[]), by column name. Every other object or
+ * array value is bound for a jsonb column. Kept in step with supabase/migrations by
+ * query.test.ts, which fails when a migration adds an array column missing here.
+ */
+export const ARRAY_COLUMNS: ReadonlySet<string> = new Set(["closed_issue_numbers"]);
+
+/**
+ * Turns a value into a bind parameter. Objects and arrays are JSON-encoded for jsonb, except
+ * an array written to a column in ARRAY_COLUMNS: that one goes to the driver as a native
+ * array, which encodes it as a Postgres array literal ({1,2}). JSON text ("[1,2]") is not a
+ * valid array literal.
+ */
+function toParam(v: unknown, column?: string): unknown {
+  if (Array.isArray(v) && column !== undefined && ARRAY_COLUMNS.has(column)) return v;
   if (v !== null && typeof v === "object" && !(v instanceof Date)) return JSON.stringify(v);
   return v;
 }
@@ -81,6 +94,7 @@ export class Query<T = unknown> implements PromiseLike<DbResult<T>> {
   private wheres: { sql: string; vals: unknown[] }[] = [];
   private orders: string[] = [];
   private limitN: number | null = null;
+  private offsetN = 0;
   private one: "single" | "maybe" | null = null;
 
   // Plain fields, not constructor parameter properties: Node's type stripping (npm test and
@@ -95,7 +109,7 @@ export class Query<T = unknown> implements PromiseLike<DbResult<T>> {
   }
 
   private w(sql: string, ...vals: unknown[]): this {
-    this.wheres.push({ sql, vals: vals.map(toParam) });
+    this.wheres.push({ sql, vals: vals.map((v) => toParam(v)) });
     return this;
   }
 
@@ -214,6 +228,16 @@ export class Query<T = unknown> implements PromiseLike<DbResult<T>> {
     return this;
   }
 
+  // supabase-js range(from, to): rows from..to inclusive, so LIMIT to-from+1 OFFSET from.
+  // The count from select(..., { count: "exact" }) stays the full filtered total.
+  range(from: number, to: number): this {
+    if (!Number.isInteger(from) || from < 0) throw new Error(`db: bad range start ${from}`);
+    if (!Number.isInteger(to) || to < from) throw new Error(`db: bad range end ${to}`);
+    this.limitN = to - from + 1;
+    this.offsetN = from;
+    return this;
+  }
+
   single(): this {
     this.one = "single";
     return this;
@@ -247,7 +271,8 @@ export class Query<T = unknown> implements PromiseLike<DbResult<T>> {
       const w = where();
       const tail =
         (this.orders.length ? ` ORDER BY ${this.orders.join(", ")}` : "") +
-        (this.limitN !== null ? ` LIMIT ${this.limitN}` : "");
+        (this.limitN !== null ? ` LIMIT ${this.limitN}` : "") +
+        (this.offsetN > 0 ? ` OFFSET ${this.offsetN}` : "");
       const countText = this.wantCount ? `SELECT count(*)::int AS count FROM ${t}${w}` : undefined;
       if (this.countHead) return { text: countText!, params };
       return { text: `SELECT ${selectList(this.columns)} FROM ${t}${w}${tail}`, params, countText, countParams: params };
@@ -259,7 +284,7 @@ export class Query<T = unknown> implements PromiseLike<DbResult<T>> {
       const row = this.values[0] ?? {};
       const keys = Object.keys(row);
       if (keys.length === 0) throw new Error("db: update() with no fields");
-      const sets = keys.map((k) => `${quoteIdent(k)} = ${num("?", [toParam(row[k])])}`);
+      const sets = keys.map((k) => `${quoteIdent(k)} = ${num("?", [toParam(row[k], k)])}`);
       return { text: `UPDATE ${t} SET ${sets.join(", ")}${where()}${this.ret()}`, params };
     }
     // insert / upsert
@@ -267,7 +292,7 @@ export class Query<T = unknown> implements PromiseLike<DbResult<T>> {
     const keys = [...new Set(this.values.flatMap((r) => Object.keys(r)))];
     const cols = keys.map(quoteIdent).join(", ");
     const tuples = this.values
-      .map((r) => `(${keys.map((k) => (k in r ? num("?", [toParam(r[k])]) : "DEFAULT")).join(", ")})`)
+      .map((r) => `(${keys.map((k) => (k in r ? num("?", [toParam(r[k], k)]) : "DEFAULT")).join(", ")})`)
       .join(", ");
     let text = `INSERT INTO ${t} (${cols}) VALUES ${tuples}`;
     if (this.mode === "upsert") {
@@ -319,5 +344,20 @@ export class Query<T = unknown> implements PromiseLike<DbResult<T>> {
 
 /** The client surface the app uses: .from(table). */
 export function createQueryClient(exec: Exec) {
-  return { from: (table: string) => new Query(table, exec) };
+  return {
+    from: (table: string) => new Query(table, exec),
+    async rpc(name: string, args: Record<string, unknown> = {}) {
+      if (!IDENT.test(name)) throw new Error(`db: bad function name ${JSON.stringify(name)}`);
+      const entries = Object.entries(args);
+      const params = entries.map(([, value]) => toParam(value));
+      const placeholders = params.map((_, i) => `$${i + 1}`).join(", ");
+      try {
+        const { rows } = await exec(`SELECT * FROM ${quoteIdent(name)}(${placeholders})`, params);
+        return { data: rows, error: null };
+      } catch (err) {
+        const e = err as { message?: string; code?: string };
+        return { data: null, error: { message: e.message ?? String(err), code: e.code } };
+      }
+    },
+  };
 }

@@ -2,6 +2,7 @@ import type { NextRequest, NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { isCrossSite } from "@/lib/http";
 import { isAlphaAllowed } from "@/lib/alpha-access";
+import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
 
 // The creator session: one server-minted, HMAC-signed `{fid, exp}` cookie, set by
 // either door (Quick Auth JWT in the mini app, SIWF on the web - see
@@ -50,11 +51,22 @@ export interface SessionClaims {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+// Admin sessions are short (security review, 3 Dec 2026: "Shorter admin sessions, about 12
+// hours"). A session whose FID or wallet is a Sparkz admin lasts 12 hours, not 7 days, and
+// carries its issue time. Reading refuses an admin session older than 12 hours, including
+// any admin cookie minted before this rule (no issue time): those admins sign in once more.
+export const ADMIN_SESSION_MAX_AGE = 60 * 60 * 12; // 12 hours
+
+const isAdminClaims = (fid: unknown, addr: unknown) =>
+  isAdminFid(typeof fid === "number" ? fid : null) || isAdminAddress(typeof addr === "string" ? addr : null);
+
 function mint(claims: { fid?: number; addr?: string; uid?: string }): string | null {
   const key = secret();
   if (!key) return null;
-  const exp = Math.floor(Date.now() / 1000) + SESSION_MAX_AGE;
-  const payload = Buffer.from(JSON.stringify({ ...claims, exp })).toString("base64url");
+  const now = Math.floor(Date.now() / 1000);
+  const admin = isAdminClaims(claims.fid, claims.addr);
+  const exp = now + (admin ? ADMIN_SESSION_MAX_AGE : SESSION_MAX_AGE);
+  const payload = Buffer.from(JSON.stringify({ ...claims, exp, ...(admin ? { iat: now } : {}) })).toString("base64url");
   return `${payload}.${sign(payload, key)}`;
 }
 
@@ -93,8 +105,11 @@ export function readSessionClaims(value: string | undefined): SessionClaims | nu
   const given = Buffer.from(mac);
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
   try {
-    const { fid, addr, uid, exp } = JSON.parse(Buffer.from(payload, "base64url").toString());
-    if (typeof exp !== "number" || exp < Math.floor(Date.now() / 1000)) return null;
+    const { fid, addr, uid, exp, iat } = JSON.parse(Buffer.from(payload, "base64url").toString());
+    const now = Math.floor(Date.now() / 1000);
+    if (typeof exp !== "number" || exp < now) return null;
+    // An admin session counts only for 12 hours from when it was issued.
+    if (isAdminClaims(fid, addr) && (typeof iat !== "number" || now - iat > ADMIN_SESSION_MAX_AGE)) return null;
     const validFid = typeof fid === "number" && Number.isInteger(fid) && fid > 0 ? fid : null;
     const validAddr = typeof addr === "string" && /^0x[0-9a-f]{40}$/.test(addr) ? addr : null;
     const validUid = typeof uid === "string" && UUID.test(uid) ? uid : null;

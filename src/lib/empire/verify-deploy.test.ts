@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { deployTxProblem } from "./verify-deploy";
+import { CLANKER_V5_FACTORY_BASE } from "./launch-summary";
 
 const ME = "0x1111111111111111111111111111111111111111";
 const TOKEN = "0x4444444444444444444444444444444444444b07";
-const FACTORY = "0xE85A59c628F7d27878ACeB4bf3b35733630083a9";
+const FACTORY = CLANKER_V5_FACTORY_BASE;
 const mint = [
   {
     address: TOKEN,

@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { badRequest, serverError, tooManyRequests } from "@/lib/http";
+import { badRequest, forbidCrossSite, serverError, tooManyRequests } from "@/lib/http";
 import { nodeUrl } from "@/lib/hypersnap";
 import { clientIpHash } from "@/lib/rate-limit";
 import { memoryLimitHit } from "@/lib/memory-limit";
@@ -19,6 +19,8 @@ const SUBMIT_WINDOW_MS = 60 * 1000;
 const NODE_SUBMIT_TIMEOUT_MS = 10_000;
 
 export async function POST(req: NextRequest) {
+  const crossSite = forbidCrossSite(req);
+  if (crossSite) return crossSite;
   try {
     if (memoryLimitHit(`hypersnap-submit:${clientIpHash(req)}`, SUBMIT_LIMIT, SUBMIT_WINDOW_MS)) {
       return tooManyRequests("too many submissions, try again in a minute");

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useViewer } from "@/lib/view-as";
+import { canManageHearth } from "@/lib/can-manage";
 import { useToast } from "./toast";
 import {
   STAGES,
@@ -21,8 +22,11 @@ const LINK_KEYS = [
   "farcaster",
   "discord",
   "bounties",
+  "fund",
 ] as const;
 type LinkKey = (typeof LINK_KEYS)[number];
+// Matches updateHearthSchema's media cap.
+const MAX_MEDIA = 6;
 const LINK_LABEL: Record<LinkKey, string> = {
   website: "Website",
   github: "GitHub",
@@ -31,6 +35,7 @@ const LINK_LABEL: Record<LinkKey, string> = {
   farcaster: "Farcaster",
   discord: "Discord",
   bounties: "Bounties (poidh link)",
+  fund: "Fund (crowdstake.fun link)",
 };
 
 export interface HearthDetails {
@@ -40,6 +45,8 @@ export interface HearthDetails {
   image?: string;
   tags?: string[];
   links?: Partial<Record<LinkKey, string>>;
+  /** Music and video links, one per saved snapshot (doc 2491 PR 2). */
+  media?: string[];
   stage?: Stage | null;
   done?: string[];
   needs?: string[];
@@ -53,15 +60,17 @@ export interface HearthDetails {
 export default function EditHearthForm({
   hearthId,
   ownerFid,
+  ownerWallet = null,
   current,
 }: {
   hearthId: string;
   ownerFid: number | null;
+  ownerWallet?: string | null;
   current: HearthDetails;
 }) {
   const router = useRouter();
   const toast = useToast();
-  const { admin, fid } = useViewer();
+  const viewer = useViewer();
   const [name, setName] = useState(current.name);
   const [bio, setBio] = useState(current.bio ?? "");
   const [about, setAbout] = useState(current.about ?? "");
@@ -75,6 +84,7 @@ export default function EditHearthForm({
   const [stage, setStage] = useState<Stage | "">(current.stage ?? "");
   const [done, setDone] = useState((current.done ?? []).join("\n"));
   const [needs, setNeeds] = useState((current.needs ?? []).join("\n"));
+  const [media, setMedia] = useState((current.media ?? []).join("\n"));
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
 
@@ -108,7 +118,7 @@ export default function EditHearthForm({
   };
 
   const canEdit =
-    admin || (fid !== null && ownerFid !== null && fid === ownerFid);
+    canManageHearth(viewer, ownerFid, ownerWallet);
   if (!canEdit) return null;
 
   const httpsOk = (u: string) =>
@@ -124,7 +134,9 @@ export default function EditHearthForm({
   const badContext = [doneList, needsList].some(
     (l) => l.length > MAX_ITEMS || l.some((x) => x.length > MAX_ITEM_LENGTH)
   );
-  const invalid = !name.trim() || badUrl || tooManyTags || badContext;
+  const mediaList = linesToList(media);
+  const badMedia = mediaList.length > MAX_MEDIA || mediaList.some((u) => !/^https:\/\/\S+$/.test(u));
+  const invalid = !name.trim() || badUrl || tooManyTags || badContext || badMedia;
 
   const save = async () => {
     if (invalid) return;
@@ -143,6 +155,7 @@ export default function EditHearthForm({
           stage,
           done: doneList,
           needs: needsList,
+          media: mediaList,
           links: Object.fromEntries(LINK_KEYS.map((k) => [k, links[k].trim()])),
         }),
       });
@@ -260,6 +273,17 @@ export default function EditHearthForm({
             placeholder="A venue for the next show"
             className={`${input} min-h-20`}
           />
+        </label>
+        <label className="text-xs text-muted">
+          Music and video (one link per line, up to {MAX_MEDIA}). Spotify, YouTube, SoundCloud, Audius, Apple Music, Vimeo, Mixcloud and TikTok play on the page; other links show as a card.
+          <textarea
+            value={media}
+            onChange={(e) => setMedia(e.target.value)}
+            rows={3}
+            placeholder="https://open.spotify.com/track/..."
+            className={`${input} min-h-20`}
+          />
+          {badMedia ? <span className="mt-1 block text-red-400">Up to {MAX_MEDIA} links, each starting with https://</span> : null}
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
           {LINK_KEYS.map((k) => (

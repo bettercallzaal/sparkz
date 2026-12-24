@@ -5,7 +5,7 @@ import { canonicalize, sha256Hex } from "./canonical";
 import { RECEIPTS } from "./receipts-data";
 import { ALLOWLIST, type Approval } from "./allowlist";
 import { getApprovedReceipt, openContributionProof } from "./proof";
-import { listZaoProjects } from "./projects";
+import { listZaoProjects, PROJECTS_UNAVAILABLE } from "./projects";
 import { ZAO_TOOLS } from "./registry";
 import type { Hearth } from "@/lib/supabase/types";
 
@@ -146,10 +146,13 @@ test("list_zao_projects gives only public fields, and strips any address from a 
     updated_at: "",
     ...over,
   });
-  const res = await listZaoProjects(async () => [
-    hearth({}),
-    hearth({ id: "2", slug: "fef", name: "Farcaster Eats First", type: "meme", bio: "Sent by 0x4444444444444444444444444444444444444444 today" }),
-  ]);
+  const res = await listZaoProjects(async () => ({
+    status: "ok",
+    hearths: [
+      hearth({}),
+      hearth({ id: "2", slug: "fef", name: "Farcaster Eats First", type: "meme", bio: "Sent by 0x4444444444444444444444444444444444444444 today" }),
+    ],
+  }));
   const { projects } = res.structuredContent as { projects: Record<string, unknown>[] };
   assert.deepEqual(projects.map((p) => p.slug), ["fef", "zoostr"]);
   assert.deepEqual(Object.keys(projects[0]).sort(), ["about", "name", "slug", "status", "type", "url"]);
@@ -157,4 +160,34 @@ test("list_zao_projects gives only public fields, and strips any address from a 
   const all = JSON.stringify(res);
   assert.doesNotMatch(all, ETH);
   assert.doesNotMatch(all, /example\.com|19640|ip_hash/);
+});
+
+test("list_zao_projects reports an unavailable list as an error, not as no projects", async () => {
+  const res = await listZaoProjects(async () => ({ status: "unavailable", hearths: [] }));
+  assert.equal(res.isError, true);
+  assert.equal(res.content[0].text, PROJECTS_UNAVAILABLE);
+  assert.deepEqual(res.structuredContent, { error: "unavailable" });
+  assert.doesNotMatch(res.content[0].text, /No public ZAO projects/);
+});
+
+test("the real Zoostr logo record is the onchain-read winner claim and does not read as a payout", () => {
+  const RID = "poidh-base-582-4675-zoostr-logo";
+  const approval = ALLOWLIST.find((a) => a.contribution_id === RID);
+  assert.ok(approval, "listed on the allowlist");
+  const bytes = RECEIPTS[`${RID}/${approval.sha256}`];
+  assert.equal(sha256Hex(bytes), approval.sha256);
+  const rec = JSON.parse(bytes);
+  assert.equal(rec.artifact.sha256, "9616feddb79cec83c2dd66fd0433cf679ef9dcd94d378312f1288c2eb2a484b3");
+  assert.equal(rec.source.chain_id, 8453);
+  assert.equal(rec.source.bounty_id, "582");
+  assert.equal(rec.source.claim_id, "4675");
+  assert.equal(rec.evidence_status, "ONCHAIN_READ");
+  assert.equal(rec.settlement, "NOT_EVALUATED");
+  assert.equal(rec.supersedes, null);
+  assert.equal(rec.declared_fields, "none");
+  assert.doesNotMatch(bytes, ETH);
+  const res = openContributionProof({ contribution_id: RID, receipt_sha256: approval.sha256 }, Date.parse("2026-12-14T00:00:00Z"));
+  assert.notEqual(res.isError, true);
+  assert.equal(res.structuredContent?.settlement, "NOT_EVALUATED");
+  assert.equal(res.structuredContent?.parity, "NOT_CHECKED");
 });

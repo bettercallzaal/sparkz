@@ -34,9 +34,9 @@ const FAQ: { q: string; a: string }[] = [
     a: "Boost backs a Hearth. Sign in, then tap Boost on the Hearth's page, no wallet needed. Once you boost, you are in the data.",
   },
   {
-    // src/app/_components/BoostForm.tsx (private alpha state)
+    // src/app/_components/BoostForm.tsx (private alpha state); src/lib/alpha-access.ts (ALPHA_LOCK)
     q: "Why is Boost closed for me?",
-    a: "Sparkz is in private testing, so Boost may be closed for now. Join the waitlist and we will tell you when it opens.",
+    a: "Boost is open to anyone who signs in. If you see a private testing message instead, Boost is closed for testing for a while. Join the waitlist and we will tell you when it opens again.",
   },
   {
     // src/app/page.tsx (GOALS); src/app/demo/page.tsx

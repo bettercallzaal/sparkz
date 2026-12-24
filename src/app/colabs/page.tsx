@@ -1,3 +1,4 @@
+import { SONGCHAINN_HEARTH, SONGCHAINN_SITE } from "@/lib/songchainn-site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { canonicalOrigin } from "@/lib/origin";
@@ -63,6 +64,48 @@ const COLABS: Colab[] = [
       { label: "Empire Builder docs", href: "https://empire-builder.gitbook.io/empire-builder-docs", note: "Empires, leaderboards, boosters, treasury, integration patterns" },
       { label: "Docs for agents (llms-full.txt)", href: "https://empire-builder.gitbook.io/empire-builder-docs/llms-full.txt", note: "The whole doc set as one file for AI agents" },
       { label: "Empire Builder API", href: "https://www.empirebuilder.world/api", note: "Public reads: empires, leaderboards, boosters, rewards" },
+    ],
+  },
+  {
+    id: "songchainn",
+    name: "SONGCHAINN",
+    what: "A music home where every artist has a profile, every song has its own player page, and what is hot today is published as open feeds anyone can read with no key. Its player can be framed on any site.",
+    onSparkz: [
+      // src/app/api/partners/songchainn/hearths/route.ts
+      "SONGCHAINN opens a Hearth for each artist it verified. Each one sits under the SONGCHAINN Hearth and waits for review before it shows in public.",
+      // src/app/api/partners/songchainn/sparks/route.ts
+      "When an artist joins or releases a song, SONGCHAINN lights a Spark on their Hearth.",
+      // src/lib/songchainn-feed.ts; src/app/_components/SongchainnSignal.tsx
+      "The SONGCHAINN Torch and its Hearths show the live signal: today's top 10 and the latest moments, read from SONGCHAINN's open feeds.",
+      // src/app/_components/SongchainnProfile.tsx; src/app/_components/SongchainnSongs.tsx
+      "Each artist Hearth carries their real SONGCHAINN profile, with every song playable in place.",
+      // src/lib/embeds/providers.ts
+      "A SONGCHAINN song link posted on a Hearth plays in SONGCHAINN's own player.",
+      // src/app/api/partners/songchainn/support/route.ts
+      "Backing a Spark from Sparkz counts on SONGCHAINN too.",
+      // src/app/api/partners/songchainn/token/route.ts
+      "An artist's Clanker token can be attached to their Hearth, only once Base confirms that artist made it.",
+    ],
+    build: [
+      { label: "SONGCHAINN", href: SONGCHAINN_SITE, note: "Stream the songs and support the artists" },
+      { label: "SONGCHAINN Hearth", href: `https://trysparkz.com${SONGCHAINN_HEARTH}`, note: "The songs, the artists and the live signal" },
+      { label: "Artists feed", href: `${SONGCHAINN_SITE}/feed/artists.json`, note: "Every artist's profile, open JSON, no key" },
+      { label: "Signal feed", href: `${SONGCHAINN_SITE}/feed/signal.json`, note: "Today's top 10 and the latest moments" },
+      { label: "Sparkz on SONGCHAINN", href: "https://trysparkz.com/t/songchainn", note: "The SONGCHAINN Torch and the Hearths it lit" },
+    ],
+  },
+  {
+    id: "audius",
+    name: "Audius",
+    what: "An open music network: artists upload tracks, fans stream them for free, and anyone can read the catalog through Audius's public API with no key.",
+    onSparkz: [
+      // src/app/api/audius/route.ts
+      "Sparkz reads any artist's public Audius catalog by their handle: their latest tracks, play counts and profile link.",
+    ],
+    build: [
+      { label: "audius.co", href: "https://audius.co", note: "Listen, upload and follow artists" },
+      { label: "Audius docs", href: "https://docs.audius.org", note: "The public API, SDK and protocol" },
+      { label: "Audius API", href: "https://api.audius.co", note: "Public reads: tracks, artists, playlists" },
     ],
   },
 ];

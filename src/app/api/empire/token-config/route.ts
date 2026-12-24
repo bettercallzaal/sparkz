@@ -3,11 +3,11 @@ import { NextResponse } from "next/server";
 import { empireTokenConfigSchema } from "@/lib/validation/schemas";
 import { ok, badRequest, serverError, zodError, forbidCrossSite } from "@/lib/http";
 import { launchLockRefusal, pendingDeployTx, tokenLaunchRefusal } from "@/lib/empire/deploy-guard";
-import { tokenConfigRefusals } from "@/lib/empire/launch-summary";
+import { applyExtras, tokenConfigRefusals } from "@/lib/empire/launch-summary";
 import { launchDeps as deps } from "@/lib/empire/launch-deps";
 import type { Hearth } from "@/lib/supabase/types";
 
-// Step 1 of a token launch (graduation): Empire builds the Clanker v4 tokenConfig with
+// Step 1 of a token launch (graduation): Empire builds the Clanker V5 tokenConfig with
 // the operator's EMPIRE_API_KEY, which never leaves the server. The owner's wallet then
 // deploys it in the browser and calls /api/empire/register-token with the tx hash.
 // Nothing goes on-chain here.
@@ -89,17 +89,20 @@ export async function POST(req: NextRequest) {
       if (relErr) console.error("[sparkz:empire.token-config] lock release failed:", relErr.message);
     };
 
-    let tokenConfig: unknown;
+    let empireConfig: unknown;
+    let clankerVersion = "";
+    let deployOptions: Record<string, unknown> | null = null;
     try {
-      ({ tokenConfig } = await deps.getTokenConfig({
+      ({ tokenConfig: empireConfig, clankerVersion, deployOptions } = await deps.getTokenConfig({
         name: d.name,
         symbol: d.symbol,
         imageUrl: d.image_url,
         creatorAddress: d.creator,
-        vaultPercentage: d.vault_percentage,
-        vaultDays: d.vault_days,
-        feeType: "dynamic",
-        enableSniperFees: true,
+        buyFee: d.buy_fee,
+        sellFee: d.sell_fee,
+        burnPercent: d.burn_percent || undefined,
+        dividendPercent: d.dividend_percent || undefined,
+        devBuyAmount: d.dev_buy_eth,
         tokenDescription: d.description,
         socialTwitter: d.twitter_url,
         socialFarcaster: d.farcaster_url,
@@ -116,9 +119,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Check Empire's answer here, not only in the browser (round 2, item 2): shape, no dev
-    // buy, no airdrop, shares that add up, only you and Empire's own wallet paid.
-    const problems = tokenConfigRefusals(tokenConfig, d.creator);
+    // Sparkz adds the reward slots and the dev buy's recipient here, on the server, so the
+    // check below covers exactly what the wallet will sign.
+    const extras = {
+      slots: d.reward_slots,
+      devBuyEth: d.dev_buy_eth,
+      devBuyRecipient: d.dev_buy_recipient,
+    };
+    const tokenConfig = applyExtras(empireConfig, d.creator, extras);
+
+    // Check Empire's answer here, not only in the browser (round 2, item 2): V5 only, Empire
+    // at exactly its 20%, only the slots and dev buy the launcher asked for.
+    const problems = [
+      ...(clankerVersion === "v5" ? [] : [`Empire returned a Clanker ${clankerVersion || "unknown"} config, not V5`]),
+      ...tokenConfigRefusals(tokenConfig, d.creator, extras),
+    ];
     if (problems.length > 0) {
       console.error("[sparkz:empire.token-config] refused config:", problems);
       await releaseLock();
@@ -127,7 +142,7 @@ export async function POST(req: NextRequest) {
         { status: 502 },
       );
     }
-    return ok({ tokenConfig });
+    return ok({ tokenConfig, deployOptions, extras });
   } catch (err) {
     return serverError(err, "empire.token-config.POST");
   }

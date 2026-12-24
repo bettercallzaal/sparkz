@@ -3,6 +3,8 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useProfile } from "@farcaster/auth-kit";
 import { mergeSessionProfile } from "@/lib/session-profile";
+import { clearBacked, noteRedirectSignIn } from "@/lib/auth-session-client";
+import { boosterIds } from "@/lib/boost-state";
 
 // "View as": lets an admin see Sparkz the way other people see it (Zaal, 2026-11-12:
 // "a button to view as Zaal, view as guest, view as ZAO member").
@@ -30,6 +32,8 @@ const EVENT = "sparkz:view-as";
 
 interface Me {
   fid: number | null;
+  /** The session's verified wallet (Sign-In with Ethereum or a linked one), lowercased. */
+  address: string | null;
   /** Any verified server session: a FID, a wallet, or a Sparkz account (lib/accounts.ts). */
   session: boolean;
   admin: boolean;
@@ -44,10 +48,17 @@ const meListeners = new Set<() => void>();
 
 function loadMe(): Promise<Me> {
   if (!mePromise) {
-    mePromise = fetch("/api/auth/me")
+    noteRedirectSignIn();
+    let ids: string[] | null = null;
+    const mine: Promise<Me> = fetch("/api/auth/me")
       .then((r) => r.json())
+      .then((j) => {
+        if (j?.ok && j.data) ids = boosterIds(j.data);
+        return j;
+      })
       .then((j) => ({
         fid: j?.ok && typeof j.data?.fid === "number" ? j.data.fid : null,
+        address: j?.ok && typeof j.data?.address === "string" ? j.data.address.toLowerCase() : null,
         session: Boolean(
           j?.ok && (typeof j.data?.fid === "number" || j.data?.address || j.data?.accountId),
         ),
@@ -56,14 +67,29 @@ function loadMe(): Promise<Me> {
         writesOpen: j?.ok && typeof j.data?.writesOpen === "boolean" ? j.data.writesOpen : true,
         alphaLock: Boolean(j?.ok && j.data?.alphaLock),
       }))
-      .catch(() => ({ fid: null, session: false, admin: false, writesOpen: true, alphaLock: false }))
+      .catch(() => ({ fid: null, address: null, session: false, admin: false, writesOpen: true, alphaLock: false }))
       .then((me) => {
+        // A newer read has started (refreshMe): its answer counts, not this one.
+        if (mePromise !== mine) return me;
+        // The header asks on every page, so an account change by a redirect or reload
+        // (Apple, Google, GitHub, email) drops the last account's Backed lists here.
+        if (ids) clearBacked(ids);
         meValue = me;
         meListeners.forEach((l) => l());
         return me;
       });
+    mePromise = mine;
   }
   return mePromise;
+}
+
+/**
+ * Ask the server again who is signed in. Call after a sign-in that does not reload the page,
+ * or the header keeps saying "Sign in" until the next load (Collin, 22 Dec 2026).
+ */
+export function refreshMe(): Promise<unknown> {
+  mePromise = null;
+  return loadMe();
 }
 
 function subscribeMe(l: () => void) {
@@ -108,6 +134,9 @@ export interface Viewer {
   viewAs: ViewAs;
   /** What the UI should treat as the signed-in FID (null for Guest). */
   fid: number | null;
+  /** The signed-in wallet, lowercased (null for Guest or a session without one). Owns a
+   *  Hearth whose owner_wallet matches, with no Farcaster (lib/can-manage.ts). */
+  address: string | null;
   signedIn: boolean;
   /**
    * A verified server session of any kind: Farcaster, a wallet, or Apple, Google, GitHub or
@@ -142,6 +171,7 @@ export function useViewer(): Viewer {
       realAdmin,
       viewAs,
       fid: null,
+      address: null,
       signedIn: false,
       hasSession: false,
       admin: false,
@@ -156,6 +186,7 @@ export function useViewer(): Viewer {
       realAdmin,
       viewAs,
       fid: realFid,
+      address: me?.address ?? null,
       signedIn: realFid !== null,
       hasSession: Boolean(me?.session),
       admin: false,
@@ -168,6 +199,7 @@ export function useViewer(): Viewer {
     realAdmin,
     viewAs,
     fid: realFid,
+    address: me?.address ?? null,
     signedIn: realFid !== null,
     hasSession: Boolean(me?.session),
     admin: realAdmin,

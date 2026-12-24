@@ -32,18 +32,23 @@ export default function Showcase({
   return (
     <>
       <ul className="grid gap-4 sm:grid-cols-2">
-        {featured.map((c) => {
+        {featured.map((c, i) => {
           const ctx = readContext(c.metadata);
+          // The first Hearth leads: full width, bigger logo, more of its story, so the
+          // page is not a grid of same-size cards (desk #249, doc 2111 "break the grid").
+          const lead = i === 0;
           return (
             <li
               key={c.id}
-              className="flex flex-col rounded-xl border border-border bg-card p-5"
+              className={`flex flex-col rounded-xl border bg-card p-5 ${
+                lead ? "border-accent/50 sm:col-span-2 sm:p-6" : "border-border"
+              }`}
             >
               <Link href={`/c/${c.slug}`} className="flex items-center gap-3">
                 <Avatar
                   name={c.name}
                   image={hearthLogo(c)}
-                  className="h-12 w-12 text-lg"
+                  className={lead ? "h-16 w-16 text-2xl" : "h-12 w-12 text-lg"}
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
@@ -58,7 +63,7 @@ export default function Showcase({
                 </div>
               </Link>
               {c.bio && (
-                <p className="mt-3 line-clamp-3 text-sm text-muted">{c.bio}</p>
+                <p className={`mt-3 text-muted ${lead ? "line-clamp-5 text-base" : "line-clamp-3 text-sm"}`}>{c.bio}</p>
               )}
               {ctx.needs.length > 0 && (
                 <p className="mt-2 text-sm">

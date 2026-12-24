@@ -4,9 +4,8 @@ import { z } from "zod";
 import { getServiceClient } from "@/lib/supabase/server";
 import { ok, serverError, forbidCrossSite, zodError } from "@/lib/http";
 import { sessionClaims, clearSessionCookie } from "@/lib/session";
-import { viewerIdentity } from "@/lib/moderation";
 import { getProfile } from "@/lib/hypersnap";
-import { deleteAccountFor } from "@/lib/accounts";
+import { deleteAccounts, resolveIdentities } from "@/lib/accounts";
 
 export const dynamic = "force-dynamic";
 
@@ -26,13 +25,14 @@ export const dynamic = "force-dynamic";
 //       - on every one of those rows, personal metadata keys (ip_hash, email, fid,
 //         fc_username...) go, so no row links the account to the wallet. Amount, unit,
 //         provider, provider_ref (txhash) and chain are untouched;
-//   - team_signups rows whose wallet is the session address. team_signups has no fid
-//     column, so for an FID session the rows are matched through the account's own
-//     Farcaster record (the Hypersnap node): the handle it signed up with equal to its
-//     username, or the wallet equal to its primary address. A node that is down matches
+//   - team_signups rows whose wallet is one of the person's wallets. team_signups has no
+//     fid column, so for an FID the rows are matched through the account's own Farcaster
+//     record (the Hypersnap node): the wallet equal to its primary address. The handle
+//     is free text anyone can type, so it is never matched. A node that is down matches
 //     nothing there; the rest of the delete still runs;
-//   - content_reports they filed and user_blocks they made (migration 0009). Blocks other
-//     people made of them stay: those are the other person's choice;
+//   - content_reports they filed, user_blocks they made (migration 0009), and follows in
+//     either direction (migration 0016). Blocks other people made of them stay: those are
+//     the other person's choice;
 //   - sparks.created_by_fid is cleared (the Spark belongs to its Hearth and stays);
 //   - owner_fid / owner_wallet is cleared on Hearths they own that are asleep (dormant),
 //     and those Hearths lose the email and IP hash saved when they were opened
@@ -44,6 +44,15 @@ export const dynamic = "force-dynamic";
 // A Sparkz account (Apple, Google, GitHub or email sign-in, migration 0011) is deleted too:
 // the accounts row and every way to sign in to it, the stored email included. Its boosts,
 // keyed "acct:<id>", are anonymised like an FID's.
+//
+// Every identity the person has is covered, not only the session's: the FIDs and wallets
+// linked to their account count as theirs (resolveIdentities in lib/accounts.ts).
+//
+// There is no database transaction here (the Farcaster lookup is a network call, and the
+// writes span tables). Instead the steps are idempotent and ordered: rows are matched by
+// identity keys, a handled row stops matching, and the account (the thing the linked keys
+// are found through) goes last, so a retry after a failure finishes the delete. The
+// session cookie is only cleared on success, so the person can press delete again.
 //
 // The session is a signed cookie with no server-side store, so ending it means clearing
 // the cookie on this response.
@@ -70,12 +79,12 @@ const PERSONAL_META_KEYS = [
 // Keys on a Hearth's metadata saved about the person who opened it (create-spark).
 const HEARTH_PERSONAL_KEYS = ["owner_email", "ip_hash"] as const;
 
-type OwnedHearth = { id: string; slug: string; name: string; status: string; metadata?: Record<string, unknown> | null };
+// Backing rows are read in pages keyed on id, so the PostgREST row cap (Supabase's max-rows,
+// 1000 by default) cannot cut the list short. A page shorter than this is not taken as the
+// end, since the server cap may be lower: the loop stops only on an empty page.
+const BACKER_PAGE = 500;
 
-// Escape LIKE wildcards so a username matches only itself (case-insensitively).
-function likeExact(v: string): string {
-  return v.replace(/[\\%_]/g, (c) => `\\${c}`);
-}
+type OwnedHearth = { id: string; slug: string; name: string; status: string; metadata?: Record<string, unknown> | null };
 
 export async function POST(req: NextRequest) {
   try {
@@ -92,28 +101,40 @@ export async function POST(req: NextRequest) {
     if (!parsed.success) return zodError(parsed.error);
 
     const supabase = getServiceClient();
-    const fid = claims.fid;
-    const address = claims.address;
+    // Every key this person is known by: the session's own, and the FIDs and wallets
+    // linked to its account. Read before any write; the account is deleted last, so a
+    // retry after a failure resolves the same set.
+    const ids = await resolveIdentities(claims);
+    const { fids, addresses } = ids;
+    // The identity strings other tables key on: "fid:<n>", the lower-cased wallet, "acct:<id>".
+    const identityKeys = [
+      ...fids.map((f) => `fid:${f}`),
+      ...addresses,
+      ...ids.accountIds.map((a) => `acct:${a}`),
+    ];
 
     // Hearths this identity owns, by FID and by wallet.
     const owned: OwnedHearth[] = [];
-    if (fid) {
-      const { data, error } = await supabase
-        .from("hearths")
-        .select("id, slug, name, status, metadata")
-        .eq("owner_fid", fid);
-      if (error) throw error;
-      owned.push(...((data as OwnedHearth[]) ?? []));
-    }
-    if (address) {
-      const { data, error } = await supabase
-        .from("hearths")
-        .select("id, slug, name, status, metadata")
-        .eq("owner_wallet", address);
-      if (error) throw error;
-      for (const h of (data as OwnedHearth[]) ?? []) {
+    const addOwned = (rows: unknown) => {
+      for (const h of (rows as OwnedHearth[]) ?? []) {
         if (!owned.some((o) => o.id === h.id)) owned.push(h);
       }
+    };
+    if (fids.length > 0) {
+      const { data, error } = await supabase
+        .from("hearths")
+        .select("id, slug, name, status, metadata")
+        .in("owner_fid", fids);
+      if (error) throw error;
+      addOwned(data);
+    }
+    if (addresses.length > 0) {
+      const { data, error } = await supabase
+        .from("hearths")
+        .select("id, slug, name, status, metadata")
+        .in("owner_wallet", addresses);
+      if (error) throw error;
+      addOwned(data);
     }
 
     const awake = owned.filter((h) => h.status !== "dormant");
@@ -128,22 +149,31 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Every step below is safe to run again: it matches rows by the keys above, and a row
+    // already handled no longer matches (or is rewritten to the same values). Nothing that
+    // the keys are found through (the account and its sign-in identities) goes until the
+    // end, so a retry after a failure finishes the job.
+
     // Nothing is deleted from hearth_backers; every row tied to the person is anonymised.
-    const backerIds = [
-      fid ? `fid:${fid}` : null,
-      address,
-      claims.accountId ? `acct:${claims.accountId}` : null,
-    ].filter((v): v is string => v !== null);
-    for (const backerId of backerIds) {
-      const keepsWallet = backerId === address;
+    const backerIds = identityKeys;
+    {
       // Row by row, so each row's metadata loses the keys that can point back to a person
       // and keeps the rest.
-      const { data: rows, error: rowsErr } = await supabase
-        .from("hearth_backers")
-        .select("id, metadata")
-        .eq("backer_id", backerId);
-      if (rowsErr) throw rowsErr;
-      for (const row of (rows as { id: string; metadata: Record<string, unknown> | null }[]) ?? []) {
+      // Every matching row is read before any is rewritten, so the pages see one state.
+      type BackerRow = { id: string; backer_id: string; metadata: Record<string, unknown> | null };
+      const rows: BackerRow[] = [];
+      for (let after: string | null = null; ; ) {
+        let q = supabase.from("hearth_backers").select("id, backer_id, metadata").in("backer_id", backerIds);
+        if (after !== null) q = q.gt("id", after);
+        const { data, error: rowsErr } = await q.order("id", { ascending: true }).limit(BACKER_PAGE);
+        if (rowsErr) throw rowsErr;
+        const page = (data as BackerRow[] | null) ?? [];
+        if (page.length === 0) break;
+        rows.push(...page);
+        after = String(page[page.length - 1].id);
+      }
+      for (const row of rows) {
+        const keepsWallet = addresses.includes(row.backer_id);
         const metadata = { ...(row.metadata ?? {}) };
         for (const k of PERSONAL_META_KEYS) delete metadata[k];
         const patch = keepsWallet
@@ -153,36 +183,40 @@ export async function POST(req: NextRequest) {
         if (anonErr) throw anonErr;
       }
     }
-    if (address) {
-      const { error: teamErr } = await supabase.from("team_signups").delete().eq("wallet", address);
-      if (teamErr) throw teamErr;
-    }
-    if (fid) {
+
+    // Team sign-ups are matched on the wallet, the one stable id the table has: every
+    // wallet linked to the account, and the primary address on each FID's Farcaster
+    // record (the Hypersnap node; a node that is down adds nothing). The free-text handle
+    // is not an identity, so it is never matched.
+    const teamWallets = new Set(addresses);
+    for (const fid of fids) {
       const profile = await getProfile(fid);
-      const username = profile?.username?.replace(/^@/, "").trim();
-      if (username) {
-        const { error } = await supabase.from("team_signups").delete().ilike("handle", likeExact(username));
-        if (error) throw error;
-      }
       const primary = profile?.address?.trim().toLowerCase();
-      if (primary && /^0x[0-9a-f]{40}$/.test(primary)) {
-        const { error } = await supabase.from("team_signups").delete().eq("wallet", primary);
-        if (error) throw error;
-      }
+      if (primary && /^0x[0-9a-f]{40}$/.test(primary)) teamWallets.add(primary);
+    }
+    if (teamWallets.size > 0) {
+      const { error } = await supabase.from("team_signups").delete().in("wallet", [...teamWallets]);
+      if (error) throw error;
     }
 
-    // Reports they filed and blocks they made.
-    const identity = viewerIdentity(claims);
-    if (identity) {
-      const { error: repErr } = await supabase.from("content_reports").delete().eq("reporter_id", identity);
+    // Reports they filed and blocks they made, under every key.
+    if (identityKeys.length > 0) {
+      const { error: repErr } = await supabase.from("content_reports").delete().in("reporter_id", identityKeys);
       if (repErr) throw repErr;
-      const { error: blockErr } = await supabase.from("user_blocks").delete().eq("blocker_id", identity);
+      const { error: blockErr } = await supabase.from("user_blocks").delete().in("blocker_id", identityKeys);
       if (blockErr) throw blockErr;
+
+      // Follows are keyed by whichever identity was active when the row was written, so
+      // remove every key in both directions.
+      const { error: followingErr } = await supabase.from("follows").delete().in("follower_id", identityKeys);
+      if (followingErr) throw followingErr;
+      const { error: followersErr } = await supabase.from("follows").delete().in("followee_id", identityKeys);
+      if (followersErr) throw followersErr;
     }
 
     // Sparks they lit stay on their Hearth; only the link to the person goes.
-    if (fid) {
-      const { error } = await supabase.from("sparks").update({ created_by_fid: null }).eq("created_by_fid", fid);
+    if (fids.length > 0) {
+      const { error } = await supabase.from("sparks").update({ created_by_fid: null }).in("created_by_fid", fids);
       if (error) throw error;
     }
 
@@ -198,8 +232,8 @@ export async function POST(req: NextRequest) {
       if (error) throw error;
     }
 
-    // The account and its sign-in identities, last, once nothing above failed.
-    await deleteAccountFor(claims);
+    // The accounts and their sign-in identities, last, once nothing above failed.
+    await deleteAccounts(ids.accountIds);
 
     const res = ok({ deleted: true });
     clearSessionCookie(res);

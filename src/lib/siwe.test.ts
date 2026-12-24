@@ -2,7 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { privateKeyToAccount, generatePrivateKey } from "viem/accounts";
 import { createSiweMessage } from "viem/siwe";
-import { verifySiweLogin } from "./siwe";
+import { setOnChainVerifyForTests, verifySiweLogin, type OnChainVerify } from "./siwe";
+
+// No test reaches a chain: by default the contract check answers "not valid", so a bad
+// plain signature is still refused, and the smart wallet tests below swap in their own.
+let chainCalls: Parameters<OnChainVerify>[0][] = [];
+const refuse: OnChainVerify = async (a) => { chainCalls.push(a); return false; };
+setOnChainVerifyForTests(refuse);
 
 const DOMAIN = "trysparkz.com";
 const NONCE = "a1b2c3d4e5f6a7b8";
@@ -65,4 +71,49 @@ test("the wrong nonce, domain or chain is refused", async () => {
   await assert.rejects(verifySiweLogin({ ...m, nonce: NONCE, domain: "evil.example", now: NOW }), /domain/);
   const wrongChain = await signed(message({ chainId: 10 }));
   await assert.rejects(verifySiweLogin({ ...wrongChain, nonce: NONCE, domain: DOMAIN, now: NOW }), /chain/);
+});
+
+test("a plain key signature never asks the chain", async () => {
+  chainCalls = [];
+  const m = await signed(message());
+  await verifySiweLogin({ ...m, nonce: NONCE, domain: DOMAIN, now: NOW });
+  assert.equal(chainCalls.length, 0);
+});
+
+test("a smart wallet signature is accepted when its contract says so, on the message's chain", async () => {
+  // A smart wallet's signature is the wallet contract's business, not a 65-byte key
+  // signature: here a long ERC-6492-shaped blob the plain check cannot read.
+  const msg = message({ chainId: 8453 });
+  const signature = (`0x${"ab".repeat(200)}`) as `0x${string}`;
+  const seen: Parameters<OnChainVerify>[0][] = [];
+  setOnChainVerifyForTests(async (a) => { seen.push(a); return true; });
+  try {
+    const addr = await verifySiweLogin({ message: msg, signature, nonce: NONCE, domain: DOMAIN, now: NOW });
+    assert.equal(addr, account.address.toLowerCase());
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].chainId, 8453);
+    assert.equal(seen[0].address.toLowerCase(), account.address.toLowerCase());
+  } finally {
+    setOnChainVerifyForTests(refuse);
+  }
+});
+
+test("a smart wallet signature its contract rejects, or a chain that cannot be reached, is refused", async () => {
+  const msg = message({ chainId: 1 });
+  const signature = (`0x${"cd".repeat(200)}`) as `0x${string}`;
+  await assert.rejects(verifySiweLogin({ message: msg, signature, nonce: NONCE, domain: DOMAIN, now: NOW }), /bad signature/);
+  setOnChainVerifyForTests(async () => { throw new Error("rpc down"); });
+  try {
+    await assert.rejects(verifySiweLogin({ message: msg, signature, nonce: NONCE, domain: DOMAIN, now: NOW }), /chain check failed/);
+  } finally {
+    setOnChainVerifyForTests(refuse);
+  }
+});
+
+test("the chain is only asked after every message check passes", async () => {
+  chainCalls = [];
+  const msg = message();
+  const signature = (`0x${"ef".repeat(200)}`) as `0x${string}`;
+  await assert.rejects(verifySiweLogin({ message: msg, signature, nonce: "ffffffffffffffff", domain: DOMAIN, now: NOW }), /nonce/);
+  assert.equal(chainCalls.length, 0);
 });

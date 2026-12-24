@@ -16,8 +16,8 @@ const row = (feature: string) => {
   return m[1];
 };
 
-test("access page lists the four ways in", () => {
-  for (const t of ['"out"', '"email"', '"wallet"', '"farcaster"']) assert.match(src, new RegExp(`key: ${t}`));
+test("access page lists the five ways in", () => {
+  for (const t of ['"out"', '"email"', '"wallet"', '"farcaster"', '"account"']) assert.match(src, new RegExp(`key: ${t}`));
 });
 
 test("boosting needs a wallet or Farcaster sign-in, not just looking", () => {
@@ -32,10 +32,12 @@ test("Hearth creation is admin-only", () => {
   assert.match(src, /note: "Admins create Hearths"/);
 });
 
-test("running a Hearth is Farcaster only, matching the fid-only owner check", () => {
-  assert.equal(row("Run your Hearth: Sparks, bounties, settings").trim(), '"farcaster"');
-  // A wallet-only session has no FID, so it can never manage a Hearth.
-  assert.equal(canManageHearth({ admin: false, fid: null }, 123), false);
+test("a Hearth is run by the wallet or the Farcaster account that owns it, matching the owner check", () => {
+  assert.equal(row("Run your Hearth: Sparks, bounties, settings").trim(), '"wallet", "farcaster"');
+  const wallet = "0xabcdef0123456789abcdef0123456789abcdef01";
+  // A wallet-only session (no FID) runs a Hearth whose owner_wallet is that wallet.
+  assert.equal(canManageHearth({ admin: false, fid: null, address: wallet }, null, wallet), true);
+  assert.equal(canManageHearth({ admin: false, fid: null, address: wallet }, 123), false);
   assert.equal(canManageHearth({ admin: false, fid: 123 }, 123), true);
 });
 
@@ -47,8 +49,36 @@ test("no check-mark or dot characters as marks", () => {
   assert.doesNotMatch(src, /✓|·/);
 });
 
-test("Google sign-in is described as coming, not live", () => {
-  assert.match(src, /Google sign-in is coming/);
+test("Google, Apple and GitHub are a live way in, with their own column", () => {
+  assert.doesNotMatch(src, /sign-in is coming/);
+  assert.match(src, /key: "account", name: "Google, Apple or GitHub"/);
+});
+
+test("the account column says it is not in the App Store iPhone app yet", () => {
+  assert.match(src, /key: "account"[^}]*how: "On the website\. Not in the App Store iPhone app yet"/);
+  assert.doesNotMatch(src, /Apple only/);
+});
+
+test("an Apple, Google or GitHub account can boost and see backings, not claim or run", () => {
+  assert.match(row("Boost a Hearth"), /"account"/);
+  assert.match(row("See the Hearths you back on My Hearths"), /"account"/);
+  assert.doesNotMatch(row("Claim the free ZAO Member hat"), /"account"/);
+  assert.doesNotMatch(row("See your activity and backings on Me"), /"account"/);
+  assert.doesNotMatch(row("Run your Hearth: Sparks, bounties, settings"), /"account"/);
+});
+
+test("the wallet and Farcaster columns are named by the real method", () => {
+  assert.match(src, /key: "wallet", name: "Crypto wallet"/);
+  assert.match(src, /key: "farcaster", name: "Farcaster"/);
+});
+
+test("the hat is called a hat, and the page says it opens soon", () => {
+  assert.doesNotMatch(src, /badge/i);
+  assert.match(src, /feature: "Claim the free ZAO Member hat"[^}]*note: "Opens soon\./);
+});
+
+test("joining a team says it needs a wallet address", () => {
+  assert.match(src, /feature: "Join a Spark's team"[^}]*note: "[^"]*wallet address/);
 });
 
 test("no em dash in the page copy", () => {

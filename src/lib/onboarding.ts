@@ -1,5 +1,6 @@
-// First-run onboarding (ORD-1045 item 2, Zaal 2026-11-29): three short screens shown
-// once per device on the first visit, skippable on every screen, re-openable from /support.
+// Three-screen intro (ORD-1045 item 2, Zaal 2026-11-29). It does not open on its own:
+// a visitor opens it from /support. Every screen can be skipped. Skip, Done and the
+// link out mark it seen. Opening it again starts at screen one.
 //
 // "Seen" is kept in the browser's localStorage (no account, no database table), the same
 // way HearthActivity keeps its "last look". In the iPhone app that is the WKWebView's
@@ -44,10 +45,18 @@ export const ONBOARDING_SCREENS: readonly OnboardingScreen[] = [
 /** The part of Storage this module needs, so tests can pass a plain object. */
 export type SeenStore = Pick<Storage, "getItem" | "setItem">;
 
+// Pages someone lands on to finish one task from elsewhere (the Discord hat link from PlugZ).
+// The intro does not open on load anywhere; these paths stay listed so that rule is explicit.
+const TASK_PATHS = ["/link/"];
+
+export function onboardingSkipsPath(pathname: string): boolean {
+  return TASK_PATHS.some((p) => pathname.startsWith(p));
+}
+
 /**
- * True when this device has not seen the intro. A store that is missing or throws (server
- * render, storage blocked) answers false: an intro that would come back on every visit is
- * worse than none, and it can still be opened from /support.
+ * True when this device has not finished or skipped the intro. A store that is missing or
+ * throws (server render, storage blocked) answers false. The intro does not open from this
+ * on its own; /support still opens it.
  */
 export function shouldShowOnboarding(store: SeenStore | null): boolean {
   if (!store) return false;
@@ -81,7 +90,7 @@ export type OnboardingAction =
 
 export const ONBOARDING_CLOSED: OnboardingState = { open: false, step: 0 };
 
-/** Open always starts at screen one, whether first visit or re-opened from /support. */
+/** Open always starts at screen one, including when /support opens it again. */
 export function onboardingReducer(state: OnboardingState, action: OnboardingAction): OnboardingState {
   const last = ONBOARDING_SCREENS.length - 1;
   switch (action.type) {
@@ -96,7 +105,7 @@ export function onboardingReducer(state: OnboardingState, action: OnboardingActi
   }
 }
 
-/** Ask the mounted intro to open again (the "Show the intro again" button on /support). */
+/** Ask the mounted intro to open (the "Show the intro" button on /support). */
 export function requestOnboarding(target: EventTarget): void {
   target.dispatchEvent(new Event(ONBOARDING_EVENT));
 }

@@ -32,6 +32,22 @@ function cssColor(name: string, fallback: string): string {
   }
 }
 
+// Select the tab for a route and turn pull-to-refresh on or off for it.
+async function syncRoute(pathname: string) {
+  const { NativeNavigation } = await import("@capgo/capacitor-native-navigation");
+  await NativeNavigation.setTabbar({
+    tabs: TABS.map((t) => ({
+      id: t.id,
+      title: t.title,
+      icon: { ios: { sfSymbol: t.symbol } },
+      selectedIcon: { ios: { sfSymbol: t.selected } },
+    })),
+    selectedId: tabFor(pathname).id,
+  });
+  const refreshable = pathname === "/" || pathname.startsWith("/explore");
+  await NativeNavigation.setPullToRefresh({ enabled: refreshable });
+}
+
 export default function NativeChrome() {
   const pathname = usePathname() || "/";
   const router = useRouter();
@@ -77,6 +93,11 @@ export default function NativeChrome() {
       });
       document.documentElement.dataset.nativeChrome = "1";
       ready.current = true;
+      // The route effect below skips until the bar is ready. Run it once now, for the page
+      // the app is on by now: reopening the saved page (useLastPage.ts) can change the
+      // page while the bar is still being drawn, and the first page never got its
+      // pull-to-refresh setting.
+      await syncRoute(pathRef.current).catch(() => {});
 
       handles.push(
         await NativeNavigation.addListener("tabSelect", (e) => {
@@ -118,20 +139,7 @@ export default function NativeChrome() {
   // Keep the selected tab and pull-to-refresh in step with the route.
   useEffect(() => {
     if (!ready.current) return;
-    (async () => {
-      const { NativeNavigation } = await import("@capgo/capacitor-native-navigation");
-      await NativeNavigation.setTabbar({
-        tabs: TABS.map((t) => ({
-          id: t.id,
-          title: t.title,
-          icon: { ios: { sfSymbol: t.symbol } },
-          selectedIcon: { ios: { sfSymbol: t.selected } },
-        })),
-        selectedId: tabFor(pathname).id,
-      });
-      const refreshable = pathname === "/" || pathname.startsWith("/explore");
-      await NativeNavigation.setPullToRefresh({ enabled: refreshable });
-    })().catch(() => {});
+    syncRoute(pathname).catch(() => {});
   }, [pathname]);
 
   return null;

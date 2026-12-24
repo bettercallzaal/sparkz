@@ -11,7 +11,8 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center px-4 py-24 text-center">
+    // data-not-found: the app does not save this page as the one to reopen (useLastPage.ts).
+    <main data-not-found className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center px-4 py-24 text-center">
       <Flame className="h-16 w-16 flame-live" />
       <h1 className="mt-6 text-4xl font-bold tracking-tight">This spark fizzled.</h1>
       <p className="mt-3 text-muted">

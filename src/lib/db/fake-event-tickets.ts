@@ -13,7 +13,7 @@ export function fakeClientWithEventTickets(tables: FakeTables) {
       if (!ev) return answer("missing");
       const tickets = (tables.event_tickets ??= []);
       const ids = args.p_holder_ids;
-      const known = /^(fid:[1-9][0-9]{0,15}|0x[0-9a-f]{40}|acct:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
+      const known = /^(fid:[1-9][0-9]{0,19}|0x[0-9a-f]{40}|acct:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
       if (!Array.isArray(ids) || ids.length === 0 || !ids.every((i) => typeof i === "string" && known.test(i))) {
         return { data: null, error: { code: "22023", message: "p_holder_ids must hold at least one identity, each a known form" } };
       }

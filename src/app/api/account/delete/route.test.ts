@@ -472,24 +472,31 @@ test("before migration 0036 the delete still finishes; any other ticket error st
   // The client beforeEach set, so this test keeps working when that one gains functions.
   const { getServiceClient } = await import("@/lib/supabase/server");
   const base = getServiceClient() as unknown as ReturnType<typeof import("@/lib/db/fake-client").fakeClient>;
-  const failWith = (code: string, broken = ["event_tickets", "hearth_events"]) =>
+  // `base` is read once, so each round fails only the tables it names.
+  let failed: string[] = [];
+  const failOnly = (broken: string[], code: string) => {
+    failed = [];
     setServiceClientForTests({
       ...base,
       from(t: string) {
         const q = base.from(t);
         if (broken.includes(t)) {
+          failed.push(t);
           q.then = (yes, no) => Promise.resolve({ data: null, error: { message: "no table", code } }).then(yes, no);
         }
         return q;
       },
     });
+  };
   const { POST } = await import("./route");
-  for (const table of ["event_tickets", "hearth_events"]) {
-    failWith("XX000", [table]);
-    assert.equal((await POST(req({ fid: ME }))).status, 500, table);
-  }
+  failOnly(["event_tickets"], "XX000");
+  assert.equal((await POST(req({ fid: ME }))).status, 500);
+  assert.deepEqual([...new Set(failed)], ["event_tickets"]);
+  failOnly(["hearth_events"], "XX000");
+  assert.equal((await POST(req({ fid: ME }))).status, 500);
+  assert.deepEqual([...new Set(failed)], ["hearth_events"]);
   for (const code of ["42P01", "PGRST205"]) {
-    failWith(code);
+    failOnly(["event_tickets", "hearth_events"], code);
     assert.equal((await POST(req({ fid: ME }))).status, 200, code);
   }
 });

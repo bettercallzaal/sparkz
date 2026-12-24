@@ -61,9 +61,20 @@ migration for Zaal's yes.
 
 **Migrations: merging is the Production apply.** .github/workflows/db.yml runs
 scripts/db-migrate.sh against Production on every push to main that touches
-supabase/migrations/. So a PR that adds a migration puts a HOLD line first in its body,
-carries the `hold` label, and cites a run on a scratch database (a Neon branch) before
-Zaal merges it. Migrations are additive and idempotent (`if not exists`), with RLS on.
+supabase/migrations/. So a PR that adds a migration puts a HOLD line first in its body
+and carries the `hold` label. Migrations are additive and idempotent (`if not exists`),
+with RLS on. They go in one at a time (Zaal, 23 Dec 2026, ORD-2565):
+1. Before: one extra review of the data itself: what happens to existing rows, and how to
+   undo it. The PR body lists the restore steps and what a restore would lose.
+2. Copy the live database (a Neon branch). Check that the copy opens and that its row
+   counts match. Do this only on Zaal's go.
+3. Zaal merges. An agent checks the site and the row counts.
+4. Take the after copy. It is also the before copy for the next PR.
+No trial run on a scratch database is needed first, except for a change that can show a
+private name or detail (#608 and #497): that one gets a try with made-up people, because
+a restore cannot take back what was already shown. Copies hold real member data: they
+stay in the same Neon account, nobody downloads them, and they are deleted after 7 days
+on Zaal's yes.
 Work is PR-only from the lane's backlog. For a schema change, a new product surface or a
 money/token decision, plan it with Zaal first (one round of questions, then confirm).
 

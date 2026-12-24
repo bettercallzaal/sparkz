@@ -279,3 +279,18 @@ test("two deleted accounts that boosted the same Hearth stay distinct (boost uni
   assert.equal(boosts.length, 4);
   assert.equal(new Set(boosts.map((b) => b.backer_id)).size, boosts.length);
 });
+
+test("deleting removes every phone of the person, linked identities included, and nobody else's", async () => {
+  tables.accounts = [{ id: ACCOUNT }];
+  tables.account_identities = [
+    { id: "i1", account_id: ACCOUNT, provider: "farcaster", subject: String(ME) },
+    { id: "i2", account_id: ACCOUNT, provider: "wallet", subject: WALLET },
+  ];
+  tables.push_device_tokens = [`fid:${ME}`, WALLET, `acct:${ACCOUNT}`, `fid:${OTHER}`].map((user_id, i) => ({ id: `d${i}`, user_id, token: `t${i}`, platform: "ios" }));
+  const { POST } = await import("./route");
+  // The session carries the FID only: the wallet and the account are found through the links.
+  const res = await POST(req({ fid: ME }));
+  assert.equal(res.status, 200);
+  assert.deepEqual(tables.push_device_tokens.map((r) => r.user_id), [`fid:${OTHER}`]);
+  assert.equal(res.cookies.get("sparkz_push_device")?.value, "");
+});

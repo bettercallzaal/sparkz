@@ -123,7 +123,7 @@ Two separate names, changed in two separate places:
 
 ## Known gaps, for later
 
-- Push notifications: `@capacitor/push-notifications` plus an APNs key from the developer account. Needs a small API route on Sparkz to store device tokens.
+- Push notifications: the code is in (`src/lib/push.ts`, `src/lib/push-device.ts`, `ios/App/App/AppDelegate.swift`) and off until Firebase is set up. Before the first build with push: upload the APNs key to the Firebase project, download its `GoogleService-Info.plist` and add it to the App target in Xcode, let Xcode resolve the Firebase packages (12.x, Xcode 16.3 or newer) and commit the changed `Package.resolved`. Without the plist the app runs with push off. Then try it on a real iPhone.
 - Open in app from a shared link: Associated Domains (`applinks:trysparkz.com`) plus `/.well-known/apple-app-site-association` served by Next. Then a Sparkz link in Telegram opens the app.
 - Android: `npx cap add android`, Play Console internal track, $25 once. Same shell, see research doc 416.
 - Sign in with Farcaster uses the relay, so no custom URL scheme is needed. If a wallet app ever fails to return to Sparkz, add a `sparkz` URL scheme in Info > URL Types and allow it in the wallet's redirect settings.

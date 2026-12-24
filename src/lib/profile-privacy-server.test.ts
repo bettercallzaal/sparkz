@@ -2,7 +2,7 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { setServiceClientForTests } from "@/lib/supabase/server";
 import { fakeClient, type FakeTables } from "@/lib/db/fake-client";
-import { personLabels } from "./profile-privacy-server";
+import { personLabels, viewerIds, visibleNicknames } from "./profile-privacy-server";
 
 // Wallet-keyed people only, so no Farcaster read leaves the test.
 const OWNER = "0x1111111111111111111111111111111111111111";
@@ -112,3 +112,22 @@ for (const table of ["backer_privacy", "account_identities", "profiles", "wallet
     assert.deepEqual([...(await personLabels(STRANGER, [OWNER, "@zaal"])).values()], ["a supporter", "a supporter"]);
   });
 }
+
+test("a viewer whose linked ids cannot be read is unknown, and sees no nickname or wallet", async () => {
+  tables.profiles.push({ person_id: OWNER, nickname: "Zed", visibility: "public" });
+  tables.wallet_visibility.push({ person_id: OWNER, address: OWNER, visibility: "public" });
+  // Signed out is a different case: a public profile still shows.
+  assert.equal((await visibleNicknames(null, [OWNER])).get(OWNER), "Zed");
+  assert.equal((await visibleNicknames("unknown", [OWNER])).size, 0);
+  assert.equal((await personLabels("unknown", [OWNER])).get(OWNER), "a supporter");
+
+  // Without the nickname, the public wallet stays hidden from an unknown viewer too.
+  tables.profiles[0].nickname = null;
+  assert.equal((await personLabels(null, [OWNER])).get(OWNER), "0x1111...1111");
+  assert.equal((await personLabels("unknown", [OWNER])).get(OWNER), "a supporter");
+
+  const session = { fid: 7000 } as Parameters<typeof viewerIds>[0];
+  assert.deepEqual(await viewerIds(session), ["fid:7000"]);
+  failing("account_identities");
+  assert.equal(await viewerIds(session), "unknown");
+});

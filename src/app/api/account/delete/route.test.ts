@@ -468,7 +468,7 @@ test("an FID session: event tickets it holds go, name included; events it set up
   assert.deepEqual(tables.hearth_events.map((e) => e.created_by), ["deleted", `fid:${OTHER}`]);
 });
 
-test("before migration 0036 the delete still finishes; any other ticket error stops it before the account goes", async () => {
+test("before migration 0036 the delete still finishes; any other ticket, nickname or wallet-choice error stops it before the account goes", async () => {
   // The client beforeEach set, so this test keeps working when that one gains functions.
   const { getServiceClient } = await import("@/lib/supabase/server");
   const base = getServiceClient() as unknown as ReturnType<typeof import("@/lib/db/fake-client").fakeClient>;
@@ -489,12 +489,11 @@ test("before migration 0036 the delete still finishes; any other ticket error st
     });
   };
   const { POST } = await import("./route");
-  failOnly(["event_tickets"], "XX000");
-  assert.equal((await POST(req({ fid: ME }))).status, 500);
-  assert.deepEqual([...new Set(failed)], ["event_tickets"]);
-  failOnly(["hearth_events"], "XX000");
-  assert.equal((await POST(req({ fid: ME }))).status, 500);
-  assert.deepEqual([...new Set(failed)], ["hearth_events"]);
+  for (const table of ["event_tickets", "hearth_events", "profiles", "wallet_visibility"]) {
+    failOnly([table], "XX000");
+    assert.equal((await POST(req({ fid: ME }))).status, 500, table);
+    assert.deepEqual([...new Set(failed)], [table]);
+  }
   for (const code of ["42P01", "PGRST205"]) {
     failOnly(["event_tickets", "hearth_events"], code);
     assert.equal((await POST(req({ fid: ME }))).status, 200, code);

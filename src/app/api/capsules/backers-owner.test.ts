@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { SESSION_COOKIE, mintAddressSession, mintSession } from "@/lib/session";
 import { setServiceClientForTests } from "@/lib/supabase/server";
-import { fakeClient } from "@/lib/db/fake-client";
+import { fakeClient, type FakeTables } from "@/lib/db/fake-client";
 import { GET } from "./backers-owner/route";
 
 // The owner's Backers view names backers (a linked Farcaster sign-in included), so it must
@@ -18,13 +18,14 @@ const ADMIN_FID = 19640; // lib/admin-identities.ts
 const BACKER_WALLET = "0x" + "11".repeat(20);
 const ACCOUNT = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 let backerReads = 0;
+let tables: FakeTables;
 
 beforeEach(() => {
   process.env.SPARKZ_SESSION_SECRET = KEY;
   process.env.HYPERSNAP_NODE_URL = "http://127.0.0.1:9"; // no node: names fall back to the FID label
   process.env.HYPERSNAP_FALLBACK_URL = "off"; // and no second node either (lib/hypersnap.ts fallbackUrl)
   backerReads = 0;
-  const base = fakeClient({
+  tables = {
     hearths: [{ id: HEARTH, slug: "h", owner_fid: OWNER_FID, owner_wallet: OWNER_WALLET }],
     hearth_backers: [
       { id: "r1", hearth_id: HEARTH, backer_id: BACKER_WALLET, kind: "boost", created_at: "2026-12-02" },
@@ -34,7 +35,8 @@ beforeEach(() => {
       { account_id: ACCOUNT, provider: "wallet", subject: BACKER_WALLET },
       { account_id: ACCOUNT, provider: "farcaster", subject: "777" },
     ],
-  });
+  };
+  const base = fakeClient(tables);
   setServiceClientForTests({
     from(table: string) {
       if (table !== "hearths") backerReads += 1;
@@ -84,4 +86,27 @@ test("backers-owner: the owner (FID or wallet) sees backers, a linked Farcaster 
 
 test("backers-owner: an admin who does not own the Hearth still gets in", async () => {
   assert.equal((await GET(req(mintSession(ADMIN_FID)))).status, 200);
+});
+
+test("backers-owner: the owner is the viewer, so a block hides a nickname and Friends only shows it to a friend", async () => {
+  const backer = "0x" + "22".repeat(20);
+  const me = `fid:${OWNER_FID}`;
+  const whoIs = async () => {
+    const r = await GET(req(mintSession(OWNER_FID)));
+    assert.equal(r.status, 200);
+    const body = (await r.json()).data as { backers: { id: string; who: string }[] };
+    return body.backers.find((b) => b.id === "r2")?.who;
+  };
+  tables.profiles = [{ person_id: backer, nickname: "Zed", visibility: "public" }];
+  tables.user_blocks = [];
+  tables.follows = [];
+  assert.equal(await whoIs(), "Zed");
+  tables.user_blocks.push({ id: "b1", blocker_id: backer, blocked_id: me });
+  assert.equal(await whoIs(), "a supporter");
+
+  tables.user_blocks.length = 0;
+  tables.profiles[0].visibility = "friends";
+  assert.equal(await whoIs(), "a supporter");
+  tables.follows.push({ follower_id: me, followee_id: backer }, { follower_id: backer, followee_id: me });
+  assert.equal(await whoIs(), "Zed");
 });

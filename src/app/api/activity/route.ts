@@ -7,6 +7,7 @@ import { blockedOwners } from "@/lib/blocks-server";
 import { isBlockedHearth } from "@/lib/moderation";
 import { ownersWhoBlocked, privateNoStore, unionSets } from "@/lib/blocked-by-owner";
 import { publicBackerLabels } from "@/lib/public-backers";
+import { viewerIds } from "@/lib/profile-privacy-server";
 import type { Hearth, HearthBacker, MemeReceipt } from "@/lib/supabase/types";
 
 export const dynamic = "force-dynamic";
@@ -72,7 +73,10 @@ export async function GET(req: NextRequest) {
     // ORD-1710: a backer shows by Farcaster name by default, a private backer as "user #N",
     // and a wallet, email or FID never shows (lib/public-backers.ts).
     const publicBackers = ((backerRows as HearthBacker[]) ?? []).filter((b) => byId.has(b.hearth_id));
-    const backerLabels = await publicBackerLabels(publicBackers.map((b) => b.backer_id));
+    const backerLabels = await publicBackerLabels(
+      publicBackers.map((b) => b.backer_id),
+      await viewerIds(claims),
+    );
     for (const b of (backerRows as HearthBacker[]) ?? []) {
       const c = byId.get(b.hearth_id);
       if (!c) continue; // not public

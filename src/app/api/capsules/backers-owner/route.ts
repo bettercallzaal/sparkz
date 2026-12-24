@@ -4,7 +4,7 @@ import { ok, badRequest, serverError } from "@/lib/http";
 import { requireHearthOwner } from "@/lib/auth";
 import { activityLabels } from "@/lib/activity";
 import { sessionClaims } from "@/lib/session";
-import { viewerIdentity } from "@/lib/moderation";
+import { viewerIds } from "@/lib/profile-privacy-server";
 import { backerStats, type StatRow } from "@/lib/backer-stats";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
     if (error) throw error;
     const rows = (data as (StatRow & { id: string })[]) ?? [];
 
-    const labels = await activityLabels(rows.slice(0, 50).map((r) => r.backer_id), viewerIdentity(sessionClaims(req)));
+    const labels = await activityLabels(rows.slice(0, 50).map((r) => r.backer_id), await viewerIds(sessionClaims(req)));
     return ok({
       stats: backerStats(rows),
       backers: rows.slice(0, 50).map((r) => ({

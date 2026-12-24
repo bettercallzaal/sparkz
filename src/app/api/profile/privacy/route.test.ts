@@ -5,14 +5,18 @@ import { SESSION_COOKIE, mintAddressSession } from "@/lib/session";
 import { setServiceClientForTests } from "@/lib/supabase/server";
 import { fakeClient, type FakeTables } from "@/lib/db/fake-client";
 
-// Wallet sessions only, so no Farcaster read leaves the test.
+// Wallet sessions only, and the nickname lookup is stubbed, so no Farcaster read leaves the test.
+globalThis.fetch = (async (input: string | URL | Request) =>
+  String(input instanceof Request ? input.url : input).includes("userNameProofByName")
+    ? new Response("{}", { status: 404 })
+    : new Response("{}", { status: 200 })) as typeof fetch;
 const ME = "0x1111111111111111111111111111111111111111";
 const OTHER = "0x2222222222222222222222222222222222222222";
 let tables: FakeTables;
 
 beforeEach(() => {
   process.env.SPARKZ_SESSION_SECRET = "test-only-session-secret-0123456789abcdef";
-  tables = { profiles: [], wallet_visibility: [] };
+  tables = { profiles: [], wallet_visibility: [], account_identities: [] };
   setServiceClientForTests(fakeClient(tables));
 });
 

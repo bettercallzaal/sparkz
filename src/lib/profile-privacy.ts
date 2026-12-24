@@ -50,6 +50,14 @@ export function canSee(rel: Relationship, levels: readonly Visibility[]): boolea
 // The same words maskBacker uses (lib/sanitize.ts), so every surface reads alike.
 export const HIDDEN_PERSON = "a supporter";
 
+// Names that would read as one of the site's own labels ("a supporter", "user #5",
+// "Farcaster fid 1") or as Sparkz itself, however they are spaced. ENS names and other
+// people's Farcaster usernames are refused in /api/profile/privacy, which knows the caller.
+export function isReservedNickname(nickname: string): boolean {
+  const plain = nickname.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return /^(a)?supporter$|^user\d+$|^(farcaster)?fid\d+$/.test(plain) || plain.includes("sparkz");
+}
+
 // 2 to 32 characters, letters, digits, spaces, dot, dash and underscore, starting with a
 // letter or digit. Nothing that reads as a wallet ("0x...") or a handle ("@...").
 export const nicknameSchema = z
@@ -58,7 +66,8 @@ export const nicknameSchema = z
   .min(2)
   .max(32)
   .regex(/^[A-Za-z0-9][A-Za-z0-9 ._-]*$/, "Use letters, numbers, spaces, dots, dashes or underscores.")
-  .refine((s) => !/^0x/i.test(s), "A nickname cannot look like a wallet address.");
+  .refine((s) => !/^0x/i.test(s), "A nickname cannot look like a wallet address.")
+  .refine((s) => !isReservedNickname(s), "That nickname is reserved.");
 
 // A lowercased 0x address, or null.
 export function normalizeAddress(value: string): string | null {

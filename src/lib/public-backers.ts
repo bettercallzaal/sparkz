@@ -1,7 +1,8 @@
-import { backerFid, linkedFids } from "./activity";
+import { backerFid } from "./activity";
+import { linkedBackerIds } from "./backer-ids";
 import { getProfile } from "./hypersnap";
-import { privacyRows, privateLabel, SUPPORTER, type PrivacyRow } from "./backer-privacy-rows";
-import { visibleNicknames } from "./profile-privacy-server";
+import { personPrivateRow, privacyRows, privateLabel, SUPPORTER, type PrivacyRow } from "./backer-privacy-rows";
+import { visibleNicknames, type Viewer } from "./profile-privacy-server";
 
 // ORD-1710, Zaal 10 Dec 2026: Sparkz is not private by default. On public surfaces (the
 // Hearth page Backers tab, the live activity feed) a backer shows by their Farcaster name.
@@ -28,35 +29,46 @@ export function publicBackerLabel(
   return SUPPORTER;
 }
 
-// Labels for many backer ids at once. If the privacy read fails, every backer shows as
-// "a supporter" (fail closed: a private person is never named because a read failed).
-// viewer: the signed-in person id, or null; it decides which nicknames are visible. A
+// Labels for many backer ids at once, each judged across all of that person's linked ids:
+// private on any of them is private on all, under one number (the lowest). If the linked
+// ids or the privacy rows can't be read, every backer shows as "a supporter" (fail closed:
+// a private person is never named because a read failed).
+// viewer: every id of the person looking, which decides which nicknames are visible. A
 // failed nickname read only means the @name shows, as it would with no nickname.
 export async function publicBackerLabels(
   backerIds: readonly string[],
-  viewer: string | null = null,
+  viewer: Viewer = null,
 ): Promise<Map<string, string>> {
   const ids = [...new Set(backerIds)];
-  let privacy: Map<string, PrivacyRow>;
+  let linked: Map<string, string[]>;
+  let rows: Map<string, PrivacyRow>;
   try {
-    privacy = await privacyRows(ids);
+    linked = await linkedBackerIds(ids);
+    rows = await privacyRows([...new Set([...linked.values()].flat())]);
   } catch (err) {
     console.warn("public-backers: privacy read failed, every backer shows as 'a supporter'", err);
     return new Map(ids.map((id) => [id, SUPPORTER]));
   }
-  const named = ids.filter((id) => !privacy.get(id)?.private);
-  const [linked, nicknames] = await Promise.all([
-    linkedFids(named),
-    visibleNicknames(viewer, named).catch((err) => {
-      console.warn("public-backers: nickname read failed, backers show by Farcaster name", err);
-      return new Map<string, string>();
-    }),
-  ]);
+  const privacy = new Map<string, PrivacyRow>();
   const fidOf = new Map<string, number>();
-  for (const id of named) {
-    const fid = backerFid(id) ?? linked.get(id) ?? null;
+  for (const id of ids) {
+    const person = linked.get(id) ?? [id];
+    const hidden = personPrivateRow(id, person, rows);
+    if (hidden) {
+      privacy.set(id, hidden);
+      continue;
+    }
+    const fid = backerFid(id) ?? person.map(backerFid).find((f) => f !== null) ?? null;
     if (fid !== null) fidOf.set(id, fid);
   }
+  const nicknames = await visibleNicknames(
+    viewer,
+    ids.filter((id) => !privacy.has(id)),
+    linked,
+  ).catch((err) => {
+    console.warn("public-backers: nickname read failed, backers show by Farcaster name", err);
+    return new Map<string, string>();
+  });
   const names = new Map<number, string>();
   await Promise.all(
     [...new Set(fidOf.values())].map(async (fid) => {

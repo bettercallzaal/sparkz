@@ -1,5 +1,5 @@
 import { maskBacker } from "./sanitize";
-import { personLabels } from "./profile-privacy-server";
+import { personLabels, type Viewer } from "./profile-privacy-server";
 import { getServiceClient } from "./supabase/server";
 
 // How a backer shows in the owner's activity list. Same as the public Hearth page
@@ -92,6 +92,6 @@ export async function linkedFids(backerIds: string[]): Promise<Map<string, numbe
 // or wallet linked to Farcaster, shows as its @username. ORD-1176: a nickname comes first
 // when this viewer may see it, and a wallet shows only when its owner made it visible to
 // this viewer. A private backer is "user #N" (lib/profile-privacy-server.ts personLabels).
-export async function activityLabels(backerIds: string[], viewer: string | null): Promise<Map<string, string>> {
+export async function activityLabels(backerIds: string[], viewer: Viewer): Promise<Map<string, string>> {
   return personLabels(viewer, backerIds, await linkedFids(backerIds));
 }

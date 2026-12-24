@@ -104,7 +104,7 @@ export default function ProfilePrivacy({ farcasterName }: { farcasterName?: stri
 
       <LevelPicker
         label="Who sees your profile"
-        hint="Your nickname and anything below that is not Private."
+        hint="Covers your nickname and wallets. Private does not hide your Farcaster name on the Hearths you back; Private backer does."
         value={settings.visibility}
         disabled={saving}
         onChange={(visibility) => save({ visibility })}

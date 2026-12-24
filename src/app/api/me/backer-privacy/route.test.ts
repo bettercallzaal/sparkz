@@ -85,3 +85,49 @@ test("POST: a body that is not exactly { private: boolean } is refused", async (
   assert.equal(extra.status, 400);
   assert.equal(rows.length, 0);
 });
+
+// A fake database that also plays the number sequence, with one account linking a
+// Farcaster id and a wallet.
+function linkedAccount(wallet: string) {
+  const base = fakeClient({
+    backer_privacy: rows,
+    account_identities: [
+      { account_id: ACCOUNT, provider: "farcaster", subject: "42" },
+      { account_id: ACCOUNT, provider: "wallet", subject: wallet },
+    ],
+  });
+  let next = 100;
+  setServiceClientForTests({
+    from(table: string) {
+      const q = base.from(table);
+      if (table === "backer_privacy") {
+        const insert = q.insert.bind(q);
+        q.insert = (row) => insert({ public_number: row.public_number ?? next++, ...row });
+      }
+      return q;
+    },
+  });
+}
+const ACCOUNT = "66666666-6666-4666-8666-666666666666";
+
+test("POST: a Farcaster session covers linked ids it does not carry, under one number", async () => {
+  const wallet = "0x" + "ab".repeat(20);
+  linkedAccount(wallet);
+  assert.equal((await POST(request("POST", mintSession(42), { private: true }))).status, 200);
+  assert.deepEqual(rows.map((r) => r.backer_id).sort(), [wallet, `acct:${ACCOUNT}`, "fid:42"].sort());
+  assert.deepEqual([...new Set(rows.map((r) => r.public_number))], [100]);
+  assert.equal((await POST(request("POST", mintAddressSession(wallet), { private: true }))).status, 200);
+  assert.deepEqual([...new Set(rows.map((r) => r.public_number))], [100]);
+  const back = await GET(request("GET", mintAddressSession(wallet)));
+  assert.deepEqual((await back.json()).data, { private: true });
+});
+
+test("POST: a second linked id takes the number the person already has", async () => {
+  const wallet = "0x" + "ab".repeat(20);
+  linkedAccount(wallet);
+  rows.push({ backer_id: "fid:42", private: true, public_number: 7 });
+  rows.push({ backer_id: wallet, private: true, public_number: 11 });
+  assert.equal((await POST(request("POST", mintAddressSession(wallet), { private: true }))).status, 200);
+  assert.equal(rows.length, 3);
+  assert.deepEqual([...new Set(rows.map((r) => r.public_number))], [7]);
+});

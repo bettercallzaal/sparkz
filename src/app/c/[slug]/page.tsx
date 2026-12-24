@@ -13,6 +13,7 @@ import CopyButton from "@/app/_components/CopyButton";
 import OwnerBadge from "@/app/_components/OwnerBadge";
 import FollowButton from "@/app/_components/FollowButton";
 import { publicBackerLabels } from "@/lib/public-backers";
+import { viewerIds } from "@/lib/profile-privacy-server";
 import HearthActions from "@/app/_components/HearthActions";
 import PendingApprove from "@/app/_components/PendingApprove";
 import Flame from "@/app/_components/Flame";
@@ -50,7 +51,7 @@ import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
 import { canViewHearth } from "@/lib/hearth-visibility";
 import { canManageHearth } from "@/lib/can-manage";
 import { viewerBoosted } from "@/lib/boost-state";
-import { blockedOwnerOf, hearthOwnerIdentity, viewerIdentity } from "@/lib/moderation";
+import { blockedOwnerOf, hearthOwnerIdentity } from "@/lib/moderation";
 import { loadChildren, loadParent } from "@/lib/hearth-family";
 import { isTorch, litBySlug, loadLitHearths, loadTorch } from "@/lib/torches";
 import { SONGCHAINN_PARTNER, songchainnHearthSlug } from "@/lib/partner-songchainn";
@@ -249,7 +250,7 @@ export default async function HearthPage({
   }
   // ORD-1710: names by default; a private backer shows as "user #N". ORD-1176: otherwise a
   // nickname this viewer may see comes before the Farcaster name. No wallets here.
-  const backerLabels = await publicBackerLabels(backers.map((b) => b.backer_id), viewerIdentity(viewer));
+  const backerLabels = await publicBackerLabels(backers.map((b) => b.backer_id), await viewerIds(viewer));
   const oss = hearth.type === "oss" ? (hearth.metadata as OssHearthMetadata) : null;
   const fc = (hearth.metadata as { farcaster?: { fid?: number | null; username?: string | null; channel?: string | null } }).farcaster;
   const econ = (hearth.economic_config ?? {}) as {

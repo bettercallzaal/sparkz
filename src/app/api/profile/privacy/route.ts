@@ -4,11 +4,20 @@ import { z } from "zod";
 import { getServiceClient } from "@/lib/supabase/server";
 import { sessionClaims } from "@/lib/session";
 import { viewerIdentity } from "@/lib/moderation";
+import { privateNoStore } from "@/lib/blocked-by-owner";
+import { getFidByName, getNodeInfo, getProfile } from "@/lib/hypersnap";
+import { backerFid } from "@/lib/activity";
 import { forbidCrossSite, ok, serverError, zodError } from "@/lib/http";
-import { ownedWallets } from "@/lib/profile-privacy-server";
 import {
-  DEFAULT_PROFILE_VISIBILITY,
-  DEFAULT_WALLET_VISIBILITY,
+  isMissingTable,
+  mergeProfile,
+  ownedWallets,
+  personIds,
+  walletLevel,
+  type ProfileRow,
+  type WalletRow,
+} from "@/lib/profile-privacy-server";
+import {
   nicknameSchema,
   normalizeAddress,
   visibilitySchema,
@@ -21,8 +30,12 @@ export const dynamic = "force-dynamic";
 // own: the person id comes from the verified session, never from the request. A person
 // with no saved row reads as the defaults: no nickname, profile Public, every wallet
 // Private. Wallet addresses go only to their owner, here, so the settings can name them.
+// A person is every sign-in linked to their account: settings are read across all of those
+// ids and saved to all of them, so linking another sign-in does not lose or loosen them.
 
 const signedOut = () => NextResponse.json({ ok: false, error: "Sign in to change your privacy" }, { status: 401 });
+const refuse = (error: string, status: number) => privateNoStore(NextResponse.json({ ok: false, error }, { status }));
+const notReady = () => refuse("Privacy settings are not ready yet. Try again in a few minutes.", 503);
 
 const bodySchema = z
   .object({
@@ -35,115 +48,155 @@ const bodySchema = z
   })
   .strict();
 
-type ProfileRow = { person_id: string; nickname: string | null; visibility: string };
-type WalletRow = { address: string; visibility: string };
-
-async function readSettings(me: string, owned: string[] | null) {
+// ids: every id of the caller. Throws the database error, including "no such table".
+async function savedRows(ids: string[]) {
   const supabase = getServiceClient();
-  const [{ data: profile, error: pErr }, { data: walletRows, error: wErr }] = await Promise.all([
-    supabase.from("profiles").select("person_id, nickname, visibility").eq("person_id", me).maybeSingle(),
-    supabase.from("wallet_visibility").select("address, visibility").eq("person_id", me),
+  const [profiles, wallets] = await Promise.all([
+    supabase.from("profiles").select("person_id, nickname, visibility, updated_at").in("person_id", ids),
+    supabase.from("wallet_visibility").select("person_id, address, visibility").in("person_id", ids),
   ]);
-  if (pErr) throw pErr;
-  if (wErr) throw wErr;
-  const p = profile as ProfileRow | null;
-  const levels = new Map(((walletRows ?? []) as WalletRow[]).map((w) => [w.address, w.visibility]));
+  if (profiles.error) throw profiles.error;
+  if (wallets.error) throw wallets.error;
+  return { profiles: (profiles.data ?? []) as ProfileRow[], wallets: (wallets.data ?? []) as WalletRow[] };
+}
+
+async function readSettings(ids: string[], owned: string[] | null) {
+  const rows = await savedRows(ids);
+  const profile = mergeProfile(rows.profiles);
   return {
-    nickname: p?.nickname ?? null,
-    visibility: p?.visibility ?? DEFAULT_PROFILE_VISIBILITY,
+    nickname: profile.nickname,
+    visibility: profile.visibility,
     // Only wallets the server can prove are the caller's. Null when the Farcaster read
     // failed: the page says so instead of showing an empty list as "no wallets".
-    wallets: owned === null ? null : owned.map((address) => ({ address, visibility: levels.get(address) ?? DEFAULT_WALLET_VISIBILITY })),
+    wallets: owned === null ? null : owned.map((address) => ({ address, visibility: walletLevel(rows.wallets, address) })),
   };
+}
+
+// Whether a nickname is free for this person: not saved by someone else, and not another
+// person's Farcaster username. Null when it is; otherwise the answer to send.
+async function refusedNickname(nickname: string, ids: string[]) {
+  // Unique ignoring case (index profiles_nickname_lower_idx). The nickname charset has no
+  // LIKE wildcards except "_", which is escaped.
+  const { data, error } = await getServiceClient()
+    .from("profiles")
+    .select("person_id")
+    .ilike("nickname", nickname.replace(/_/g, "\\_"))
+    .limit(ids.length + 1);
+  if (error) throw error;
+  if (((data ?? []) as { person_id: string }[]).some((r) => !ids.includes(r.person_id))) {
+    return refuse("That nickname is taken.", 409);
+  }
+  // An ENS name is somebody's identity: only the caller's own Farcaster username may be one.
+  if (/\.eth$/i.test(nickname)) {
+    for (const id of ids) {
+      const own = backerFid(id);
+      if (own !== null && (await getProfile(own))?.username?.toLowerCase() === nickname.toLowerCase()) return null;
+    }
+    return refuse("A nickname cannot be an ENS name unless it is your Farcaster username.", 409);
+  }
+  // Only a name that could be a Farcaster username is looked up.
+  if (!/^[a-z0-9][a-z0-9-]{0,15}$/i.test(nickname)) return null;
+  const fid = await getFidByName(nickname);
+  if (fid !== null) return ids.includes(`fid:${fid}`) ? null : refuse("That is someone else's Farcaster username.", 409);
+  // No owner found and no node answering are both null. Only the first frees the name.
+  if ((await getNodeInfo()) === null) return refuse("Could not check that name right now. Try again.", 503);
+  return null;
+}
+
+// Writes the profile to every id of the person. The nickname sits on one of them (me),
+// since it is unique across rows; visibility goes on all. An undefined nickname leaves
+// the saved one where it is.
+async function saveProfile(me: string, ids: string[], nickname: string | null | undefined, visibility: string | undefined) {
+  const supabase = getServiceClient();
+  const rows = (await savedRows(ids)).profiles;
+  const level = visibility ?? mergeProfile(rows).visibility;
+  const existing = new Set(rows.map((r) => r.person_id));
+  const now = new Date().toISOString();
+  // A row of the caller's own that already holds this name has to let go of it first.
+  if (nickname) {
+    for (const r of rows) {
+      if (r.person_id === me || r.nickname?.toLowerCase() !== nickname.toLowerCase()) continue;
+      const { error } = await supabase.from("profiles").update({ nickname: null }).eq("person_id", r.person_id);
+      if (error) throw error;
+    }
+  }
+  for (const id of [me, ...ids.filter((other) => other !== me)]) {
+    const changes: Record<string, unknown> = { visibility: level, updated_at: now };
+    if (nickname !== undefined) changes.nickname = id === me ? nickname : null;
+    const write = existing.has(id)
+      ? await supabase.from("profiles").update(changes).eq("person_id", id)
+      : await supabase.from("profiles").insert({ person_id: id, nickname: null, ...changes });
+    if (write.error) return write.error;
+  }
+  return null;
 }
 
 export async function GET(req: NextRequest) {
   try {
     const claims = sessionClaims(req);
-    const me = viewerIdentity(claims);
-    if (!claims || !me) return signedOut();
-    return ok(await readSettings(me, await ownedWallets(claims)));
+    if (!claims || !viewerIdentity(claims)) return privateNoStore(signedOut());
+    const ids = await personIds(claims);
+    return privateNoStore(ok(await readSettings(ids, await ownedWallets(claims))));
   } catch (err) {
-    return serverError(err, "profile.privacy.GET");
+    if (isMissingTable(err as { code?: string })) return notReady();
+    return privateNoStore(serverError(err, "profile.privacy.GET"));
   }
 }
 
 export async function PUT(req: NextRequest) {
   const crossSite = forbidCrossSite(req);
-  if (crossSite) return crossSite;
+  if (crossSite) return privateNoStore(crossSite);
   try {
     const claims = sessionClaims(req);
     const me = viewerIdentity(claims);
-    if (!claims || !me) return signedOut();
+    if (!claims || !me) return privateNoStore(signedOut());
     const parsed = bodySchema.safeParse(await req.json().catch(() => null));
-    if (!parsed.success) return zodError(parsed.error);
+    if (!parsed.success) return privateNoStore(zodError(parsed.error));
     const input = parsed.data;
     const supabase = getServiceClient();
+    const ids = await personIds(claims);
 
     // Wallets: every one must be provably the caller's, or nothing is saved.
     let owned: string[] | null = null;
     const walletUpdates: { address: string; visibility: string }[] = [];
     if (input.wallets?.length) {
       owned = await ownedWallets(claims);
-      if (owned === null) {
-        return NextResponse.json({ ok: false, error: "Could not confirm your wallets right now. Try again." }, { status: 503 });
-      }
+      if (owned === null) return refuse("Could not confirm your wallets right now. Try again.", 503);
       for (const w of input.wallets) {
         const address = normalizeAddress(w.address);
-        if (!address || !owned.includes(address)) {
-          return NextResponse.json({ ok: false, error: "That wallet is not linked to you." }, { status: 400 });
-        }
+        if (!address || !owned.includes(address)) return refuse("That wallet is not linked to you.", 400);
         walletUpdates.push({ address, visibility: w.visibility });
       }
     }
 
     if (input.nickname !== undefined && input.nickname !== null) {
-      // Unique ignoring case (index profiles_nickname_lower_idx). The nickname charset
-      // has no LIKE wildcards except "_", which is escaped.
-      const { data: taken, error } = await supabase
-        .from("profiles")
-        .select("person_id")
-        .ilike("nickname", input.nickname.replace(/_/g, "\\_"))
-        .limit(2);
-      if (error) throw error;
-      if (((taken ?? []) as { person_id: string }[]).some((r) => r.person_id !== me)) {
-        return NextResponse.json({ ok: false, error: "That nickname is taken." }, { status: 409 });
-      }
+      const refused = await refusedNickname(input.nickname, ids);
+      if (refused) return refused;
     }
 
     if (input.nickname !== undefined || input.visibility !== undefined) {
-      const { data: existing, error } = await supabase.from("profiles").select("person_id").eq("person_id", me).maybeSingle();
+      const error = await saveProfile(me, ids, input.nickname, input.visibility);
+      if (error?.code === "23505") return refuse("That nickname is taken.", 409);
       if (error) throw error;
-      const now = new Date().toISOString();
-      const changes: Record<string, unknown> = { updated_at: now };
-      if (input.nickname !== undefined) changes.nickname = input.nickname;
-      if (input.visibility !== undefined) changes.visibility = input.visibility;
-      const write = existing
-        ? await supabase.from("profiles").update(changes).eq("person_id", me)
-        : await supabase.from("profiles").insert({ person_id: me, nickname: null, visibility: DEFAULT_PROFILE_VISIBILITY, ...changes });
-      if (write.error?.code === "23505") {
-        return NextResponse.json({ ok: false, error: "That nickname is taken." }, { status: 409 });
+    }
+
+    if (walletUpdates.length) {
+      const saved = (await savedRows(ids)).wallets;
+      for (const w of walletUpdates) {
+        for (const id of ids) {
+          const now = new Date().toISOString();
+          const exists = saved.some((r) => r.person_id === id && r.address === w.address);
+          const write = exists
+            ? await supabase.from("wallet_visibility").update({ visibility: w.visibility, updated_at: now }).eq("person_id", id).eq("address", w.address)
+            : await supabase.from("wallet_visibility").insert({ person_id: id, address: w.address, visibility: w.visibility, updated_at: now });
+          if (write.error) throw write.error;
+        }
       }
-      if (write.error) throw write.error;
     }
 
-    for (const w of walletUpdates) {
-      const { data: existing, error } = await supabase
-        .from("wallet_visibility")
-        .select("address")
-        .eq("person_id", me)
-        .eq("address", w.address)
-        .maybeSingle();
-      if (error) throw error;
-      const now = new Date().toISOString();
-      const write = existing
-        ? await supabase.from("wallet_visibility").update({ visibility: w.visibility, updated_at: now }).eq("person_id", me).eq("address", w.address)
-        : await supabase.from("wallet_visibility").insert({ person_id: me, address: w.address, visibility: w.visibility, updated_at: now });
-      if (write.error) throw write.error;
-    }
-
-    return ok(await readSettings(me, owned ?? (await ownedWallets(claims))));
+    return privateNoStore(ok(await readSettings(ids, owned ?? (await ownedWallets(claims)))));
   } catch (err) {
-    return serverError(err, "profile.privacy.PUT");
+    if (isMissingTable(err as { code?: string })) return notReady();
+    return privateNoStore(serverError(err, "profile.privacy.PUT"));
   }
 }

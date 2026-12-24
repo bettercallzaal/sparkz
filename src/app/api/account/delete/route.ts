@@ -6,6 +6,7 @@ import { ok, serverError, forbidCrossSite, zodError } from "@/lib/http";
 import { sessionClaims, clearSessionCookie } from "@/lib/session";
 import { getProfile } from "@/lib/hypersnap";
 import { deleteAccounts, resolveIdentities } from "@/lib/accounts";
+import { isMissingTable } from "@/lib/profile-privacy-server";
 
 export const dynamic = "force-dynamic";
 
@@ -31,6 +32,8 @@ export const dynamic = "force-dynamic";
 //     is free text anyone can type, so it is never matched. A node that is down matches
 //     nothing there; the rest of the delete still runs;
 //   - their nickname and visibility choices (profiles, wallet_visibility, migration 0038);
+//   - backer_privacy rows (the private backer setting and its number, migration 0028) for
+//     every one of those identities, so the shared number no longer ties them together;
 //   - content_reports they filed, user_blocks they made (migration 0009), and follows in
 //     either direction (migration 0016). Blocks other people made of them stay: those are
 //     the other person's choice;
@@ -216,9 +219,9 @@ export async function POST(req: NextRequest) {
 
       // Their nickname and who-can-see choices, which also frees the nickname.
       const { error: profileErr } = await supabase.from("profiles").delete().in("person_id", identityKeys);
-      if (profileErr) throw profileErr;
+      if (profileErr && !isMissingTable(profileErr)) throw profileErr;
       const { error: walletErr } = await supabase.from("wallet_visibility").delete().in("person_id", identityKeys);
-      if (walletErr) throw walletErr;
+      if (walletErr && !isMissingTable(walletErr)) throw walletErr;
     }
 
     // Sparks they lit stay on their Hearth; only the link to the person goes.
@@ -238,6 +241,11 @@ export async function POST(req: NextRequest) {
         .eq("id", h.id);
       if (error) throw error;
     }
+
+    // The private backer setting of every identity. Before the accounts go, so a failed
+    // delete can be retried while the identities are still linked.
+    const { error: privacyErr } = await supabase.from("backer_privacy").delete().in("backer_id", identityKeys);
+    if (privacyErr) throw privacyErr;
 
     // The accounts and their sign-in identities, last, once nothing above failed.
     await deleteAccounts(ids.accountIds);

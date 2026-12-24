@@ -11,11 +11,14 @@ import {
   canSee,
   normalizeAddress,
   personLabel,
+  strictest,
   visibilitySchema,
   type Relationship,
   type Visibility,
 } from "@/lib/profile-privacy";
-import { privacyRows, privateLabel, SUPPORTER } from "@/lib/backer-privacy-rows";
+import { personPrivateRow, privacyRows, privateLabel, SUPPORTER } from "@/lib/backer-privacy-rows";
+import { linkedBackerIds } from "@/lib/backer-ids";
+import { viewerIdentities } from "@/lib/blocked-by-owner";
 
 // A Sparkz person id: "fid:<n>", a lowercased 0x address or "acct:<uuid>". Handles and
 // emails stored as backer ids are not people with settings.
@@ -30,58 +33,160 @@ function asVisibility(v: unknown, missing: Visibility): Visibility {
   return parsed.success ? parsed.data : "private";
 }
 
-// How the viewer stands to each person, in four batched reads. A signed-out viewer is a
-// stranger to everyone.
-export async function relationships(viewer: string | null, ids: readonly string[]): Promise<Map<string, Relationship>> {
-  const people = [...new Set(ids.filter(isPersonId))];
-  const out = new Map<string, Relationship>(people.map((id) => [id, { ...STRANGER, isOwner: id === viewer }]));
-  if (!viewer || people.length === 0) return out;
+// Migration 0038 goes live by its own job, so the site can be up before the tables are.
+// 42P01 is Postgres' "no such table"; PostgREST reports PGRST205.
+export function isMissingTable(error: { code?: string } | null | undefined): boolean {
+  return error?.code === "42P01" || error?.code === "PGRST205";
+}
+
+// Every id of the signed-in person: the session's own and every sign-in linked to their
+// Sparkz account. Settings and blocks are kept by id, so both work on the whole list.
+// Empty when signed out. Throws when the linked ids cannot be read.
+export async function personIds(claims: SessionClaims | null): Promise<string[]> {
+  const mine = viewerIdentities(claims);
+  if (mine.length === 0) return [];
+  return [...new Set([...(await linkedBackerIds(mine)).values()].flat())];
+}
+
+// Who is looking: every id of one person, a single id, null when signed out, or "unknown"
+// when their linked ids could not be read (then no nickname shows, since a block on one of
+// the unread ids could not be checked).
+export type Viewer = readonly string[] | string | null | "unknown";
+
+export async function viewerIds(claims: SessionClaims | null): Promise<Viewer> {
+  try {
+    return await personIds(claims);
+  } catch (err) {
+    console.warn("profile-privacy: viewer's linked ids unread, no nickname shows", err);
+    return "unknown";
+  }
+}
+
+function idList(viewer: Viewer): string[] {
+  if (viewer === null || viewer === "unknown") return [];
+  return typeof viewer === "string" ? [viewer] : [...viewer];
+}
+
+const BATCH = 200;
+
+function batches<T>(list: readonly T[]): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += BATCH) out.push(list.slice(i, i + BATCH));
+  return out;
+}
+
+// How the viewer stands to each person, in four batched reads. Both sides are whole
+// people: a follow or a block on any of their ids counts. members: every id of each
+// person asked about. A signed-out viewer is a stranger to everyone.
+export async function relationships(
+  viewer: Viewer,
+  members: ReadonlyMap<string, readonly string[]>,
+): Promise<Map<string, Relationship>> {
+  const me = idList(viewer);
+  const mine = new Set(me);
+  const out = new Map<string, Relationship>(
+    [...members].map(([id, person]) => [id, { ...STRANGER, isOwner: person.some((p) => mine.has(p)) }]),
+  );
+  if (me.length === 0 || out.size === 0) return out;
   const supabase = getServiceClient();
-  const [outgoing, incoming, blockedByMe, blockedMe] = await Promise.all([
-    supabase.from("follows").select("followee_id").eq("follower_id", viewer).in("followee_id", people),
-    supabase.from("follows").select("follower_id").eq("followee_id", viewer).in("follower_id", people),
-    supabase.from("user_blocks").select("blocked_id").eq("blocker_id", viewer).in("blocked_id", people),
-    supabase.from("user_blocks").select("blocker_id").eq("blocked_id", viewer).in("blocker_id", people),
-  ]);
-  for (const r of [outgoing, incoming, blockedByMe, blockedMe]) if (r.error) throw r.error;
-  const iFollow = new Set(((outgoing.data ?? []) as { followee_id: string }[]).map((r) => r.followee_id));
-  const followsMe = new Set(((incoming.data ?? []) as { follower_id: string }[]).map((r) => r.follower_id));
-  const blocked = new Set([
-    ...((blockedByMe.data ?? []) as { blocked_id: string }[]).map((r) => r.blocked_id),
-    ...((blockedMe.data ?? []) as { blocker_id: string }[]).map((r) => r.blocker_id),
-  ]);
-  for (const id of people) {
+  const iFollow = new Set<string>();
+  const followsMe = new Set<string>();
+  const blocked = new Set<string>();
+  for (const batch of batches([...new Set([...members.values()].flat())])) {
+    const [outgoing, incoming, blockedByMe, blockedMe] = await Promise.all([
+      supabase.from("follows").select("followee_id").in("follower_id", me).in("followee_id", batch),
+      supabase.from("follows").select("follower_id").in("followee_id", me).in("follower_id", batch),
+      supabase.from("user_blocks").select("blocked_id").in("blocker_id", me).in("blocked_id", batch),
+      supabase.from("user_blocks").select("blocker_id").in("blocked_id", me).in("blocker_id", batch),
+    ]);
+    for (const r of [outgoing, incoming, blockedByMe, blockedMe]) if (r.error) throw r.error;
+    for (const r of (outgoing.data ?? []) as { followee_id: string }[]) iFollow.add(r.followee_id);
+    for (const r of (incoming.data ?? []) as { follower_id: string }[]) followsMe.add(r.follower_id);
+    for (const r of (blockedByMe.data ?? []) as { blocked_id: string }[]) blocked.add(r.blocked_id);
+    for (const r of (blockedMe.data ?? []) as { blocker_id: string }[]) blocked.add(r.blocker_id);
+  }
+  for (const [id, person] of members) {
     out.set(id, {
-      isOwner: id === viewer,
-      isFriend: iFollow.has(id) && followsMe.has(id),
-      blocked: blocked.has(id),
+      ...(out.get(id) ?? STRANGER),
+      isFriend: person.some((p) => iFollow.has(p)) && person.some((p) => followsMe.has(p)),
+      blocked: person.some((p) => blocked.has(p)),
     });
   }
   return out;
 }
 
-type ProfileRow = { person_id: string; nickname: string | null; visibility: string };
-type WalletRow = { person_id: string; address: string; visibility: string };
+export type ProfileRow = { person_id: string; nickname: string | null; visibility: string; updated_at?: string | null };
+export type WalletRow = { person_id: string; address: string; visibility: string };
 
-const BATCH = 200;
-
-// The nicknames this viewer may see, by person id (nickname set, profile visible to them).
-export async function visibleNicknames(viewer: string | null, ids: readonly string[]): Promise<Map<string, string>> {
-  const people = [...new Set(ids.filter(isPersonId))];
-  const out = new Map<string, string>();
-  for (let i = 0; i < people.length; i += BATCH) {
-    const batch = people.slice(i, i + BATCH);
+// The rows saved under any of these ids. No table yet (before 0038) reads as no rows.
+export async function profileRows(ids: readonly string[]): Promise<ProfileRow[]> {
+  const out: ProfileRow[] = [];
+  for (const batch of batches(ids)) {
     const { data, error } = await getServiceClient()
       .from("profiles")
-      .select("person_id, nickname, visibility")
+      .select("person_id, nickname, visibility, updated_at")
       .in("person_id", batch);
+    if (isMissingTable(error)) return [];
     if (error) throw error;
-    const named = ((data ?? []) as ProfileRow[]).filter((p) => p.nickname);
-    const rels = await relationships(viewer, named.map((p) => p.person_id));
-    for (const p of named) {
-      const level = asVisibility(p.visibility, DEFAULT_PROFILE_VISIBILITY);
-      if (p.nickname && canSee(rels.get(p.person_id) ?? STRANGER, [level])) out.set(p.person_id, p.nickname);
-    }
+    out.push(...((data ?? []) as ProfileRow[]));
+  }
+  return out;
+}
+
+export async function walletRows(ids: readonly string[]): Promise<WalletRow[]> {
+  const out: WalletRow[] = [];
+  for (const batch of batches(ids)) {
+    const { data, error } = await getServiceClient()
+      .from("wallet_visibility")
+      .select("person_id, address, visibility")
+      .in("person_id", batch);
+    if (isMissingTable(error)) return [];
+    if (error) throw error;
+    out.push(...((data ?? []) as WalletRow[]));
+  }
+  return out;
+}
+
+// One person's profile from the rows under all their ids (they may have saved under one
+// sign-in before linking another): the newest nickname, and the strictest visibility.
+export function mergeProfile(rows: readonly ProfileRow[]): { nickname: string | null; visibility: Visibility } {
+  const named = rows.filter((r) => r.nickname).sort((a, b) => String(b.updated_at ?? "").localeCompare(String(a.updated_at ?? "")));
+  return {
+    nickname: named[0]?.nickname ?? null,
+    visibility: rows.length
+      ? strictest(rows.map((r) => asVisibility(r.visibility, DEFAULT_PROFILE_VISIBILITY)))
+      : DEFAULT_PROFILE_VISIBILITY,
+  };
+}
+
+// The strictest level saved for this wallet under any of the person's ids.
+export function walletLevel(rows: readonly WalletRow[], address: string): Visibility {
+  const own = rows.filter((r) => r.address === address);
+  return own.length ? strictest(own.map((r) => asVisibility(r.visibility, DEFAULT_WALLET_VISIBILITY))) : DEFAULT_WALLET_VISIBILITY;
+}
+
+// Each person asked about with every id that is theirs.
+function membersOf(people: readonly string[], linked: ReadonlyMap<string, readonly string[]>): Map<string, string[]> {
+  return new Map(people.map((id) => [id, [...new Set([id, ...(linked.get(id) ?? [])])].filter(isPersonId)]));
+}
+
+// The nicknames this viewer may see, by person id (nickname set, profile visible to them).
+// linked: every id of each person, when the caller has already read it.
+export async function visibleNicknames(
+  viewer: Viewer,
+  ids: readonly string[],
+  linked?: ReadonlyMap<string, readonly string[]>,
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const people = [...new Set(ids.filter(isPersonId))];
+  if (viewer === "unknown" || people.length === 0) return out;
+  const members = membersOf(people, linked ?? (await linkedBackerIds(people)));
+  const rows = await profileRows([...new Set([...members.values()].flat())]);
+  if (rows.length === 0) return out;
+  const rels = await relationships(viewer, members);
+  for (const [id, person] of members) {
+    const profile = mergeProfile(rows.filter((r) => person.includes(r.person_id)));
+    if (profile.nickname && canSee(rels.get(id) ?? STRANGER, [profile.visibility])) out.set(id, profile.nickname);
   }
   return out;
 }
@@ -95,7 +200,7 @@ export async function visibleNicknames(viewer: string | null, ids: readonly stri
 // "user #N" here too, and if that setting cannot be read nobody is named.
 // linked: FIDs for account and wallet ids (lib/activity.ts linkedFids).
 export async function personLabels(
-  viewer: string | null,
+  viewer: Viewer,
   ids: readonly string[],
   linked: ReadonlyMap<string, number> = new Map(),
 ): Promise<Map<string, string>> {
@@ -104,18 +209,16 @@ export async function personLabels(
   for (const id of ids) if (!isPersonId(id)) out.set(id, id.startsWith("@") ? id : "a supporter");
   if (people.length === 0) return out;
 
-  const supabase = getServiceClient();
-  const [rels, profiles, wallets] = await Promise.all([
-    relationships(viewer, people),
-    supabase.from("profiles").select("person_id, nickname, visibility").in("person_id", people),
-    supabase.from("wallet_visibility").select("person_id, address, visibility").in("person_id", people),
-  ]);
-  if (profiles.error) throw profiles.error;
-  if (wallets.error) throw wallets.error;
-  const profileOf = new Map(((profiles.data ?? []) as ProfileRow[]).map((p) => [p.person_id, p]));
-  const walletLevel = new Map(
-    ((wallets.data ?? []) as WalletRow[]).map((w) => [`${w.person_id}|${w.address}`, asVisibility(w.visibility, DEFAULT_WALLET_VISIBILITY)]),
-  );
+  let same: Map<string, string[]>;
+  try {
+    same = await linkedBackerIds(people);
+  } catch (err) {
+    console.warn("profile-privacy: linked ids unread, nobody is named", err);
+    return new Map(ids.map((id) => [id, SUPPORTER]));
+  }
+  const members = membersOf(people, same);
+  const all = [...new Set([...members.values()].flat())];
+  const [rels, profiles, wallets] = await Promise.all([relationships(viewer, members), profileRows(all), walletRows(all)]);
 
   const fidOf = (id: string): number | null => {
     const m = /^fid:(\d+)$/.exec(id);
@@ -132,20 +235,22 @@ export async function personLabels(
   );
 
   for (const id of people) {
+    const person = members.get(id) ?? [id];
     const rel = rels.get(id) ?? STRANGER;
-    const profile = profileOf.get(id);
-    const profileLevel = asVisibility(profile?.visibility, DEFAULT_PROFILE_VISIBILITY);
-    const nickname = profile?.nickname && canSee(rel, [profileLevel]) ? profile.nickname : null;
+    const profile = mergeProfile(profiles.filter((r) => person.includes(r.person_id)));
+    const nickname = viewer !== "unknown" && profile.nickname && canSee(rel, [profile.visibility]) ? profile.nickname : null;
     // A wallet-session person is keyed by the wallet itself. That wallet shows only when
     // both the profile and the wallet's own setting let this viewer see it.
     const ownWallet = id.startsWith("0x") ? id : null;
-    const level = ownWallet ? (walletLevel.get(`${id}|${ownWallet}`) ?? DEFAULT_WALLET_VISIBILITY) : DEFAULT_WALLET_VISIBILITY;
-    const visibleWallet = ownWallet && canSee(rel, [profileLevel, level]) ? ownWallet : null;
+    const level = ownWallet ? walletLevel(wallets.filter((w) => person.includes(w.person_id)), ownWallet) : DEFAULT_WALLET_VISIBILITY;
+    const visibleWallet = ownWallet && viewer !== "unknown" && canSee(rel, [profile.visibility, level]) ? ownWallet : null;
     out.set(id, personLabel({ nickname, username: usernames.get(id) ?? null, fid: fidOf(id), visibleWallet }));
   }
   try {
-    for (const row of (await privacyRows([...new Set(ids)])).values()) {
-      if (row.private) out.set(row.backer_id, privateLabel(row));
+    const rows = await privacyRows([...new Set([...ids, ...all])]);
+    for (const id of new Set(ids)) {
+      const hidden = personPrivateRow(id, members.get(id) ?? [id], rows);
+      if (hidden) out.set(id, privateLabel(hidden));
     }
   } catch (err) {
     console.warn("profile-privacy: private-backer read failed, nobody is named", err);

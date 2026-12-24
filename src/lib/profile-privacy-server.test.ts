@@ -80,3 +80,13 @@ test("a private backer is user #N in the owner's view too", async () => {
   tables.backer_privacy = [{ backer_id: OWNER, private: true, public_number: 9 }];
   assert.equal((await personLabels(FRIEND, [OWNER])).get(OWNER), "user #9");
 });
+
+test("owner view: private backer on a linked id covers the wallet backing too", async () => {
+  const account = "44444444-4444-4444-8444-444444444444";
+  tables.account_identities = [
+    { account_id: account, provider: "wallet", subject: OWNER },
+    { account_id: account, provider: "farcaster", subject: "7000" },
+  ];
+  tables.backer_privacy = [{ backer_id: "fid:7000", private: true, public_number: 4 }];
+  assert.equal((await personLabels(FRIEND, [OWNER])).get(OWNER), "user #4");
+});

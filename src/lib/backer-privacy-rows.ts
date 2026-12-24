@@ -32,3 +32,16 @@ export async function privacyRows(ids: string[]): Promise<Map<string, PrivacyRow
   }
   return out;
 }
+
+// One person's private setting across all their linked ids (lib/backer-ids.ts): private on
+// any of them is private on all, under one number (the lowest). Null when not private.
+export function personPrivateRow(
+  id: string,
+  members: readonly string[],
+  rows: ReadonlyMap<string, PrivacyRow>,
+): PrivacyRow | null {
+  const own = members.flatMap((other) => rows.get(other) ?? []);
+  if (!own.some((r) => r.private)) return null;
+  const numbers = own.map((r) => Number(r.public_number)).filter((n) => Number.isSafeInteger(n) && n > 0);
+  return { backer_id: id, private: true, public_number: numbers.length ? Math.min(...numbers) : null };
+}

@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
 import { ok, serverError } from "@/lib/http";
 import { sessionClaims } from "@/lib/session";
-import { viewerIdentity } from "@/lib/moderation";
+import { viewerIds } from "@/lib/profile-privacy-server";
 import { activityLabels } from "@/lib/activity";
 
 export const dynamic = "force-dynamic";
@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
     if (bErr) throw bErr;
 
     const typed = (rows as { id: string; hearth_id: string; backer_id: string; kind: string; created_at: string }[]) ?? [];
-    const labels = await activityLabels(typed.map((r) => r.backer_id), viewerIdentity(sessionClaims(req)));
+    const labels = await activityLabels(typed.map((r) => r.backer_id), await viewerIds(sessionClaims(req)));
     const items = typed
       .map((r) => {
         const h = byId.get(r.hearth_id);

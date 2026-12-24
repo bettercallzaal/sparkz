@@ -90,7 +90,7 @@ test("only the songchainn Hearth and Hearths it opened are in scope", async () =
   });
 });
 
-test("Hearth input: links go to songchainn.xyz, the wallet is lowercased, no extra fields", () => {
+test("Hearth input: links go to songchainn.com, the wallet is lowercased, no extra fields", () => {
   const good = {
     artist_id: "a1b2-c3",
     name: "N3M3SIS",
@@ -100,7 +100,10 @@ test("Hearth input: links go to songchainn.xyz, the wallet is lowercased, no ext
   const parsed = partnerHearthSchema.safeParse(good);
   assert.equal(parsed.success, true);
   assert.equal(parsed.success && parsed.data.owner_wallet, "0xabcdef0123456789abcdef0123456789abcdef01");
-  assert.equal(partnerHearthSchema.safeParse({ ...good, link: "https://evil.example/songchainn.xyz" }).success, false);
+  assert.equal(parsed.success && parsed.data.link, "https://www.songchainn.com/n3m3sis"); // the old address is saved as the new one
+  assert.equal(partnerHearthSchema.safeParse({ ...good, link: "https://songchainn.com/n3m3sis" }).success, true);
+  assert.equal(partnerHearthSchema.safeParse({ ...good, link: "https://songchainn.com.evil.example/n3m3sis" }).success, false);
+  assert.equal(partnerHearthSchema.safeParse({ ...good, link: "https://evil.example/songchainn.com" }).success, false);
   assert.equal(partnerHearthSchema.safeParse({ ...good, link: "http://songchainn.xyz/n3m3sis" }).success, false);
   assert.equal(partnerHearthSchema.safeParse({ ...good, owner_fid: 1 }).success, false);
   assert.equal(partnerHearthSchema.safeParse({ ...good, review: "approved" }).success, false);
@@ -140,4 +143,19 @@ test("Spark input: moment, event or token only, songchainn.xyz links, no status 
   assert.equal(partnerSparkSchema.safeParse({ ...good, status: "planned" }).success, false);
   assert.equal(partnerSparkSchema.safeParse({ ...good, chain_ref: {} }).success, false);
   assert.equal(partnerSparkSchema.safeParse({ ...good, link: "https://songchainn.xyz.evil.example/" }).success, false);
+});
+
+test("Hearth input: a picture on the old address is saved on songchainn.com; other pictures are kept", () => {
+  const good = { artist_id: "3", name: "IMan Afrikah", link: "https://songchainn.com/iman-afrikah" };
+  for (const [image, saved] of [
+    ["https://songchainn.xyz/a.png", "https://www.songchainn.com/a.png"],
+    ["https://www.songchainn.xyz./a.png?v=2", "https://www.songchainn.com/a.png?v=2"],
+    ["https://cdn.songchainn.xyz:8443/art/a.png", "https://www.songchainn.com/art/a.png"],
+    ["https://songch%61inn.xyz/a.png", "https://www.songchainn.com/a.png"],
+    ["https://images.example.com/a.png", "https://images.example.com/a.png"],
+  ]) {
+    const parsed = partnerHearthSchema.safeParse({ ...good, image });
+    assert.equal(parsed.success && parsed.data.image, saved, image);
+  }
+  assert.equal(partnerHearthSchema.safeParse({ ...good, image: "http://songchainn.xyz/a.png" }).success, false);
 });

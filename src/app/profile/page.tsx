@@ -2,8 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { SignInButton } from "@farcaster/auth-kit";
-import { useViewer, useViewerProfile } from "@/lib/view-as";
+import { refreshMe, useViewer, useViewerProfile } from "@/lib/view-as";
 import { ViewAsSwitcher } from "@/app/_components/ViewAs";
 import Flame from "@/app/_components/Flame";
 import YourSparks from "@/app/_components/YourSparks";
@@ -14,6 +13,7 @@ import FollowLists from "@/app/_components/FollowLists";
 import TermsNote from "@/app/_components/TermsNote";
 import ReviewCodeBox from "@/app/_components/ReviewCodeBox";
 import OtherSignIn from "@/app/_components/OtherSignIn";
+import FarcasterSignIn from "@/app/_components/FarcasterSignIn";
 import WalletSignIn from "@/app/_components/WalletSignIn";
 import { signInResultIsError, signInResultMessage } from "@/lib/sign-in-results";
 import { REVIEW_ADDRESS } from "@/lib/review-address";
@@ -23,7 +23,6 @@ import {
   currentAddress,
   currentFid,
   exchangeSiwf,
-  fetchNonce,
   inMiniApp,
   miniAppSignIn,
   reviewSignInOn,
@@ -97,7 +96,10 @@ export default function ProfilePage() {
     setSignInError(null);
     try {
       const verified = await miniAppSignIn();
-      if (verified) setServerFid(verified);
+      if (verified) {
+        setServerFid(verified);
+        void refreshMe();
+      }
       else setSignInError("Sign-in could not be verified. Try again.");
     } catch {
       setSignInError("Sign-in was cancelled.");
@@ -198,6 +200,7 @@ export default function ProfilePage() {
               <p className="mb-4 text-sm text-muted">Sign in with your wallet. No wallet? Pick another way below.</p>
               <WalletSignIn
                 onSignedIn={() => {
+                  void refreshMe();
                   currentAddress().then(setServerAddress).catch(() => setServerAddress(null));
                 }}
               />
@@ -206,26 +209,22 @@ export default function ProfilePage() {
           {signInError && <p className="mt-3 text-sm text-red-400">{signInError}</p>}
           <OtherSignIn mode="signin" />
           {!miniApp && (
-            <details className="mt-4 text-sm">
-              <summary className="cursor-pointer text-muted">Or sign in with Farcaster</summary>
-              <div className="mt-3">
-                <SignInButton
-                  nonce={fetchNonce}
-                  onSuccess={async (res) => {
-                    setSignInError(null);
-                    if (!res.message || !res.signature) return;
-                    const verified = await exchangeSiwf(res.message, res.signature);
-                    setServerFid(verified);
-                    if (!verified) setSignInError("Sign-in could not be verified. Try again.");
-                  }}
-                />
-              </div>
-            </details>
+            <FarcasterSignIn
+              onSignedIn={async (res) => {
+                setSignInError(null);
+                if (!res.message || !res.signature) return;
+                const verified = await exchangeSiwf(res.message, res.signature);
+                setServerFid(verified);
+                if (verified) void refreshMe();
+                else setSignInError("Sign-in could not be verified. Try again.");
+              }}
+            />
           )}
           <TermsNote action="signing in" />
           {reviewOn && (
             <ReviewCodeBox
               onSignedIn={() => {
+                void refreshMe();
                 currentAddress().then(setServerAddress).catch(() => setServerAddress(null));
               }}
             />

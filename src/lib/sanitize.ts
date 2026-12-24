@@ -34,6 +34,22 @@ export const PUBLIC_HEARTH_META_KEYS = [
   "stars",
 ] as const;
 
+// The economic_config keys a public surface may show: what the Hearth page and the
+// directory read to say a Hearth has an Empire, a token or an agent. Anything else in it
+// (a pending launch transaction, a launch lock and the wallet that holds it, claim
+// times, any key added later) stays on the server until it is named here. media_kit is
+// reduced to true, since readers only ask whether one exists.
+export const PUBLIC_HEARTH_ECONOMIC_KEYS = [
+  "empire",
+  "empire_id",
+  "empire_address",
+  "empire_token_type",
+  "token",
+  "token_address",
+  "tokenization_rail",
+  "agent",
+] as const;
+
 type PublicHearthField = (typeof PUBLIC_HEARTH_FIELDS)[number];
 
 // A Hearth as a public surface sees it.
@@ -47,7 +63,7 @@ export function publicHearth<T extends { metadata: Hearth["metadata"] }>(
   const src = c as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   for (const field of PUBLIC_HEARTH_FIELDS) {
-    if (field !== "metadata" && Object.prototype.hasOwnProperty.call(src, field)) out[field] = src[field];
+    if (field !== "metadata" && field !== "economic_config" && Object.prototype.hasOwnProperty.call(src, field)) out[field] = src[field];
   }
   const meta = (c.metadata && typeof c.metadata === "object" ? c.metadata : {}) as Record<string, unknown>;
   const publicMeta: Record<string, unknown> = {};
@@ -55,6 +71,16 @@ export function publicHearth<T extends { metadata: Hearth["metadata"] }>(
     if (Object.prototype.hasOwnProperty.call(meta, key)) publicMeta[key] = meta[key];
   }
   out.metadata = publicMeta;
+  if (Object.prototype.hasOwnProperty.call(src, "economic_config")) {
+    const raw = src.economic_config;
+    const econ = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    const publicEcon: Record<string, unknown> = {};
+    for (const key of PUBLIC_HEARTH_ECONOMIC_KEYS) {
+      if (Object.prototype.hasOwnProperty.call(econ, key)) publicEcon[key] = econ[key];
+    }
+    if (econ.media_kit) publicEcon.media_kit = true;
+    out.economic_config = publicEcon;
+  }
   return out as Pick<T, Extract<keyof T, PublicHearthField>>;
 }
 

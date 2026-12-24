@@ -9,6 +9,10 @@
 // Owners (12 Nov 2026): Zaal is signed in on FID 19640 and owned none of the ZAO Hearths, so
 // his Home was empty and no owner tools showed. Each seeded Hearth now gets an owner, and the
 // four Hearths already live get Zaal as owner where none is set.
+//
+// ZAO CreatorZ (Zaal, 12 Dec 2026): ZAO DEVZ and the ZAO Builders Hearth are one Hearth now,
+// named ZAO CreatorZ, on the live slug zao-devz. Renaming the live row is not done here;
+// see scripts/fold-zao-devz-into-creatorz.mjs.
 
 const DRY_RUN = process.argv.includes("--dry-run");
 const ZAAL_FID = 19640; // lib/admin-identities.ts
@@ -50,8 +54,8 @@ const projects = [
     slug: "zao-devz",
     owner_fid: ZAAL_FID,
     type: "oss",
-    name: "ZAO DEVZ",
-    bio: "The builders of The ZAO. Open-source tools for artists: ZAO MixZ, the ZAO bots, ZAOresearch and more.",
+    name: "ZAO CreatorZ",
+    bio: "The builders and creators of The ZAO. Open-source tools for artists and the people who make things with them: ZAO MixZ, the ZAO bots, ZAOresearch and more.",
     status: "spark",
     economic_config: { tokenization_rail: "clanker", graduated: false },
     metadata: { entry_point: "oss", zao: true },
@@ -95,16 +99,6 @@ const projects = [
     status: "spark",
     economic_config: { tokenization_rail: "clanker", launch_via: "empire-builder", graduated: false },
     metadata: { entry_point: "culture", zao: true },
-  },
-  {
-    slug: "zao-builders",
-    owner_fid: IMAN_FID,
-    type: "oss",
-    name: "ZAO Builders",
-    bio: "The people building the ZAO protocol and its apps. Back the builders and the tools they ship.",
-    status: "spark",
-    economic_config: { tokenization_rail: "clanker", graduated: false },
-    metadata: { entry_point: "oss", zao: true },
   },
 ];
 

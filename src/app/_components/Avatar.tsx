@@ -1,6 +1,11 @@
+"use client";
+
 // Hearth avatar - a real logo when the Hearth has one (lib/hearth-logo.ts), otherwise
 // a deterministic gradient tile with the first initial. Gives every Hearth and
-// every /explore row a visual identity instead of text alone.
+// every /explore row a visual identity instead of text alone. A picture that will not
+// load (its host is down) falls back to the tile instead of a broken image.
+
+import { useState } from "react";
 
 const GRADIENTS = [
   "linear-gradient(135deg,#c084fc,#fbbf24)",
@@ -26,12 +31,14 @@ export default function Avatar({
   image?: string | null;
   className?: string;
 }) {
-  if (image) {
+  const [broken, setBroken] = useState<string | null>(null);
+  if (image && broken !== image) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={image}
         alt={name}
+        onError={() => setBroken(image)}
         className={`shrink-0 rounded-2xl bg-black/60 object-cover ${className}`}
       />
     );

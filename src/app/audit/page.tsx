@@ -31,6 +31,7 @@ const DOT: Record<GateVerdict, string> = {
 
 export default function AuditPage() {
   const [hearths, setHearths] = useState<Hearth[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [ref, setRef] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -38,10 +39,15 @@ export default function AuditPage() {
 
   const load = useCallback(async () => {
     try {
-      const all = await api<Hearth[]>("/api/capsules");
+      // The admin list: the public one carries only allowlisted metadata (lib/sanitize.ts),
+      // so it has no repo facts and no audit notes.
+      const all = await api<Hearth[]>("/api/capsules?review=all");
       setHearths(all.filter((c) => c.type === "oss"));
+      setLoaded(true);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "load failed");
+      setLoaded(false);
+      if (e instanceof ApiError && (e.status === 401 || e.status === 503)) setNeedsAuth(true);
+      else setErr(e instanceof Error ? e.message : "load failed");
     }
   }, []);
 
@@ -105,7 +111,13 @@ export default function AuditPage() {
 
       {needsAuth && (
         <section className="mb-6">
-          <AdminSignIn onSignedIn={() => setNeedsAuth(false)} />
+          <AdminSignIn
+            onSignedIn={() => {
+              setNeedsAuth(false);
+              setErr(null);
+              void load();
+            }}
+          />
         </section>
       )}
 
@@ -129,7 +141,7 @@ export default function AuditPage() {
 
       <section>
         <h2 className="mb-3 text-sm font-medium">OSS Hearth candidates</h2>
-        {hearths.length === 0 && (
+        {loaded && hearths.length === 0 && (
           <p className="text-sm text-muted">None yet. Import a repo above.</p>
         )}
         <ul className="space-y-4">

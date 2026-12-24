@@ -32,6 +32,16 @@
 
 ---
 
+## What is Sparkz?
+
+Sparkz is where ZAO people turn an idea into a real project, together.
+
+- A Spark is the idea.
+- A Hearth is the crew building it.
+- A Torch is one that grows big enough to run on its own.
+
+Outside tools like Empire Builder and POIDH just plug in.
+
 ## Sparkz in one page
 
 > **The pitch.** Every ZAO project gets a home page, a **Hearth**. People help it grow through **Sparks**: bounties, shows, drops, collabs. Every bit of help is recorded, and credit comes from peers through Respect, never from buying in. A coin is optional and comes last, launched from the Hearth when the backing is real.
@@ -55,8 +65,9 @@
 
 | Word | What it means |
 | --- | --- |
-| **Hearth** | A project's home on Sparkz: identity, people, record. Every project starts here. |
-| **Spark** | Anything that grows a Hearth: a bounty, a show, a drop, a release, a collab. |
+| **Hearth** | The crew building it, and the project's home on Sparkz: identity, people, record. Every project starts here. |
+| **Spark** | The idea, and anything that grows it: a bounty, a show, a drop, a release, a collab. |
+| **Torch** | A project that grows big enough to run on its own. |
 | **Boost** | Free support for a Hearth. No wallet needed to start. |
 | **Bounty** | A reward for a piece of work, posted on poidh from the Hearth, paid from the poster's own wallet. |
 | **Hat** | A free onchain badge for people who commit to a Hearth. |
@@ -154,8 +165,9 @@ Plain-language definitions. If a coined word shows up anywhere and you are not s
 
 | Term | In plain words |
 | --- | --- |
-| **Spark** | An event that grows a Hearth: a show, a drop, a release, a collab, a launch. A Hearth can have many. |
-| **Hearth** | Your project's home base on Sparkz - its identity, its backers, and a record of what it has made. The hub of the wheel. Every project starts here. |
+| **Spark** | The idea, and each event that grows it: a show, a drop, a release, a collab, a launch. A Hearth can have many. |
+| **Hearth** | The crew building the project, and its home base on Sparkz - its identity, its backers, and a record of what it has made. The hub of the wheel. Every project starts here. |
+| **Torch** | A project that grows big enough to run on its own. |
 | **Spoke** | A tool you connect to your Hearth (a Discord, a treasury, an Audius catalog). The Hearth is the hub; each integration is a spoke. Vendors can add their own. |
 | **Back / Boost** | To support a creator you believe in. Free - no wallet required to start. |
 | **Meme Engine** | Deprecated. It turned a cultural moment into a post and a record. Its pages are gone from the product; do not build on it. |
@@ -539,7 +551,7 @@ Full walkthrough (env vars, keys, migrations, one at a time): [SETUP.md](docs/SE
 
 > **TL;DR** Vercel auto-deploys `main`; PR-only, never push direct.
 
-Vercel + the two domains (trysparkz.com / sparkz.lol). PR-only to `main`; the GitHub integration auto-deploys on merge. Full steps: [DEPLOY.md](docs/DEPLOY.md).
+Vercel, on one domain (trysparkz.com). PR-only to `main`; the GitHub integration auto-deploys on merge. Full steps: [DEPLOY.md](docs/DEPLOY.md).
 
 ## Security
 

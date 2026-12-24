@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { BOOSTR_TRIGGER_WORDS, BOOSTR_URL, type BoostrStats } from "@/lib/boostr";
-import { filterAndSortBoostrCrew, type CrewSort } from "@/lib/boostr-crew";
+import { crewProfileHref, filterAndSortBoostrCrew, type CrewSort } from "@/lib/boostr-crew";
 import { httpsHref } from "@/lib/safe-href";
 
 // "Turn on ZAO auto-likes" (Zaal, 19 Nov 2026: the Zoostr Hearth's main ask). A link into
@@ -66,7 +66,11 @@ export default function BoostrPanel({ stats }: { stats: BoostrStats | null }) {
                   ) : (
                     <span className="h-6 w-6 shrink-0 rounded-full bg-white/10" />
                   )}
-                  <span className="min-w-0 flex-1 truncate">@{c.username}</span>
+                  {crewProfileHref(c) ? (
+                    <a href={crewProfileHref(c)!} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate hover:text-accent hover:underline">@{c.username}</a>
+                  ) : (
+                    <span className="min-w-0 flex-1 truncate">@{c.username}</span>
+                  )}
                   <span className="shrink-0 text-xs text-muted">{c.likes.toLocaleString()} likes</span>
                 </li>
               ))}

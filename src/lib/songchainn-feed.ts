@@ -1,19 +1,20 @@
 import { z } from "zod";
+import { safeAudioUrl } from "@/lib/song-audio";
+import { SONGCHAINN_SITE } from "@/lib/songchainn-site";
 
 // SONGCHAINN's live feeds, read on the server for the Hearths it lit (Zaal: "Songchain torch.
 // Is its own sparkz app"; IMan, 13 Dec 2026: the Hearths must match the artists' SONGCHAINN
 // profiles, play their songs, and show the signal of what is going on).
 //
-//   https://www.songchainn.xyz/feed/artists.json   every artist's profile
-//   https://www.songchainn.xyz/feed/<slug>.json    one artist: profile and songs
-//   https://www.songchainn.xyz/feed/signal.json    today's top 10 and the latest moments
+//   <SONGCHAINN_SITE>/feed/artists.json   every artist's profile
+//   <SONGCHAINN_SITE>/feed/<slug>.json    one artist: profile and songs
+//   <SONGCHAINN_SITE>/feed/signal.json    today's top 10 and the latest moments
 //
 // Everything in them is outside data, so it is parsed with Zod, pictures must be https, and
-// every link and player address is rebuilt here from checked slugs on songchainn.xyz, never
+// every player address is rebuilt here from checked slugs on SONGCHAINN's own site, never
 // taken as sent. A failed read gives null and the page leaves the section out: nothing is
 // ever shown as zero or empty because a read failed. No key, no env var, no database.
 
-export const SONGCHAINN_SITE = "https://www.songchainn.xyz";
 const REVALIDATE_SECONDS = 120;
 const TIMEOUT_MS = 4000;
 
@@ -49,6 +50,8 @@ const songSchema = z.object({
   artist_slug: slug,
   song_slug: slug,
   artwork: picture,
+  /** The song file, when it is on SONGCHAINN's R2 storage; null plays in SONGCHAINN's player. */
+  audio_url: z.unknown().transform(safeAudioUrl),
   plays: count,
   supporters: count,
 });
@@ -93,18 +96,9 @@ export type ScTopSong = z.infer<typeof topSchema>;
 export type ScMoment = z.infer<typeof momentSchema>;
 export type ScSignal = z.infer<typeof signalFeedSchema>;
 
-/** The song's own page on SONGCHAINN, where a fan can back it. */
-export function songPageUrl(s: { artist_slug: string; song_slug: string }): string {
-  return `${SONGCHAINN_SITE}/${s.artist_slug}/${s.song_slug}`;
-}
-
 /** SONGCHAINN's player for one song, the same address lib/embeds/providers.ts allows. */
 export function songEmbedUrl(s: { artist_slug: string; song_slug: string }): string {
   return `${SONGCHAINN_SITE}/embed/${s.artist_slug}/${s.song_slug}`;
-}
-
-export function artistPageUrl(a: { slug: string }): string {
-  return `${SONGCHAINN_SITE}/${a.slug}`;
 }
 
 /** 1234 -> "1.2K", the way streams are shown on SONGCHAINN. */
@@ -179,12 +173,18 @@ export async function loadListenArtists(openHearths: ReadonlySet<string>, fetche
     .sort((a, b) => b.plays - a.plays);
   const feeds = await Promise.all(open.map((a) => loadScArtist(a.slug, fetcher)));
   if (open.length > 0 && feeds.every((f) => f === null)) return null;
+  // A song shared by two artists shows once, on the first row it makes. It is marked seen
+  // only once it is in a row, so one that missed an earlier artist's top LISTEN_PER_ARTIST
+  // still shows on the next artist's row.
   const seen = new Set<string>();
   return open.flatMap((a, i) => {
-    const songs = [...(feeds[i]?.songs ?? [])]
-      .sort((x, y) => y.plays - x.plays)
-      .filter((s) => !seen.has(s.id) && seen.add(s.id))
-      .slice(0, LISTEN_PER_ARTIST);
+    const songs: ScSong[] = [];
+    for (const s of [...(feeds[i]?.songs ?? [])].sort((x, y) => y.plays - x.plays)) {
+      if (songs.length >= LISTEN_PER_ARTIST) break;
+      if (seen.has(s.id)) continue;
+      seen.add(s.id);
+      songs.push(s);
+    }
     return songs.length > 0 ? [{ name: a.name, hearth_slug: a.hearth_slug, image: a.image, plays: a.plays, songs }] : [];
   });
 }

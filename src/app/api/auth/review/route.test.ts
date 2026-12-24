@@ -1,7 +1,7 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
-import { SESSION_COOKIE, readSessionClaims } from "@/lib/session";
+import { SESSION_COOKIE, readSessionClaims, mintAddressSession } from "@/lib/session";
 import { REVIEW_ADDRESS, reviewCodeMatches, reviewSignInEnabled } from "@/lib/review-sign-in";
 import { isAdminAddress } from "@/lib/admin-identities";
 
@@ -77,4 +77,19 @@ test("the right code signs in as the fixed review identity, never an admin", asy
   assert.deepEqual(claims, { fid: null, address: REVIEW_ADDRESS });
   assert.equal(isAdminAddress(REVIEW_ADDRESS), false);
   assert.equal(SESSION_COOKIE, "sparkz_session");
+});
+
+test("a request already signed in as someone else is refused with 409 and no new session", async () => {
+  const { POST } = await import("./route");
+  const other = mintAddressSession("0x00000000000000000000000000000000000000aa");
+  assert.ok(other);
+  const r = req({ code: CODE });
+  const withSession = new NextRequest(r.url, {
+    method: "POST",
+    headers: new Headers({ ...Object.fromEntries(r.headers), cookie: `${SESSION_COOKIE}=${other}` }),
+    body: JSON.stringify({ code: CODE }),
+  });
+  const res = await POST(withSession);
+  assert.equal(res.status, 409);
+  assert.equal(sessionFrom(res), undefined);
 });

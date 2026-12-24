@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { forbidCrossSite, ok, serverError, zodError } from "@/lib/http";
 import { sessionClaims, type SessionClaims } from "@/lib/session";
-import { boosterId } from "@/lib/boost-state";
+import { boosterId, boosterIds } from "@/lib/boost-state";
 import { PARTNER_TOKEN_HEADER } from "@/lib/partner-songchainn";
 
 // Handler for POST /api/partners/songchainn/support: a signed-in person backs one SONGCHAINN
@@ -20,7 +20,10 @@ import { PARTNER_TOKEN_HEADER } from "@/lib/partner-songchainn";
 // FID, email or account id), plus their wallet when they signed in with one, so somebody who
 // backs the same song on both sites with the same wallet counts once.
 //
-//   { kind: "song" | "artist", id } -> { counted: boolean }
+//   { kind: "song" | "artist", id } -> { counted: boolean, backerIds: string[] }
+//
+// backerIds are the signed-in person's own ids, the ones this request was accepted under, so
+// the browser remembers "Backed" for them even if the account changes before it hears back.
 
 export const SONGCHAINN_SUPPORT_URL = "https://wsjhbfmzbonxmxaaassu.supabase.co/functions/v1/sparkz-support";
 
@@ -73,7 +76,7 @@ export async function handleSupport(req: NextRequest, send: Send = fetch) {
     if (res.status === 404) return NextResponse.json({ ok: false, error: "That is not on SONGCHAINN any more." }, { status: 404 });
     // A failure on SONGCHAINN's side is an error here, never a quiet success.
     if (!res.ok || json?.ok !== true) throw new Error(`songchainn support answered ${res.status}`);
-    return ok({ counted: json.counted === true });
+    return ok({ counted: json.counted === true, backerIds: boosterIds(claims) });
   } catch (err) {
     return serverError(err, "partners.songchainn.support");
   }

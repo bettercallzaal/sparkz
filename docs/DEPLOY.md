@@ -1,7 +1,6 @@
 # Sparkz - deploy (Vercel + domains)
 
-One app, three front doors routed by hostname (`src/middleware.ts`):
-`trysparkz.com` -> `/try`, `sparkz.lol` -> `/lol`, anything else -> `/`.
+One app on one domain, `trysparkz.com`. Pages are not routed by hostname.
 
 ## Env vars (set in Vercel project settings)
 
@@ -28,14 +27,13 @@ npx vercel --prod           # deploy current branch to production
 
 ```bash
 npx vercel domains add trysparkz.com
-npx vercel domains add sparkz.lol
 ```
 
 Then add the DNS records Vercel prints at your registrar (Porkbun):
 - Apex domain -> an `A` record to Vercel's IP (or `ALIAS`/`ANAME` if supported), or
 - set the nameservers to Vercel's, per the dashboard.
 
-Once DNS propagates, middleware serves the right page per host automatically.
+Once DNS propagates, the domain serves the app.
 
 ## Note on the production branch
 

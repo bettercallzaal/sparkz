@@ -5,6 +5,7 @@ import { z } from "zod";
 import { crossSiteCookie, readSignedValue, setSessionCookie } from "@/lib/session";
 import { linkTo, signInWith } from "@/lib/accounts";
 import { safeReturnPath } from "@/lib/return-path";
+import { SIGNED_IN_COOKIE } from "@/lib/sign-in-results";
 import { canonicalOrigin } from "@/lib/origin";
 import { accountSessionValue, linkClaimsFrom } from "@/lib/account-sign-in";
 import {
@@ -39,7 +40,11 @@ function finish(result: SignInResult, session?: string, next?: string | null): N
   const to = result === "ok" && session && next ? new URL(next, canonicalOrigin()) : signInResultUrl(result);
   const res = NextResponse.redirect(to, 303);
   res.cookies.set(OAUTH_STATE_COOKIE, "", crossSiteCookie(0));
-  if (session) setSessionCookie(res, session);
+  if (session) {
+    setSessionCookie(res, session);
+    // Readable by the page, so it can tell other tabs that the session changed.
+    res.cookies.set(SIGNED_IN_COOKIE, "1", { ...crossSiteCookie(5 * 60), httpOnly: false });
+  }
   return res;
 }
 

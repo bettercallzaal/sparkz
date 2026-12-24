@@ -19,6 +19,8 @@ create table if not exists rate_limit_hits (
   hit_at      timestamptz not null default now()
 );
 create index if not exists rate_limit_hits_key_hit_idx on rate_limit_hits(key, hit_at);
+-- For the clean-up sweep below, which looks for old rows of any key on every call.
+create index if not exists rate_limit_hits_hit_at_idx on rate_limit_hits(hit_at);
 
 alter table rate_limit_hits enable row level security;
 

@@ -57,8 +57,6 @@ const likeLiteral = (value: string) => value.replace(/[\\%_]/g, "\\$&");
 
 type Db = ReturnType<typeof getServiceClient>;
 
-const isDuplicate = (error: { code?: string } | null) => error?.code === "23505";
-
 // The Hearth comes from the repository the PR merged into. The repository must be
 // configured in the source-controlled mapping (repo-map.mjs), and the single Hearth
 // whose repo metadata matches must carry the slug the mapping names. A repository
@@ -263,96 +261,40 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     // reuse a name. `repo` on a webhook record is this internal identity key.
     const repoKey = canonicalRepoKey(repository.id);
 
-    const { data: seen, error: seenError } = await db
-      .from("github_webhook_deliveries")
-      .select("delivery_id")
-      .eq("delivery_id", deliveryId)
-      .maybeSingle();
-    if (seenError) {
-      console.error("[sparkz:github.webhook] delivery lookup failed");
-      return NextResponse.json({ error: "Internal error" }, { status: 500 });
-    }
-    if (seen) return NextResponse.json({ ok: true, duplicate: true });
-
-    // First write wins: a later delivery for the same pull request never rewrites the record.
-    const { error } = await db.from("contribution_records").insert({
-      repo: repoKey,
-      repo_id: repository.id,
-      repo_visibility: "public",
-      pr_number: record.pr_number,
-      title: record.title,
-      url: record.url,
-      merged_at: record.merged_at,
-      operator: record.operator,
+    // The delivery log, the record and the agent row are one transaction
+    // (record_github_delivery, migration 0037). First write wins for the record.
+    const { data, error } = await db.rpc("record_github_delivery", {
+      p_delivery_id: deliveryId,
+      p_repo: repoKey,
+      p_log_repo: repo,
+      p_repo_id: repository.id,
+      p_pr_number: record.pr_number,
+      p_title: record.title,
+      p_url: record.url,
+      p_merged_at: record.merged_at,
+      p_operator: record.operator,
       // The operator is declared in the PR body. Store whether the declaration names
       // the PR author, so readers never have to treat a declared name as confirmed.
-      operator_is_author: record.operatorIsAuthor,
-      author: record.author,
-      contribution_type: record.contribution_type,
-      agent: record.agent,
-      hearth_id: hearth.id,
-      closed_issue_numbers: issueNumbers,
-      bounty_url: record.bounty_url,
-      bounty_status: record.bounty_status,
-      models: record.models,
-      process_and_skills: record.process_and_skills,
-      shareable_outputs: record.shareable_outputs,
-      non_code_work: field(pr.body, "Non-code work"),
-      provenance_missing: record.provenance_missing,
-      delivery_id: deliveryId,
+      p_operator_is_author: record.operatorIsAuthor,
+      p_author: record.author,
+      p_contribution_type: record.contribution_type,
+      p_agent: record.agent,
+      p_hearth_id: hearth.id,
+      p_closed_issue_numbers: issueNumbers,
+      p_bounty_url: record.bounty_url,
+      p_bounty_status: record.bounty_status,
+      p_models: record.models,
+      p_process_and_skills: record.process_and_skills,
+      p_shareable_outputs: record.shareable_outputs,
+      p_non_code_work: field(pr.body, "Non-code work"),
+      p_provenance_missing: record.provenance_missing,
     });
-    if (error && !isDuplicate(error)) {
-      console.error("[sparkz:github.webhook] contribution insert failed");
+    const status = (data as Array<{ status?: unknown }> | null)?.[0]?.status;
+    if (error || (status !== "recorded" && status !== "duplicate")) {
+      console.error("[sparkz:github.webhook] delivery write failed");
       return NextResponse.json({ error: "Internal error" }, { status: 500 });
     }
-    // The agent write follows the stored record, so a later delivery for the same pull
-    // request cannot name a different agent or operator. A retry after a failed agent
-    // write still completes it from the stored values.
-    let agentName = record.agent;
-    let agentOperator = record.operator;
-    let operatorIsAuthor = record.operatorIsAuthor;
-    if (error) {
-      const { data: stored, error: storedError } = await db
-        .from("contribution_records")
-        .select("agent, operator, operator_is_author, author")
-        .eq("repo", repoKey)
-        .eq("pr_number", record.pr_number)
-        .maybeSingle();
-      if (storedError || !stored) {
-        console.error("[sparkz:github.webhook] contribution lookup failed");
-        return NextResponse.json({ error: "Internal error" }, { status: 500 });
-      }
-      const row = stored as {
-        agent: string | null;
-        operator: string;
-        operator_is_author: boolean | null;
-        author: string;
-      };
-      agentName = row.agent;
-      agentOperator = row.operator;
-      // Rows written before the flag existed carry null; derive it the same way the
-      // migration backfills it.
-      operatorIsAuthor = row.operator_is_author ?? row.operator.toLowerCase() === row.author.toLowerCase();
-    }
-    // An agent row is created only when the operator is the PR author, and an existing
-    // agent row is never changed here: no operator, no payout wallet. Wallets come only
-    // from a linked Sparkz account.
-    if (agentName && operatorIsAuthor) {
-      const { error: agentError } = await db.from("agents").insert({ name: agentName, operator: agentOperator });
-      if (agentError && !isDuplicate(agentError)) {
-        console.error("[sparkz:github.webhook] agent insert failed");
-        return NextResponse.json({ error: "Internal error" }, { status: 500 });
-      }
-    }
-    // Every write above is insert-or-keep, so a retry after a partial failure repeats
-    // safely. The delivery is logged last for that reason.
-    const { error: deliveryError } = await db
-      .from("github_webhook_deliveries")
-      .insert({ delivery_id: deliveryId, repo, pr_number: record.pr_number });
-    if (deliveryError && !isDuplicate(deliveryError)) {
-      console.error("[sparkz:github.webhook] delivery log failed");
-      return NextResponse.json({ error: "Internal error" }, { status: 500 });
-    }
+    if (status === "duplicate") return NextResponse.json({ ok: true, duplicate: true });
     return NextResponse.json({ ok: true, recorded: true });
   } catch {
     console.error("[sparkz:github.webhook] request failed");

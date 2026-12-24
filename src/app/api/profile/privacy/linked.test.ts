@@ -2,6 +2,7 @@ import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { SESSION_COOKIE, mintAccountSession, mintSession } from "@/lib/session";
+import { resetMemoryLimits } from "@/lib/memory-limit";
 import { setServiceClientForTests } from "@/lib/supabase/server";
 import { fakeClient, type FakeTables } from "@/lib/db/fake-client";
 import { fakeClientWithAccountDelete } from "@/lib/db/fake-account-delete";
@@ -21,6 +22,7 @@ let namesFail = false;
 const realFetch = globalThis.fetch;
 
 beforeEach(() => {
+  resetMemoryLimits();
   process.env.SPARKZ_SESSION_SECRET = "test-only-session-secret-0123456789abcdef";
   process.env.HYPERSNAP_FALLBACK_URL = "off";
   nodeDown = false;
@@ -49,7 +51,7 @@ beforeEach(() => {
     let body: unknown = { messages: [] };
     if (u.pathname.endsWith("/v1/userNameProofByName")) {
       if (namesFail) return new Response("oops", { status: 500 });
-      const fid = name === "alice" || name === "bill0" ? SOMEONE : name === "my-name" ? ME : null;
+      const fid = ["alice", "bill0", "b0b", "d1ll", "g1ass", "sillinesssilly"].includes(name ?? "") ? SOMEONE : name === "my-name" ? ME : null;
       if (fid === null) return new Response('{"error_detail":"status: NotFound"}', { status: 400 });
       body = { fid };
     } else if (u.pathname.endsWith("/v1/userDataByFid") && Number(u.searchParams.get("fid")) === ME) {
@@ -129,13 +131,53 @@ test("a nickname cannot copy a site label, an ENS name or someone else's Farcast
   for (const nickname of ["a supp0rter", "a supporter.", "supporters", "user l0", "Farcaster fid l", "F1D 1", "5parkz", "S p a r k z", "Hearth owner", "A."]) {
     assert.equal((await PUT(req(mintSession(ME)!, "PUT", { nickname }))).status, 400, nickname);
   }
-  const copies = ["vitalik.eth.", "vitalik eth", "vitalik. eth", "vitalik.eth-", "al ice", "a l i c e", "alice.", "alice_", "alice-", "a.lice", "al1ce", "aIice", "BillO"];
+  const copies = ["vitalik.eth.", "vitalik eth", "vitalik. eth", "vitalik.eth-", "al ice", "a l i c e", "alice.", "alice_", "alice-", "a.lice", "al1ce", "aIice", "BillO", "allce", "Bob", "dill", "Glass", "si11inesssilly", "vitalik.e.th", "vitalik.et h", "Vitalik E T H"];
   for (const nickname of ["vitalik.eth", "Alice", ...copies]) {
     assert.equal((await PUT(req(mintSession(ME)!, "PUT", { nickname }))).status, 409, nickname);
   }
   assert.deepEqual(tables.profiles, []);
   assert.equal((await PUT(req(mintSession(ME)!, "PUT", { nickname: "my-name" }))).status, 200);
   assert.equal((await PUT(req(mintSession(ME)!, "PUT", { nickname: "Kenneth Beth" }))).status, 200);
+});
+
+test("a person can try only so many nicknames in ten minutes; other settings still save", async () => {
+  const { PUT } = await import("./route");
+  const go = async (body: unknown) => (await PUT(req(mintSession(ME)!, "PUT", body))).status;
+  for (let i = 0; i < 30; i++) assert.equal(await go({ nickname: `Person ${i}` }), 200);
+  assert.equal(await go({ nickname: "One More" }), 429);
+  assert.equal(await go({ visibility: "private" }), 200);
+  assert.equal(await go({ nickname: null }), 200);
+});
+
+test("rewriting the current nickname from another sign-in never brings the older one back, even when a write fails", async () => {
+  link("farcaster", String(ME));
+  link("wallet", WALLET);
+  const { PUT } = await import("./route");
+  for (const failAt of [1, 2, 0]) {
+    tables.profiles.splice(0, tables.profiles.length,
+      { person_id: `fid:${ME}`, nickname: "OldName", nickname_key: "oldname", visibility: "public", updated_at: "2026-01-01T00:00:00Z" },
+      { person_id: WALLET, nickname: "NewName", nickname_key: "newname", visibility: "public", updated_at: "2026-05-01T00:00:00Z" });
+    const base = fakeClient(tables);
+    let writes = 0;
+    setServiceClientForTests({
+      ...base,
+      from(t: string) {
+        const q = base.from(t);
+        const update = q.update.bind(q);
+        q.update = (row: Record<string, unknown>) => {
+          const u = update(row);
+          if (t === "profiles" && ++writes === failAt) u.then = (yes, no) => Promise.resolve({ data: null, error: { message: "boom", code: "XX000" } }).then(yes, no);
+          return u;
+        };
+        return q;
+      },
+    });
+    const res = await PUT(req(mintSession(ME)!, "PUT", { nickname: "Newname" }));
+    assert.equal(res.status, failAt ? 500 : 200);
+    // The key is unique in the database, so the rewrite has to land on the row that has it.
+    if (!failAt) assert.deepEqual(tables.profiles.filter((r) => r.nickname).map((r) => [r.person_id, r.nickname]), [[WALLET, "Newname"]]);
+    assert.match(String(await feedLabel()), /^new ?name backed H$/i, `write ${failAt}`);
+  }
 });
 
 test("a username lookup that fails is not read as a free name, even while the node is up", async () => {

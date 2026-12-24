@@ -72,23 +72,35 @@ export function isReservedNickname(nickname: string): boolean {
   return /^a?supporters?$|^user[0-9ols]+$|^(farcaster)?fld[0-9ols]+$|^(the)?hearthowner$/.test(key) || key.includes("sparkz");
 }
 
-// Reads as an ENS name: "name.eth", also with a space or a trailing dot.
+// Reads as an ENS name: "name.eth", also with spaces, dots or dashes in or after the "eth".
 export function looksLikeEns(nickname: string): boolean {
-  return /[ ._-]eth[ ._-]*$/i.test(nickname);
+  return /[ ._-]e[ ._-]*t[ ._-]*h[ ._-]*$/i.test(nickname);
+}
+
+const LOOKALIKES = ["0o", "1il", "5s"];
+const MAX_VARIANTS = 32;
+
+// Every way to write a name with the letters and digits that look alike. A name with more
+// than MAX_VARIANTS of them gets one change at a time, plus all digits read as letters.
+function variants(name: string): string[] {
+  const options = [...name].map((c) => LOOKALIKES.find((g) => g.includes(c)) ?? c);
+  if (options.reduce((n, o) => n * o.length, 1) <= MAX_VARIANTS) {
+    return options.reduce<string[]>((made, o) => made.flatMap((m) => [...o].map((c) => m + c)), [""]);
+  }
+  const letters = (one: string) => name.replace(/0/g, "o").replace(/1/g, one).replace(/5/g, "s");
+  const swaps = options.flatMap((o, i) => [...o].map((c) => name.slice(0, i) + c + name.slice(i + 1)));
+  return [letters("l"), letters("i"), ...swaps];
 }
 
 // The Farcaster usernames a nickname could be mistaken for: as typed, without its
-// separators, with a dash for them, and with digits, or a capital I or O inside a word, read
-// as the letter or digit they look like. Usernames are 1 to 16 of a-z, 0-9 and dash.
+// separators and with a dash for them, each with its look-alike letters and digits.
+// Usernames are 1 to 16 of a-z, 0-9 and dash. Not covered: a username with a dash where
+// the nickname has nothing.
 export function usernameLookalikes(nickname: string): string[] {
-  const typed = [nickname, nickname.replace(/(?<=[A-Za-z0-9])I/g, "l"), nickname.replace(/(?<=[A-Za-z0-9])O/g, "0")];
-  const names = typed.flatMap((t) => {
-    const n = t.toLowerCase();
-    return [n, n.replace(/[^a-z0-9]/g, ""), n.replace(/[^a-z0-9]+/g, "-").replace(/-$/, "")];
-  });
-  const letters = (n: string, one: string) => n.replace(/0/g, "o").replace(/1/g, one).replace(/5/g, "s");
-  const all = names.flatMap((n) => [n, letters(n, "l"), letters(n, "i")]);
-  return [...new Set(all)].filter((n) => /^[a-z0-9][a-z0-9-]{0,15}$/.test(n));
+  const n = nickname.toLowerCase();
+  const forms = new Set([n, n.replace(/[^a-z0-9]/g, ""), n.replace(/[^a-z0-9]+/g, "-").replace(/-$/, "")]);
+  const names = [...forms].filter((f) => /^[a-z0-9][a-z0-9-]{0,15}$/.test(f));
+  return [...new Set(names.flatMap(variants))];
 }
 
 // 2 to 32 characters, letters, digits, spaces, dot, dash and underscore, starting with a

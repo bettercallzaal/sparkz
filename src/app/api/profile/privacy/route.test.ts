@@ -2,6 +2,7 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { SESSION_COOKIE, mintAddressSession } from "@/lib/session";
+import { resetMemoryLimits } from "@/lib/memory-limit";
 import { setServiceClientForTests } from "@/lib/supabase/server";
 import { fakeClient, type FakeTables } from "@/lib/db/fake-client";
 
@@ -15,6 +16,7 @@ const OTHER = "0x2222222222222222222222222222222222222222";
 let tables: FakeTables;
 
 beforeEach(() => {
+  resetMemoryLimits();
   process.env.SPARKZ_SESSION_SECRET = "test-only-session-secret-0123456789abcdef";
   tables = { profiles: [], wallet_visibility: [], account_identities: [] };
   setServiceClientForTests(fakeClient(tables));

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getServiceClient } from "@/lib/supabase/server";
 import { sessionClaims } from "@/lib/session";
+import { memoryLimitHit } from "@/lib/memory-limit";
 import { viewerIdentity } from "@/lib/moderation";
 import { privateNoStore } from "@/lib/blocked-by-owner";
 import { getProfile, usernameOwner } from "@/lib/hypersnap";
@@ -75,6 +76,9 @@ async function readSettings(ids: string[], owned: string[] | null) {
   };
 }
 
+const NICKNAME_LIMIT = 30;
+const NICKNAME_WINDOW_MS = 10 * 60 * 1000;
+
 // Whether a nickname is free for this person: it does not look like a name saved by someone
 // else, an ENS name or another person's Farcaster username. Null when it is; otherwise the
 // answer to send.
@@ -106,10 +110,10 @@ async function refusedNickname(nickname: string, ids: string[]) {
   return null;
 }
 
-// Writes the profile to every id of the person. The nickname sits on one row only: the
-// caller's when a new one is given, else the row that already has the current one. Every
-// other row is cleared, so an older nickname cannot come back. That row is written first:
-// if a later write fails, the newest nickname is still the current one.
+// Writes the profile to every id of the person. The nickname sits on one row only: the row
+// that already has a name reading the same, else the caller's own; when no nickname is
+// given, the row with the current one. That row is written first and every other row is
+// cleared after it, so an older nickname cannot come back, not even when a write fails.
 async function saveProfile(me: string, ids: string[], nickname: string | null | undefined, visibility: string | undefined) {
   const supabase = getServiceClient();
   const rows = (await savedRows(ids)).profiles;
@@ -118,15 +122,8 @@ async function saveProfile(me: string, ids: string[], nickname: string | null | 
   const existing = new Set(rows.map((r) => r.person_id));
   const now = new Date().toISOString();
   const none = { nickname: null, nickname_key: null };
-  const holder = nickname === undefined ? (current.holder ?? me) : me;
-  // A row of the caller's own whose name has the same key has to let go of it first.
-  if (nickname) {
-    for (const r of rows) {
-      if (r.person_id === holder || !r.nickname || nicknameKey(r.nickname) !== nicknameKey(nickname)) continue;
-      const { error } = await supabase.from("profiles").update(none).eq("person_id", r.person_id);
-      if (error) throw error;
-    }
-  }
+  const sameName = nickname ? rows.find((r) => r.nickname && nicknameKey(r.nickname) === nicknameKey(nickname)) : undefined;
+  const holder = nickname === undefined ? (current.holder ?? me) : (sameName?.person_id ?? me);
   for (const id of [holder, ...ids.filter((other) => other !== holder)]) {
     const changes: Record<string, unknown> = { visibility: level, updated_at: now };
     if (id !== holder) Object.assign(changes, none);
@@ -178,6 +175,10 @@ export async function PUT(req: NextRequest) {
     }
 
     if (input.nickname !== undefined && input.nickname !== null) {
+      // Each new name asks the public Farcaster nodes about its look-alikes.
+      if (memoryLimitHit(`nickname:${me}`, NICKNAME_LIMIT, NICKNAME_WINDOW_MS)) {
+        return refuse("Too many tries. Wait a few minutes and try again.", 429);
+      }
       const refused = await refusedNickname(input.nickname, ids);
       if (refused) return refused;
     }

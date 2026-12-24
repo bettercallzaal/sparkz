@@ -67,7 +67,7 @@ begin
      or exists (
        select 1 from jsonb_array_elements(p_holder_ids) e
        where jsonb_typeof(e) <> 'string'
-          or e #>> '{}' !~ '^(fid:[1-9][0-9]{0,15}|0x[0-9a-f]{40}|acct:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$'
+          or e #>> '{}' !~ '^(fid:[1-9][0-9]{0,19}|0x[0-9a-f]{40}|acct:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$'
      ) then
     raise exception 'p_holder_ids must hold at least one identity, each a known form' using errcode = '22023';
   end if;

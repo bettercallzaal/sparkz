@@ -452,3 +452,54 @@ test("the nickname and wallet choices go, under every id the person has", async 
   assert.deepEqual(tables.profiles.map((r) => r.person_id), [`fid:${OTHER}`]);
   assert.deepEqual(tables.wallet_visibility.map((r) => r.person_id), [`fid:${OTHER}`]);
 });
+
+test("an FID session: event tickets it holds go, name included; events it set up stay without the link", async () => {
+  tables.event_tickets = [
+    { id: "e1", event_id: "ev", holder_id: `fid:${ME}`, door_name: "My Name" },
+    { id: "e2", event_id: "ev", holder_id: `fid:${OTHER}`, door_name: "Theirs" },
+  ];
+  tables.hearth_events = [
+    { id: "ev", hearth_id: THEIRS, created_by: `fid:${ME}`, name: "Night" },
+    { id: "ev2", hearth_id: THEIRS, created_by: `fid:${OTHER}`, name: "Day" },
+  ];
+  const { POST } = await import("./route");
+  assert.equal((await POST(req({ fid: ME }))).status, 200);
+  assert.deepEqual(tables.event_tickets.map((t) => t.id), ["e2"]);
+  assert.deepEqual(tables.hearth_events.map((e) => e.created_by), ["deleted", `fid:${OTHER}`]);
+});
+
+test("before migration 0036 the delete still finishes; any other ticket error stops it before the account goes", async () => {
+  // The client beforeEach set, so this test keeps working when that one gains functions.
+  const { getServiceClient } = await import("@/lib/supabase/server");
+  const base = getServiceClient() as unknown as ReturnType<typeof import("@/lib/db/fake-client").fakeClient>;
+  const failWith = (code: string, broken = ["event_tickets", "hearth_events"]) =>
+    setServiceClientForTests({
+      ...base,
+      from(t: string) {
+        const q = base.from(t);
+        if (broken.includes(t)) {
+          q.then = (yes, no) => Promise.resolve({ data: null, error: { message: "no table", code } }).then(yes, no);
+        }
+        return q;
+      },
+    });
+  const { POST } = await import("./route");
+  for (const table of ["event_tickets", "hearth_events"]) {
+    failWith("XX000", [table]);
+    assert.equal((await POST(req({ fid: ME }))).status, 500, table);
+  }
+  for (const code of ["42P01", "PGRST205"]) {
+    failWith(code);
+    assert.equal((await POST(req({ fid: ME }))).status, 200, code);
+  }
+});
+
+test("one delete takes the tickets, the nickname and wallet choices, and the private backer setting", async () => {
+  tables.event_tickets = [`fid:${ME}`, WALLET, `acct:${ACCOUNT}`, `fid:${OTHER}`].map((holder_id, i) => ({ id: `e${i}`, event_id: "ev", holder_id, door_name: "Name" }));
+  tables.backer_privacy = [{ backer_id: `fid:${ME}`, private: true }, { backer_id: `fid:${OTHER}`, private: true }];
+  const { POST } = await import("./route");
+  assert.equal((await POST(req({ account: { accountId: ACCOUNT, fid: ME, address: WALLET } }))).status, 200);
+  assert.deepEqual(tables.event_tickets.map((t) => t.holder_id), [`fid:${OTHER}`]);
+  for (const t of ["profiles", "wallet_visibility"]) assert.deepEqual(tables[t].map((r) => r.person_id), [`fid:${OTHER}`], t);
+  assert.deepEqual(tables.backer_privacy.map((r) => r.backer_id), [`fid:${OTHER}`]);
+});

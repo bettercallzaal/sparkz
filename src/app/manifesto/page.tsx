@@ -49,7 +49,7 @@ const PRINCIPLES = [
   },
   {
     n: "III",
-    headline: "Contribution earns. Watching waits.",
+    headline: "Contribution counts. Watching waits.",
     body: "The people who show up, help and share earn standing in the Hearth, and the onchain record shows who did the work. Standing comes from doing, never from buying in. This is the only model that does not corrupt the culture.",
   },
   {
@@ -70,7 +70,7 @@ const PRINCIPLES = [
   {
     n: "VII",
     headline: "Generative, not extractive. Symbiotic, not parasitic.",
-    body: "Sparkz is not designed to extract value from culture. It is designed to let culture generate value for itself. The platform earns from the same pool as the community (1% treasury), so Sparkz' incentive is always aligned with community health. A dying community is a dying platform.",
+    body: "Sparkz is not designed to extract value from culture. It is designed to let culture generate value for itself. Sparkz does well only when the community does. A dying community is a dying platform.",
   },
   {
     n: "VIII",
@@ -83,7 +83,7 @@ const WHAT_WE_ARE_NOT = [
   "A launchpad - the work is the point, not a launch",
   "A permissionless minting farm - ZAO-curated, self-serve goes through review",
   "An investment platform - a culture-backing tool, not a security",
-  "A yield product - fee share, not passive income",
+  "A passive product - standing comes from taking part",
   "An autonomous system - ZOL advises; humans decide",
 ];
 
@@ -138,7 +138,7 @@ export default function ManifestoPage() {
         <div className="text-xs font-semibold text-muted uppercase tracking-wider mb-4">
           The framing - use this language
         </div>
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="grid gap-4">
           <div className="card-solid border border-accent/20 rounded-xl p-4">
             <div className="text-xs font-semibold text-accent mb-3">Say this</div>
             <ul className="space-y-1.5 text-xs">
@@ -148,31 +148,12 @@ export default function ManifestoPage() {
                 "Back the work",
                 "Access, not speculation",
                 "Fees are set when the Hearth launches. Nothing is promised.",
-                "Contribution → points → fee share",
+                "Contribution → points → standing",
                 "Generative, not extractive",
               ].map((s) => (
                 <li key={s} className="flex gap-2">
                   <span className="text-accent shrink-0">→</span>
                   <span className="text-foreground/80">{s}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="card-solid border border-border rounded-xl p-4">
-            <div className="text-xs font-semibold text-muted mb-3">Never say</div>
-            <ul className="space-y-1.5 text-xs">
-              {[
-                "buy / invest / moon / pump",
-                "passive income / auto-payout",
-                "no claiming required",
-                "guaranteed",
-                "holders control",
-                "raise (use fund or back)",
-                "permissionless minting",
-              ].map((s) => (
-                <li key={s} className="flex gap-2">
-                  <span className="text-muted shrink-0" aria-hidden="true">-</span>
-                  <span className="text-muted">{s}</span>
                 </li>
               ))}
             </ul>

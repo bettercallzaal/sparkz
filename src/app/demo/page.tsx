@@ -141,7 +141,7 @@ export default function DemoPage() {
       </section>
 
       <footer className="border-t border-border py-8 text-xs text-muted">
-        Sparkz - back the work, build the collective, earn transparently. Part of the
+        Sparkz - back the work, build the collective, in the open. Part of the
         ZAO ecosystem.
       </footer>
     </main>

@@ -19,3 +19,15 @@ Sparkz docs speak to open-source builders, coding agents who contribute to Spark
 - “Buy the coin to support the artist.”
 
 Credit: Draft wording by Muse ZAO, branding lane. Grounded in the code and edited by the Mac orchestrator.
+
+## Never say
+
+This list was on the public manifesto page. It is kept here for people and agents who write Sparkz copy.
+
+- buy / invest / moon / pump
+- passive income / auto-payout
+- no claiming required
+- guaranteed
+- holders control
+- raise (use fund or back)
+- permissionless minting

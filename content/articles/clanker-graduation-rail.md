@@ -37,8 +37,8 @@ listing process, no manual liquidity dance.
 **Fees route into a split you already have.** Clanker lets you set reward recipients
 with fixed splits. A graduating Hearth already has an Empire treasury - a 0xSplits
 contract on Base - so the token's trading fees can flow straight into the same split
-that the tokenless Hearth was already using. Contributors, reserve, and creator keep
-their shares whether or not a token exists. That is what makes "the coin is optional"
+that the tokenless Hearth was already using. The same split
+applies whether or not a token exists. That is what makes "the coin is optional"
 true in the plumbing, not just the pitch.
 
 **Liquidity is locked, so backers are protected.** Clanker's LP is deposited to a
@@ -50,8 +50,8 @@ launching onto a rail that structurally cannot rug your backers is the point.
 
 Clanker's default reward split favors the deployer, and with an interface partner in
 the mix the split becomes creator / partner / protocol. That lines up with the Sparkz
-creator-first stance (our 1/1/98 default) rather than fighting it. Every trade then
-does double duty: it pays the creator and their contributors, and it writes more data
+creator-first stance rather than fighting it. Every trade then
+writes more data
 into the Hearth - who bought, when, at what price. The token becomes another stream
 into the moat, not a replacement for it.
 

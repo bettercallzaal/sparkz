@@ -43,4 +43,10 @@ test("updateHearthSchema refuses a fund link that is not a crowdstake fund", () 
 test("FUND_NOTE states the risk plainly and has no em dash", () => {
   assert.match(FUND_NOTE, /can be lost/);
   assert.ok(!FUND_NOTE.includes("\u2014"));
+  // Plain words: where the page opens, who runs it, who holds the money. The
+  // outside site's address stays so the visitor sees where the link goes.
+  assert.match(FUND_NOTE, /crowdstake\.fun/);
+  assert.match(FUND_NOTE, /run by someone else/);
+  assert.match(FUND_NOTE, /Sparkz does not hold the money/);
+  assert.ok(!/morpho|vault|breadchain/i.test(FUND_NOTE));
 });

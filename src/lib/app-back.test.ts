@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { APP_TABS } from "./app-tabs";
-import { BACK_WAIT_MS, goBackOrHome, showsAppBack } from "./app-back";
+import { BACK_SLOW_CHECKS, BACK_WAIT_MS, goBackOrHome, showsAppBack } from "./app-back";
 
 // The iPhone app's back arrow (ORD-2570): on every page that is not a tab, hidden on the
 // website, and a tap always goes somewhere.
@@ -37,7 +37,7 @@ test("hidden on the website: the arrow is display none unless the app marks the 
   assert.match(header, /<AppBack \/>\s*<Link href="\/"/, "just before the flame");
 });
 
-function run(opts: { moves: boolean; canGoBack?: boolean }) {
+function run(opts: { moves: boolean; canGoBack?: boolean; movesAfter?: number }) {
   let href = "https://trysparkz.com/c/x";
   const calls: string[] = [];
   const timers: { fn: () => void; ms: number }[] = [];
@@ -51,19 +51,36 @@ function run(opts: { moves: boolean; canGoBack?: boolean }) {
     canGoBack: opts.canGoBack,
     wait: (fn, ms) => timers.push({ fn, ms }),
   });
-  for (const t of timers) t.fn();
+  // Run each wait in turn; a wait may start the next one. movesAfter: the page behind
+  // is slow, and the address changes only after that many waits.
+  for (let i = 0; i < timers.length; i++) {
+    if (opts.movesAfter === i + 1) href = "https://trysparkz.com/explore";
+    timers[i].fn();
+  }
   return { calls, waits: timers.map((t) => t.ms) };
 }
 
 test("with a page behind, the arrow goes back one page and stops there", () => {
   assert.deepEqual(run({ moves: true }), { calls: ["back"], waits: [BACK_WAIT_MS] });
-  assert.deepEqual(run({ moves: true, canGoBack: true }).calls, ["back"]);
+  assert.deepEqual(run({ moves: true, canGoBack: true }), { calls: ["back"], waits: [BACK_WAIT_MS] });
+});
+
+test("a slow page behind is waited for, not replaced by Home", () => {
+  // The browser says a page is behind, and it needs a full load: 2 seconds, then it is there.
+  const slow = run({ moves: false, canGoBack: true, movesAfter: 7 });
+  assert.deepEqual(slow.calls, ["back"], "no jump Home while the page behind loads");
+  assert.equal(slow.waits.length, 7, "it stops looking once the address has changed");
+  // Where the browser cannot say, the single short wait stays as it was.
+  assert.deepEqual(run({ moves: false, movesAfter: 7 }), { calls: ["back", "home"], waits: [BACK_WAIT_MS] });
 });
 
 test("with nothing behind, the arrow goes Home: it never does nothing", () => {
   // Opened from a link or reopened on the saved page: back() changes nothing.
   assert.deepEqual(run({ moves: false }), { calls: ["back", "home"], waits: [BACK_WAIT_MS] });
-  assert.deepEqual(run({ moves: false, canGoBack: true }).calls, ["back", "home"]);
+  // The browser said a page was behind but nothing moved: Home after the longer look.
+  const stuck = run({ moves: false, canGoBack: true });
+  assert.deepEqual(stuck.calls, ["back", "home"]);
+  assert.equal(stuck.waits.length, BACK_SLOW_CHECKS);
   // The browser already says nothing is behind: straight Home, no wait.
   assert.deepEqual(run({ moves: false, canGoBack: false }), { calls: ["home"], waits: [] });
   assert.equal(BACK_WAIT_MS, 300);

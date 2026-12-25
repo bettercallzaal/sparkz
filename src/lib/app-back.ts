@@ -5,6 +5,8 @@ import { APP_TABS } from "./app-tabs";
 
 /** How long to wait for the address to change before going Home instead. */
 export const BACK_WAIT_MS = 300;
+/** How many times to look when the browser says a page of ours is behind: it may need a full load. */
+export const BACK_SLOW_CHECKS = 12;
 
 /** The arrow shows on every page that is not exactly a tab (Home, My Hearths, My Sparkz, Me). */
 export function showsAppBack(pathname: string): boolean {
@@ -19,7 +21,7 @@ export type BackDeps = {
   back: () => void;
   /** Go to Home (router.push("/")). */
   home: () => void;
-  /** False when the browser says nothing of ours is behind; undefined when it cannot say. */
+  /** False when the browser says nothing of ours is behind, true when a page is; undefined when it cannot say. */
   canGoBack?: boolean;
   wait?: (fn: () => void, ms: number) => void;
 };
@@ -27,7 +29,9 @@ export type BackDeps = {
 /**
  * Go back one page. With nothing behind (opened from a link, or reopened on the saved
  * page) going back does nothing, and history.length cannot tell, because it does not
- * shrink. So: if the address is still the same after a moment, go Home.
+ * shrink. So: if the address is still the same after a moment, go Home. When the browser
+ * says a page is behind, it looks again for a few seconds, so a slow page is not cut off
+ * by Home. It stops looking as soon as the address has changed.
  */
 export function goBackOrHome(deps: BackDeps): void {
   if (deps.canGoBack === false) {
@@ -37,7 +41,12 @@ export function goBackOrHome(deps: BackDeps): void {
   const before = deps.href();
   deps.back();
   const wait = deps.wait ?? ((fn, ms) => void setTimeout(fn, ms));
-  wait(() => {
-    if (deps.href() === before) deps.home();
-  }, BACK_WAIT_MS);
+  const look = (left: number): void => {
+    wait(() => {
+      if (deps.href() !== before) return;
+      if (left > 1) look(left - 1);
+      else deps.home();
+    }, BACK_WAIT_MS);
+  };
+  look(deps.canGoBack === true ? BACK_SLOW_CHECKS : 1);
 }

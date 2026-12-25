@@ -9,6 +9,8 @@ import { safeReturnPath } from "./return-path";
 export const LAST_PAGE_KEY = "sparkz:last-page";
 /** Set in sessionStorage on the first page of a launch, so only that page can restore. */
 export const LAUNCH_KEY = "sparkz:launched";
+/** Set in sessionStorage to the address this launch reopened, until that page is saved again. */
+export const REOPENED_KEY = "sparkz:reopened";
 export const LAST_PAGE_MAX_AGE_MS = 30 * 60 * 1000;
 
 const BASE = "https://last-page.invalid";
@@ -105,8 +107,12 @@ export type PageAction =
 /**
  * What to do on a page. Outside the app: nothing, ever. On the first page of a launch,
  * plain Home with a good saved page reopens it. Otherwise the page is saved, or the saved
- * one is forgotten: Home, a page off the allowed list and the not-found page all clear
- * it, so a deleted Hearth is not reopened again and again.
+ * one is forgotten: Home, a page off the allowed list and the not-found page all clear it.
+ *
+ * Only a page that is alive is saved. The page this launch reopened is not saved when the
+ * app arrives on it, because it may still crash; it is saved when the app goes to the
+ * background while the page is up. A page still on its loading screen is never saved from
+ * the background.
  */
 export function pageAction(ctx: {
   shell: boolean;
@@ -114,17 +120,88 @@ export function pageAction(ctx: {
   page: { pathname: string; search?: string; hash?: string };
   saved: unknown;
   notFound: boolean;
+  /** The loading screen is showing (data-page-loading). */
+  loading?: boolean;
+  /** The app is going to the background, not changing page. */
+  background?: boolean;
+  /** The address this launch reopened and has not saved again yet. */
+  reopened?: unknown;
   now: number;
 }): PageAction {
   if (!ctx.shell) return { do: "nothing" };
   const { pathname, search = "", hash = "" } = ctx.page;
   if (ctx.firstPage && isPlainHome(pathname, search, hash)) {
     const path = readLastPage(ctx.saved, ctx.now);
-    // The saved page stays saved while it loads; arriving there saves it again.
+    // Whoever goes there forgets it first (trackPage), so a page that crashes is reopened
+    // once at most.
     if (path) return { do: "restore", path };
   }
   const record = ctx.notFound ? null : lastPageRecord(pathname, search, ctx.now);
-  return record ? { do: "save", record } : { do: "forget" };
+  if (!record) return { do: "forget" };
+  if (ctx.background && ctx.loading) return { do: "nothing" };
+  if (!ctx.background && savablePath(pathname, search) === ctx.reopened) return { do: "nothing" };
+  return { do: "save", record };
+}
+
+type Store = {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+};
+
+/**
+ * Read the two stores, do what pageAction says, and return the address to reopen when
+ * there is one. local and session are functions because reading window.localStorage can
+ * itself throw; with storage blocked nothing is saved and the app opens on Home as before.
+ * A new app start has an empty session store, which is how the first page is known.
+ */
+export function trackPage(
+  env: {
+    shell: boolean;
+    page: { pathname: string; search?: string; hash?: string };
+    local: () => Store;
+    session: () => Store;
+    notFound: boolean;
+    loading: boolean;
+    now: number;
+  },
+  background = false,
+): string | null {
+  if (!env.shell) return null;
+  try {
+    const session = env.session();
+    let firstPage = false;
+    if (!background && !session.getItem(LAUNCH_KEY)) {
+      session.setItem(LAUNCH_KEY, "1");
+      firstPage = true;
+    }
+    const local = env.local();
+    const action = pageAction({
+      shell: true,
+      firstPage,
+      page: env.page,
+      saved: local.getItem(LAST_PAGE_KEY),
+      notFound: env.notFound,
+      loading: env.loading,
+      background,
+      reopened: session.getItem(REOPENED_KEY),
+      now: env.now,
+    });
+    if (action.do === "restore") {
+      // Forgotten before going there, and marked so that arriving does not save it again.
+      local.removeItem(LAST_PAGE_KEY);
+      session.setItem(REOPENED_KEY, action.path);
+      return action.path;
+    }
+    if (action.do === "save") {
+      local.setItem(LAST_PAGE_KEY, action.record);
+      session.removeItem(REOPENED_KEY);
+    }
+    if (action.do === "forget") local.removeItem(LAST_PAGE_KEY);
+  } catch {
+    // storage blocked: nothing is saved, the app opens on Home as before
+  }
+  return null;
 }
 
 /** Forget the saved page: on sign out, on Home, and on any page that is not saved. */

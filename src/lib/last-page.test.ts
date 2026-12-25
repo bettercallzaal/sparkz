@@ -5,12 +5,15 @@ import { join } from "node:path";
 import {
   LAST_PAGE_KEY,
   LAST_PAGE_MAX_AGE_MS,
+  LAUNCH_KEY,
+  REOPENED_KEY,
   forgetLastPage,
   isPlainHome,
   lastPageRecord,
   pageAction,
   readLastPage,
   savablePath,
+  trackPage,
 } from "./last-page";
 
 // The iPhone app reopens the page you were on (ORD-2570). This is the live website the
@@ -140,10 +143,17 @@ test("the website without the app never saves and never reopens", () => {
   }
   // The hook hands isShell() to pageAction and listens for the background only in the app.
   const hook = readFileSync(join(process.cwd(), "src", "app", "_components", "useLastPage.ts"), "utf8");
-  assert.match(hook, /const shell = isShell\(\);\s*const target = track\(shell, shell && firstPageOfLaunch\(\)\);/);
-  assert.match(hook, /if \(!isShell\(\)\) return;\s*const save = /);
-  assert.equal(hook.match(/localStorage\.setItem/g)?.length, 1, "one place saves");
-  assert.match(hook, /if \(action\.do === "save"\) window\.localStorage\.setItem\(LAST_PAGE_KEY, action\.record\)/);
+  assert.match(hook, /const target = track\(isShell\(\), false\);\s*if \(target\) router\.replace\(target\);/);
+  assert.match(hook, /if \(!isShell\(\)\) return;\s*const save = \(\) => void track\(true, true\);/);
+  assert.ok(!/setItem|removeItem/.test(hook), "the hook writes nothing itself; trackPage does");
+  // Outside the app trackPage does not even read the stores.
+  const never = () => {
+    throw new Error("the website must not touch storage");
+  };
+  for (const background of [false, true]) {
+    const env = { shell: false, page: { pathname: "/c/x" }, local: never, session: never, notFound: false, loading: false, now: NOW };
+    assert.equal(trackPage(env, background), null);
+  }
   const shell = readFileSync(join(process.cwd(), "src", "app", "_components", "NativeShell.tsx"), "utf8");
   assert.match(shell, /useLastPage\(isShell\)/);
 });
@@ -165,4 +175,118 @@ test("signing out clears the saved page", () => {
   assert.deepEqual([...store.keys()], ["other"]);
   // No browser at all: it must not throw.
   assert.doesNotThrow(() => forgetLastPage());
+});
+
+// A phone, for the reopen rules end to end: one local store that lasts, and a session
+// store that is empty on every launch. page() is what the hook does on a page change,
+// background() what it does when the app is put away. A crashed page has no hook, so a
+// crash is simply no call.
+function phone(savedPath: string, minutesAgo = 5) {
+  const local = new Map<string, string>([[LAST_PAGE_KEY, record(savedPath, NOW - minutesAgo * MIN)]]);
+  let session = new Map<string, string>();
+  let now = NOW;
+  const store = (m: Map<string, string>) => ({
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => void m.set(k, v),
+    removeItem: (k: string) => void m.delete(k),
+  });
+  const call = (pathname: string, state: { loading?: boolean; notFound?: boolean }, background: boolean) =>
+    trackPage(
+      { shell: true, page: { pathname, search: "" }, local: () => store(local), session: () => store(session), notFound: !!state.notFound, loading: !!state.loading, now },
+      background,
+    );
+  return {
+    /** iOS cleared the app and it was opened again, some minutes later. Returns where Home sends it. */
+    launch(minutesLater = 5) {
+      now += minutesLater * MIN;
+      session = new Map();
+      return call("/", {}, false);
+    },
+    page: (pathname: string, state: { loading?: boolean; notFound?: boolean } = {}) => call(pathname, state, false),
+    background: (pathname: string, state: { loading?: boolean; notFound?: boolean } = {}) => call(pathname, state, true),
+    saved: () => local.get(LAST_PAGE_KEY) ?? null,
+    session: () => session,
+  };
+}
+
+test("a page that crashes on the server is reopened once, then every launch is Home", () => {
+  const p = phone("/c/broken");
+  assert.equal(p.launch(), "/c/broken");
+  assert.equal(p.saved(), null, "forgotten before going there");
+  // The error screen replaces the whole layout: no page change is seen, nothing can save.
+  for (let i = 0; i < 12; i++) {
+    assert.equal(p.launch(20), null, `launch ${i + 2} stays on Home`);
+    assert.equal(p.saved(), null);
+  }
+});
+
+test("a page that crashes part way, after its loading screen, is not saved again", () => {
+  const p = phone("/c/broken");
+  assert.equal(p.launch(), "/c/broken");
+  // The loading screen shows first, so the hook does see the arrival.
+  assert.equal(p.page("/c/broken", { loading: true }), null);
+  assert.equal(p.saved(), null, "arriving does not save it");
+  // The person gives up and puts the app away while it still loads. Then it crashes.
+  p.background("/c/broken", { loading: true });
+  assert.equal(p.saved(), null, "a loading screen is not saved from the background");
+  for (let i = 0; i < 12; i++) {
+    assert.equal(p.launch(20), null, `launch ${i + 2} stays on Home`);
+  }
+  // The same when the app had to load the broken page as a whole new page: the mark is
+  // kept for the launch, not for the page.
+  const q = phone("/c/broken");
+  assert.equal(q.launch(), "/c/broken");
+  assert.equal(q.session().get(REOPENED_KEY), "/c/broken");
+  assert.equal(q.session().get(LAUNCH_KEY), "1");
+  q.page("/c/broken", { loading: true });
+  q.page("/c/broken", { loading: true });
+  assert.equal(q.saved(), null);
+  assert.equal(q.launch(), null);
+});
+
+test("a not-found page is forgotten before the app goes to it, and is never saved", () => {
+  const p = phone("/c/gone");
+  assert.equal(p.launch(), "/c/gone");
+  assert.equal(p.saved(), null, "forgotten before going there, not only by the not-found page");
+  assert.equal(p.page("/c/gone", { loading: true }), null);
+  assert.equal(p.saved(), null, "arriving on the loading screen does not save it");
+  p.background("/c/gone", { notFound: true });
+  assert.equal(p.saved(), null, "the not-found page is not saved from the background either");
+  assert.equal(p.launch(), null);
+  assert.equal(p.launch(), null);
+});
+
+test("a good page comes back on the next launch, and the one after", () => {
+  const p = phone("/c/good");
+  for (const n of [2, 3, 4]) {
+    assert.equal(p.launch(10), "/c/good", `launch ${n} reopens it`);
+    assert.equal(p.page("/c/good", { loading: true }), null);
+    assert.equal(p.saved(), null, "not saved on arrival");
+    // The page is up when the app is put away: now it is saved, with the new time.
+    p.background("/c/good");
+    assert.equal(readLastPage(p.saved(), NOW + (n - 1) * 10 * MIN), "/c/good");
+    assert.equal(p.session().has(REOPENED_KEY), false);
+  }
+  // Moving on from the reopened page saves the new page at once, as before.
+  assert.equal(p.launch(10), "/c/good");
+  p.page("/c/good");
+  p.page("/explore");
+  assert.ok(p.saved()!.includes('"/explore"'));
+  p.page("/c/good");
+  assert.ok(p.saved()!.includes('"/c/good"'), "and going back to it saves it again");
+  assert.equal(p.launch(10), "/c/good");
+});
+
+test("a page reached by a tap is saved on arrival, and blocked storage never throws", () => {
+  const p = phone("/explore");
+  assert.equal(p.launch(), "/explore");
+  p.page("/c/y", { loading: true });
+  assert.ok(p.saved()!.includes('"/c/y"'));
+  const blocked = () => {
+    throw new Error("blocked");
+  };
+  const env = { shell: true, page: { pathname: "/" }, local: blocked, session: blocked, notFound: false, loading: false, now: NOW };
+  assert.doesNotThrow(() => trackPage(env));
+  assert.equal(trackPage(env), null);
+  assert.equal(trackPage(env, true), null);
 });

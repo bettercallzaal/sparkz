@@ -2,7 +2,7 @@ import { loadDirectory, type DirectoryItem } from "@/lib/directory";
 import { viewerBlockedOwners } from "@/lib/blocks-viewer";
 import { viewerOwnersWhoBlocked } from "@/lib/blocked-by-owner-viewer";
 import { unionSets } from "@/lib/blocked-by-owner";
-import { loadListen } from "@/lib/listen";
+import { loadListenOrWhy } from "@/lib/listen";
 import ListenClient from "./ListenClient";
 import ExploreClient from "./ExploreClient";
 
@@ -16,15 +16,20 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const listen = (await searchParams).music === "1";
   const [blockedByMe, blockedBy] = await Promise.all([viewerBlockedOwners(), viewerOwnersWhoBlocked()]);
   const hidden = unionSets(blockedByMe, blockedBy);
-  const music = listen ? loadListen(hidden) : Promise.resolve(null);
+  const music = listen ? loadListenOrWhy(hidden) : Promise.resolve(null);
   let items: DirectoryItem[] = [];
+  let listFailed = false;
   try {
     items = await loadDirectory(hidden);
   } catch (err) {
     console.error("[sparkz:explore]", err);
+    listFailed = true;
   }
   const data = await music;
-  if (data) return <ListenClient {...data} hearths={items.filter((h) => h.music && h.status !== "dormant")} />;
+  if (data && typeof data !== "string") {
+    return <ListenClient {...data} hearths={items.filter((h) => h.music && h.status !== "dormant")} />;
+  }
+  // Listen with no songs (data says why) shows the music Hearths under a line that says so.
   // The key resets the filters when somebody already on Explore taps Listen, or the other way.
-  return <ExploreClient key={listen ? "listen" : "explore"} items={items} />;
+  return <ExploreClient key={listen ? "listen" : "explore"} items={items} noSongs={data} listFailed={listFailed} />;
 }

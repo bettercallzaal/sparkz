@@ -1,17 +1,20 @@
 // The iPhone app's back arrow (ORD-2570, AppBack.tsx). Plain functions, so the rule
 // "the arrow never does nothing" has a test.
 
-import { APP_TABS } from "./app-tabs";
+import { onTabPage } from "./app-tabs";
 
 /** How long to wait for the address to change before going Home instead. */
 export const BACK_WAIT_MS = 300;
 /** How many times to look when the browser says a page of ours is behind: it may need a full load. */
 export const BACK_SLOW_CHECKS = 12;
 
-/** The arrow shows on every page that is not exactly a tab (Home, My Hearths, My Sparkz, Me). */
-export function showsAppBack(pathname: string): boolean {
-  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
-  return !APP_TABS.some((t) => t.href === path);
+/**
+ * The arrow shows on every page that is not exactly a tab (Home, Listen, My Hearths,
+ * My Sparkz, Me). search is the part after the "?": Listen is /explore?music=1, a tab, and
+ * plain /explore is not, so it keeps its arrow.
+ */
+export function showsAppBack(pathname: string, search = ""): boolean {
+  return !onTabPage(pathname, search);
 }
 
 export type BackDeps = {

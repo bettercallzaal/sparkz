@@ -179,6 +179,12 @@ test("five tabs fit the narrowest iPhone: equal widths, a finger-sized target, o
   // The current tab is marked for a screen reader and for the eye.
   assert.match(src, /aria-current=\{active \? "page" : undefined\}/);
   assert.match(src, /active \? "border-accent text-foreground" : "border-transparent text-muted"/);
+  // The 2 px line comes out of the top padding, so the bar stays under the 3.5rem the
+  // player and the page leave for it. Red control: py-1.5 with the line is 2 px too tall.
+  assert.match(src, /\bborder-t-2 pb-1\.5 pt-1\b/);
+  assert.doesNotMatch(src, /border-t-2 py-1\.5/);
+  const css = readFileSync(join(process.cwd(), "src", "app", "shell.css"), "utf8");
+  assert.match(css, /\.listen-player \{\s*bottom: calc\(3\.5rem \+ env\(safe-area-inset-bottom\)\);/);
   // Every tab has a picture.
   for (const t of APP_TABS) assert.match(src, new RegExp(`\\n  ${t.id}: \\(`), `${t.id} icon`);
 });

@@ -16,6 +16,8 @@ import { APP_TABS, tabFor, type AppTab } from "@/lib/app-tabs";
 // Five tabs on the narrowest iPhone (320 wide) are 64 px each. Every tab is the same
 // width (min-w-0 flex-1) and at least 48 px tall, and the label is 11 px on one line.
 // The current tab is marked three ways: aria-current, brighter text and a line on top.
+// The line takes 2 px from the top padding (pt-1, not py-1.5), so the bar is no taller
+// than before: the player and the page leave 3.5rem for it (shell.css).
 
 const stroke = {
   fill: "none",
@@ -72,7 +74,7 @@ function Bar({ search }: { search: string }) {
               <Link
                 href={t.href}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-12 flex-col items-center justify-center gap-0.5 border-t-2 py-1.5 text-[11px] active:opacity-70 ${
+                className={`flex min-h-12 flex-col items-center justify-center gap-0.5 border-t-2 pb-1.5 pt-1 text-[11px] active:opacity-70 ${
                   active ? "border-accent text-foreground" : "border-transparent text-muted"
                 }`}
               >

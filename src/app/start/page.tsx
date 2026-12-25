@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Flame from "@/app/_components/Flame";
 import StartForm from "@/app/_components/StartForm";
+import JoinForm from "@/app/_components/JoinForm";
 import { cookies } from "next/headers";
 import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
 import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
@@ -31,9 +32,16 @@ export default async function StartPage() {
         </div>
       </div>
 
-      {admin && (
+      {admin ? (
         <div className="card-solid p-5">
           <StartForm />
+        </div>
+      ) : (
+        <div className="card-solid p-5">
+          <p className="mb-3 text-sm">
+            Hearths open by invitation for now. Join the waitlist and we will reach out.
+          </p>
+          <JoinForm interest="hearth" />
         </div>
       )}
 

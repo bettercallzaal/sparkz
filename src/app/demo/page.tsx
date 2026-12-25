@@ -59,8 +59,7 @@ export default function DemoPage() {
           <p className="text-sm leading-relaxed">
             <span className="font-semibold">COC Concertz</span> throws live concerts in
             the metaverse. On Sparkz it&apos;s a <span className="spark-text font-semibold">Hearth</span> -
-            instead of a speculative product. It has an identity, a Farcaster home (
-            <span className="font-mono text-accent">/zao</span>), supporters who back
+            instead of a speculative product. It has an identity, supporters who back
             the work, and free boosts from the community. Every show is a Spark that
             grows it.
           </p>
@@ -121,7 +120,7 @@ export default function DemoPage() {
           className="mb-2 flex items-center justify-between spark-gradient rounded-lg p-4 text-black"
         >
           <div>
-            <div className="font-semibold">Explore every ZAO Spark</div>
+            <div className="font-semibold">Explore the ZAO Hearths</div>
             <div className="text-xs opacity-80">
               Filter the whole ecosystem by type, status, backing, integrations
             </div>
@@ -131,7 +130,7 @@ export default function DemoPage() {
         <div className="grid gap-2 sm:grid-cols-2">
           <Link href="/explore" className="glass glass-hover p-3">
             <div className="font-medium">The directory</div>
-            <div className="text-xs text-muted">every Spark + its parameters, filterable</div>
+            <div className="text-xs text-muted">the Hearths and what each one is wired to</div>
           </Link>
           <Link href="/profile" className="glass glass-hover p-3">
             <div className="font-medium">Sign in with Farcaster</div>

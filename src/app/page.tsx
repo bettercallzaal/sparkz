@@ -11,6 +11,7 @@ import Showcase from "./_components/Showcase";
 import { publicTestflightUrl } from "@/lib/admin-settings";
 import { enabledProviders } from "@/lib/sign-in-providers";
 import { signInWaysSentence } from "@/lib/sign-in-copy";
+import { googleWebClientId } from "@/lib/google-web";
 
 export const dynamic = "force-dynamic";
 
@@ -62,7 +63,9 @@ export default async function Home() {
   // A failed read is "unavailable", and Showcase says so in place of the empty-list line.
   const list = await loadPublicHearthsResult(undefined, unionSets(blockedByMe, blockedBy));
   const betaUrl = await publicTestflightUrl();
-  const firstStep = signInWaysSentence(enabledProviders());
+  const providers = enabledProviders();
+  // Google can be on for the website alone (lib/google-web.ts) while providers.google is off.
+  const firstStep = signInWaysSentence({ ...providers, google: providers.google || googleWebClientId() !== null });
 
   return (
     <main className="w-full min-w-0 flex-1 overflow-x-hidden">
@@ -108,7 +111,7 @@ export default async function Home() {
           {/* The live feed first: the page should show it is alive before the list (desk #249). */}
           <section aria-labelledby="live-heading">
             <h2 id="live-heading" className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">
-              Happening now
+              Latest activity
             </h2>
             <ActivityStrip />
           </section>

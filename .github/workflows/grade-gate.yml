@@ -5,18 +5,20 @@ name: grade gate
 # See .github/scripts/grade-gate.mjs for the verdict forms. To undo: delete this file.
 # Requiring the status in branch protection is a separate step, not done here.
 #
-# No PR code ever runs with the write token. Both triggers run the default-branch copy of this
-# workflow (pull_request_target and issue_comment), and the checkout below pins the default
-# branch, so the script that runs is always the one already on main. The PR is only read
-# through the API (its head SHA and its comments). Do not add a checkout of the PR head here.
+# No PR code ever runs with the write token. The one trigger, issue_comment, runs the
+# default-branch copy of this workflow, and the checkout below pins the default branch, so the
+# script that runs is always the one already on main. The PR is only read through the API (its
+# head SHA and its comments). Do not add a checkout of the PR head here.
+#
+# Do not add pull_request_target: GitHub refuses it here and every run fails at startup. Do not
+# add pull_request either: it runs the PR's own copy of this file with `statuses: write`.
+# So a new head has no status until the next comment on the PR. No status is not a pass.
 #
 # LIMIT: this is a guard against a mistaken merge, not against someone who can push here. A PR
 # from a branch in this same repo can add its own workflow with `statuses: write` that sets
 # `graded-clean-at-head` itself. Review any workflow change in a PR before trusting the status.
 
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
   issue_comment:
     types: [created, edited, deleted]
 
@@ -27,13 +29,13 @@ permissions:
   statuses: write
 
 concurrency:
-  group: grade-gate-${{ github.event.pull_request.number || github.event.issue.number }}
+  group: grade-gate-${{ github.event.issue.number }}
   cancel-in-progress: true
 
 jobs:
   gate:
     # issue_comment fires for issues too; only PR comments matter.
-    if: github.event_name == 'pull_request_target' || github.event.issue.pull_request
+    if: github.event.issue.pull_request
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -48,5 +50,5 @@ jobs:
       - name: Evaluate verdicts at the PR head
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+          PR_NUMBER: ${{ github.event.issue.number }}
         run: node .github/scripts/grade-gate.mjs

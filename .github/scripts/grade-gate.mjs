@@ -124,7 +124,7 @@ export async function run(env = process.env, call = api) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo || "") || !/^\d+$/.test(pr || "")) throw new Error("bad repo or PR number");
   const prData = await call(`/repos/${repo}/pulls/${pr}`);
   const headSha = prData.head.sha;
-  // A commit status on the head SHA works for both triggers and can be required by name.
+  // A commit status on the head SHA can be required by name (issue_comment's own check cannot).
   const post = (state, description) =>
     call(`/repos/${repo}/statuses/${headSha}`, {
       method: "POST",

@@ -15,3 +15,11 @@ test("the home counter says Hearths, which is what it counts", () => {
 test("New Hearth gives a visitor the waitlist and an admin the form", () => {
   assert.match(read("./start/page.tsx"), /admin \? \([\s\S]*<StartForm \/>[\s\S]*\) : \([\s\S]*<JoinForm interest="hearth" \/>/);
 });
+
+test("New Hearth gives a visitor one next step, the waitlist", () => {
+  assert.doesNotMatch(read("./start/page.tsx"), /href="\/support"/);
+});
+
+test("Explore says how many Hearths sit inside the ones it lists", () => {
+  assert.match(read("./explore/ExploreClient.tsx"), /plus \$\{insideCount\} inside other Hearths/);
+});

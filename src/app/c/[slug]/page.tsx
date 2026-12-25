@@ -646,7 +646,7 @@ export default async function HearthPage({
                           {canManage && (
                             <Link
                               href={`/c/${hearth.slug}/settings`}
-                              className="text-xs text-muted hover:text-accent"
+                              className="inline-flex min-h-11 items-center px-2 text-xs text-muted hover:text-accent"
                             >
                               Manage
                             </Link>

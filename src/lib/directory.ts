@@ -31,6 +31,8 @@ export interface DirectoryItem {
   newThisWeek: number; // backers + receipts added in the last 7 days (momentum)
   connections: { id: string; label: string }[]; // which integrations this Spark is wired to
   created_at: string;
+  /** Hearths under this one that Explore does not list on their own. */
+  inside: number;
 }
 
 type BackerRow = Pick<HearthBacker, "hearth_id" | "kind" | "backer_id" | "created_at">;
@@ -55,6 +57,7 @@ export function buildDirectory(
   const listed = hearths.filter((c) => !isBlockedHearth(c, blocked));
   const listedIds = new Set(listed.map((c) => c.id));
   const visible = listed.filter((c) => !(c.parent_hearth_id && listedIds.has(c.parent_hearth_id)));
+  const inside = countInside(listed, new Set(visible.map((c) => c.id)));
   return visible.map((c) => {
       const mine = b.filter((x) => x.hearth_id === c.id);
       const econ = (c.economic_config ?? {}) as Record<string, unknown>;
@@ -96,8 +99,24 @@ export function buildDirectory(
         stars: typeof meta.stars === "number" ? meta.stars : null,
         contributors: Array.isArray(meta.contributors) ? meta.contributors.length : null,
         created_at: c.created_at,
+        inside: inside.get(c.id) ?? 0,
       };
   });
+}
+
+// How many Hearths Explore leaves out because they sit under each one it lists, at any
+// depth, so the page can say where the rest of the home page's Hearth count is.
+function countInside(listed: Hearth[], visibleIds: ReadonlySet<string>): Map<string, number> {
+  const parentOf = new Map(listed.map((c) => [c.id, c.parent_hearth_id ?? null]));
+  const counts = new Map<string, number>();
+  for (const c of listed) {
+    if (visibleIds.has(c.id)) continue;
+    let top = parentOf.get(c.id) ?? null;
+    // The step limit stops a loop of parents from running forever.
+    for (let step = 0; top && !visibleIds.has(top) && step < listed.length; step++) top = parentOf.get(top) ?? null;
+    if (top && visibleIds.has(top)) counts.set(top, (counts.get(top) ?? 0) + 1);
+  }
+  return counts;
 }
 
 // Reads the public Hearths with their backers and receipts. Throws on a failed read;

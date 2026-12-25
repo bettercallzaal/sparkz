@@ -28,4 +28,4 @@ export function isCrowdstakeFundUrl(raw: string): boolean {
  * names no protocol underneath it.
  */
 export const FUND_NOTE =
-  "This button opens this Hearth's fund page on another site, crowdstake.fun. That site is run by someone else, and Sparkz does not hold the money. Deposit into the fund there and take it back any time. Only the interest pays for the Hearth's goals. If the outside service that keeps the deposits fails, deposits can be lost.";
+  "This button opens this Hearth's fund page on another site, crowdstake.fun. That site is run by someone else, and Sparkz does not hold the money. Read its rules for taking money back before you deposit. If the outside service that keeps the deposits fails, deposits can be lost.";

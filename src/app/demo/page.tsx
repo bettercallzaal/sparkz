@@ -87,9 +87,9 @@ export default function DemoPage() {
             Supporters boost and collect. The boost engine amplifies the creator and
             the community that shows up.
           </Step>
-          <Step n="3" title="Distributed on Farcaster">
-            Sparks and updates are posted to the Hearth&apos;s Farcaster channel. The
-            game is internet traffic; Farcaster eats first.
+          <Step n="3" title="Share it on Farcaster">
+            Share a Spark or update on Farcaster with the Share button. You send the
+            post yourself. The game is internet traffic; Farcaster eats first.
           </Step>
           <div className="web-only">
             <Step n="4" title="Grow together">

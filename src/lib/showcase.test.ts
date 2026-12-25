@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pickTopFive, TOP_FIVE } from "./showcase";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { emptyProjectsLine, pickTopFive, TOP_FIVE } from "./showcase";
 
 const h = (slug: string, bio: string | null = `About ${slug}`) => ({ slug, bio });
 const withPicture = (x: { slug: string }) => `/hearths/${x.slug}.png`;
@@ -41,4 +43,35 @@ test("cards keep the top-five order and include a Hearth with no picture", () =>
   ]);
   assert.equal(cards[1].companion?.slug, "zabal-gamez");
   assert.ok(cards.every((c) => c.story.length > 0));
+});
+
+// Review of PR 668, 24 Dec 2026: a failed Hearth read must not read as "nothing here".
+test("a failed read says it could not load, an empty list says check back", () => {
+  assert.equal(emptyProjectsLine(true), "Projects could not load. Try again in a moment.");
+  assert.equal(emptyProjectsLine(false), "Hearths are spinning up. Check back soon.");
+  assert.notEqual(emptyProjectsLine(true), emptyProjectsLine(false));
+});
+
+test("the home page tells Showcase when the Hearth read failed", () => {
+  const page = readFileSync(join(process.cwd(), "src", "app", "page.tsx"), "utf8");
+  assert.match(page, /loadPublicHearthsResult\(/);
+  assert.match(page, /unavailable=\{[^}]*status === "unavailable"\}/);
+  const showcase = readFileSync(join(process.cwd(), "src", "app", "_components", "Showcase.tsx"), "utf8");
+  assert.match(showcase, /emptyProjectsLine\(unavailable\)/);
+});
+
+// Same review: with no column rule a long feed row made the phone page wider than the
+// screen and cut the List or Cards switch off. Both columns must be allowed to shrink.
+test("the home grid has a column rule on phones and columns that can shrink", () => {
+  const page = readFileSync(join(process.cwd(), "src", "app", "page.tsx"), "utf8");
+  const grid = page.split("\n").find((l) => l.includes("max-w-5xl") && l.includes("grid"));
+  assert.ok(grid, "the feed and projects grid is in the page");
+  assert.match(grid, /\bgrid-cols-1\b/);
+  assert.ok(grid.includes("lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"));
+  assert.ok(!grid.includes("lg:grid-cols-[2fr_3fr]"));
+});
+
+test("a feed answer with no data is a failed load, not an endless loading line", () => {
+  const strip = readFileSync(join(process.cwd(), "src", "app", "_components", "ActivityStrip.tsx"), "utf8");
+  assert.match(strip, /if \(j\.ok && j\.data\) setData\(j\.data\);/);
 });

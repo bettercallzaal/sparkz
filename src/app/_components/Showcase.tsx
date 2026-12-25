@@ -2,7 +2,7 @@ import Link from "next/link";
 import Avatar from "./Avatar";
 import ProjectsView from "./ProjectsView";
 import { hearthLogo } from "@/lib/hearth-logo";
-import { pickTopFive } from "@/lib/showcase";
+import { emptyProjectsLine, pickTopFive } from "@/lib/showcase";
 import type { PublicHearth } from "@/lib/sanitize";
 
 // The Home page's projects, two ways: a list (picture, name, one line, the whole row opens
@@ -10,11 +10,11 @@ import type { PublicHearth } from "@/lib/sanitize";
 // shows one, so a visitor's remembered choice needs no second load and nothing jumps. The
 // hidden one is display:none, so a screen reader and the Tab key meet each project once.
 // What gets a row or a card is decided in lib/showcase.ts.
-export default function Showcase({ hearths }: { hearths: PublicHearth[] }) {
+export default function Showcase({ hearths, unavailable = false }: { hearths: PublicHearth[]; unavailable?: boolean }) {
   const { projects, plain, cards } = pickTopFive(hearths, hearthLogo);
 
   if (cards.length === 0) {
-    return <p className="text-sm text-muted">Hearths are spinning up. Check back soon.</p>;
+    return <p className="text-sm text-muted">{emptyProjectsLine(unavailable)}</p>;
   }
   return (
     <ProjectsView>

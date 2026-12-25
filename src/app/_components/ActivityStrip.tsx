@@ -37,7 +37,7 @@ export default function ActivityStrip() {
         .then((r) => r.json())
         .then((j) => {
           if (!alive) return;
-          if (j.ok) setData(j.data);
+          if (j.ok && j.data) setData(j.data);
           else setFailed(true);
         })
         .catch(() => {

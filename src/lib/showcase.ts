@@ -59,3 +59,9 @@ export function pickTopFive<T extends { slug: string; bio?: string | null }>(
   }
   return { projects, plain, cards };
 }
+
+// The one line shown when there is no project to list. A failed read and a list that is
+// really empty are different things, and the visitor is told which.
+export function emptyProjectsLine(unavailable: boolean): string {
+  return unavailable ? "Projects could not load. Try again in a moment." : "Hearths are spinning up. Check back soon.";
+}

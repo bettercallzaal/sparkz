@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { loadPublicHearths } from "@/lib/public-hearths";
+import { loadPublicHearthsResult } from "@/lib/public-hearths";
 import { viewerBlockedOwners } from "@/lib/blocks-viewer";
 import { viewerOwnersWhoBlocked } from "@/lib/blocked-by-owner-viewer";
 import { unionSets } from "@/lib/blocked-by-owner";
@@ -59,7 +59,8 @@ export default async function Home() {
   // Hearths owned by someone the viewer blocked are left out (migration 0009).
   // Also left out: Hearths whose owner blocked the viewer (fails closed: a failed read throws).
   const [blockedByMe, blockedBy] = await Promise.all([viewerBlockedOwners(), viewerOwnersWhoBlocked()]);
-  const hearths = await loadPublicHearths(unionSets(blockedByMe, blockedBy));
+  // A failed read is "unavailable", and Showcase says so in place of the empty-list line.
+  const list = await loadPublicHearthsResult(undefined, unionSets(blockedByMe, blockedBy));
   const betaUrl = await publicTestflightUrl();
   const firstStep = signInWaysSentence(enabledProviders());
 
@@ -103,7 +104,7 @@ export default async function Home() {
           </div>
         </section>
 
-        <div className="mx-auto grid max-w-5xl gap-8 px-4 pb-10 lg:grid-cols-[2fr_3fr] lg:items-start">
+        <div className="mx-auto grid max-w-5xl grid-cols-1 gap-8 px-4 pb-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
           {/* The live feed first: the page should show it is alive before the list (desk #249). */}
           <section aria-labelledby="live-heading">
             <h2 id="live-heading" className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">
@@ -115,7 +116,7 @@ export default async function Home() {
             <h2 id="projects-heading" className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">
               Projects
             </h2>
-            <Showcase hearths={hearths} />
+            <Showcase hearths={list.hearths} unavailable={list.status === "unavailable"} />
           </section>
         </div>
 

@@ -17,8 +17,8 @@ export default function RespectLeaderboard({
     <section>
       <h2 className="mb-1 text-sm font-medium">Respect leaderboard</h2>
       <p className="mb-3 text-xs text-muted">
-        OG Respect on Optimism{result?.includeZor ? " and ZOR" : "; ZOR is not configured and is excluded"}.
-        {" "}Balances sum up to three publicly verified Ethereum addresses per crew member.
+        OG Respect{result?.includeZor ? " and ZOR" : " only; ZOR is not counted here"}.
+        {" "}Each total adds up to three crypto wallet addresses the crew member has publicly verified.
       </p>
       {dataUnavailable || result?.allUnavailable ? (
         <p className="mb-3 rounded-lg border border-dashed border-border p-4 text-sm text-muted">
@@ -27,7 +27,7 @@ export default function RespectLeaderboard({
       ) : null}
       {result && result.noAddressCount > 0 && (
         <p className="mb-3 text-xs text-muted">
-          {result.noAddressCount} crew {result.noAddressCount === 1 ? "member has" : "members have"} no verified Ethereum address and {result.noAddressCount === 1 ? "is" : "are"} unranked.
+          {result.noAddressCount} crew {result.noAddressCount === 1 ? "member has" : "members have"} no verified crypto wallet address and {result.noAddressCount === 1 ? "is" : "are"} unranked.
         </p>
       )}
       {dataUnavailable ? null : people.length === 0 ? (

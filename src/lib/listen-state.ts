@@ -2,7 +2,7 @@
 // app now, so the page must never fall back to the Hearth list without a word about it.
 // Pure, so the wording has a test.
 
-/** "failed": the song feed could not be read. "empty": it was read and holds no song from an open Hearth. */
+/** "failed": the open Hearths or the song feed could not be read. "empty": both were read and there is no song from an open Hearth. */
 export type NoSongs = "failed" | "empty";
 
 /**

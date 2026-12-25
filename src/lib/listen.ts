@@ -1,6 +1,6 @@
 import { SONGCHAINN_PARTNER } from "@/lib/partner-songchainn";
 import { formatCount, loadListenArtists, loadScSignal, songEmbedUrl, type ScSong } from "@/lib/songchainn-feed";
-import { loadLitHearths } from "@/lib/torches";
+import { loadLitHearthsOrNull } from "@/lib/torches";
 import { whyNoSongs, type NoSongs } from "@/lib/listen-state";
 import type { SongRow } from "@/app/_components/SongchainnSongs";
 import type { ListenData } from "@/app/explore/ListenClient";
@@ -21,11 +21,18 @@ function toRow(s: ScSong, hearth: string): SongRow {
 
 // The music on Sparkz: only songs whose artist has an open Hearth. Listen (/explore?music=1)
 // shows it, and /api/listen hands it to the player to keep going. For Listen: today's top 10, the artists, then a row of songs per artist.
-// With no songs it says why (the feed is down, or no artist's Hearth is open), and the page
-// shows the plain Hearth list under a line that says so.
-export async function loadListenOrWhy(hidden: ReadonlySet<string>): Promise<ListenData | NoSongs> {
-  const open = new Set((await loadLitHearths(SONGCHAINN_PARTNER, hidden)).map((h) => h.slug));
-  const [artists, signal] = await Promise.all([loadListenArtists(open), loadScSignal()]);
+// With no songs it says why (the open Hearths or the feed could not be read, or no artist's
+// Hearth is open), and the page shows the plain Hearth list under a line that says so.
+// fetcher is for tests.
+export async function loadListenOrWhy(
+  hidden: ReadonlySet<string>,
+  fetcher?: Parameters<typeof loadScSignal>[0],
+): Promise<ListenData | NoSongs> {
+  // A failed database read is "failed", never "empty": the page must not say there are no songs.
+  const lit = await loadLitHearthsOrNull(SONGCHAINN_PARTNER, hidden);
+  if (!lit) return "failed";
+  const open = new Set(lit.map((h) => h.slug));
+  const [artists, signal] = await Promise.all([loadListenArtists(open, fetcher), loadScSignal(fetcher)]);
   const why = whyNoSongs(artists);
   if (why || !artists) return why ?? "failed";
   return {

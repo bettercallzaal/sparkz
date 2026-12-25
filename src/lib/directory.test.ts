@@ -49,6 +49,38 @@ test("loadDirectory applies PUBLIC_REVIEW_FILTER to the hearths read (no drafts 
   assert.deepEqual(or[0].args, [PUBLIC_REVIEW_FILTER]);
 });
 
+// A stand-in client that answers each table with a fixed { data, error }, the way supabase-js
+// and the Neon builder answer: a failed read is an error in the answer, not a throw.
+function answeringClient(answers: Record<string, { data: unknown; error: { message: string } | null }>) {
+  return {
+    from(table: string) {
+      const chain: Record<string, unknown> = {
+        then: (res: (v: unknown) => unknown) => res(answers[table] ?? { data: [], error: null }),
+      };
+      for (const method of ["select", "or", "order", "eq"]) chain[method] = () => chain;
+      return chain;
+    },
+  } as never;
+}
+
+// sparkz 671 review, finding 2: a failed Hearths read came back as an empty list, so Explore
+// said "No Hearths yet." The page says "The list did not load" only when this throws.
+test("loadDirectory, failed read: throws, never an empty list", async () => {
+  await assert.rejects(
+    loadDirectory(new Set(), answeringClient({ hearths: { data: null, error: { message: "db down" } } })),
+    /Hearths read failed: db down/,
+  );
+});
+
+test("loadDirectory, truly empty: a read with no Hearths is an empty list, no throw", async () => {
+  assert.deepEqual(await loadDirectory(new Set(), answeringClient({ hearths: { data: [], error: null } })), []);
+});
+
+test("loadDirectory, normal: the Hearths that were read are listed", async () => {
+  const items = await loadDirectory(new Set(), answeringClient({ hearths: { data: [row("a", 1), row("b", 2)], error: null } }));
+  assert.deepEqual(items.map((i) => i.id), ["a", "b"]);
+});
+
 test("music is true only for a Hearth with an allowlisted player in metadata.media", () => {
   const withMeta = (id: string, media: unknown) => ({ ...row(id, 1), metadata: media === undefined ? {} : { media } }) as unknown as Hearth;
   const card = { url: "https://example.com/a", kind: "card", title: "A" };

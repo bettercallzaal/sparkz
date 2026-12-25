@@ -14,7 +14,8 @@ import { SONGCHAINN_PARTNER, songchainnHearthSlug } from "@/lib/partner-songchai
 // one partner with a key. Its partner id is "songchainn".
 //
 // Only public Hearths are listed (no review flag, or approved), as everywhere else; reads
-// never throw, so a failed read shows an empty Torch rather than breaking the page.
+// never throw, so a failed read shows an empty Torch rather than breaking the page. A caller
+// that must tell a failed read from an empty list (Listen) uses loadLitHearthsOrNull.
 
 export const MAX_LIT = 60;
 
@@ -75,6 +76,11 @@ export async function loadTorch(slug: string, hidden: ReadonlySet<string>): Prom
 /** The public Hearths a Torch lit, newest name order, without the owners in `blocked`
  * (the caller passes both directions: owners the viewer blocked and owners who blocked the viewer). */
 export async function loadLitHearths(partnerId: string, blocked: ReadonlySet<string>): Promise<TorchRelative[]> {
+  return (await loadLitHearthsOrNull(partnerId, blocked)) ?? [];
+}
+
+/** The same list, or null when it could not be read, so a failed read never looks like "none". */
+export async function loadLitHearthsOrNull(partnerId: string, blocked: ReadonlySet<string>): Promise<TorchRelative[] | null> {
   try {
     const { data, error } = await getServiceClient()
       .from("hearths")
@@ -83,10 +89,10 @@ export async function loadLitHearths(partnerId: string, blocked: ReadonlySet<str
       .or(PUBLIC_REVIEW_FILTER)
       .order("name", { ascending: true })
       .limit(MAX_LIT);
-    if (error || !data) return [];
+    if (error || !data) return null;
     // Checked again here: a backend that ignores .or() must not list a pending Hearth.
     return withoutBlocked((data as Row[]).filter((r) => isPublicReview(r.metadata)), blocked).map(relative);
   } catch {
-    return [];
+    return null;
   }
 }

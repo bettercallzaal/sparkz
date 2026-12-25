@@ -333,7 +333,7 @@ export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; la
                   {s.hearthHref ? <Link href={s.hearthHref} className="hover:text-foreground">{s.artist}</Link> : s.artist}
                   {s.weekLabel ? ` · ${s.weekLabel} this week` : ""}
                 </p>
-                <SparkCount n={s.plays} className="text-sm" />
+                <SparkCount songId={s.id} n={s.plays} className="text-sm" />
               </div>
               <BackButton songId={s.id} title={s.title} />
             </div>

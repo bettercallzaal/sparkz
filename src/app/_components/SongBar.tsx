@@ -22,7 +22,7 @@ export default function SongBar() {
               {song.title} <span className="text-muted">by {song.artist}</span>
             </Link>
             <div className="flex shrink-0 items-center gap-2">
-              <SparkCount key={`count-${song.id}`} n={song.plays} className="text-base" />
+              <SparkCount key={`count-${song.id}`} songId={song.id} n={song.plays} className="text-base" />
               <BackButton key={song.id} songId={song.id} title={song.title} />
               <button type="button" onClick={player.stop} className="inline-flex min-h-9 items-center rounded-full border border-border px-3 text-xs font-medium text-muted hover:border-accent hover:text-foreground">
                 Stop

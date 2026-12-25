@@ -50,7 +50,7 @@ const PRINCIPLES = [
   {
     n: "III",
     headline: "Contribution counts. Watching waits.",
-    body: "The people who show up, help and share earn standing in the Hearth, and the onchain record shows who did the work. Standing comes from doing, never from buying in. This is the only model that does not corrupt the culture.",
+    body: "The people who show up, help and share earn standing in the Hearth, and the public record shows who did the work. Standing comes from doing, never from buying in. This is the only model that does not corrupt the culture.",
   },
   {
     n: "IV",
@@ -60,12 +60,12 @@ const PRINCIPLES = [
   {
     n: "V",
     headline: "Attribution before extraction.",
-    body: "Every fee flow must credit the contributor. The 0xSplits contract is not a payout mechanism - it is an attribution mechanism. Every split update is a ledger of who built what. The community pool is a recognition contract first, and a financial contract second.",
+    body: "Every fee must credit the contributor. The split is not a way to pay out - it is a way to give credit. Every change to the split is a record of who built what. The community pool is about recognition first, and money second.",
   },
   {
     n: "VI",
     headline: "Capability is not authority.",
-    body: "ZOL can draft casts, propose splits, and detect cultural moments. ZOL cannot post, sign, or spend without a human. The AI advisor advises. The human decides. This is not a limitation - it is the only way to build a system that communities can trust.",
+    body: "ZOL can draft posts, propose splits, and detect cultural moments. ZOL cannot post, approve, or spend without a human. The AI advisor advises. The human decides. This is not a limitation - it is the only way to build a system that communities can trust.",
   },
   {
     n: "VII",
@@ -81,7 +81,7 @@ const PRINCIPLES = [
 
 const WHAT_WE_ARE_NOT = [
   "A launchpad - the work is the point, not a launch",
-  "A permissionless minting farm - ZAO-curated, self-serve goes through review",
+  "A place where anything goes live unchecked - ZAO-curated, self-serve goes through review",
   "An investment platform - a culture-backing tool, not a security",
   "A passive product - standing comes from taking part",
   "An autonomous system - ZOL advises; humans decide",

@@ -80,15 +80,15 @@ export default function DemoPage() {
         </h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <Step n="1" title="Open a Hearth">
-            Identity, backers, boosts, and project activity. No wallet required
-            to start.
+            Identity, backers, boosts, and project activity. No crypto wallet
+            needed to start.
           </Step>
           <Step n="2" title="People back it">
             Supporters boost and collect. The boost engine amplifies the creator and
             the community that shows up.
           </Step>
           <Step n="3" title="Distributed on Farcaster">
-            Sparks and updates cast to the Hearth&apos;s Farcaster channel. The
+            Sparks and updates are posted to the Hearth&apos;s Farcaster channel. The
             game is internet traffic; Farcaster eats first.
           </Step>
           <div className="web-only">
@@ -134,7 +134,7 @@ export default function DemoPage() {
             <div className="text-xs text-muted">every Spark + its parameters, filterable</div>
           </Link>
           <Link href="/profile" className="glass glass-hover p-3">
-            <div className="font-medium">Sign in with Farcaster</div>
+            <div className="font-medium">Sign in</div>
             <div className="text-xs text-muted">your identity across Sparkz</div>
           </Link>
         </div>

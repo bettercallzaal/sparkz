@@ -31,7 +31,7 @@ test("Empire leaderboard (token symbol, treasury, empirebuilder link) is wrapped
 });
 
 test("onchain explorer link on Sparks and the Clanker demo copy are web-only", () => {
-  assert.match(read("app", "_components", "SparksPanel.tsx"), /className="web-only text-accent hover:underline">\s*Onchain/);
+  assert.match(read("app", "_components", "SparksPanel.tsx"), /className="web-only text-accent hover:underline">\s*Public record/);
   const demo = read("app", "demo", "page.tsx");
   assert.match(demo, /<div className="web-only">\s*<Step n="4"/);
   assert.match(demo, /<section className="web-only border-t border-border py-8">\s*<h2[^>]*>\s*Why it/);

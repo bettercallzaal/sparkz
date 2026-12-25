@@ -20,16 +20,16 @@ const COLABS: Colab[] = [
   {
     id: "poidh",
     name: "poidh",
-    what: "Pics or it didn't happen: open bounties on Base. Anyone can post a bounty with a reward, anyone can claim it with proof, and the funders vote on the winner. The reward sits in poidh's contract, not with a person.",
+    what: "Pics or it didn't happen: open bounties on Base. Anyone can post a bounty with a reward, anyone can claim it with proof, and the funders vote on the winner. The reward sits in poidh's bounty program, not with a person.",
     onSparkz: [
       // src/app/_components/HearthBountiesTab.tsx
       "Every Hearth has a Bounties tab. A poidh bounty is a Spark opportunity on the Hearth.",
       // src/app/_components/CreateBountyForm.tsx
-      "A Hearth owner opens a bounty from the Hearth page. Their own wallet signs it on Base, and Sparkz never holds the reward or a key.",
+      "A Hearth owner opens a bounty from the Hearth page. They confirm it in their own Ethereum wallet, and Sparkz never holds the reward or a key.",
       // src/app/_components/CreateBountyForm.tsx ("Check first")
-      "Check first runs the bounty as a dry run, so nothing is sent or spent until you sign.",
+      "Check first tests the bounty without sending it, so nothing is sent or spent until you confirm in your wallet.",
       // src/app/_components/BountyView.tsx
-      "Each linked bounty is read straight from Base: its text, funding, funders, claims and vote state.",
+      "Each linked bounty is read live from the public record: its text, funding, funders, claims and vote state.",
       // src/app/_components/EditHearthForm.tsx; src/lib/hearth-integrations.ts
       "Any existing poidh bounty can be linked to a Hearth from its settings.",
       // src/app/my-sparkz/MySparkzList.tsx
@@ -57,7 +57,7 @@ const COLABS: Colab[] = [
       // src/app/empire/[id]
       "Any Empire has its own leaderboard page on Sparkz.",
       // src/app/admin/empire/coin/page.tsx
-      "A Hearth can launch its coin through Empire Builder. The page shows every fee recipient and the exact call, and runs it as a dry run first. The owner's own wallet signs.",
+      "A Hearth can launch its coin through Empire Builder. The page shows who receives each fee and exactly what will be sent, and tests it first without sending anything. The owner confirms in their own Ethereum wallet.",
     ],
     build: [
       { label: "Empire Builder", href: "https://www.empirebuilder.world/landing", note: "Create and run an Empire" },

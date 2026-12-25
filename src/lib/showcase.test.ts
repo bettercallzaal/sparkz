@@ -29,3 +29,16 @@ test("a Hearth with no picture is named as text, never an empty card", () => {
   assert.deepEqual(projects.map((p) => p.hearth.slug), ["sparkz"]);
   assert.deepEqual(plain.map((x) => x.slug), ["zao-fractal"]);
 });
+
+test("cards keep the top-five order and include a Hearth with no picture", () => {
+  const all = ["sparkz", "zabal-gamez", "zao-newsletter", "zabal", "zao-fractal"].map((s) => h(s));
+  const { cards } = pickTopFive(all, (x) => (x.slug === "zao-fractal" || x.slug === "zao-newsletter" ? null : `/${x.slug}.png`));
+  assert.deepEqual(cards.map((c) => [c.hearth.slug, c.picture]), [
+    ["zao-fractal", null],
+    ["zabal", "/zabal.png"],
+    ["zao-newsletter", null],
+    ["sparkz", "/sparkz.png"],
+  ]);
+  assert.equal(cards[1].companion?.slug, "zabal-gamez");
+  assert.ok(cards.every((c) => c.story.length > 0));
+});

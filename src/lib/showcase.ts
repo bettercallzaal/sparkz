@@ -23,27 +23,39 @@ export interface TopProject<T> {
   story: string;
 }
 
-// A project gets a card only when its Hearth is public and has both a picture and a story,
-// so the page never shows an empty card. A public Hearth with a story and no picture is
-// returned in `plain`, to be named in one line of text. A missing Hearth is skipped.
+export interface TopCard<T> {
+  hearth: T;
+  companion: T | null;
+  picture: string | null;
+  story: string;
+}
+
+// The list view: a project gets a row only when its Hearth is public and has both a picture
+// and a story, so the page never shows an empty row. A public Hearth with a story and no
+// picture is returned in `plain`, to be named in one line of text. A missing Hearth is
+// skipped. The cards view uses `cards`: the same Hearths as `projects` and `plain` together,
+// in the top-five order, where one without a picture shows its name instead.
 export function pickTopFive<T extends { slug: string; bio?: string | null }>(
   hearths: T[],
   pictureOf: (h: T) => string | null,
   entries: readonly TopEntry[] = TOP_FIVE,
-): { projects: TopProject<T>[]; plain: T[] } {
+): { projects: TopProject<T>[]; plain: T[]; cards: TopCard<T>[] } {
   const bySlug = new Map(hearths.map((h) => [h.slug, h]));
   const projects: TopProject<T>[] = [];
   const plain: T[] = [];
+  const cards: TopCard<T>[] = [];
   for (const e of entries) {
     const hearth = bySlug.get(e.slug);
     const story = hearth?.bio?.trim() ? (e.line ?? hearth.bio.trim()) : null;
     if (!hearth || !story) continue;
     const picture = pictureOf(hearth);
+    const companion = (e.with && bySlug.get(e.with)) || null;
+    cards.push({ hearth, companion, picture, story });
     if (!picture) {
       plain.push(hearth);
       continue;
     }
-    projects.push({ hearth, companion: (e.with && bySlug.get(e.with)) || null, picture, story });
+    projects.push({ hearth, companion, picture, story });
   }
-  return { projects, plain };
+  return { projects, plain, cards };
 }

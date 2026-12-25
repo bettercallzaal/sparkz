@@ -4,6 +4,7 @@ import { boosterIds } from "@/lib/boost-state";
 // auth-kit's own "signed in" state lives only in the browser and proves nothing to
 // the server; these turn a Farcaster proof into the httpOnly server session.
 
+import { forgetLastPage } from "@/lib/last-page";
 import { GOOGLE_ATTEMPT_KEY, googleAuthorizeUrl, type GoogleAttempt } from "@/lib/google-web";
 import { SIGNED_IN_COOKIE } from "@/lib/sign-in-results";
 
@@ -116,6 +117,8 @@ export async function signOut(): Promise<void> {
   } finally {
     // Even when the server cannot be reached: this may be a shared device.
     clearBacked();
+    // The iPhone app must not reopen the last person's page for the next one.
+    forgetLastPage();
     // Stamped here too, so a back still in flight does not save its list again.
     sessionChanged();
   }

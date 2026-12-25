@@ -1,6 +1,7 @@
 export default function HearthLoading() {
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-10">
+    // data-page-loading: the app does not save a page that has only got this far (useLastPage.ts).
+    <main data-page-loading className="mx-auto w-full max-w-2xl flex-1 px-4 py-10">
       <div className="flex items-center gap-4">
         <div className="skeleton h-14 w-14 rounded-2xl" />
         <div className="flex-1 space-y-2">

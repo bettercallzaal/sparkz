@@ -4,6 +4,7 @@ import HeaderAuth from "./HeaderAuth";
 import MobileNav from "./MobileNav";
 import { FEEDBACK_URL } from "./feedback-url";
 import AddMiniApp from "./AddMiniApp";
+import AppBack from "./AppBack";
 import TryCta from "./TryCta";
 
 // Global sticky header - every page gets it via the root layout. Flame home,
@@ -13,6 +14,7 @@ export default function Header() {
   return (
     <header className="sticky top-[env(safe-area-inset-top)] z-50 border-b border-border/80 bg-background/80 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-5xl items-center gap-4 px-4">
+        <AppBack />
         <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
           <Flame className="h-6 w-6" />
           <span className="text-[15px]">Sparkz</span>

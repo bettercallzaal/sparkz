@@ -12,6 +12,11 @@ html[data-shell="ios"] .web-only {
 html[data-shell="ios"] .app-sign-in {
   display: inline-flex;
 }
+/* The opposite of .web-only: an element with "app-only hidden" shows only in the app
+   (the back arrow, AppBack.tsx). */
+html[data-shell="ios"] .app-only {
+  display: inline-flex;
+}
 html[data-shell="ios"] body {
   padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
 }

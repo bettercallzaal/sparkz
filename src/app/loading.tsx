@@ -1,6 +1,7 @@
 export default function HomeLoading() {
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
+    // data-page-loading: the app does not save a page that has only got this far (useLastPage.ts).
+    <main data-page-loading className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
       <div className="skeleton h-7 w-48" />
       <div className="mt-2 skeleton h-4 w-64" />
       <div className="mt-8 space-y-3">

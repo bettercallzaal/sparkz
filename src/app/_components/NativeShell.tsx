@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useLastPage } from "./useLastPage";
 import { Capacitor } from "@capacitor/core";
 
 // Marks <html data-shell="ios"> when Sparkz runs inside the iPhone app (the Capacitor
@@ -33,6 +34,8 @@ export function isShell(): boolean {
 }
 
 export default function NativeShell() {
+  // App only: remember the page, reopen it on a fresh start (useLastPage.ts).
+  useLastPage(isShell);
   useEffect(() => {
     if (isShell()) document.documentElement.dataset.shell = "ios";
   }, []);

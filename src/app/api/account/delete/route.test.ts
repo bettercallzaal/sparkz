@@ -418,3 +418,51 @@ test("more backing rows than the server returns per query: every one is anonymis
   }
   assert.equal(tables.hearth_backers.filter((b) => b.backer_id === `fid:${ME}` || b.backer_id === `acct:${ACCOUNT}`).length, 0);
 });
+
+test("an FID session: event tickets it holds go, name included; events it set up stay without the link", async () => {
+  tables.event_tickets = [
+    { id: "e1", event_id: "ev", holder_id: `fid:${ME}`, door_name: "My Name" },
+    { id: "e2", event_id: "ev", holder_id: `fid:${OTHER}`, door_name: "Theirs" },
+  ];
+  tables.hearth_events = [
+    { id: "ev", hearth_id: THEIRS, created_by: `fid:${ME}`, name: "Night" },
+    { id: "ev2", hearth_id: THEIRS, created_by: `fid:${OTHER}`, name: "Day" },
+  ];
+  const { POST } = await import("./route");
+  assert.equal((await POST(req({ fid: ME }))).status, 200);
+  assert.deepEqual(tables.event_tickets.map((t) => t.id), ["e2"]);
+  assert.deepEqual(tables.hearth_events.map((e) => e.created_by), ["deleted", `fid:${OTHER}`]);
+});
+
+test("before migration 0036 the delete still finishes; any other ticket error stops it before the account goes", async () => {
+  // The client beforeEach set, so this test keeps working when that one gains functions.
+  const { getServiceClient } = await import("@/lib/supabase/server");
+  const base = getServiceClient() as unknown as ReturnType<typeof import("@/lib/db/fake-client").fakeClient>;
+  // `base` is read once, so each round fails only the tables it names.
+  let failed: string[] = [];
+  const failOnly = (broken: string[], code: string) => {
+    failed = [];
+    setServiceClientForTests({
+      ...base,
+      from(t: string) {
+        const q = base.from(t);
+        if (broken.includes(t)) {
+          failed.push(t);
+          q.then = (yes, no) => Promise.resolve({ data: null, error: { message: "no table", code } }).then(yes, no);
+        }
+        return q;
+      },
+    });
+  };
+  const { POST } = await import("./route");
+  failOnly(["event_tickets"], "XX000");
+  assert.equal((await POST(req({ fid: ME }))).status, 500);
+  assert.deepEqual([...new Set(failed)], ["event_tickets"]);
+  failOnly(["hearth_events"], "XX000");
+  assert.equal((await POST(req({ fid: ME }))).status, 500);
+  assert.deepEqual([...new Set(failed)], ["hearth_events"]);
+  for (const code of ["42P01", "PGRST205"]) {
+    failOnly(["event_tickets", "hearth_events"], code);
+    assert.equal((await POST(req({ fid: ME }))).status, 200, code);
+  }
+});

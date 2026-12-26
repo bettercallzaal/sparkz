@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { Suspense, useEffect, useRef } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Capacitor } from "@capacitor/core";
-import { APP_TABS, tabFor } from "@/lib/app-tabs";
+import { APP_TABS, onTabPage, tabFor } from "@/lib/app-tabs";
 
 // Native iOS chrome for the iPhone app: a real UITabBar drawn by the system
 // (@capgo/capacitor-native-navigation) instead of the HTML tab bar, plus native
@@ -19,8 +19,9 @@ import { APP_TABS, tabFor } from "@/lib/app-tabs";
 // Decide that after seeing this build on a phone.
 
 // The tab list lives in lib/app-tabs.ts, shared with the HTML TabBar so the two bars
-// always match: Home, My Hearths, My Sparkz, Me. Explore and Hearth pages sit under
-// Home, so Home stays selected there.
+// always match: Home, Listen, My Hearths, My Sparkz, Me. Listen is /explore?music=1, so a
+// route here is the path and the part after the "?". Plain Explore and Hearth pages sit
+// under Home, so Home stays selected there.
 const TABS = APP_TABS;
 
 function cssColor(name: string, fallback: string): string {
@@ -33,7 +34,7 @@ function cssColor(name: string, fallback: string): string {
 }
 
 // Select the tab for a route and turn pull-to-refresh on or off for it.
-async function syncRoute(pathname: string) {
+async function syncRoute(pathname: string, search: string) {
   const { NativeNavigation } = await import("@capgo/capacitor-native-navigation");
   await NativeNavigation.setTabbar({
     tabs: TABS.map((t) => ({
@@ -42,20 +43,23 @@ async function syncRoute(pathname: string) {
       icon: { ios: { sfSymbol: t.symbol } },
       selectedIcon: { ios: { sfSymbol: t.selected } },
     })),
-    selectedId: tabFor(pathname).id,
+    selectedId: tabFor(pathname, search).id,
   });
   const refreshable = pathname === "/" || pathname.startsWith("/explore");
   await NativeNavigation.setPullToRefresh({ enabled: refreshable });
 }
 
-export default function NativeChrome() {
+function Chrome() {
   const pathname = usePathname() || "/";
+  const search = useSearchParams().toString();
   const router = useRouter();
   const ready = useRef(false);
   const pathRef = useRef(pathname);
+  const searchRef = useRef(search);
   useEffect(() => {
     pathRef.current = pathname;
-  }, [pathname]);
+    searchRef.current = search;
+  }, [pathname, search]);
 
   // Mount once: configure, draw the tab bar, wire the listeners.
   useEffect(() => {
@@ -88,7 +92,7 @@ export default function NativeChrome() {
           icon: { ios: { sfSymbol: t.symbol } },
           selectedIcon: { ios: { sfSymbol: t.selected } },
         })),
-        selectedId: tabFor(pathRef.current).id,
+        selectedId: tabFor(pathRef.current, searchRef.current).id,
         colors,
       });
       document.documentElement.dataset.nativeChrome = "1";
@@ -97,13 +101,17 @@ export default function NativeChrome() {
       // the app is on by now: reopening the saved page (useLastPage.ts) can change the
       // page while the bar is still being drawn, and the first page never got its
       // pull-to-refresh setting.
-      await syncRoute(pathRef.current).catch(() => {});
+      await syncRoute(pathRef.current, searchRef.current).catch(() => {});
 
       handles.push(
         await NativeNavigation.addListener("tabSelect", (e) => {
           const t = TABS.find((x) => x.id === e.id);
           if (!t) return;
-          if (pathRef.current === t.href) {
+          // Already on that tab's own page: scroll up, load nothing. Listen shares its
+          // path with Explore, so the lit tab is checked as well as the page.
+          const p = pathRef.current;
+          const q = searchRef.current;
+          if (onTabPage(p, q) && tabFor(p, q).id === t.id) {
             window.scrollTo({ top: 0, behavior: "smooth" });
             return;
           }
@@ -139,8 +147,18 @@ export default function NativeChrome() {
   // Keep the selected tab and pull-to-refresh in step with the route.
   useEffect(() => {
     if (!ready.current) return;
-    syncRoute(pathname).catch(() => {});
-  }, [pathname]);
+    syncRoute(pathname, search).catch(() => {});
+  }, [pathname, search]);
 
   return null;
+}
+
+// Reading the part after the "?" has to sit inside Suspense, or a page built ahead of time
+// fails the build. Nothing is drawn here, so there is nothing to show while it waits.
+export default function NativeChrome() {
+  return (
+    <Suspense fallback={null}>
+      <Chrome />
+    </Suspense>
+  );
 }

@@ -35,7 +35,7 @@ const LINK_LABEL: Record<LinkKey, string> = {
   farcaster: "Farcaster",
   discord: "Discord",
   bounties: "Bounties (poidh link)",
-  fund: "Fund (crowdstake.fun link)",
+  fund: "Fund page (opens on crowdstake.fun, a site run by someone else)",
 };
 
 export interface HearthDetails {

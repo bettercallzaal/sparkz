@@ -43,4 +43,24 @@ test("updateHearthSchema refuses a fund link that is not a crowdstake fund", () 
 test("FUND_NOTE states the risk plainly and has no em dash", () => {
   assert.match(FUND_NOTE, /can be lost/);
   assert.ok(!FUND_NOTE.includes("\u2014"));
+  // Plain words: where the page opens, who runs it, who holds the money. The
+  // outside site's address stays so the visitor sees where the link goes.
+  assert.match(FUND_NOTE, /crowdstake\.fun/);
+  assert.match(FUND_NOTE, /run by someone else/);
+  assert.match(FUND_NOTE, /Sparkz does not hold the money/);
+  assert.ok(!/morpho|vault|breadchain/i.test(FUND_NOTE));
+});
+
+test("FUND_NOTE makes no promise about the outside site's rules", () => {
+  // The whole note, word for word, so any change to it shows up here.
+  assert.equal(
+    FUND_NOTE,
+    "This button opens this Hearth's fund page on another site, crowdstake.fun. That site is run by someone else, and Sparkz does not hold the money. Read its rules for taking money back before you deposit. If the outside service that keeps the deposits fails, deposits can be lost.",
+  );
+  // Sparkz only checks the shape of the link. It cannot know when a deposit can
+  // be taken back or what pays for the goals, so the note must not say either.
+  assert.ok(!/take it back any time/i.test(FUND_NOTE));
+  assert.ok(!/any time/i.test(FUND_NOTE));
+  assert.ok(!/only the interest pays/i.test(FUND_NOTE));
+  assert.ok(!/interest/i.test(FUND_NOTE));
 });

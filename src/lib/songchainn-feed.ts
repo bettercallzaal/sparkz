@@ -163,9 +163,14 @@ export interface ListenArtist {
  * songs. A song two artists share shows once, under the first. The artists' Hearths sit under
  * SONGCHAINN's, so Explore's own list never showed them (Zaal, 13 Dec 2026: "where are the
  * songs"), and one flat list of songs had no order to it (IMan, 14 Dec 2026). An artist whose
- * feed fails is left out; null means nothing could be read at all.
+ * feed fails is left out; null means nothing could be read at all. `perArtist` is raised only
+ * for search, which has to find every song and not just the ones the rows show.
  */
-export async function loadListenArtists(openHearths: ReadonlySet<string>, fetcher: Fetcher = fetch): Promise<ListenArtist[] | null> {
+export async function loadListenArtists(
+  openHearths: ReadonlySet<string>,
+  fetcher: Fetcher = fetch,
+  perArtist: number = LISTEN_PER_ARTIST,
+): Promise<ListenArtist[] | null> {
   const artists = await loadScArtists(fetcher);
   if (!artists) return null;
   const open = artists
@@ -180,7 +185,7 @@ export async function loadListenArtists(openHearths: ReadonlySet<string>, fetche
   return open.flatMap((a, i) => {
     const songs: ScSong[] = [];
     for (const s of [...(feeds[i]?.songs ?? [])].sort((x, y) => y.plays - x.plays)) {
-      if (songs.length >= LISTEN_PER_ARTIST) break;
+      if (songs.length >= perArtist) break;
       if (seen.has(s.id)) continue;
       seen.add(s.id);
       songs.push(s);

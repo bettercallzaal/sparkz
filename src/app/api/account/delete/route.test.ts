@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { SESSION_COOKIE, mintSession, mintAddressSession, mintAccountSession } from "@/lib/session";
 import { setServiceClientForTests } from "@/lib/supabase/server";
-import { fakeClient, setFakeMaxRows, type FakeTables } from "@/lib/db/fake-client";
+import { setFakeMaxRows, type FakeTables } from "@/lib/db/fake-client";
+import { fakeClientWithAccountDelete } from "@/lib/db/fake-account-delete";
 
 // In-app account deletion (App Store guideline 5.1.1(v)), against an in-memory database.
 const KEY = "test-only-session-secret-0123456789abcdef"; // throwaway, never a real secret
@@ -79,8 +80,21 @@ beforeEach(() => {
       { follower_id: `fid:${OTHER}`, followee_id: `fid:${ME}` },
       { follower_id: `fid:${OTHER}`, followee_id: `fid:${THIRD}` },
     ],
+    // Settings can sit under any id the person has used.
+    profiles: [
+      { person_id: `fid:${ME}`, nickname: "Me", visibility: "public" },
+      { person_id: WALLET, nickname: "Me wallet", visibility: "friends" },
+      { person_id: `acct:${ACCOUNT}`, nickname: "Me account", visibility: "private" },
+      { person_id: `fid:${OTHER}`, nickname: "Them", visibility: "public" },
+    ],
+    wallet_visibility: [
+      { person_id: `fid:${ME}`, address: MY_PRIMARY, visibility: "public" },
+      { person_id: WALLET, address: WALLET, visibility: "friends" },
+      { person_id: `acct:${ACCOUNT}`, address: WALLET, visibility: "private" },
+      { person_id: `fid:${OTHER}`, address: MY_PRIMARY, visibility: "private" },
+    ],
   };
-  setServiceClientForTests(fakeClient(tables));
+  setServiceClientForTests(fakeClientWithAccountDelete(tables));
   globalThis.fetch = (async (input: string | URL | Request) => {
     if (nodeDown) throw new Error("node down");
     const u = new URL(String(input instanceof Request ? input.url : input));
@@ -334,7 +348,7 @@ test("an awake Hearth owned by a linked wallet blocks the delete and nothing is 
 
 // A client that fails the first delete (or update) on one table, then behaves.
 function failingOnce(table: string, op: "delete" | "update") {
-  const base = fakeClient(tables) as unknown as { from: (t: string) => Record<string, unknown> };
+  const base = fakeClientWithAccountDelete(tables) as unknown as { from: (t: string) => Record<string, unknown> };
   let armed = true;
   return {
     ...base,
@@ -381,9 +395,21 @@ test("a retry after the account row failed to delete leaves no orphan account", 
     { account_id: ACCOUNT, provider: "farcaster", subject: String(ME) },
     { account_id: ACCOUNT, provider: "email", subject: "me@x.y" },
   ];
-  setServiceClientForTests(failingOnce("accounts", "delete"));
+  const base = fakeClientWithAccountDelete(tables);
+  let armed = true;
+  setServiceClientForTests({
+    ...base,
+    rpc: async (name: string, args: Record<string, unknown>) => {
+      if (!armed) return base.rpc(name, args);
+      armed = false;
+      return { data: null, error: { message: "boom", code: "40001" } };
+    },
+  });
   const { POST } = await import("./route");
   assert.equal((await POST(req({ fid: ME }))).status, 500);
+  // The error is not swallowed and not taken for a missing function: nothing went.
+  assert.equal(tables.accounts.length, 1);
+  assert.equal(tables.account_identities.length, 2);
   assert.equal((await POST(req({ fid: ME }))).status, 200);
   assert.equal(tables.accounts.length, 0);
   assert.equal(tables.account_identities.length, 0);
@@ -417,4 +443,69 @@ test("more backing rows than the server returns per query: every one is anonymis
     }
   }
   assert.equal(tables.hearth_backers.filter((b) => b.backer_id === `fid:${ME}` || b.backer_id === `acct:${ACCOUNT}`).length, 0);
+});
+
+test("the nickname and wallet choices go, under every id the person has", async () => {
+  const { POST } = await import("./route");
+  const res = await POST(req({ account: { accountId: ACCOUNT, fid: ME, address: WALLET } }));
+  assert.equal(res.status, 200);
+  assert.deepEqual(tables.profiles.map((r) => r.person_id), [`fid:${OTHER}`]);
+  assert.deepEqual(tables.wallet_visibility.map((r) => r.person_id), [`fid:${OTHER}`]);
+});
+
+test("an FID session: event tickets it holds go, name included; events it set up stay without the link", async () => {
+  tables.event_tickets = [
+    { id: "e1", event_id: "ev", holder_id: `fid:${ME}`, door_name: "My Name" },
+    { id: "e2", event_id: "ev", holder_id: `fid:${OTHER}`, door_name: "Theirs" },
+  ];
+  tables.hearth_events = [
+    { id: "ev", hearth_id: THEIRS, created_by: `fid:${ME}`, name: "Night" },
+    { id: "ev2", hearth_id: THEIRS, created_by: `fid:${OTHER}`, name: "Day" },
+  ];
+  const { POST } = await import("./route");
+  assert.equal((await POST(req({ fid: ME }))).status, 200);
+  assert.deepEqual(tables.event_tickets.map((t) => t.id), ["e2"]);
+  assert.deepEqual(tables.hearth_events.map((e) => e.created_by), ["deleted", `fid:${OTHER}`]);
+});
+
+test("before migration 0036 the delete still finishes; any other ticket, nickname or wallet-choice error stops it before the account goes", async () => {
+  // The client beforeEach set, so this test keeps working when that one gains functions.
+  const { getServiceClient } = await import("@/lib/supabase/server");
+  const base = getServiceClient() as unknown as ReturnType<typeof import("@/lib/db/fake-client").fakeClient>;
+  // `base` is read once, so each round fails only the tables it names.
+  let failed: string[] = [];
+  const failOnly = (broken: string[], code: string) => {
+    failed = [];
+    setServiceClientForTests({
+      ...base,
+      from(t: string) {
+        const q = base.from(t);
+        if (broken.includes(t)) {
+          failed.push(t);
+          q.then = (yes, no) => Promise.resolve({ data: null, error: { message: "no table", code } }).then(yes, no);
+        }
+        return q;
+      },
+    });
+  };
+  const { POST } = await import("./route");
+  for (const table of ["event_tickets", "hearth_events", "profiles", "wallet_visibility"]) {
+    failOnly([table], "XX000");
+    assert.equal((await POST(req({ fid: ME }))).status, 500, table);
+    assert.deepEqual([...new Set(failed)], [table]);
+  }
+  for (const code of ["42P01", "PGRST205"]) {
+    failOnly(["event_tickets", "hearth_events"], code);
+    assert.equal((await POST(req({ fid: ME }))).status, 200, code);
+  }
+});
+
+test("one delete takes the tickets, the nickname and wallet choices, and the private backer setting", async () => {
+  tables.event_tickets = [`fid:${ME}`, WALLET, `acct:${ACCOUNT}`, `fid:${OTHER}`].map((holder_id, i) => ({ id: `e${i}`, event_id: "ev", holder_id, door_name: "Name" }));
+  tables.backer_privacy = [{ backer_id: `fid:${ME}`, private: true }, { backer_id: `fid:${OTHER}`, private: true }];
+  const { POST } = await import("./route");
+  assert.equal((await POST(req({ account: { accountId: ACCOUNT, fid: ME, address: WALLET } }))).status, 200);
+  assert.deepEqual(tables.event_tickets.map((t) => t.holder_id), [`fid:${OTHER}`]);
+  for (const t of ["profiles", "wallet_visibility"]) assert.deepEqual(tables[t].map((r) => r.person_id), [`fid:${OTHER}`], t);
+  assert.deepEqual(tables.backer_privacy.map((r) => r.backer_id), [`fid:${OTHER}`]);
 });

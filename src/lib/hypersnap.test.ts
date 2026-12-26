@@ -175,3 +175,37 @@ test("the fallback node can be turned off, and is never the same node twice", ()
     if (keep.fb === undefined) delete process.env.HYPERSNAP_FALLBACK_URL; else process.env.HYPERSNAP_FALLBACK_URL = keep.fb;
   }
 });
+
+test("usernameOwner: free only when every node says NotFound", async () => {
+  const { usernameOwner } = await import("./hypersnap");
+  const notFound = () => new Response('{"error_detail":"status: NotFound"}', { status: 400 });
+  const answers = (first: () => Response, second: () => Response) => {
+    let calls = 0;
+    return (async () => (calls++ === 0 ? first() : second())) as typeof fetch;
+  };
+  const real = globalThis.fetch;
+  const saved = process.env.HYPERSNAP_FALLBACK_URL;
+  delete process.env.HYPERSNAP_FALLBACK_URL;
+  const down = () => { throw new Error("down"); };
+  const broken = () => new Response("oops", { status: 500 });
+  const empty = () => new Response("{}", { status: 200 });
+  const owned = () => new Response('{"fid":"4294967297"}', { status: 200 });
+  const cases: [() => Response, () => Response, number | string][] = [
+    [notFound, notFound, "free"],
+    [notFound, owned, 4294967297],
+    [down, owned, 4294967297],
+    [notFound, broken, "unknown"],
+    [down, notFound, "unknown"],
+    [notFound, empty, "unknown"],
+    [() => new Response("bad request", { status: 400 }), notFound, "unknown"],
+  ];
+  try {
+    for (const [i, [first, second, want]] of cases.entries()) {
+      globalThis.fetch = answers(first, second);
+      assert.equal(await usernameOwner("someone"), want, `case ${i}`);
+    }
+  } finally {
+    globalThis.fetch = real;
+    if (saved !== undefined) process.env.HYPERSNAP_FALLBACK_URL = saved;
+  }
+});

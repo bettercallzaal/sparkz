@@ -16,12 +16,14 @@ const PAGE = process.env.HEARTH_PAGE_AGAINST ?? join(DIR, "page.tsx");
 const CAN_MANAGE = pathToFileURL(join(process.cwd(), "src", "lib", "can-manage.ts")).href;
 const OWNER_WALLET = "0xabcdef0123456789abcdef0123456789abcdef01";
 
-const G = globalThis as unknown as { __hp: { hearth: unknown; viewer: unknown; admin: boolean; blocked?: string[] } };
+const G = globalThis as unknown as { __hp: { hearth: unknown; viewer: unknown; admin: boolean; blocked?: string[]; backers?: unknown[] } };
 
 // Return values for the lib functions the page calls while rendering.
 const LIB_DEFAULTS: Record<string, string> = {
   getServiceClient:
-    "() => { const q = { select() { return q; }, eq() { return q; }, order() { return q; }, maybeSingle: async () => ({ data: globalThis.__hp.hearth }), then(res) { return Promise.resolve({ data: [] }).then(res); } }; return { from: () => q }; }",
+    "() => { const q = { select() { return q; }, eq() { return q; }, order() { return q; }, maybeSingle: async () => ({ data: globalThis.__hp.hearth }), then(res) { return Promise.resolve({ data: [] }).then(res); } }; return { from: (t) => (t === 'hearth_backers' ? { ...q, select() { return this; }, eq() { return this; }, order() { return this; }, then(res) { return Promise.resolve({ data: globalThis.__hp.backers ?? [] }).then(res); } } : q) }; }",
+  viewerIds: "async (claims) => [`fid:${claims?.fid ?? 0}`]",
+  publicBackerLabels: "async (ids, viewer) => new Map(ids.map((id) => [id, `public-label for ${viewer}`]))",
   cookies: "async () => ({ get: () => ({ value: globalThis.__hp.viewer ? 'signed-in' : undefined }) })",
   notFound: "() => { throw Object.assign(new Error('NEXT_NOT_FOUND'), { digest: 'NEXT_NOT_FOUND' }); }",
   readSessionClaims: "() => globalThis.__hp.viewer",
@@ -154,6 +156,18 @@ test("HearthPage withholds owner_wallet from client component props for non-owne
     await t.test("owner by FID still receives owner_wallet", async () => {
       runTest(baseHearth(), { fid: 42, address: null });
       assert.equal((await payload()).includes(OWNER_WALLET), true);
+    });
+
+    await t.test("Backers tab shows the public label, never the backer id", async () => {
+      runTest(baseHearth(), null);
+      G.__hp.backers = [{ id: "row-1", backer_id: "fid:987654", kind: "boost", metadata: {} }];
+      const out = await payload();
+      assert.equal(out.includes("public-label"), true);
+      assert.equal(out.includes("987654"), false);
+      // The labels are read for the person looking, so a block or a Friends only profile holds.
+      runTest(baseHearth(), { fid: 7, address: null });
+      G.__hp.backers = [{ id: "row-1", backer_id: "fid:987654", kind: "boost", metadata: {} }];
+      assert.equal((await payload()).includes("public-label for fid:7"), true);
     });
 
     await t.test("admin receives owner_wallet", async () => {

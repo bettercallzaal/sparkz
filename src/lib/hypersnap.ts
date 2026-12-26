@@ -242,6 +242,35 @@ export async function getFidByName(name: string): Promise<number | null> {
   return Number.isSafeInteger(fid) && fid > 0 ? fid : null;
 }
 
+// Who owns a Farcaster username: a fid, "free" only when every node asked says there is no
+// such name (400 or 404 with NotFound), "unknown" when any of them fails otherwise. Read
+// fresh. getFidByName answers null for both of the last two.
+export async function usernameOwner(name: string): Promise<number | "free" | "unknown"> {
+  let unknown = false;
+  for (const base of [nodeUrl(), fallbackUrl()]) {
+    if (!base) continue;
+    try {
+      const res = await fetch(`${base}/v1/userNameProofByName?name=${encodeURIComponent(name)}`, {
+        cache: "no-store",
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(NODE_TIMEOUT_MS),
+      });
+      const text = await res.text();
+      if (res.ok) {
+        const fid = Number((JSON.parse(text) as { fid?: number | string } | null)?.fid);
+        if (Number.isSafeInteger(fid) && fid > 0) return fid;
+        unknown = true;
+      } else if (!([400, 404].includes(res.status) && text.includes("NotFound"))) {
+        unknown = true;
+      }
+    } catch (err) {
+      console.warn("[sparkz:hypersnap] username owner unread:", err instanceof Error ? err.message : err);
+      unknown = true;
+    }
+  }
+  return unknown ? "unknown" : "free";
+}
+
 // Does the node list this Ed25519 public key (0x + 64 hex) as an active signer for the fid.
 // Read fresh: the browser asks right after a KEY_ADD. A node that is down reads as not listed.
 export async function signerListed(fid: number, signer: string): Promise<boolean> {

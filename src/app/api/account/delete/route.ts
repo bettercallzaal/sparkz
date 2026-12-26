@@ -5,7 +5,8 @@ import { getServiceClient } from "@/lib/supabase/server";
 import { ok, serverError, forbidCrossSite, zodError } from "@/lib/http";
 import { sessionClaims, clearSessionCookie } from "@/lib/session";
 import { getProfile } from "@/lib/hypersnap";
-import { deleteAccounts, resolveIdentities } from "@/lib/accounts";
+import { deletePerson, resolveIdentities } from "@/lib/accounts";
+import { isMissingTable } from "@/lib/profile-privacy-server";
 
 export const dynamic = "force-dynamic";
 
@@ -30,9 +31,14 @@ export const dynamic = "force-dynamic";
 //     record (the Hypersnap node): the wallet equal to its primary address. The handle
 //     is free text anyone can type, so it is never matched. A node that is down matches
 //     nothing there; the rest of the delete still runs;
+//   - their nickname and visibility choices (profiles, wallet_visibility, migration 0038);
+//   - backer_privacy rows (the private backer setting and its number, migration 0028) for
+//     every one of those identities, so the shared number no longer ties them together;
 //   - content_reports they filed, user_blocks they made (migration 0009), and follows in
 //     either direction (migration 0016). Blocks other people made of them stay: those are
 //     the other person's choice;
+//   - event_tickets they hold (migration 0036), door name included. hearth_events they set
+//     up stay on the Hearth with created_by "deleted";
 //   - sparks.created_by_fid is cleared (the Spark belongs to its Hearth and stays);
 //   - owner_fid / owner_wallet is cleared on Hearths they own that are asleep (dormant),
 //     and those Hearths lose the email and IP hash saved when they were opened
@@ -48,8 +54,8 @@ export const dynamic = "force-dynamic";
 // Every identity the person has is covered, not only the session's: the FIDs and wallets
 // linked to their account count as theirs (resolveIdentities in lib/accounts.ts).
 //
-// There is no database transaction here (the Farcaster lookup is a network call, and the
-// writes span tables). Instead the steps are idempotent and ordered: rows are matched by
+// There is no database transaction around the whole (the Farcaster lookup is a network call,
+// and the writes span tables); only the last step, deletePerson, is one. Instead the steps are idempotent and ordered: rows are matched by
 // identity keys, a handled row stops matching, and the account (the thing the linked keys
 // are found through) goes last, so a retry after a failure finishes the delete. The
 // session cookie is only cleared on success, so the person can press delete again.
@@ -212,6 +218,19 @@ export async function POST(req: NextRequest) {
       if (followingErr) throw followingErr;
       const { error: followersErr } = await supabase.from("follows").delete().in("followee_id", identityKeys);
       if (followersErr) throw followersErr;
+
+      // Their nickname and who-can-see choices, which also frees the nickname.
+      const { error: profileErr } = await supabase.from("profiles").delete().in("person_id", identityKeys);
+      if (profileErr && !isMissingTable(profileErr)) throw profileErr;
+      const { error: walletErr } = await supabase.from("wallet_visibility").delete().in("person_id", identityKeys);
+      if (walletErr && !isMissingTable(walletErr)) throw walletErr;
+
+      // Event tickets hold the name they typed for the door, so the whole ticket goes.
+      // Events they set up stay with the Hearth and lose the link to them.
+      const { error: ticketErr } = await supabase.from("event_tickets").delete().in("holder_id", identityKeys);
+      if (ticketErr && !isMissingTable(ticketErr)) throw ticketErr;
+      const { error: eventErr } = await supabase.from("hearth_events").update({ created_by: "deleted" }).in("created_by", identityKeys);
+      if (eventErr && !isMissingTable(eventErr)) throw eventErr;
     }
 
     // Sparks they lit stay on their Hearth; only the link to the person goes.
@@ -232,8 +251,9 @@ export async function POST(req: NextRequest) {
       if (error) throw error;
     }
 
-    // The accounts and their sign-in identities, last, once nothing above failed.
-    await deleteAccounts(ids.accountIds);
+    // The private backer setting of every identity, the accounts and their sign-in
+    // identities, together and last, once nothing above failed.
+    await deletePerson(identityKeys, ids.accountIds);
 
     const res = ok({ deleted: true });
     clearSessionCookie(res);

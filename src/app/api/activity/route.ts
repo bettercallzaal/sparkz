@@ -6,6 +6,8 @@ import { sessionClaims } from "@/lib/session";
 import { blockedOwners } from "@/lib/blocks-server";
 import { isBlockedHearth } from "@/lib/moderation";
 import { ownersWhoBlocked, privateNoStore, unionSets } from "@/lib/blocked-by-owner";
+import { publicBackerLabels } from "@/lib/public-backers";
+import { viewerIds } from "@/lib/profile-privacy-server";
 import type { Hearth, HearthBacker, MemeReceipt } from "@/lib/supabase/types";
 
 export const dynamic = "force-dynamic";
@@ -24,11 +26,6 @@ export interface ActivityResponse {
   events: ActivityEvent[];
 }
 
-// Show a supporter's handle only if it is a public @handle; email/fid backers are
-// generalized so no PII (or raw identifier) ever reaches the feed.
-function backerLabel(id: string): string {
-  return id.startsWith("@") ? id : "a supporter";
-}
 
 // GET /api/activity - a proof-of-life feed: recent sparks, boosts, and receipts
 // across public Hearths, plus headline counts. Value, not price - no numbers a
@@ -73,6 +70,13 @@ export async function GET(req: NextRequest) {
 
     const events: ActivityEvent[] = [];
 
+    // ORD-1710: a backer shows by Farcaster name by default, a private backer as "user #N",
+    // and a wallet, email or FID never shows (lib/public-backers.ts).
+    const publicBackers = ((backerRows as HearthBacker[]) ?? []).filter((b) => byId.has(b.hearth_id));
+    const backerLabels = await publicBackerLabels(
+      publicBackers.map((b) => b.backer_id),
+      await viewerIds(claims),
+    );
     for (const b of (backerRows as HearthBacker[]) ?? []) {
       const c = byId.get(b.hearth_id);
       if (!c) continue; // not public
@@ -80,7 +84,7 @@ export async function GET(req: NextRequest) {
         kind: "boost",
         slug: c.slug,
         hearth: c.name,
-        label: `${backerLabel(b.backer_id)} backed ${c.name}`,
+        label: `${backerLabels.get(b.backer_id) ?? "a supporter"} backed ${c.name}`,
         at: b.created_at,
       });
     }

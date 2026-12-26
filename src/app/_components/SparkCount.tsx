@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Flame from "./Flame";
+import { onPlayCounted, shownPlays } from "@/lib/heard-plays";
 import { sparkHeat } from "@/lib/spark-heat";
 
 // Stream counts that burn (IMan, 14 Dec 2026: "let it glow a spark effect showing the counts").
@@ -23,11 +24,20 @@ export function useOnScreen<T extends Element>() {
   return [ref, on] as const;
 }
 
+/** A song's streams, one higher as soon as a play from this page counts. */
+export function useShownPlays(songId: string | undefined, plays: number): number {
+  return useSyncExternalStore(onPlayCounted, () => shownPlays(songId, plays), () => plays);
+}
+
 const COUNT_MS = 900;
 const format = (n: number) => n.toLocaleString("en-US");
 
-/** `stacked` puts the word under the number, for a cover where the play button needs the room. */
-export default function SparkCount({ n, className = "", stacked = false }: { n: number; className?: string; stacked?: boolean }) {
+/**
+ * `stacked` puts the word under the number, for a cover where the play button needs the room.
+ * `songId` makes a single song's number go up when a play from this page counts.
+ */
+export default function SparkCount({ n: known, songId, className = "", stacked = false }: { n: number; songId?: string; className?: string; stacked?: boolean }) {
+  const n = useShownPlays(songId, known);
   const [ref, on] = useOnScreen<HTMLSpanElement>();
   const number = useRef<HTMLSpanElement>(null);
   const counted = useRef(false);
@@ -36,7 +46,13 @@ export default function SparkCount({ n, className = "", stacked = false }: { n: 
   // The server already sent the real number: no script, or reduced motion, shows just that.
   useEffect(() => {
     const el = number.current;
-    if (!on || counted.current || !el) return;
+    if (!el) return;
+    if (counted.current) {
+      // The number changed after the count-up. The clean-up below has just written the old one.
+      el.textContent = format(n);
+      return;
+    }
+    if (!on) return;
     counted.current = true;
     if (n < 10 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const start = performance.now();

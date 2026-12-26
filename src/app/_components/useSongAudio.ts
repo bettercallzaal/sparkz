@@ -23,6 +23,8 @@ export interface SongAudio {
   /** 0 to 1, kept in this browser between visits. */
   volume: number;
   setVolume: (v: number) => void;
+  /** False where the browser ignores a page's volume (iPhone and iPad), and until that is known. */
+  volumeWorks: boolean;
 }
 
 /** Where the player's volume is kept in this browser. */
@@ -33,6 +35,26 @@ export function readVolume(raw: string | null): number {
   if (raw === null || raw.trim() === "") return 1;
   const v = Number(raw);
   return Number.isFinite(v) && v >= 0 && v <= 1 ? v : 1;
+}
+
+/**
+ * Whether this browser lets a page set the volume. An iPhone does not: the level snaps back,
+ * sometimes only a moment later, so it is read again after a tick (Zaal, 26 Dec 2026:
+ * "Volume doesnt work on movile").
+ */
+export function checkVolumeWorks(
+  a: { volume: number },
+  done: (works: boolean) => void,
+  later: (fn: () => void) => void = (fn) => void setTimeout(fn, 0),
+): void {
+  const tried = a.volume > 0.5 ? 0.25 : 0.75;
+  try {
+    a.volume = tried;
+  } catch {
+    done(false);
+    return;
+  }
+  later(() => done(Math.abs(a.volume - tried) < 0.01));
 }
 
 /** Sent on `window` when somebody opens an embedded player (MediaEmbed.tsx). */
@@ -68,6 +90,7 @@ export function useSongAudio(
   const [duration, setDuration] = useState(0);
   const [error, setError] = useState(false);
   const [volume, setVolumeState] = useState(1);
+  const [volumeWorks, setVolumeWorks] = useState(false);
   const vol = useRef(1);
   const current = useRef<string | null>(null);
 
@@ -208,6 +231,17 @@ export function useSongAudio(
     if (el.current) el.current.volume = v;
   }, []);
 
+  // Tried on a spare audio element, never on the one that plays.
+  useEffect(() => {
+    let here = true;
+    checkVolumeWorks(new Audio(), (works) => {
+      if (here) setVolumeWorks(works);
+    });
+    return () => {
+      here = false;
+    };
+  }, []);
+
   const setVolume = useCallback((v: number) => {
     const next = Math.min(1, Math.max(0, v));
     vol.current = next;
@@ -216,7 +250,7 @@ export function useSongAudio(
     try { window.localStorage.setItem(VOLUME_KEY, String(next)); } catch {}
   }, []);
 
-  return { id, paused, time, duration, error, toggle, seek, stop, volume, setVolume };
+  return { id, paused, time, duration, error, toggle, seek, stop, volume, setVolume, volumeWorks };
 }
 
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;

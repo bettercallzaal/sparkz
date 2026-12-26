@@ -65,7 +65,7 @@ function FirstHatInner({ hearth, hearthName, boosted = true }: Props) {
   if (!state.configured) {
     // A Hearth without its own hat shows nothing; only the ZAO Member hat has a "soon" line.
     if (hearth) return null;
-    return <p className="text-muted text-sm">Free hats open soon. The ZAO Member hat is being set up on Optimism.</p>;
+    return <p className="text-muted text-sm">Free hats open soon. The ZAO Member hat is still being set up.</p>;
   }
 
   async function claim() {
@@ -104,7 +104,7 @@ function FirstHatInner({ hearth, hearthName, boosted = true }: Props) {
         <div>
           <div className="font-bold text-sm text-accent">{hearth ? `${hearthName ?? "This Hearth"} hat` : "ZAO Member hat"}</div>
           <div className="text-muted text-xs mt-1">
-            Hat {state.hat} on Optimism.{" "}
+            Hat {state.hat}.{" "}
             {state.supply ? `${state.supply.supply} of ${state.supply.max} claimed.` : ""}
           </div>
         </div>
@@ -117,15 +117,15 @@ function FirstHatInner({ hearth, hearthName, boosted = true }: Props) {
             disabled={busy !== null || !state.canMint || needsBoost}
             className="btn-spark rounded-lg px-5 py-2.5 text-sm font-semibold disabled:opacity-60"
           >
-            {busy === "sign" ? "Check your wallet..." : busy === "mint" ? "Minting your hat..." : needsBoost ? "Boost first" : !address ? "Connect wallet" : hearth ? "Claim the hat" : "Get your first hat"}
+            {busy === "sign" ? "Check your wallet..." : busy === "mint" ? "Getting your hat..." : needsBoost ? "Boost first" : !address ? "Connect wallet" : hearth ? "Claim the hat" : "Get your first hat"}
           </button>
         )}
       </div>
       {worn && (
         <p className="text-muted text-xs leading-relaxed">
           {hearth
-            ? `Soulbound and free, you only cover a fraction of a cent of network fee. You are part of ${hearthName ?? "this Hearth"} now.`
-            : "Soulbound and free, you only cover a fraction of a cent of network fee. This is your commitment to The ZAO. Project hats come next, per Spark."}
+            ? `Free, and you cannot send or sell it to anyone. You only cover a network fee of a fraction of a cent. You are part of ${hearthName ?? "this Hearth"} now.`
+            : "Free, and you cannot send or sell it to anyone. You only cover a network fee of a fraction of a cent. This is your commitment to The ZAO. Project hats come next, per Spark."}
           {tx && (
             <>
               {" "}
@@ -137,7 +137,7 @@ function FirstHatInner({ hearth, hearthName, boosted = true }: Props) {
         </p>
       )}
       {needsBoost && <p className="text-muted text-xs">Boost {hearthName ?? "this Hearth"} above, then claim its hat.</p>}
-      {!worn && !needsBoost && !state.canMint && <p className="text-muted text-xs">Minting is paused for a moment. Try again shortly.</p>}
+      {!worn && !needsBoost && !state.canMint && <p className="text-muted text-xs">Claiming is paused for a moment. Try again shortly.</p>}
       {error && <p className="text-sm text-red-400">{error}</p>}
     </div>
   );

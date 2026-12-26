@@ -243,8 +243,9 @@ export function QueueControls({
   );
 }
 
-/** Volume for Sparkz's own player, kept in this browser. */
+/** Volume for Sparkz's own player, kept in this browser. Left out on phones that only use their side buttons. */
 export function VolumeControl({ player }: { player: SongAudio }) {
+  if (!player.volumeWorks) return null;
   return (
     <label className="flex items-center gap-2 text-[11px] text-muted">
       <span>Volume</span>

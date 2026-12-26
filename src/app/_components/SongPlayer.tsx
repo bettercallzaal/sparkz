@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import LockScreen from "./LockScreen";
 import { usePlayQueue } from "./usePlayQueue";
 
 // One player for the whole site. It lives above the pages, so the music carries on while
@@ -15,5 +16,10 @@ export function useSongPlayer() {
 }
 
 export default function SongPlayerProvider({ children }: { children: React.ReactNode }) {
-  return <SongPlayerContext value={usePlayQueue()}>{children}</SongPlayerContext>;
+  return (
+    <SongPlayerContext value={usePlayQueue()}>
+      {children}
+      <LockScreen />
+    </SongPlayerContext>
+  );
 }

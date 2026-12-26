@@ -6,6 +6,7 @@ import { ok, serverError, forbidCrossSite, zodError } from "@/lib/http";
 import { sessionClaims, clearSessionCookie } from "@/lib/session";
 import { getProfile } from "@/lib/hypersnap";
 import { deleteAccounts, resolveIdentities } from "@/lib/accounts";
+import { deleteDevicesOf, clearDeviceCookie } from "@/lib/push-device";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +34,8 @@ export const dynamic = "force-dynamic";
 //   - content_reports they filed, user_blocks they made (migration 0009), and follows in
 //     either direction (migration 0016). Blocks other people made of them stay: those are
 //     the other person's choice;
+//   - push_device_tokens under every key (migration 0031), so no phone keeps getting their
+//     notifications;
 //   - sparks.created_by_fid is cleared (the Spark belongs to its Hearth and stays);
 //   - owner_fid / owner_wallet is cleared on Hearths they own that are asleep (dormant),
 //     and those Hearths lose the email and IP hash saved when they were opened
@@ -214,6 +217,9 @@ export async function POST(req: NextRequest) {
       if (followersErr) throw followersErr;
     }
 
+    // Their phones, under every key.
+    await deleteDevicesOf(identityKeys);
+
     // Sparks they lit stay on their Hearth; only the link to the person goes.
     if (fids.length > 0) {
       const { error } = await supabase.from("sparks").update({ created_by_fid: null }).in("created_by_fid", fids);
@@ -237,6 +243,7 @@ export async function POST(req: NextRequest) {
 
     const res = ok({ deleted: true });
     clearSessionCookie(res);
+    clearDeviceCookie(res);
     return res;
   } catch (err) {
     return serverError(err, "account.delete.POST");

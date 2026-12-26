@@ -179,6 +179,41 @@ export async function linkedMethods(claims: SessionClaims): Promise<LinkedMethod
   }));
 }
 
+// Every key each person is stored under. Input: the keys rows are written with ("fid:<n>",
+// a wallet, "acct:<id>"). Output per key: that key plus the Farcaster ID, wallets and account
+// linked to it, so a block placed on one of them is seen from any other. Throws on a failed
+// read. Batched, because a Hearth can have many backers.
+const KEY_BATCH = 100;
+
+export async function linkedKeys(keys: string[]): Promise<Map<string, Set<string>>> {
+  const clean = [...new Set(keys.map((k) => (/^0x/i.test(k) ? k.toLowerCase() : k)))];
+  const supabase = getServiceClient();
+  const accountOf = new Map<string, string>();
+  const keyOf = (r: IdentityRow) => (r.provider === "farcaster" ? `fid:${r.subject}` : r.subject.toLowerCase());
+  const read = async (column: "subject" | "account_id", values: string[]): Promise<IdentityRow[]> => {
+    const rows: IdentityRow[] = [];
+    for (let i = 0; i < values.length; i += KEY_BATCH) {
+      const { data, error } = await supabase
+        .from("account_identities")
+        .select("account_id, provider, subject")
+        .in("provider", ["farcaster", "wallet"])
+        .in(column, values.slice(i, i + KEY_BATCH));
+      if (error) throw error;
+      rows.push(...((data as IdentityRow[]) ?? []));
+    }
+    return rows;
+  };
+  for (const k of clean) if (k.startsWith("acct:")) accountOf.set(k, k.slice("acct:".length));
+  const subjects = clean.filter((k) => !k.startsWith("acct:")).map((k) => k.replace(/^fid:/, ""));
+  for (const r of await read("subject", subjects)) accountOf.set(keyOf(r), r.account_id);
+
+  const members = new Map<string, Set<string>>();
+  for (const id of accountOf.values()) members.set(id, new Set([`acct:${id}`]));
+  for (const r of await read("account_id", [...members.keys()])) members.get(r.account_id)?.add(keyOf(r));
+
+  return new Map(clean.map((k) => [k, new Set([k, ...(members.get(accountOf.get(k) ?? "") ?? [])])]));
+}
+
 // Every way the signed-in person is known, for account deletion (POST /api/account/delete).
 // The session's own FID, wallet and account, plus the accounts those reach and every FID
 // and wallet linked to them, so rows written under any one of those keys are found.

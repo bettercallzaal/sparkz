@@ -5,7 +5,7 @@ import { getServiceClient } from "@/lib/supabase/server";
 import { ok, serverError, forbidCrossSite, zodError } from "@/lib/http";
 import { sessionClaims, clearSessionCookie } from "@/lib/session";
 import { getProfile } from "@/lib/hypersnap";
-import { deleteAccounts, resolveIdentities } from "@/lib/accounts";
+import { deletePerson, resolveIdentities } from "@/lib/accounts";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +30,8 @@ export const dynamic = "force-dynamic";
 //     record (the Hypersnap node): the wallet equal to its primary address. The handle
 //     is free text anyone can type, so it is never matched. A node that is down matches
 //     nothing there; the rest of the delete still runs;
+//   - backer_privacy rows (the private backer setting and its number, migration 0028) for
+//     every one of those identities, so the shared number no longer ties them together;
 //   - content_reports they filed, user_blocks they made (migration 0009), and follows in
 //     either direction (migration 0016). Blocks other people made of them stay: those are
 //     the other person's choice;
@@ -48,8 +50,8 @@ export const dynamic = "force-dynamic";
 // Every identity the person has is covered, not only the session's: the FIDs and wallets
 // linked to their account count as theirs (resolveIdentities in lib/accounts.ts).
 //
-// There is no database transaction here (the Farcaster lookup is a network call, and the
-// writes span tables). Instead the steps are idempotent and ordered: rows are matched by
+// There is no database transaction around the whole (the Farcaster lookup is a network call,
+// and the writes span tables); only the last step, deletePerson, is one. Instead the steps are idempotent and ordered: rows are matched by
 // identity keys, a handled row stops matching, and the account (the thing the linked keys
 // are found through) goes last, so a retry after a failure finishes the delete. The
 // session cookie is only cleared on success, so the person can press delete again.
@@ -232,8 +234,9 @@ export async function POST(req: NextRequest) {
       if (error) throw error;
     }
 
-    // The accounts and their sign-in identities, last, once nothing above failed.
-    await deleteAccounts(ids.accountIds);
+    // The private backer setting of every identity, the accounts and their sign-in
+    // identities, together and last, once nothing above failed.
+    await deletePerson(identityKeys, ids.accountIds);
 
     const res = ok({ deleted: true });
     clearSessionCookie(res);

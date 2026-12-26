@@ -1,9 +1,9 @@
 import { SONGCHAINN_PARTNER } from "@/lib/partner-songchainn";
 import { formatCount, loadListenArtists, loadScSignal, songEmbedUrl, type ScSong } from "@/lib/songchainn-feed";
-import { loadLitHearthsOrNull } from "@/lib/torches";
+import { loadLitHearths, loadLitHearthsOrNull } from "@/lib/torches";
 import { whyNoSongs, type NoSongs } from "@/lib/listen-state";
 import type { SongRow } from "@/app/_components/SongchainnSongs";
-import type { ListenData } from "@/app/explore/ListenClient";
+import type { ListenArtistRow, ListenData } from "@/app/explore/ListenClient";
 
 function toRow(s: ScSong, hearth: string): SongRow {
   return {
@@ -17,6 +17,13 @@ function toRow(s: ScSong, hearth: string): SongRow {
     playsLabel: formatCount(s.plays),
     hearthHref: `/c/${hearth}`,
   };
+}
+
+/** Every song of every artist with an open Hearth, for the search on Listen. Null: not readable. */
+export async function loadEverySong(hidden: ReadonlySet<string>): Promise<Pick<ListenArtistRow, "name" | "songs">[] | null> {
+  const open = new Set((await loadLitHearths(SONGCHAINN_PARTNER, hidden)).map((h) => h.slug));
+  const artists = await loadListenArtists(open, fetch, Infinity);
+  return artists && artists.map((a) => ({ name: a.name, songs: a.songs.map((s) => toRow(s, a.hearth_slug)) }));
 }
 
 // The music on Sparkz: only songs whose artist has an open Hearth. Listen (/explore?music=1)

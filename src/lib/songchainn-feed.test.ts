@@ -189,3 +189,14 @@ test("listen: a song listed twice in one artist's feed shows once", async () => 
   );
   assert.deepEqual(rows?.[0].songs.map((s) => s.id), [song.id, "f1"]);
 });
+
+// Zaal, 25 Dec 2026: searching "zao" found nothing, because the song missed its artist's cap.
+test("listen: search can read every song, past the cap a row has", async () => {
+  const many = Array.from({ length: LISTEN_PER_ARTIST + 3 }, (_, i) => ({ ...song, id: `f${i}`, plays: 100 + i }));
+  const feeds = listenFetcher({ "/feed/artists.json": { artists: [artist] }, "/feed/faith.json": { artist, songs: [...many, { ...song, id: "new", plays: 4 }] } });
+  const row = await loadListenArtists(new Set(["faith"]), feeds);
+  assert.equal(row?.[0].songs.some((s) => s.id === "new"), false);
+  const every = await loadListenArtists(new Set(["faith"]), feeds, Infinity);
+  assert.equal(every?.[0].songs.length, LISTEN_PER_ARTIST + 4);
+  assert.equal(every?.[0].songs.some((s) => s.id === "new"), true);
+});

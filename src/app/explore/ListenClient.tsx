@@ -7,7 +7,7 @@ import Avatar from "@/app/_components/Avatar";
 import Flame from "@/app/_components/Flame";
 import { BackButton, SANDBOX, songHref, type SongRow } from "@/app/_components/SongchainnSongs";
 import { useSongPlayer } from "@/app/_components/SongPlayer";
-import SparkCount, { Embers, useOnScreen } from "@/app/_components/SparkCount";
+import SparkCount, { Embers, useOnScreen, useShownPlays } from "@/app/_components/SparkCount";
 import type { DirectoryItem } from "@/lib/directory";
 
 // Listen (/explore?music=1), laid out the way SONGCHAINN's Discover page is: covers in rows
@@ -28,6 +28,17 @@ export interface ListenArtistRow {
 export interface ListenData {
   top: SongRow[];
   artists: ListenArtistRow[];
+}
+
+/** Every song, for the search. The page itself carries only each artist's most streamed ones. */
+async function fetchEverySong(): Promise<Pick<ListenArtistRow, "name" | "songs">[] | null> {
+  try {
+    const res = await fetch("/api/listen?all=1");
+    const json = (await res.json()) as { ok?: boolean; data?: Pick<ListenArtistRow, "name" | "songs">[] };
+    return res.ok && json.ok && Array.isArray(json.data) ? json.data : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Artists with fewer songs than this share one row, so no row holds a single cover. */
@@ -61,12 +72,13 @@ function Shelf({ title, note, href, children }: { title: string; note?: string; 
 
 function SongCard({ song, playing, sounding, onPlay }: { song: SongRow; playing: boolean; sounding: boolean; onPlay: (s: SongRow) => void }) {
   const [ref, live] = useOnScreen<HTMLDivElement>();
+  const plays = useShownPlays(song.id, song.plays);
   return (
     <div ref={ref}>
       <button
         type="button"
         onClick={() => onPlay(song)}
-        aria-label={`${sounding ? "Pause" : "Play"} ${song.title} by ${song.artist}, ${song.plays} streams`}
+        aria-label={`${sounding ? "Pause" : "Play"} ${song.title} by ${song.artist}, ${plays} streams`}
         aria-pressed={playing}
         className={`group relative block aspect-square w-full overflow-hidden rounded-xl border bg-card ${playing ? "spark-glow border-accent" : "border-border"}`}
       >
@@ -79,7 +91,7 @@ function SongCard({ song, playing, sounding, onPlay }: { song: SongRow; playing:
         ) : null}
         <span aria-hidden className="fire-fade" />
         <Embers n={song.plays} live={live} burst={playing} />
-        <SparkCount stacked n={song.plays} className="absolute bottom-2 left-2 text-base sm:text-lg" />
+        <SparkCount stacked songId={song.id} n={song.plays} className="absolute bottom-2 left-2 text-base sm:text-lg" />
         <span className="absolute bottom-2 right-2 grid h-9 w-9 place-items-center rounded-full bg-accent text-black shadow-lg">
           {sounding ? (
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
@@ -98,13 +110,26 @@ function SongCard({ song, playing, sounding, onPlay }: { song: SongRow; playing:
 
 export default function ListenClient({ top, artists, hearths }: ListenData & { hearths: DirectoryItem[] }) {
   const [q, setQ] = useState("");
+  // Zaal, 25 Dec 2026: "does search work ?". "zao" found nothing, because only the songs on the
+  // page were searched. The rest are read on the first search, and again if that read failed.
+  const [every, setEvery] = useState<Pick<ListenArtistRow, "name" | "songs">[] | null>(null);
+  const [reading, setReading] = useState<"no" | "yes" | "failed">("no");
+  const search = (text: string) => {
+    setQ(text);
+    if (!text.trim() || every || reading === "yes") return;
+    setReading("yes");
+    void fetchEverySong().then((all) => {
+      setEvery(all);
+      setReading(all ? "no" : "failed");
+    });
+  };
   // A song only SONGCHAINN's own player can play.
   const [framed, setFramed] = useState<SongRow | null>(null);
 
   const own = artists.filter((a) => a.songs.length >= OWN_ROW);
   const shared = artists.filter((a) => a.songs.length < OWN_ROW).flatMap((a) => a.songs);
   const term = q.trim().toLowerCase();
-  const found = searchListen(term, top, artists);
+  const found = searchListen(term, top, every ?? artists);
   const { player, tap } = useSongPlayer();
   const nowId = player.id ?? framed?.id;
   // The tap itself starts the sound: Sparkz plays the file in the same tap, nothing to press next.
@@ -131,7 +156,7 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
       <input
         type="search"
         value={q}
-        onChange={(e) => setQ(e.target.value)}
+        onChange={(e) => search(e.target.value)}
         placeholder="Search a song or a Hearth"
         aria-label="Search a song or a Hearth"
         className="mb-8 min-h-11 w-full rounded-md border border-border bg-background px-3 py-2 text-base sm:text-sm"
@@ -140,7 +165,13 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
       {term ? (
         <section aria-label="Search results">
           <p role="status" className="mb-3 text-sm text-muted">
-            {found.length === 0 ? "No songs match that. Try another name." : `${found.length} ${found.length === 1 ? "song" : "songs"}`}
+            {found.length > 0
+              ? `${found.length} ${found.length === 1 ? "song" : "songs"}`
+              : reading === "yes"
+                ? "Looking through every song."
+                : reading === "failed"
+                  ? "Not every song could be searched. Check your connection and type again."
+                  : "No songs match that. Try another name."}
           </p>
           <ul className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-5">
             {found.map((s) => <li key={s.id} className="min-w-0">{card(s, found)}</li>)}

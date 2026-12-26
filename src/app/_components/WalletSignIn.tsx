@@ -53,7 +53,7 @@ function WalletButton({ onSignedIn }: { onSignedIn: () => void }) {
       if (err) setError(err);
       else onSignedIn();
     } catch {
-      setError("Wallet sign-in was cancelled.");
+      setError("Sign-in was cancelled.");
     } finally {
       setBusy(false);
     }
@@ -67,7 +67,7 @@ function WalletButton({ onSignedIn }: { onSignedIn: () => void }) {
         disabled={busy}
         className="btn-spark w-full rounded-lg px-5 py-2.5 text-sm font-semibold disabled:opacity-60 sm:w-auto"
       >
-        {busy ? "Check your wallet..." : address ? "Sign in with your wallet" : "Connect wallet"}
+        {busy ? "Check your crypto wallet..." : address ? "Sign in with your crypto wallet" : "Connect a crypto wallet"}
       </button>
       {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
     </div>

@@ -6,8 +6,8 @@ on:
   pull_request:
     branches: [main]
 
-# Clean-install build + typecheck + lint on every PR. A fresh `npm install` pulls
-# the same transitive deps Vercel does (which local dev often doesn't), so this
+# Clean-install build + typecheck + lint on every PR. `npm ci` installs exactly what
+# package-lock.json holds (and fails if it disagrees with package.json), so this
 # catches build breaks - like the @x402/Turbopack failure - before they reach main.
 jobs:
   build:
@@ -17,8 +17,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Install (clean, matches Vercel resolution)
-        run: npm install --legacy-peer-deps
+      - name: Install (clean, from the lockfile)
+        run: npm ci
+      # legacy-peer-deps lets npm ci pass with a peer outside its declared range.
+      - name: Peer range check (@base-org/account, reads the lockfile only)
+        run: npm ls --package-lock-only @base-org/account --all
+      - name: Audit (fails on a critical advisory in production dependencies)
+        run: npm audit --omit=dev --audit-level=critical
       - name: Typecheck
         run: npx tsc --noEmit
       - name: Lint
@@ -36,7 +41,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install (clean, matches Vercel resolution)
-        run: npm install --legacy-peer-deps
+      - name: Install (clean, from the lockfile)
+        run: npm ci
       - name: Unit tests
         run: npm test

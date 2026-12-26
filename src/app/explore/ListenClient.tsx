@@ -7,7 +7,7 @@ import Avatar from "@/app/_components/Avatar";
 import Flame from "@/app/_components/Flame";
 import { BackButton, SANDBOX, songHref, type SongRow } from "@/app/_components/SongchainnSongs";
 import { useSongPlayer } from "@/app/_components/SongPlayer";
-import SparkCount, { Embers, useOnScreen } from "@/app/_components/SparkCount";
+import SparkCount, { Embers, useOnScreen, useShownPlays } from "@/app/_components/SparkCount";
 import type { DirectoryItem } from "@/lib/directory";
 
 // Listen (/explore?music=1), laid out the way SONGCHAINN's Discover page is: covers in rows
@@ -72,12 +72,13 @@ function Shelf({ title, note, href, children }: { title: string; note?: string; 
 
 function SongCard({ song, playing, sounding, onPlay }: { song: SongRow; playing: boolean; sounding: boolean; onPlay: (s: SongRow) => void }) {
   const [ref, live] = useOnScreen<HTMLDivElement>();
+  const plays = useShownPlays(song.id, song.plays);
   return (
     <div ref={ref}>
       <button
         type="button"
         onClick={() => onPlay(song)}
-        aria-label={`${sounding ? "Pause" : "Play"} ${song.title} by ${song.artist}, ${song.plays} streams`}
+        aria-label={`${sounding ? "Pause" : "Play"} ${song.title} by ${song.artist}, ${plays} streams`}
         aria-pressed={playing}
         className={`group relative block aspect-square w-full overflow-hidden rounded-xl border bg-card ${playing ? "spark-glow border-accent" : "border-border"}`}
       >
@@ -90,7 +91,7 @@ function SongCard({ song, playing, sounding, onPlay }: { song: SongRow; playing:
         ) : null}
         <span aria-hidden className="fire-fade" />
         <Embers n={song.plays} live={live} burst={playing} />
-        <SparkCount stacked n={song.plays} className="absolute bottom-2 left-2 text-base sm:text-lg" />
+        <SparkCount stacked songId={song.id} n={song.plays} className="absolute bottom-2 left-2 text-base sm:text-lg" />
         <span className="absolute bottom-2 right-2 grid h-9 w-9 place-items-center rounded-full bg-accent text-black shadow-lg">
           {sounding ? (
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>

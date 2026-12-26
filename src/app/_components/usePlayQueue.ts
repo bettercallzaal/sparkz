@@ -2,6 +2,7 @@
 
 import { useRef, useState, useSyncExternalStore } from "react";
 import { buildQueue, previousSong, REPORT_LIMIT, RESTART_AFTER_SECONDS, upNext } from "@/lib/play-queue";
+import { playCounted } from "@/lib/heard-plays";
 import type { SongRow } from "./SongchainnSongs";
 import { useSongAudio } from "./useSongAudio";
 
@@ -112,6 +113,11 @@ export function usePlayQueue() {
     // A song the person just tapped that will not load stays put and says so.
     (id, failed, heard) => (failed && !heard && !auto.current ? null : take(id, false, failed)),
     () => autoCount.current < REPORT_LIMIT,
+    // The song may have changed by the time SONGCHAINN answers, so it is found by its id.
+    (id) => {
+      const s = history.current.find((x) => x.id === id);
+      if (s) playCounted(id, s.plays);
+    },
   );
 
   /** A tap on a song: play or pause it, and line up what follows. */

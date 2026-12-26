@@ -72,12 +72,15 @@ const STUCK_MS = 45_000;
  * `upNext` is asked when the current song ends, or (failed) will not load or got stuck; `heard`
  * is whether any of it played.
  * `mayReport` says whether a play still counts for SONGCHAINN (REPORT_LIMIT, play-queue.ts).
+ * `onCounted` is told when SONGCHAINN accepted a play of that song.
  */
 export function useSongAudio(
   upNext: (id: string, failed: boolean, heard: boolean) => UpNext | null,
   mayReport: () => boolean,
+  onCounted: (id: string) => void,
 ): SongAudio {
   const counts = useRef(mayReport);
+  const counted = useRef(onCounted);
   const misses = useRef(0);
   const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const movedAt = useRef(0);
@@ -140,7 +143,11 @@ export function useSongAudio(
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ song, player: "sparkz" }),
           keepalive: true,
-        }).catch(() => {});
+        })
+          .then((res) => {
+            if (res.ok) counted.current(song);
+          })
+          .catch(() => {});
       }
     });
     el.current = a;
@@ -178,6 +185,7 @@ export function useSongAudio(
       toggle(n.id, n.src);
     };
     counts.current = mayReport;
+    counted.current = onCounted;
   });
 
   useEffect(() => {

@@ -217,13 +217,12 @@ export default async function HearthPage({
   const ownerIdentity = hearthOwnerIdentity(hearth);
   // The owner wallet reaches client components only for the owner or an admin, who need it to
   // show owner-only controls. Everyone else gets null, so it is not in their page payload.
-  const ownerWalletForViewer = canManageHearth(
+  const canManage = canManageHearth(
     { fid: viewer?.fid ?? null, address: viewer?.address ?? null, admin },
     hearth.owner_fid,
     hearth.owner_wallet,
-  )
-    ? hearth.owner_wallet
-    : null;
+  );
+  const ownerWalletForViewer = canManage ? hearth.owner_wallet : null;
   const alreadyBoosted = viewerBoosted(backers, viewer);
   // The viewer blocked this Hearth's owner (migration 0009): show nothing of theirs, only
   // a way to unblock.
@@ -644,12 +643,14 @@ export default async function HearthPage({
                         <h2 className="text-sm font-medium">Integrations</h2>
                         <div className="flex items-center gap-3">
                           <span className="text-xs text-muted">{liveCount} live</span>
-                          <Link
-                            href={`/c/${hearth.slug}/settings`}
-                            className="text-xs text-muted hover:text-accent"
-                          >
-                            Manage
-                          </Link>
+                          {canManage && (
+                            <Link
+                              href={`/c/${hearth.slug}/settings`}
+                              className="inline-flex min-h-11 items-center px-2 text-xs text-muted hover:text-accent"
+                            >
+                              Manage
+                            </Link>
+                          )}
                         </div>
                       </div>
                       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">

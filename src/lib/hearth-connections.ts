@@ -21,11 +21,12 @@ export function hearthConnections(
 
   if (econ.empire === true) out.push({ id: "empire", label: "Empire" });
 
+  // tokenization_rail only names the rail a token would use. A Hearth with a rail and no
+  // token, such as ZAO Festivals, is not tokenized.
   const isTokenized =
     econ.token === true ||
-    typeof econ.token_address === "string" ||
-    econ.empire_token_type === "clanker" ||
-    econ.tokenization_rail === "clanker";
+    (typeof econ.token_address === "string" && econ.token_address !== "") ||
+    econ.empire_token_type === "clanker";
   if (isTokenized) out.push({ id: "token", label: "Token" });
 
   const fc = meta.farcaster as Json | undefined;

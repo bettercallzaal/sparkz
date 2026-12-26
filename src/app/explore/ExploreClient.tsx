@@ -67,6 +67,8 @@ export default function ExploreClient({ items }: { items: DirectoryItem[] }) {
     setter(n);
   };
 
+  const insideCount = items.reduce((n, h) => n + h.inside, 0);
+
   const filtered = useMemo(() => {
     let out = items.filter((c) => {
       if (q && !`${c.name} ${c.slug} ${c.bio ?? ""}`.toLowerCase().includes(q.toLowerCase()))
@@ -185,7 +187,10 @@ export default function ExploreClient({ items }: { items: DirectoryItem[] }) {
             </select>
           </div>
           <div className="flex items-center gap-3 text-xs text-muted">
-            <span>{filtered.length} of {items.length}</span>
+            <span>
+              {filtered.length} of {items.length}
+              {!anyFilter && insideCount > 0 && `, plus ${insideCount} inside other Hearths`}
+            </span>
             {anyFilter && (
               <button onClick={clearAll} className="min-h-11 px-2 text-accent hover:underline sm:min-h-0 sm:px-0">
                 clear

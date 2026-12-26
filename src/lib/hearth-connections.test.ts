@@ -24,17 +24,21 @@ test("Empire needs empire === true, not just a truthy value", () => {
   assert.deepEqual(ids(hearth({ economic_config: { empire: "yes" } })), []);
 });
 
-test("any of the four token signals marks the Hearth tokenized, once", () => {
+test("any of the three token signals marks the Hearth tokenized, once", () => {
   for (const econ of [
     { token: true },
     { token_address: "0xabc" },
     { empire_token_type: "clanker" },
-    { tokenization_rail: "clanker" },
   ]) {
     assert.deepEqual(ids(hearth({ economic_config: econ })), ["token"], JSON.stringify(econ));
   }
   assert.deepEqual(ids(hearth({ economic_config: { token: true, token_address: "0xabc" } })), ["token"]);
   assert.deepEqual(ids(hearth({ economic_config: { empire_token_type: "tokenless", tokenization_rail: "empire" } })), []);
+});
+
+test("a planned rail or an empty address is not a token", () => {
+  assert.deepEqual(ids(hearth({ economic_config: { tokenization_rail: "clanker" } })), []);
+  assert.deepEqual(ids(hearth({ economic_config: { token_address: "" } })), []);
 });
 
 test("Farcaster shows when an fid, username or channel is linked", () => {

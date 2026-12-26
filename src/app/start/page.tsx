@@ -1,6 +1,6 @@
-import Link from "next/link";
 import Flame from "@/app/_components/Flame";
 import StartForm from "@/app/_components/StartForm";
+import JoinForm from "@/app/_components/JoinForm";
 import { cookies } from "next/headers";
 import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
 import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "New Hearth",
-  description: "Hearths are for ZAO projects and open by invitation. Join The ZAO, then propose yours. No wallet needed.",
+  description: "Hearths are for ZAO projects and open by invitation. Join the waitlist for yours. No wallet needed.",
   openGraph: {
     title: "New Hearth",
     description: "Hearths open by invitation while Sparkz is in alpha. Ask for one here.",
@@ -27,25 +27,30 @@ export default async function StartPage() {
         <Flame className="h-9 w-9 flame-live" />
         <div>
           <h1 className="text-2xl font-bold tracking-tight">New Hearth</h1>
-          <p className="text-sm text-muted">A home for your project. No wallet needed.</p>
+          <p className="text-sm text-muted">
+            {admin ? "A home for your project. No wallet needed." : "A home for your project. The waitlist only needs an email."}
+          </p>
         </div>
       </div>
 
-      {admin && (
+      {admin ? (
         <div className="card-solid p-5">
           <StartForm />
+        </div>
+      ) : (
+        <div className="card-solid p-5">
+          <p className="mb-3 text-sm">
+            Hearths open by invitation for now. Join the waitlist and we will reach out.
+          </p>
+          <JoinForm interest="hearth" />
         </div>
       )}
 
       <p className="mt-4 text-center text-xs text-muted">
         {/* Zaal, 2026-11-19: opening a Hearth is allowlist-only for now (#408). Say so,
             instead of promising every visitor a Hearth in a minute. */}
-        Sparkz is The ZAO&apos;s home for ZAO projects. Hearths are created by admins. To propose a
-        project,{" "}
-        <Link href="/support" className="text-accent-3 hover:underline">
-          contact The ZAO
-        </Link>
-        . Every show, drop or gathering after that is a Spark that grows it. The code is open, so any
+        Sparkz is The ZAO&apos;s home for ZAO projects, and its admins open each Hearth. Every
+        show, drop or gathering after that is a Spark that grows it. The code is open, so any
         other collective can fork it for their own.
       </p>
     </main>

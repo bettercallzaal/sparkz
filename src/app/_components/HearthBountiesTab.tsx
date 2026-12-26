@@ -22,7 +22,7 @@ export default async function HearthBountiesTab({
     <section>
       <h2 className="mb-1 text-sm font-medium">Bounties</h2>
       <p className="mb-3 text-xs text-muted">
-        Open a bounty for work {hearthName} needs done. The reward is held by poidh&apos;s contract on Base, not by
+        Open a bounty for work {hearthName} needs done. The reward is held by poidh&apos;s bounty program, not by
         Sparkz. Other bounties live on <PoidhLink />.
       </p>
       {enabled && <CreateBountyForm hearthId={hearthId} ownerFid={ownerFid} ownerWallet={ownerWallet} />}

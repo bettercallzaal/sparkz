@@ -97,3 +97,11 @@ test("SONGCHAINN's musicians are never on Explore, with or without a parent; SON
   const items = buildDirectory([row("songchainn", 1), row("zabal", 2), musician("one", "songchainn"), musician("two", null)], [], [], new Set());
   assert.deepEqual(items.map((i) => i.slug), ["songchainn", "zabal"]);
 });
+
+test("Explore shows ZAO CreatorZ for the row that still has the old name", () => {
+  const old = { ...row("zao-devz", 1), name: "ZAO DEVZ", bio: "The old bio." } as unknown as Hearth;
+  const [item] = buildDirectory([old], [], [], new Set());
+  assert.equal(item.slug, "zao-devz");
+  assert.equal(item.name, "ZAO CreatorZ");
+  assert.notEqual(item.bio, "The old bio.");
+});

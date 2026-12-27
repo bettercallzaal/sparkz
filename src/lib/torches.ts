@@ -1,6 +1,7 @@
 import { getServiceClient } from "@/lib/supabase/server";
 import { isPublicReview, PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
 import { hearthLogo } from "@/lib/hearth-logo";
+import { currentHearth } from "@/lib/zao-seed";
 import { isBlockedHearth, withoutBlocked } from "@/lib/moderation";
 import { SONGCHAINN_PARTNER, songchainnHearthSlug } from "@/lib/partner-songchainn";
 
@@ -48,7 +49,7 @@ export function litBySlug(metadata: unknown): string | null {
 }
 
 function relative(row: Row): TorchRelative {
-  return { slug: row.slug, name: row.name, image: hearthLogo(row) };
+  return { slug: row.slug, name: currentHearth(row).name, image: hearthLogo(row) };
 }
 
 /**

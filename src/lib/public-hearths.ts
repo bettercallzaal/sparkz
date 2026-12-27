@@ -1,6 +1,7 @@
 import { getServiceClient } from "@/lib/supabase/server";
 import { publicHearth, PUBLIC_REVIEW_FILTER, type PublicHearth } from "@/lib/sanitize";
 import type { Hearth } from "@/lib/supabase/types";
+import { currentHearth } from "@/lib/zao-seed";
 import { withoutBlocked } from "@/lib/moderation";
 
 // The public Hearth list, or "unavailable" when it could not be read. An empty list
@@ -45,7 +46,7 @@ export async function loadPublicHearthsResult(
       console.error("[sparkz:public-hearths]", error);
       return { status: "unavailable", hearths: [] };
     }
-    return { status: "ok", hearths: withoutBlocked((data as Hearth[] | null) ?? [], hide ?? new Set<string>()).filter(keep).map(publicHearth) };
+    return { status: "ok", hearths: withoutBlocked((data as Hearth[] | null) ?? [], hide ?? new Set<string>()).filter(keep).map(currentHearth).map(publicHearth) };
   } catch (err) {
     console.error("[sparkz:public-hearths]", err);
     return { status: "unavailable", hearths: [] };

@@ -46,14 +46,14 @@ export const metadata: Metadata = {
   },
 };
 
-// Read per request: the zao-devz card's name comes from the live row.
+// Read per request: the CreatorZ card's name comes from the live row.
 export const dynamic = "force-dynamic";
 
 const RETURNS = ["Credit", "Data", "Rights"];
 
 // The ZAO's Hearths (scripts/seed-zao-projects.mjs creates them).
 const PROJECTS = [
-  { slug: CREATORZ_FOLD.slug, name: CREATORZ_FOLD.from_name, body: "The builders and creators. Open-source tools for artists." },
+  { slug: CREATORZ_FOLD.slug, name: CREATORZ_FOLD.name, body: "The builders and creators. Open-source tools for artists." },
   { slug: "iman-afrikah", name: "IMan Afrikah", body: "Zambian artist and DJ. Back the music, catch the next set." },
   { slug: "zabal", name: "ZABAL", body: "The ZABAL community. Boost, climb and build it together." },
   { slug: "coc-concertz", name: "COC Concertz", body: "The concert series. Back the next show before the lineup drops." },

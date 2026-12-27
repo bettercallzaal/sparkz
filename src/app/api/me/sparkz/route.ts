@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { currentHearth } from "@/lib/zao-seed";
 import { NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
 import { serverError, zodError } from "@/lib/http";
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
     if (!parsed.success) return zodError(parsed.error);
 
     const supabase = getServiceClient();
-    const owned = await ownedHearths(me);
+    const owned = (await ownedHearths(me)).map(currentHearth);
     const ownedIds = owned.map((h) => h.id);
 
     type SparkRow = { id: string; hearth_id: string; kind: string; title: string; status?: string; created_at: string };
@@ -85,9 +86,9 @@ export async function GET(req: NextRequest) {
     const boosts = (boostRows as { hearth_id: string; created_at: string }[]) ?? [];
 
     const own = new Set(ownedIds);
-    const others = await publicHearthsById(
+    const others = (await publicHearthsById(
       [...sparks, ...boosts].map((r) => r.hearth_id).filter((id) => !own.has(id)),
-    );
+    )).map(currentHearth);
 
     const rows = assembleMySparkz({ owned, sparks, bounties: withChain, boosts, hearths: others });
     return NextResponse.json({

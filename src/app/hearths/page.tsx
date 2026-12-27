@@ -9,6 +9,7 @@ import { buildChecklist, readAllPages, type ChecklistRow } from "@/lib/hearth-ch
 import { hearthLogo } from "@/lib/hearth-logo";
 import { isProjectHearth } from "@/lib/partner-songchainn";
 import type { Hearth } from "@/lib/supabase/types";
+import { currentHearth } from "@/lib/zao-seed";
 import ChecklistClient from "./ChecklistClient";
 
 // The Hearth checklist (ORD-2493): every public project Hearth with a check per item, from each
@@ -42,7 +43,7 @@ export default async function HearthChecklistPage() {
       return { rows: (data as Hearth[]) ?? [], total: count };
     });
     partial = !read.complete;
-    const open = read.rows.filter((h) => !isBlockedHearth(h, hidden) && isProjectHearth(h));
+    const open = read.rows.filter((h) => !isBlockedHearth(h, hidden) && isProjectHearth(h)).map(currentHearth);
     rows = buildChecklist(open);
     for (const h of open) pictures[h.slug] = hearthLogo(h);
   } catch (err) {

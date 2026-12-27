@@ -6,6 +6,7 @@ import { hearthConnections } from "@/lib/hearth-connections";
 import { readMedia } from "@/lib/embeds/stored";
 import { isProjectHearth, songchainnHearthSlug } from "@/lib/partner-songchainn";
 import { hearthLogo } from "@/lib/hearth-logo";
+import { currentHearth } from "@/lib/zao-seed";
 
 export interface DirectoryItem {
   id: string;
@@ -56,7 +57,7 @@ export function buildDirectory(
   const listed = hearths.filter((c) => !isBlockedHearth(c, blocked) && isProjectHearth(c));
   const listedIds = new Set(listed.map((c) => c.id));
   const visible = listed.filter((c) => !(c.parent_hearth_id && listedIds.has(c.parent_hearth_id)));
-  return visible.map((c) => {
+  return visible.map(currentHearth).map((c) => {
       const mine = b.filter((x) => x.hearth_id === c.id);
       const econ = (c.economic_config ?? {}) as Record<string, unknown>;
       const meta = (c.metadata ?? {}) as Record<string, unknown>;

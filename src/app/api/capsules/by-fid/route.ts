@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { currentHearth } from "@/lib/zao-seed";
 import { getServiceClient } from "@/lib/supabase/server";
 import { ok, badRequest, serverError } from "@/lib/http";
 import { publicHearth, PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
@@ -58,7 +59,7 @@ export async function GET(req: NextRequest) {
     }
 
     const rows = hearths.map((c) => {
-      const cleaned = publicHearth(c);
+      const cleaned = publicHearth(currentHearth(c));
       const review = (cleaned.metadata as { review?: string })?.review ?? null;
       return {
         slug: cleaned.slug,

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { repoLink } from "./repo-link.ts";
+import { repoLink } from "./repo-link";
 
 test("an open source Hearth with no repo saved has no repo link", () => {
   for (const meta of [null, undefined, {}, { repo_owner: "a", repo_name: "b" }, { repo_url: "" }, { repo_url: null }]) assert.deepEqual(repoLink(meta), []);

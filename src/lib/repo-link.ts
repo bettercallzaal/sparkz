@@ -1,4 +1,4 @@
-import { httpsHref } from "./safe-href.ts";
+import { httpsHref } from "./safe-href";
 
 /**
  * The repo link of an open source Hearth, or none. A Hearth can be of that type with no repo

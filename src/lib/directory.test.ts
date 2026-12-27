@@ -90,3 +90,14 @@ test("buildDirectory carries each Hearth's picture, so Explore shows its logo", 
   );
   assert.deepEqual(items.map((i) => i.image), ["https://x.test/icon.png", "https://x.test/z.png", "/hearths/coc-concertz.jpeg", null]);
 });
+
+test("inside counts every Hearth left out under a listed one, at any depth", () => {
+  const under = (id: string, parent: string) => ({ ...row(id, 9), parent_hearth_id: parent }) as unknown as Hearth;
+  const items = buildDirectory(
+    [row("a", 1), row("b", 1), under("a1", "a"), under("a2", "a"), under("a1x", "a1"), under("orphan", "gone")],
+    [], [], new Set(),
+  );
+  assert.deepEqual(Object.fromEntries(items.map((i) => [i.id, i.inside])), { a: 3, b: 0, orphan: 0 });
+  // Two Hearths that name each other as parent are both hidden and must not hang the page.
+  assert.deepEqual(buildDirectory([under("x", "y"), under("y", "x")], [], [], new Set()), []);
+});

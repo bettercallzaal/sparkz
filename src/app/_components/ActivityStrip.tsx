@@ -69,7 +69,7 @@ export default function ActivityStrip() {
       <div className="flex h-9 items-center gap-6 border-b border-border pb-2">
         {data && (
           <>
-            <Stat n={data.stats.sparks} label="sparks" />
+            <Stat n={data.stats.sparks} label="Hearths" />
             <Stat n={data.stats.backers} label="backers" />
           </>
         )}

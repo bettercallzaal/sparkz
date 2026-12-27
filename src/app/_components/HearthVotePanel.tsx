@@ -60,7 +60,7 @@ export default function HearthVotePanel({
       <h2 className="mb-1 text-sm font-medium">Approval vote</h2>
       {!proposal && (
         <>
-          <p className="mb-3 text-xs text-muted">This Hearth has not been proposed for a vote yet.</p>
+          <p className="mb-3 text-xs text-muted">No approval vote is open for this Hearth.</p>
           {signedIn && (
             <button className="btn-spark rounded-lg px-4 py-2 text-sm disabled:opacity-50" disabled={busy} onClick={() => call("/api/hearth-proposals", { action: "propose", hearth_id: hearthId })}>
               Propose this Hearth

@@ -91,7 +91,7 @@ export default function Showcase({ hearths, unavailable = false }: { hearths: Pu
 
       <p className="mt-2 text-sm">
         <Link href="/explore" className="inline-flex min-h-11 items-center text-accent hover:underline">
-          See all {hearths.length} Hearths
+          Explore the Hearths
         </Link>
       </p>
     </ProjectsView>

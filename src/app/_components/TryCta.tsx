@@ -11,7 +11,7 @@ export default function TryCta() {
   const { hasSession } = useViewer();
   if (isAuthenticated || hasSession) return null;
   return (
-    <Link href="/explore" className="web-only btn-spark rounded-lg px-4 py-1.5 text-sm">
+    <Link href="/explore" className="web-only btn-spark inline-flex min-h-11 items-center rounded-lg px-4 text-sm">
       Try Sparkz
     </Link>
   );

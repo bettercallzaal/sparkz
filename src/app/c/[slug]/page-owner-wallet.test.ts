@@ -35,6 +35,8 @@ const LIB_DEFAULTS: Record<string, string> = {
     "(h, blocked) => { const o = h.owner_fid ? 'fid:' + h.owner_fid : h.owner_wallet ? h.owner_wallet.toLowerCase() : null; return o !== null && blocked.has(o) ? o : null; }",
   viewerBoosted: "() => false",
   hearthOwnerIdentity: "(h) => (h.owner_fid ? 'fid:' + h.owner_fid : h.owner_wallet ? h.owner_wallet.toLowerCase() : null)",
+  // Only renames one row; every other field, owner_wallet included, passes through.
+  currentHearth: "(h) => h",
   loadParent: "async () => null",
   loadChildren: "async () => []",
   litBySlug: "() => null",

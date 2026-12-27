@@ -74,8 +74,9 @@
 .faces-track:hover, .faces-track:focus-within, html[data-still] .faces-track { animation-play-state: paused; }
 @keyframes faces-drift { to { transform: translateX(-50%); } }
 .faces-track ul { display: flex; gap: 14px; padding-right: 14px; }
-.faces-track a { position: relative; display: block; width: 236px; aspect-ratio: 4 / 5; border-radius: 26px; overflow: hidden; }
-.faces-track img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* Each card is as wide as its own picture, so no face is ever cut off. */
+.faces-track a { position: relative; display: block; height: 295px; border-radius: 26px; overflow: hidden; }
+.faces-track img, .faces-track .no-pic { width: auto; max-width: none; height: 100%; aspect-ratio: auto 4 / 5; transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .faces-track a:hover img { transform: scale(1.05); }
 .faces-track b { position: absolute; left: 18px; right: 18px; bottom: 14px; z-index: 1; font-size: 23px; line-height: 1.05; font-weight: 700; letter-spacing: -0.03em; overflow-wrap: anywhere; }
 html[data-still] .ring-floor, html[data-still] .now-list span { animation-play-state: paused; }
@@ -113,11 +114,60 @@ html[data-still] .ring-floor, html[data-still] .now-list span { animation-play-s
   .proj-row + .proj-also { margin-left: 146px; }
   .proj-name { font-size: 25px; }
   .proj-story { font-size: 16px; }
-  .faces-track a { width: 190px; }
+  .faces-track a { height: 238px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ring-floor, .faces-track, .now-list li:first-child a > span:first-child { animation: none !important; }
   .faces { overflow-x: auto; }
   .faces-head { position: sticky; left: 0; width: 100vw; }
   .faces-track ul + ul { display: none; }
+}
+
+/* Phones: normal phone sizes. IMan, 27 Dec 2026: "the things are just too big". */
+@media (max-width: 700px) {
+  .home { font-size: 15px; }
+  .home h2 { font-size: 23px; }
+  .home .btn-spark { min-height: 44px; padding: 0 18px; border-radius: 12px; font-size: 15px; }
+  .fireside { min-height: 0; }
+  .fireside-words { padding-top: 20px; }
+  .fireside h1 { font-size: 33px; line-height: 1; letter-spacing: -0.045em; }
+  .fireside-words p { margin-top: 10px; font-size: 15px; }
+  .fireside-words p b { font-size: 16px; }
+  .fireside-words .btn-spark { margin-top: 12px; }
+  .fire-ring { --ry: 44px; --size: 104px; flex: none; height: 250px; margin-top: 0; }
+  .fire-ring li a { border-radius: 18px; }
+  .fire-ring li b { padding: 3px 9px; bottom: 7px; font-size: 12px; }
+  .ring-fire { height: 230px; }
+  .ring-floor { width: 560px; height: 320px; margin: -160px 0 0 -280px; }
+  .ring-stop { bottom: 2px; }
+  .now { margin: 8px 0 0; }
+  .now-count { gap: 24px; min-height: 50px; }
+  .now-count .stat-num { font-size: 28px; }
+  .now-count small { font-size: 13px; }
+  .now-list { height: 204px; margin-top: 10px; }
+  .now-list a { gap: 12px; height: 68px; }
+  .now-list img, .now-list .no-pic { width: 52px; height: 52px; border-radius: 13px; }
+  .now-list li:first-child a > span:first-child { border-radius: 13px; }
+  .now-list b { font-size: 15px; }
+  .now-list small { font-size: 13px; }
+  .proj-list li + li { margin-top: 18px; }
+  .proj-row { gap: 14px; }
+  .proj-pic { width: 76px; border-radius: 16px; }
+  .proj-name { font-size: 18px; letter-spacing: -0.025em; }
+  .proj-story { margin-top: 4px; font-size: 15px; -webkit-line-clamp: 2; }
+  .proj-also { font-size: 15px; }
+  .proj-row + .proj-also { margin-left: 90px; }
+  .proj-card-pic { border-radius: 18px; }
+  .proj-card .proj-name { margin-top: 10px; font-size: 17px; }
+  .faces { margin-top: 8px; padding: 28px 0 32px; }
+  .faces-head { flex-wrap: nowrap; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .faces-head p { margin-top: 3px; font-size: 14px; }
+  .faces-track ul { gap: 10px; padding-right: 10px; }
+  .faces-track a { height: 176px; border-radius: 18px; }
+  .faces-track b { left: 12px; right: 12px; bottom: 10px; font-size: 16px; }
+  .home-more summary { min-height: 58px; font-size: 18px; }
+  .home-more details > div { padding-bottom: 24px; }
+  .home-more p { font-size: 15px; }
+  .home-more h3 { font-size: 17px; }
+  .home-more input { min-height: 46px; }
 }

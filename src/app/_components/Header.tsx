@@ -17,7 +17,7 @@ export default function Header() {
         <AppBack />
         <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
           <Flame className="h-6 w-6" />
-          <span className="text-[15px]">Sparkz</span>
+          <span className="text-[17px] sm:text-[15px]">Sparkz</span>
         </Link>
 
         <nav className="ml-2 hidden items-center gap-5 text-sm text-muted sm:flex">
@@ -40,7 +40,7 @@ export default function Header() {
           </a>
         </nav>
 
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex items-center gap-2 sm:gap-3">
           <AddMiniApp />
           <HeaderAuth />
           <TryCta />

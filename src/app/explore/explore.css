@@ -91,7 +91,9 @@
   .wall-panel > span { margin-top: 8px; }
   .wall { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 14px; }
   .wall li[data-size="big"] { grid-row: auto; }
-  .wall li[data-size="big"] .wall-pic { flex: none; aspect-ratio: 1; }
+  .wall li[data-size="big"] a { flex-direction: row; align-items: flex-start; gap: 16px; }
+  .wall li[data-size="big"] .wall-pic { flex: none; aspect-ratio: 1; width: calc(50% - 5px); border-radius: 24px; }
+  .wall li[data-size="big"] .wall-words { flex: 1; padding: 6px 0 0; }
   .wall li[data-size="big"] b { font-size: 34px; }
   .wall li[data-size="wide"] a { gap: 16px; }
   .wall-words b { font-size: 18px; }
@@ -100,4 +102,28 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .wall-top::before, .wall-heat, .wall-flame svg, .wall li { animation: none !important; }
+}
+
+/* Phones: normal phone sizes. */
+@media (max-width: 700px) {
+  .wallpage { padding-bottom: 36px; font-size: 15px; }
+  .wall-top { gap: 18px; padding-top: 20px; }
+  .wallpage h1 { font-size: 32px; line-height: 1; letter-spacing: -0.045em; }
+  .wall-lead { margin-top: 6px; font-size: 15px; }
+  .wall-search { margin-top: 14px; }
+  .wall-search input { height: 48px; padding: 0 14px 0 44px; border-radius: 14px; font-size: 16px; }
+  .wall-search svg { left: 14px; width: 20px; height: 20px; margin-top: -10px; }
+  .deck h2 { font-size: 18px; }
+  .deck ul { height: 150px; margin-top: 8px; }
+  .deck li { width: 150px; height: 150px; }
+  .deck li[data-back="1"] { transform: translateX(58px) scale(0.86) rotate(4deg); }
+  .deck li[data-back="2"] { transform: translateX(110px) scale(0.73) rotate(8deg); }
+  .wall-kinds { gap: 18px; }
+  .wall-word { min-height: 44px; font-size: 15px; }
+  .wall-sort select, .wall-count, .wall-panel > span { font-size: 14px; }
+  .wall { gap: 18px 12px; }
+  .wall li[data-size="big"] b { font-size: 20px; letter-spacing: -0.03em; }
+  .wall li[data-size="wide"] b { font-size: 17px; }
+  .wall-words b { font-size: 16px; }
+  .wall li[data-size="wide"] .wall-bio, .wall-bio { font-size: 14px; -webkit-line-clamp: 2; }
 }

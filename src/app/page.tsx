@@ -15,7 +15,7 @@ import { signInWaysSentence } from "@/lib/sign-in-copy";
 export const dynamic = "force-dynamic";
 
 // What Sparkz is for, in three lines. Plain ZAO voice, from docs/strategy/positioning.md:
-// back the album; member-owned, not SaaS.
+// back the album; not SaaS.
 const GOALS = [
   {
     h: "Back the work",
@@ -27,7 +27,7 @@ const GOALS = [
   },
   {
     h: "Owned by its people",
-    p: "Open source and member-owned. It is part of The ZAO, and nobody rents you a login.",
+    p: "Open source. It is part of The ZAO, and nobody rents you a login.",
   },
 ];
 

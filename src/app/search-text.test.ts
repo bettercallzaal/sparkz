@@ -83,12 +83,15 @@ function joinedWords(html: string): string[] {
 
 // The checks. Today's page must pass them and the page from before the fix must fail them, so
 // both go through these same functions.
+const TITLE = "Sparkz: where The ZAO builds together";
 const PLAIN = "Sparkz is where ZAO people turn an idea into a real project, together.";
 const FEED_GAPS = [/\{n\}<\/span>\{" "\}/, /\{e\.label\}<\/span>\{" "\}/];
-type Descriptions = { search: string; openGraph: string; twitter: string };
+type Tags = { search: string; openGraph: string; twitter: string };
 
+const checkTitle = (text: string) => assert.equal(text, TITLE);
 const checkDescription = (text: string) => assert.equal(text, PLAIN);
 const checkWordsApart = (html: string) => assert.deepEqual(joinedWords(html), []);
+const checkNotMemberOwned = (html: string) => assert.doesNotMatch(html, /member[\s-]?owned|owned by (its )?members/i);
 const checkFeedGap = (source: string, gap: RegExp) => assert.match(source, gap);
 
 test("the checker sees the fault Google showed", () => {
@@ -97,9 +100,28 @@ test("the checker sees the fault Google showed", () => {
   assert.deepEqual(joinedWords("<p>One</p><p>Two</p>"), []);
 });
 
+test("search results and link previews all carry the one title", async () => {
+  const { metadata } = await import(build(join(APP, "layout.tsx")));
+  const now: Tags = {
+    search: metadata.title.default,
+    openGraph: metadata.openGraph.title,
+    twitter: metadata.twitter.title,
+  };
+  for (const text of Object.values(now)) checkTitle(text);
+  // A page with its own title still shows that title first.
+  assert.equal(metadata.title.template, "%s - Sparkz");
+});
+
+test("the same check rejects each title from before the fix", () => {
+  const before: Tags = BEFORE.titles;
+  for (const text of Object.values(before)) {
+    assert.throws(() => checkTitle(text), { code: "ERR_ASSERTION", actual: text });
+  }
+});
+
 test("search results and link previews all carry the one plain description", async () => {
   const { metadata } = await import(build(join(APP, "layout.tsx")));
-  const now: Descriptions = {
+  const now: Tags = {
     search: metadata.description,
     openGraph: metadata.openGraph.description,
     twitter: metadata.twitter.description,
@@ -108,7 +130,7 @@ test("search results and link previews all carry the one plain description", asy
 });
 
 test("the same check rejects each description from before the fix", () => {
-  const before: Descriptions = BEFORE.descriptions;
+  const before: Tags = BEFORE.descriptions;
   for (const text of Object.values(before)) {
     assert.throws(() => checkDescription(text), { code: "ERR_ASSERTION", actual: text });
   }
@@ -121,6 +143,13 @@ test("neighbouring links on the home page read as separate words", async () => {
   assert.match(html, /How it works<\/a> <a[^>]*>Try the iOS beta/);
   assert.match(html, /Also: ZABAL GAMEZ/);
   assert.match(html, /Also in The ZAO:/);
+});
+
+test("the home page does not call Sparkz member-owned", async () => {
+  const { default: Home } = await import(build(join(APP, "page.tsx")));
+  const html = renderToStaticMarkup((await Home()) as ReactElement);
+  checkNotMemberOwned(html);
+  assert.match(html, /Open source\. It is part of The ZAO, and nobody rents you a login\./);
 });
 
 test("neighbouring links in the header read as separate words", async () => {
@@ -160,6 +189,10 @@ test("the same check rejects the home page from before the fix", () => {
       "How it works|Try the iOS beta",
     ],
   });
+});
+
+test("the same check rejects the member-owned line from before the fix", () => {
+  assert.throws(() => checkNotMemberOwned(BEFORE.home), { code: "ERR_ASSERTION", actual: BEFORE.home });
 });
 
 test("the same check rejects the header from before the fix", () => {

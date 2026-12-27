@@ -63,21 +63,22 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-// The one sentence search results and link previews show. Search, Open Graph and Twitter all
-// use this constant, so they cannot drift apart (ORD-2608).
+// The one title and the one sentence search results and link previews show. Search, Open Graph
+// and Twitter all use these constants, so they cannot drift apart (ORD-2608).
+const TITLE = "Sparkz: where The ZAO builds together";
 const DESCRIPTION =
   "Sparkz is where ZAO people turn an idea into a real project, together.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(ORIGIN),
   title: {
-    default: "Sparkz - light a Hearth, grow it with sparks",
+    default: TITLE,
     template: "%s - Sparkz",
   },
   description: DESCRIPTION,
   applicationName: "Sparkz",
   openGraph: {
-    title: "Sparkz - light a Hearth, grow it with sparks",
+    title: TITLE,
     description: DESCRIPTION,
     siteName: "Sparkz",
     type: "website",
@@ -85,7 +86,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Sparkz - light a Hearth, grow it with sparks",
+    title: TITLE,
     description: DESCRIPTION,
     images: ["/api/og"],
   },

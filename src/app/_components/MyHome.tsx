@@ -59,7 +59,7 @@ export default function MyHome() {
         </h1>
       </div>
 
-      {/* Explore is not a tab (bottom bar: Home, My Hearths, My Sparkz, Me), so Home
+      {/* Explore is not a tab (bottom bar: Home, Listen, My Hearths, My Sparkz, Me), so Home
           carries the way in. */}
       <Link
         href="/explore"

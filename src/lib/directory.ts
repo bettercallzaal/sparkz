@@ -100,16 +100,18 @@ export function buildDirectory(
   });
 }
 
-// Reads the public Hearths with their backers and receipts. Throws on a failed read;
-// the caller decides how to show that.
+// Reads the public Hearths with their backers and receipts. Throws when the Hearths read
+// fails (the client hands back an error and does not throw by itself), so a failed read is
+// never an empty list; the caller decides how to show that. Both callers catch.
 export async function loadDirectory(
   blocked: ReadonlySet<string>,
   supabase: Pick<ReturnType<typeof getServiceClient>, "from"> = getServiceClient(),
 ): Promise<DirectoryItem[]> {
-  const [{ data: hearths }, { data: backers }, { data: receipts }] = await Promise.all([
+  const [{ data: hearths, error }, { data: backers }, { data: receipts }] = await Promise.all([
     supabase.from("hearths").select("*").or(PUBLIC_REVIEW_FILTER).order("created_at", { ascending: false }),
     supabase.from("hearth_backers").select("hearth_id, kind, backer_id, created_at"),
     supabase.from("meme_receipts").select("hearth_id, created_at"),
   ]);
+  if (error) throw new Error(`directory: the Hearths read failed: ${error.message}`);
   return buildDirectory((hearths as Hearth[]) ?? [], (backers as BackerRow[]) ?? [], (receipts as ReceiptRow[]) ?? [], blocked);
 }

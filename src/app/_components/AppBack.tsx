@@ -1,15 +1,21 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { Suspense } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { goBackOrHome, showsAppBack } from "@/lib/app-back";
 
 // Back arrow for the iPhone app, on every page that is not a tab. Hidden on the website:
 // "hidden" here, shown only under html[data-shell="ios"] by the .app-only rule in
 // shell.css. Not named BackButton: that is "Back this song" in SongchainnSongs.tsx.
-export default function AppBack() {
+//
+// Listen (/explore?music=1) is a tab and plain /explore is not, so the arrow needs the part
+// after the "?". Reading it has to sit inside Suspense, or a page built ahead of time fails
+// the build. Until it is read the arrow is drawn for the path alone, which is right on
+// every page built ahead of time: /explore is never one.
+function Arrow({ search }: { search: string }) {
   const pathname = usePathname() || "/";
   const router = useRouter();
-  if (!showsAppBack(pathname)) return null;
+  if (!showsAppBack(pathname, search)) return null;
   return (
     <button
       type="button"
@@ -28,5 +34,17 @@ export default function AppBack() {
         <path d="M15 5l-7 7 7 7" />
       </svg>
     </button>
+  );
+}
+
+function ArrowForRoute() {
+  return <Arrow search={useSearchParams().toString()} />;
+}
+
+export default function AppBack() {
+  return (
+    <Suspense fallback={<Arrow search="" />}>
+      <ArrowForRoute />
+    </Suspense>
   );
 }

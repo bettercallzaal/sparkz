@@ -10,9 +10,13 @@ import { BACK_SLOW_CHECKS, BACK_WAIT_MS, goBackOrHome, showsAppBack } from "./ap
 
 const components = join(process.cwd(), "src", "app", "_components");
 
-test("no arrow on the four tabs", () => {
-  assert.equal(APP_TABS.length, 4);
-  for (const t of APP_TABS) assert.equal(showsAppBack(t.href), false, t.href);
+test("no arrow on the five tabs", () => {
+  assert.equal(APP_TABS.length, 5);
+  for (const t of APP_TABS) {
+    // Listen's address has a part after the "?", which is what tells it from Explore.
+    const url = new URL(t.href, "https://trysparkz.com");
+    assert.equal(showsAppBack(url.pathname, url.search), false, t.href);
+  }
   assert.equal(showsAppBack("/my-hearths/"), false);
 });
 
@@ -20,6 +24,9 @@ test("an arrow on every other page", () => {
   for (const p of ["/c/x", "/explore", "/blog/x", "/blog", "/t/x", "/hearths", "/c/x/settings", "/profile/x", "/my-hearthsx"]) {
     assert.equal(showsAppBack(p), true, p);
   }
+  // Plain Explore is not Listen, whatever else is after the "?".
+  assert.equal(showsAppBack("/explore", "?music=2"), true);
+  assert.equal(showsAppBack("/explore", "?q=x"), true);
 });
 
 test("hidden on the website: the arrow is display none unless the app marks the page", () => {
@@ -27,7 +34,7 @@ test("hidden on the website: the arrow is display none unless the app marks the 
   assert.match(src, /className="app-only [^"]*\bhidden\b[^"]*"/);
   assert.match(src, /\bh-11 w-11\b/, "44 px, the smallest size a finger can hit");
   assert.match(src, /aria-label="Back"/);
-  assert.match(src, /if \(!showsAppBack\(pathname\)\) return null;/);
+  assert.match(src, /if \(!showsAppBack\(pathname, search\)\) return null;/);
   assert.match(src, /export default function AppBack\(\)/, "not BackButton: that name is Back this song");
   const css = readFileSync(join(components, "..", "shell.css"), "utf8");
   assert.match(css, /html\[data-shell="ios"\] \.app-only \{\s*display: inline-flex;\s*\}/);

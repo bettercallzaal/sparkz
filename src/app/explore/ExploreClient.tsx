@@ -8,6 +8,7 @@ import Flame from "@/app/_components/Flame";
 import Avatar from "@/app/_components/Avatar";
 import type { DirectoryItem } from "@/lib/directory";
 import { isMusicOnlyFilterEmpty } from "@/lib/explore-empty-state";
+import { LIST_FAILED_TEXT, NO_SONGS_TEXT, type NoSongs } from "@/lib/listen-state";
 
 type SortKey = "momentum" | "new" | "backers" | "boosts" | "name";
 
@@ -46,7 +47,17 @@ function Chip({
   );
 }
 
-export default function ExploreClient({ items }: { items: DirectoryItem[] }) {
+export default function ExploreClient({
+  items,
+  noSongs = null,
+  listFailed = false,
+}: {
+  items: DirectoryItem[];
+  /** Set on Listen when there are no songs to show: the page says why, in plain words. */
+  noSongs?: NoSongs | null;
+  /** The Hearth list could not be read, so an empty list is a failure, not "none yet". */
+  listFailed?: boolean;
+}) {
   // The list arrives rendered from the server; there is no client loading state.
   const loading = false;
   const [q, setQ] = useState("");
@@ -127,8 +138,14 @@ export default function ExploreClient({ items }: { items: DirectoryItem[] }) {
       <div className="mb-5 flex items-center gap-2">
         <Flame className="h-7 w-7 flame-live" />
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Explore Sparkz</h1>
-          <p className="text-sm text-muted">Every ZAO Hearth - filter by anything.</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{noSongs ? "Listen" : "Explore Sparkz"}</h1>
+          {noSongs ? (
+            <p role="status" data-no-songs={noSongs} className="text-sm text-muted">
+              {NO_SONGS_TEXT[noSongs]}
+            </p>
+          ) : (
+            <p className="text-sm text-muted">Every ZAO Hearth - filter by anything.</p>
+          )}
         </div>
       </div>
 
@@ -288,7 +305,9 @@ export default function ExploreClient({ items }: { items: DirectoryItem[] }) {
         ))}
         {filtered.length === 0 && (
           <li className="py-10 text-center text-sm text-muted">
-            {musicOnlyEmpty ? (
+            {listFailed ? (
+              <span role="status" data-list-failed>{LIST_FAILED_TEXT}</span>
+            ) : musicOnlyEmpty ? (
               <>Music coming soon. <Link href="https://dj.thezao.com" className="text-accent hover:underline">DJ ZAO</Link></>
             ) : anyFilter ? "No Hearths match those filters - try clearing some." : "No Hearths yet."}
           </li>

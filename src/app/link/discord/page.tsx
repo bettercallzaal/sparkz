@@ -4,7 +4,7 @@ import DiscordLink from "./DiscordLink";
 
 export const metadata: Metadata = {
   title: "Link Discord",
-  description: "Prove your wallet to get your ZAO hat roles in Discord.",
+  description: "Show which Ethereum wallet is yours to get your ZAO hat roles in Discord.",
   robots: { index: false, follow: false },
 };
 

@@ -64,28 +64,28 @@ function Inner({ fid, custody }: { fid: number; custody: string | null }) {
   const custodyConnected = Boolean(custody && address && address.toLowerCase() === custody.toLowerCase());
 
   async function turnOn() {
-    if (!custody) return setState({ kind: "error", message: "your Farcaster custody address is not known here; sign in again" });
+    if (!custody) return setState({ kind: "error", message: "the wallet that holds your Farcaster account is not known here; sign in again" });
     if (!isConnected) return open();
     if (!custodyConnected) {
       return setState({
         kind: "error",
-        message: `connect the wallet that holds your Farcaster account (custody ${short(custody)}), not ${short(address ?? "")}. An account made in Warpcast keeps that wallet inside the Warpcast app.`,
+        message: `connect the wallet that holds your Farcaster account (${short(custody)}), not ${short(address ?? "")}. An account made in Warpcast keeps that wallet inside the Warpcast app.`,
       });
     }
     try {
       setState({ kind: "working", step: "making a key in this browser" });
       const signer: Signer = await newSigner(fid);
       const pub = hex(signer.pub);
-      setState({ kind: "working", step: "two signatures from your wallet" });
+      setState({ kind: "working", step: "confirm twice in your wallet" });
       const wallet = {
         address: custody,
         signTyped: (t: TypedData) =>
           signTypedDataAsync({ domain: t.domain, types: t.types, primaryType: t.primaryType, message: t.message } as Parameters<typeof signTypedDataAsync>[0]),
       };
       const { msg } = await keyAdd(fid, wallet, signer, Math.floor(Date.now() / 1000));
-      setState({ kind: "working", step: "sending the key to the node" });
+      setState({ kind: "working", step: "sending the key to Hypersnap" });
       await submit(msg);
-      setState({ kind: "working", step: "waiting for the node to list it" });
+      setState({ kind: "working", step: "waiting for Hypersnap to list it" });
       for (let i = 0; i < 10; i++) {
         if (await listed(fid, pub)) return setState({ kind: "on", pub, since: Date.now() });
         await new Promise((r) => setTimeout(r, 2000));
@@ -100,7 +100,7 @@ function Inner({ fid, custody }: { fid: number; custody: string | null }) {
     try {
       const signer = await signerFor(fid);
       if (signer) {
-        setState({ kind: "working", step: "removing the key from the node" });
+        setState({ kind: "working", step: "removing the key from Hypersnap" });
         const { msg } = await keyRemoveSelf(fid, signer, Math.floor(Date.now() / 1000));
         await submit(msg).catch(() => { /* a key the node never listed has nothing to remove */ });
       }
@@ -117,8 +117,8 @@ function Inner({ fid, custody }: { fid: number; custody: string | null }) {
         <div>
           <div className="text-sm font-semibold">Post on Hypersnap</div>
           <p className="mt-1 text-xs text-muted">
-            Lets Sparkz sign casts and likes for you with a key that lives in this browser only.
-            Gasless. Turn it off any time.
+            Lets Sparkz post and like for you with a key that lives in this browser only.
+            No network fee. Turn it off any time.
           </p>
         </div>
         <span className={`rounded-full px-2 py-0.5 text-xs ${state.kind === "on" ? "bg-accent/20 text-accent" : "bg-white/5 text-muted"}`}>
@@ -133,7 +133,7 @@ function Inner({ fid, custody }: { fid: number; custody: string | null }) {
       )}
       {state.kind === "pending" && (
         <p className="mt-3 text-xs text-muted">
-          this browser holds a key (<span className="font-mono">{short(state.pub)}</span>) the node does not list yet. Give it a minute and refresh, or turn it off and on again.
+          this browser holds a key (<span className="font-mono">{short(state.pub)}</span>) Hypersnap does not list yet. Give it a minute and refresh, or turn it off and on again.
         </p>
       )}
       {state.kind === "working" && <p className="mt-3 text-xs text-muted">{state.step}...</p>}
@@ -142,7 +142,7 @@ function Inner({ fid, custody }: { fid: number; custody: string | null }) {
       <div className="mt-4 flex flex-wrap gap-2">
         {(state.kind === "off" || state.kind === "error") && (
           <button type="button" onClick={turnOn} className="btn-spark min-h-11 rounded-lg px-4 text-sm font-semibold">
-            {isConnected ? (custodyConnected ? "Turn on" : "Turn on (connect custody wallet)") : "Connect wallet to turn on"}
+            {isConnected ? (custodyConnected ? "Turn on" : "Turn on (connect the wallet that holds your Farcaster account)") : "Connect an Ethereum wallet to turn on"}
           </button>
         )}
         {(state.kind === "on" || state.kind === "pending" || state.kind === "error") && (
@@ -159,7 +159,7 @@ function Inner({ fid, custody }: { fid: number; custody: string | null }) {
       {isConnected && address && (
         <p className="mt-3 text-xs text-muted">
           wallet <span className="font-mono text-foreground">{short(address)}</span>
-          {custody && !custodyConnected ? " (not the custody wallet)" : ""}
+          {custody && !custodyConnected ? " (not the wallet that holds your Farcaster account)" : ""}
         </p>
       )}
     </section>

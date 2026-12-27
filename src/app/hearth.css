@@ -1,0 +1,84 @@
+/* A Hearth's own page. The banner, then two columns: what it is, and how to back it. */
+.hearth { font-size: 16px; line-height: 1.5; }
+.hearth-hero { position: relative; z-index: 2; display: grid; grid-template-columns: 236px minmax(0, 1fr) auto; gap: 34px; align-items: center; padding: 30px 0 34px; }
+.hearth-sky { position: absolute; z-index: -1; inset: 0 calc(50% - 50vw); overflow: hidden; }
+.hearth-sky::after { content: ""; position: absolute; inset: 0; z-index: -2; background: linear-gradient(to bottom, rgba(10, 9, 8, 0.2), var(--background)); }
+.hearth-pic { display: grid; place-items: center; aspect-ratio: 1; border-radius: 34px; overflow: hidden; background: radial-gradient(circle at 50% 85%, #6b340b, #17120a 72%); box-shadow: 0 0 0 3px var(--accent), 0 24px 90px -10px rgba(249, 115, 22, 0.75); animation: hearth-rise 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
+.hearth-pic img { width: 100%; height: 100%; object-fit: cover; }
+@keyframes hearth-rise { from { opacity: 0; transform: translateY(18px) scale(0.95); } }
+.hearth-hero h1 { font-size: clamp(34px, 5vw, 58px); line-height: 1; font-weight: 700; letter-spacing: -0.045em; overflow-wrap: anywhere; text-wrap: balance; }
+.hearth-bio { margin-top: 14px; max-width: 54ch; font-size: 19px; line-height: 1.45; color: #e2dac8; }
+.hearth-facts { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 12px; font-size: 16px; color: #b9b09b; }
+.hearth-facts a { color: var(--accent); }
+.hearth-facts a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.hearth-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
+.hearth-row > div { margin-top: 0; }
+.hearth-row .absolute { left: 0; right: auto; } /* the Share menu opens inwards, not off the screen */
+.hearth-row button, .hearth-row a { min-height: 46px; padding: 0 20px; border-radius: 12px; font-size: 16px; }
+.hearth-tools { align-self: start; display: flex; align-items: center; gap: 8px; }
+.hearth-tools button { min-width: 44px; min-height: 44px; }
+
+.hearth-cols { display: grid; grid-template-columns: minmax(0, 1fr) 344px; gap: 56px; align-items: start; }
+.hearth-side { position: relative; z-index: 3; grid-column: 2; grid-row: 1; display: grid; gap: 34px; margin-top: -64px; }
+.hearth-main { grid-column: 1; grid-row: 1; min-width: 0; padding-top: 22px; }
+.hearth h2 { font-size: 25px; line-height: 1.15; font-weight: 600; letter-spacing: -0.03em; }
+
+/* Boost: the one warm block on the page. The flame is taller the more people back it. */
+.hearth-boost { position: relative; isolation: isolate; scroll-margin-top: 84px; padding: 24px; border-radius: 26px; overflow: hidden; background: linear-gradient(170deg, #2b1608, #17110a 62%); box-shadow: inset 0 0 0 1px rgba(249, 115, 22, 0.35); }
+.hearth-boost::after { content: ""; position: absolute; z-index: -1; right: -70px; top: -70px; width: 260px; height: 260px; background: radial-gradient(closest-side, rgba(249, 115, 22, 0.55), transparent); animation: set-breathe 4s ease-in-out infinite; }
+.hearth-fire { position: absolute; right: 18px; top: 14px; width: calc(58px + var(--heat) * 34px); height: calc(58px + var(--heat) * 34px); }
+.hearth-count { min-height: 74px; padding-right: 92px; font-size: 16px; line-height: 1.3; color: #e2dac8; }
+.hearth-count b { display: block; font-size: 46px; line-height: 1; letter-spacing: -0.04em; color: var(--accent-2); }
+.hearth-boost h2 { margin: 16px 0 12px; font-size: 20px; }
+.hearth-boost .btn-spark { width: 100%; min-height: 54px; border-radius: 14px; font-size: 18px; }
+
+/* parts shared with other pages keep their markup; here they lose the box and gain size */
+.hearth .glass { background: none; backdrop-filter: none; border: 0; border-radius: 0; padding: 0; }
+.hearth .hearth-side #vote { margin: 0; padding-top: 28px; border-top: 1px solid var(--border); }
+/* an open vote leads the page */
+.hearth .hearth-main #vote { margin-bottom: 38px; padding: 4px 0 4px 26px; border-left: 4px solid var(--flame-1); }
+.hearth-main #vote .text-xs { font-size: 16px; }
+.hearth-main #vote > p strong { color: var(--accent-2); }
+.vote-bar { display: block; width: 100%; height: 12px; margin: 12px 0 10px; border: 0; border-radius: 12px; overflow: hidden; background: #2a2112; appearance: none; }
+.vote-bar::-webkit-progress-bar { background: #2a2112; }
+.vote-bar::-webkit-progress-value { border-radius: 12px; background: linear-gradient(90deg, var(--flame-1), var(--gold-bright)); }
+.vote-bar::-moz-progress-bar { background: var(--flame-1); }
+.hearth .text-xs { font-size: 14px; line-height: 1.5; }
+.hearth .text-sm { font-size: 16px; }
+.hearth [class*="text-[10px]"], .hearth [class*="text-[11px]"] { font-size: 13px; }
+.hearth h2[class] { font-size: 25px; font-weight: 600; }
+.hearth .hearth-side h2[class] { font-size: 20px; }
+.hearth .btn-spark { min-height: 46px; border-radius: 12px; }
+
+.hearth-tabs { position: relative; display: flex; gap: 28px; margin-bottom: 26px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.hearth-tabs a { display: flex; align-items: center; position: relative; flex: none; min-height: 52px; font-size: 18px; font-weight: 500; color: var(--muted); transition: color 0.2s; }
+.hearth-tabs a:hover, .hearth-tabs [aria-selected="true"] { color: var(--foreground); }
+.hearth-tabs [aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0 0; height: 3px; border-radius: 3px; background: linear-gradient(90deg, var(--flame-1), var(--gold-bright)); box-shadow: 0 -2px 16px 1px rgba(249, 115, 22, 0.8); animation: page-in 0.3s ease both; }
+.hearth-tabs span { margin-left: 7px; color: var(--accent); }
+.hearth-pane { animation: page-in 0.3s ease both; }
+
+.hearth-family { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 16px; }
+.hearth-family a { width: 104px; font-size: 15px; line-height: 1.25; }
+.hearth-family a > :first-child { width: 104px; height: 104px; margin-bottom: 8px; border-radius: 22px; font-size: 34px; }
+
+.hearth-links a, .hearth-links p { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; border-bottom: 1px solid var(--border); font-size: 17px; font-weight: 500; }
+.hearth-links a:hover { color: var(--accent); }
+.hearth-links span { color: var(--muted); font-size: 15px; font-weight: 400; }
+.hearth-people li { display: flex; align-items: center; gap: 14px; min-height: 58px; border-bottom: 1px solid var(--border); font-size: 17px; }
+.hearth-people li span:last-child { margin-left: auto; font-size: 15px; color: var(--muted); }
+
+@media (max-width: 860px) {
+  .hearth-hero { grid-template-columns: 112px minmax(0, 1fr); gap: 16px 18px; padding: 18px 0 22px; align-items: start; }
+  .hearth-pic { border-radius: 24px; }
+  .hearth-words { display: contents; }
+  .hearth-hero h1 { align-self: center; font-size: clamp(28px, 8.4vw, 38px); }
+  .hearth-words > :not(h1) { grid-column: 1 / -1; margin-top: 0; }
+  .hearth-bio { font-size: 18px; }
+  .hearth-tools { grid-column: 1 / -1; justify-self: end; margin-top: -62px; }
+  .hearth-cols { display: flex; flex-direction: column; align-items: stretch; gap: 38px; }
+  .hearth-side { gap: 28px; margin-top: 0; }
+  .hearth-main { padding-top: 0; }
+  .hearth .hearth-main #vote { padding-left: 18px; }
+  .hearth-tabs { gap: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { .hearth-pic, .hearth-pane, .hearth-boost::after, .hearth-tabs a::after { animation: none; } }

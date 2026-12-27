@@ -13,8 +13,9 @@ const ROWS = 6;
 
 const eventKey = (e: ActivityEvent) => `${e.kind}:${e.slug}:${e.at}`;
 
-/** `pictures` is each Hearth's picture by slug; one without a picture shows the flame. */
-export default function ActivityStrip({ pictures }: { pictures: Record<string, string> }) {
+/** `pictures` is each Hearth's picture by slug; one without a picture shows the flame.
+ * `projects`: how many projects are listed. */
+export default function ActivityStrip({ pictures, projects }: { pictures: Record<string, string>; projects: number }) {
   const [data, setData] = useState<ActivityResponse | null>(null);
   const [failed, setFailed] = useState(false);
   // Rows that arrived since the last poll slide in once; the first load shows still.
@@ -67,7 +68,8 @@ export default function ActivityStrip({ pictures }: { pictures: Record<string, s
       <div className="now-count">
         {data && (
           <>
-            <Stat n={data.stats.sparks} label="Hearths" />
+            {/* The same number Explore lists. The feed's own count adds SONGCHAINN's musicians. */}
+            {projects > 0 && <Stat n={projects} label={projects === 1 ? "project" : "projects"} />}
             {/* The feed counts the backers in its latest 20 backings, not everybody ever. */}
             <Stat n={data.stats.backers} label="backers lately" />
           </>

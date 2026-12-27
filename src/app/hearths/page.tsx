@@ -7,10 +7,11 @@ import { viewerOwnersWhoBlocked } from "@/lib/blocked-by-owner-viewer";
 import { unionSets } from "@/lib/blocked-by-owner";
 import { buildChecklist, readAllPages, type ChecklistRow } from "@/lib/hearth-checklist";
 import { hearthLogo } from "@/lib/hearth-logo";
+import { isProjectHearth } from "@/lib/partner-songchainn";
 import type { Hearth } from "@/lib/supabase/types";
 import ChecklistClient from "./ChecklistClient";
 
-// The Hearth checklist (ORD-2493): every public Hearth with a check per item, from each
+// The Hearth checklist (ORD-2493): every public project Hearth with a check per item, from each
 // Hearth's own record. Same visibility as Explore: public Hearths only, owners blocked in
 // either direction left out. A failed read shows an empty list with a note, never a guess.
 export const dynamic = "force-dynamic";
@@ -41,7 +42,7 @@ export default async function HearthChecklistPage() {
       return { rows: (data as Hearth[]) ?? [], total: count };
     });
     partial = !read.complete;
-    const open = read.rows.filter((h) => !isBlockedHearth(h, hidden));
+    const open = read.rows.filter((h) => !isBlockedHearth(h, hidden) && isProjectHearth(h));
     rows = buildChecklist(open);
     for (const h of open) pictures[h.slug] = hearthLogo(h);
   } catch (err) {

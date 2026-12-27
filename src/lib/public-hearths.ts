@@ -33,14 +33,19 @@ const readHearths: Read = () => readPublicHearths();
 // `hide` is a set of owner identities to leave out (a viewer's blocks, in either direction).
 // It is applied to the raw rows, before owner_wallet is stripped, so a wallet-owned Hearth
 // matches too. A failed read is "unavailable" and never lists Hearths, so it fails closed.
-export async function loadPublicHearthsResult(read: Read = readHearths, hide?: ReadonlySet<string>): Promise<PublicHearthsResult> {
+// `keep` picks Hearths by their stored row (isProjectHearth), before metadata is cut to the public part.
+export async function loadPublicHearthsResult(
+  read: Read = readHearths,
+  hide?: ReadonlySet<string>,
+  keep: (h: Hearth) => boolean = () => true,
+): Promise<PublicHearthsResult> {
   try {
     const { data, error } = await read();
     if (error) {
       console.error("[sparkz:public-hearths]", error);
       return { status: "unavailable", hearths: [] };
     }
-    return { status: "ok", hearths: withoutBlocked((data as Hearth[] | null) ?? [], hide ?? new Set<string>()).map(publicHearth) };
+    return { status: "ok", hearths: withoutBlocked((data as Hearth[] | null) ?? [], hide ?? new Set<string>()).filter(keep).map(publicHearth) };
   } catch (err) {
     console.error("[sparkz:public-hearths]", err);
     return { status: "unavailable", hearths: [] };

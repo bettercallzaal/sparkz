@@ -4,7 +4,7 @@ import { PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
 import type { Hearth, HearthBacker, MemeReceipt } from "@/lib/supabase/types";
 import { hearthConnections } from "@/lib/hearth-connections";
 import { readMedia } from "@/lib/embeds/stored";
-import { songchainnHearthSlug } from "@/lib/partner-songchainn";
+import { isProjectHearth, songchainnHearthSlug } from "@/lib/partner-songchainn";
 import { hearthLogo } from "@/lib/hearth-logo";
 
 export interface DirectoryItem {
@@ -43,7 +43,8 @@ type ReceiptRow = Pick<MemeReceipt, "hearth_id" | "created_at">;
 // A Hearth that sits under a parent (parent_hearth_id, migration 0020) is listed on its
 // parent's page (hearth-family.ts), not here, so Explore shows SONGCHAINN once instead of
 // every artist beside it (Zaal, 9 Dec). Only while that parent is itself listed: a child
-// whose parent is pending, blocked or gone stays on Explore rather than vanishing.
+// whose parent is pending, blocked or gone stays on Explore rather than vanishing. The
+// musicians SONGCHAINN opened a Hearth for are never here, whatever their parent.
 export function buildDirectory(
   hearths: Hearth[],
   b: BackerRow[],
@@ -52,7 +53,7 @@ export function buildDirectory(
   now: number = Date.now(),
 ): DirectoryItem[] {
   const weekAgo = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
-  const listed = hearths.filter((c) => !isBlockedHearth(c, blocked));
+  const listed = hearths.filter((c) => !isBlockedHearth(c, blocked) && isProjectHearth(c));
   const listedIds = new Set(listed.map((c) => c.id));
   const visible = listed.filter((c) => !(c.parent_hearth_id && listedIds.has(c.parent_hearth_id)));
   return visible.map((c) => {

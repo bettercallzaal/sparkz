@@ -42,6 +42,18 @@ export function zaoMusicHearthSlug(): string {
   return process.env.SPARKZ_ZAO_MUSIC_HEARTH_SLUG || "zao-music";
 }
 
+/**
+ * Is this a project, for the lists of Hearths (Home, Explore, the checklist)? Every Hearth is,
+ * except the musicians SONGCHAINN opened one for: those are shown on SONGCHAINN's own page, so
+ * the lists hold SONGCHAINN once instead of every artist beside it (Ernest, 27 Dec 2026).
+ * The mark is the one loadLitHearths reads. Search and an artist's own page do not use this.
+ * It needs the stored metadata: publicHearth() strips the mark.
+ */
+export function isProjectHearth(h: { slug: string; metadata?: unknown }): boolean {
+  if (h.slug === songchainnHearthSlug()) return true;
+  return (h.metadata as { partner?: unknown } | null | undefined)?.partner !== SONGCHAINN_PARTNER;
+}
+
 /** May the partner token light Sparks on this Hearth? The songchainn Hearth or one it opened. */
 export function isSongchainnScoped(h: { slug: string; metadata?: unknown }): boolean {
   if (h.slug === songchainnHearthSlug()) return true;

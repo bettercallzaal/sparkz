@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import Flame from "./Flame";
 
-// The top of Home: the people and projects of The ZAO, sitting round one fire. The circle
+// The top of Home: the projects of The ZAO, sitting round one fire. The circle
 // turns by itself, can be dragged, stops under the pointer, and brings a picture to the front
 // when it gets keyboard focus. The places are worked out on the server too, so the first
 // paint already has everybody in their seat.
@@ -219,7 +219,7 @@ export default function HearthRing({ seats }: { seats: Seat[] }) {
     >
       <span className="ring-floor" aria-hidden />
       <canvas ref={canvas} width={300} height={340} className="ring-fire" aria-hidden />
-      <ul ref={list} aria-label="People and projects with a Hearth">
+      <ul ref={list} aria-label="Projects with a Hearth">
         {seats.map((s, i) => (
           <li key={s.slug} style={seatStyle(i, n, 0)}>
             <Link

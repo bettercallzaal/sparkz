@@ -2,6 +2,7 @@ import { FUND_NOTE, isCrowdstakeFundUrl } from "@/lib/hearth-fund";
 import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import { httpsHref } from "@/lib/safe-href";
+import { repoLink } from "@/lib/repo-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getServiceClient } from "@/lib/supabase/server";
@@ -353,7 +354,7 @@ export default async function HearthPage({
   );
   const hidden = hiddenIntegrations(hearth);
   const extraLinks = [
-    ...(oss ? [{ label: `${oss.repo_owner}/${oss.repo_name}`, href: oss.repo_url }] : []),
+    ...(oss ? repoLink(oss) : []),
     ...(isCreator && fc?.username ? [{ label: `@${fc.username}`, href: `https://farcaster.xyz/${fc.username}` }] : []),
     ...(fc?.channel ? [{ label: `/${fc.channel}`, href: `https://farcaster.xyz/~/channel/${fc.channel}` }] : []),
     ...linkRow,

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useViewer } from "@/lib/view-as";
 import { canManageHearth } from "@/lib/can-manage";
 import { useToast } from "./toast";
+import Flame from "./Flame";
 import {
   STAGES,
   STAGE_LABEL,
@@ -61,11 +62,14 @@ export default function EditHearthForm({
   hearthId,
   ownerFid,
   ownerWallet = null,
+  picture = null,
   current,
 }: {
   hearthId: string;
   ownerFid: number | null;
   ownerWallet?: string | null;
+  /** The picture the Hearth shows now, which may be a built-in one the form does not hold. */
+  picture?: string | null;
   current: HearthDetails;
 }) {
   const router = useRouter();
@@ -88,9 +92,15 @@ export default function EditHearthForm({
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
 
+  // What the form held when it was opened or last saved, so the save bar can say when
+  // something is not saved yet.
+  const now = JSON.stringify([name, bio, about, image, tags, links, stage, done, needs, media]);
+  const [savedAs, setSavedAs] = useState(now);
+  const dirty = now !== savedAs;
+
   // Upload a picture from the phone or computer: /api/upload with this Hearth's id,
   // which lets the owner (or an admin) upload. The returned public https URL fills the
-  // Picture field; Save details stores it.
+  // Picture field; Save stores it.
   const upload = async (file: File | undefined) => {
     if (!file) return;
     if (file.size > 2 * 1024 * 1024) {
@@ -106,7 +116,7 @@ export default function EditHearthForm({
       const json = await res.json();
       if (json.ok && typeof json.data?.url === "string") {
         setImage(json.data.url);
-        toast("Picture uploaded. Press Save details to keep it.", "success");
+        toast("Picture uploaded. Press Save to keep it.", "success");
       } else {
         toast(json.error ?? "Could not upload. Try again.", "error");
       }
@@ -162,6 +172,7 @@ export default function EditHearthForm({
       const json = await res.json();
       if (json.ok) {
         toast("Saved.", "success");
+        setSavedAs(now);
         router.refresh();
       } else {
         toast(json.error ?? "Could not save. Try again.", "error");
@@ -177,12 +188,13 @@ export default function EditHearthForm({
     "mt-1 min-h-11 w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:border-accent";
 
   return (
-    <section className="glass mt-8 p-4">
-      <h2 className="text-base font-semibold">Details</h2>
+    <section>
+      <h2>Page</h2>
       <p className="mt-1 text-sm text-muted">
         What people see on this Hearth&apos;s page.
       </p>
-      <div className="mt-4 grid gap-3">
+      <div className="edit-grid mt-6">
+      <div className="grid gap-5">
         <label className="text-xs text-muted">
           Name
           <input
@@ -239,6 +251,7 @@ export default function EditHearthForm({
             className={input}
           />
         </label>
+        <h3>Where it stands</h3>
         <label className="text-xs text-muted">
           Stage
           <select
@@ -274,6 +287,7 @@ export default function EditHearthForm({
             className={`${input} min-h-20`}
           />
         </label>
+        <h3>Music, video and links</h3>
         <label className="text-xs text-muted">
           Music and video (one link per line, up to {MAX_MEDIA}). Spotify, YouTube, SoundCloud, Audius, Apple Music, Vimeo, Mixcloud and TikTok play on the page; other links show as a card.
           <textarea
@@ -299,6 +313,18 @@ export default function EditHearthForm({
           ))}
         </div>
       </div>
+      <aside className="edit-look" aria-label="How it will look">
+        <small>How it will look</small>
+        <div className="edit-card">
+          <LookPicture key={image} src={httpsOk(image) && image.trim() ? image.trim() : current.image ? null : picture} />
+          <div>
+            <b>{name.trim() || "Your Hearth"}</b>
+            {bio.trim() && <p>{bio.trim()}</p>}
+            {tagList.slice(0, 3).map((t) => <span key={t}>#{t.replace(/^#/, "")}</span>)}
+          </div>
+        </div>
+      </aside>
+      </div>
       {badUrl && (
         <p className="mt-2 text-xs text-red-400">
           Links and the picture must start with https://
@@ -313,14 +339,28 @@ export default function EditHearthForm({
           characters a line.
         </p>
       )}
-      <button
-        type="button"
-        onClick={save}
-        disabled={busy || invalid}
-        className="btn-spark mt-4 min-h-11 rounded-md px-5 text-sm disabled:opacity-40"
-      >
-        {busy ? "Saving..." : "Save details"}
-      </button>
+      {(dirty || busy) && (
+        <div className="set-save" role="status">
+          <span>{invalid ? "Fix the red notes to save" : "Not saved yet"}</span>
+          <button type="button" onClick={save} disabled={busy || invalid} className="btn-spark disabled:opacity-40">
+            {busy ? "Saving..." : "Save"}
+          </button>
+        </div>
+      )}
     </section>
+  );
+}
+
+function LookPicture({ src }: { src: string | null }) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <span className="set-tile" style={{ margin: 0 }}>
+      {src && !broken ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt="" onError={() => setBroken(true)} />
+      ) : (
+        <Flame className="flame-live h-2/5 w-2/5" />
+      )}
+    </span>
   );
 }

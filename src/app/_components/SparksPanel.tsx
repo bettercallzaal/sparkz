@@ -238,7 +238,7 @@ function LightSparkForm({ hearthId, onDone }: { hearthId: string; onDone: () => 
 
   return (
     <div className="glass mb-4 flex flex-col gap-3 p-4">
-      <div className="text-sm font-medium">Light a Spark</div>
+      <h3 className="text-sm font-medium">Light a Spark</h3>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-xs text-muted">
           Kind

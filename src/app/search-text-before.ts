@@ -16,10 +16,12 @@ export const BEFORE = {
       "Every Sparkz project is a Hearth. Every show, drop and launch is a Spark that grows it. Back the album, back the show.",
     twitter: "Back the album, back the show.",
   },
-  // The whole home page, page.tsx, as that version rendered it in the test's own setup. The
-  // project names, their short texts (except ZABAL's, from lib/showcase.ts) and the beta link
-  // are the test's sample data. Line breaks here are only for reading; the pieces are joined
-  // with nothing between them. The class and style attributes are left out, and nothing else.
+  // The home page, page.tsx, as that version rendered it signed out. Left out: the class and
+  // style attributes, the live feed (ActivityStrip), both forms (JoinForm and JoinTeamForm),
+  // the project pictures (Avatar) and the signed-in part (MyHome). So the words that ran
+  // together inside JoinTeamForm and the feed are not in this record. The project names, their
+  // short texts (except ZABAL's, from lib/showcase.ts) and the beta link are the test's sample
+  // data. Line breaks here are only for reading; the pieces are joined with nothing between them.
   home: [
     '<link rel="preload" as="image" href="/brand/sparkz-logo.png"/>',
     '<main>',
@@ -99,7 +101,10 @@ export const BEFORE = {
     '<p>Sparkz is open source and built in the open with The ZAO. Any other collective can fork it for their own. Apply to the team with a name and a wallet.</p>',
     '<div></div></div></details></div></div></div></main>',
   ].join(""),
-  // Header.tsx, rendered the same way. "Sign in" and "Try Sparkz" are the test's stand-ins.
+  // Header.tsx of that version, signed out. Left out: the class and style attributes, the logo
+  // picture (Flame), the app's back button (AppBack), the "Add" button (AddMiniApp), the phone
+  // menu (MobileNav) and the address of the Feedback link. "Sign in" and "Try Sparkz" are the
+  // test's stand-ins for HeaderAuth and TryCta.
   header: [
     '<header>',
     '<div>',
@@ -113,10 +118,12 @@ export const BEFORE = {
     '<a>Sign in</a>',
     '<a>Try Sparkz</a></div></div></header>',
   ].join(""),
-  // The two places in ActivityStrip.tsx, as source lines without className, because the
-  // feed loads in the browser. From main at a7077851659e3264280b6260803f2be911453ca3, whose
-  // new look (#685) rewrote these lines.
+  // The three places in ActivityStrip.tsx, as source lines without className, because the
+  // feed loads in the browser: after the first count, between a feed line and its time, and
+  // between a number and its label. From main at 3899b85cac62d75b385fb4199db755d5b4508d87,
+  // which has the new look.
   feed: [
+    '            {projects > 0 && <Stat n={projects} label={projects === 1 ? "project" : "projects"} />}',
     '                    <b>{e.label.charAt(0).toUpperCase() + e.label.slice(1)}</b>',
     '                    <small>{ago(e.at)}</small>',
     '      <span>{n}</span>',

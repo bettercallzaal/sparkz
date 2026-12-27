@@ -92,7 +92,7 @@ function joinedWords(html: string): string[] {
 // both go through these same functions.
 const TITLE = "Sparkz: where The ZAO builds together";
 const PLAIN = "Sparkz is where ZAO people turn an idea into a real project, together.";
-const FEED_GAPS = [/\{n\}<\/span>\{" "\}/, /\{e\.label\.[^<]+<\/b>\{" "\}/];
+const FEED_GAPS = [/<Stat n=\{projects\} [^\n]*\/>\}\{" "\}/, /\{n\}<\/span>\{" "\}/, /\{e\.label\.[^<]+<\/b>\{" "\}/];
 type Tags = { search: string; openGraph: string; twitter: string };
 
 const checkTitle = (text: string) => assert.equal(text, TITLE);
@@ -173,7 +173,7 @@ test("neighbouring links in the header read as separate words", async () => {
   checkWordsApart(html);
 });
 
-test("the live feed keeps a number apart from its label, and a label from its time", () => {
+test("the live feed keeps its two counts, a number and its label, and a line and its time apart", () => {
   const src = readFileSync(join(APP, "_components", "ActivityStrip.tsx"), "utf8");
   for (const gap of FEED_GAPS) checkFeedGap(src, gap);
 });

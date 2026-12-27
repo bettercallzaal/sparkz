@@ -16,6 +16,8 @@ export const BUILT_IN_LOGOS: Readonly<Record<string, string>> = {
   songchainn: "/hearths/songchainn.png",
   // The Spark Disc by anisa27, winner of poidh bounty 1568, from bettercallzaal/zoostr #281.
   zoostr: "/hearths/zoostr.png",
+  // The ZAO Fractal app's own icon.
+  "zao-fractal": "/hearths/zao-fractal.png",
 };
 
 // Pictures hot-linked from a project's own website break whenever that site is down (the

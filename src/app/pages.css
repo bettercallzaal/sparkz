@@ -117,3 +117,40 @@
 @media (prefers-reduced-motion: reduce) { .drift-across .drift-lane { animation: none; } }
 .pg.pg-top { padding-top: clamp(26px, 6svh, 48px); }
 .mine-empty .pg-btn { min-height: 56px; }
+
+/* Phones: normal phone sizes. */
+@media (max-width: 700px) {
+  .pg h1 { font-size: 32px; line-height: 1.02; letter-spacing: -0.045em; }
+  .pg-lead { margin-top: 10px; font-size: 16px; }
+  .pg-small { margin-top: 14px; font-size: 14px; }
+  .pg-words { padding: 20px 0 36px; }
+  .pg.pg-top, .mine-top { padding-top: 22px; }
+  .pg label, .pg legend { font-size: 15px; }
+  .pg input:not([type="checkbox"]), .pg textarea { min-height: 48px; padding: 11px 14px; border-radius: 13px; font-size: 16px; }
+  .pg .btn-spark, .mine-empty .pg-btn { min-height: 46px; padding: 0 20px; border-radius: 13px; font-size: 15px; }
+  .pg-btn { min-height: 44px; padding: 0 16px; font-size: 15px; }
+  .drift, .drift.drift-across { height: 116px; }
+  .drift-lane img, .drift-across .drift-lane img { width: 116px; height: 116px; }
+  .drift-lane img { border-radius: 0 0 16px 16px; }
+  .drift-across .drift-lane img { border-radius: 16px; }
+  .pg-form { gap: 16px; margin-top: 20px; }
+  .pg-kinds button { min-height: 54px; }
+  .pg-kinds b { font-size: 16px; }
+  .pg-kinds small { font-size: 13px; }
+  .pg-search { gap: 10px; margin-top: 18px; }
+  .pg .pg-search input { height: 48px; border-radius: 14px; font-size: 16px; padding: 0 16px; }
+  .pg .pg-search .btn-spark { min-height: 46px; border-radius: 13px; font-size: 15px; }
+  .hits { margin-top: 24px; }
+  .hits li + li { margin-top: 16px; }
+  .hits a, .mine-spark { gap: 14px; }
+  .hit-pic { width: 76px; border-radius: 16px; }
+  .hit-name { font-size: 18px; line-height: 1.12; letter-spacing: -0.025em; }
+  .hit-bio { margin-top: 4px; font-size: 15px; }
+  .hit-row { margin-top: 4px; font-size: 14px; }
+  .mine-bar { margin-top: 10px; }
+  .mine-words { gap: 18px; }
+  .mine-words a { min-height: 44px; font-size: 15px; }
+  .mine-empty p { font-size: 20px; }
+  .blog-top video, .blog-top img { width: 116px; border-radius: 22px; }
+  .blog-list b { font-size: 22px; line-height: 1.08; letter-spacing: -0.03em; }
+}

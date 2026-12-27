@@ -120,7 +120,7 @@ export default async function Home() {
           <HearthRing seats={seats} />
         </section>
 
-        <div className="mx-auto grid max-w-5xl grid-cols-1 gap-14 px-4 pt-14 pb-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
+        <div className="mx-auto grid max-w-5xl grid-cols-1 gap-9 px-4 pt-6 pb-4 sm:gap-14 sm:pt-14 sm:pb-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
           {/* The live feed first: the page should show it is alive before the list (desk #249). */}
           <section aria-labelledby="live-heading" className="lg:sticky lg:top-20">
             <h2 id="live-heading">

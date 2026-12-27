@@ -20,6 +20,8 @@
 
 .hearth-cols { display: grid; grid-template-columns: minmax(0, 1fr) 344px; gap: 56px; align-items: start; }
 .hearth-side { position: relative; z-index: 3; grid-column: 2; grid-row: 1; display: grid; gap: 34px; margin-top: -64px; }
+.hearth-cols-low .hearth-side { margin-top: 0; } /* the wall of musicians sits between it and the banner */
+.hearth-music { position: relative; z-index: 1; margin-bottom: 52px; }
 .hearth-main { grid-column: 1; grid-row: 1; min-width: 0; padding-top: 22px; }
 .hearth h2 { font-size: 25px; line-height: 1.15; font-weight: 600; letter-spacing: -0.03em; }
 

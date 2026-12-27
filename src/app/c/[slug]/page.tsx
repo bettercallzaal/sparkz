@@ -13,6 +13,7 @@ import HypersnapProfile from "@/app/_components/HypersnapProfile";
 import CopyButton from "@/app/_components/CopyButton";
 import FollowButton from "@/app/_components/FollowButton";
 import { maskBacker } from "@/lib/sanitize";
+import LitWall from "@/app/_components/LitWall";
 import HearthHero from "@/app/_components/HearthHero";
 import HearthActions from "@/app/_components/HearthActions";
 import PendingApprove from "@/app/_components/PendingApprove";
@@ -301,12 +302,16 @@ export default async function HearthPage({
   // Hearth shows the signal. Read live from songchainn.com; a failed read leaves them out.
   const scLit = (hearth.metadata as { partner?: unknown } | null)?.partner === SONGCHAINN_PARTNER;
   const scHome = hearth.slug === songchainnHearthSlug();
-  const [scArtists, scSignal] = scLit || scHome ? await Promise.all([scLit ? loadScArtists() : null, loadScSignal()]) : [null, null];
+  const [scArtists, scSignal] = scLit || scHome ? await Promise.all([loadScArtists(), loadScSignal()]) : [null, null];
   const scMatch = scLit ? artistForHearth(hearth.slug, scArtists) : null;
   const scProfile = scMatch ? await loadScArtist(scMatch.slug) : null;
   const scGlowing = glowingHearths(scSignal).has(hearth.slug);
   // The signal links only to Hearths anyone can open (see SongchainnSignal).
-  const scOpen = scHome && scSignal ? new Set((await loadLitHearths(SONGCHAINN_PARTNER, unionSets(blocked, blockedByOwners))).map((h) => h.slug)) : new Set<string>();
+  // Its musicians show here even when SONGCHAINN's feed does not answer.
+  const musicians = scHome ? await loadLitHearths(SONGCHAINN_PARTNER, unionSets(blocked, blockedByOwners)) : [];
+  const scOpen = new Set(musicians.map((h) => h.slug));
+  // They sit under this Hearth too, so they are not listed a second time further down.
+  const family = children.filter((c) => !scOpen.has(c.slug));
   const pending = meta.review === "pending";
   const isCreator = hearth.type === "creator";
   const tags = Array.isArray(meta.tags) ? meta.tags : [];
@@ -430,8 +435,15 @@ export default async function HearthPage({
         </div>
       </HearthHero>
 
+      {musicians.length > 0 && (
+        <section className="hearth-music" aria-labelledby="musicians">
+          <h2 id="musicians">The musicians</h2>
+          <LitWall lit={musicians} artists={scArtists} glowing={glowingHearths(scSignal)} />
+        </section>
+      )}
 
-      <div className="hearth-cols">
+
+      <div className={`hearth-cols ${musicians.length > 0 ? "hearth-cols-low" : ""}`}>
       <aside className="hearth-side">
         {/* Boost engine: free public support signal (not a payment). The one Boost on the
             page (Zaal, 16 Nov: the header's Boost only jumped down to this box, "kinda weird").
@@ -473,13 +485,13 @@ export default async function HearthPage({
 
       <HearthContextPanel context={readContext(hearth.metadata)} />
 
-      {children.length > 0 && (
+      {family.length > 0 && (
         <section className="mb-6" aria-labelledby="hearth-children">
           <h2 id="hearth-children" className="mb-2 text-sm font-semibold">
-            In {hearth.name} <span className="font-normal text-muted">({children.length})</span>
+            In {hearth.name} <span className="font-normal text-muted">({family.length})</span>
           </h2>
           <ul className="hearth-family">
-            {children.map((c) => (
+            {family.map((c) => (
               <li key={c.slug}>
                 <Link
                   href={`/c/${c.slug}`}

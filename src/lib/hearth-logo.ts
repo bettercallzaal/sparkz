@@ -14,6 +14,8 @@ export const BUILT_IN_LOGOS: Readonly<Record<string, string>> = {
   sparkz: "/brand/sparkz-logo.png",
   // SONGCHAINN's own icon, from imanafrikah-base-eth/songchainn2 public/apple-touch-icon.png.
   songchainn: "/hearths/songchainn.png",
+  // The Spark Disc by anisa27, winner of poidh bounty 1568, from bettercallzaal/zoostr #281.
+  zoostr: "/hearths/zoostr.png",
 };
 
 // Pictures hot-linked from a project's own website break whenever that site is down (the

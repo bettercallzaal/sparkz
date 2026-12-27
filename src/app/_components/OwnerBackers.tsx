@@ -24,20 +24,33 @@ export default function OwnerBackers({
   const viewer = useViewer();
   const canSee = canManageHearth(viewer, ownerFid, ownerWallet);
   const [data, setData] = useState<Data | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!canSee) return;
     let alive = true;
     fetch(`/api/capsules/backers-owner?hearth_id=${encodeURIComponent(hearthId)}`)
       .then((r) => r.json())
-      .then((j) => alive && j.ok && setData(j.data as Data))
-      .catch(() => {});
+      .then((j) => {
+        if (!alive) return;
+        if (j.ok) setData(j.data as Data);
+        else setFailed(true);
+      })
+      .catch(() => alive && setFailed(true));
     return () => {
       alive = false;
     };
   }, [canSee, hearthId]);
 
-  if (!canSee || !data) return null;
+  if (!canSee) return null;
+  if (!data) {
+    return (
+      <section>
+        <h2>Backers</h2>
+        <p role="status">{failed ? "Backers could not be loaded. Refresh to try again." : "Loading backers..."}</p>
+      </section>
+    );
+  }
   const { stats } = data;
   const cell = "rounded-lg border border-border p-3 text-center";
 
@@ -46,15 +59,15 @@ export default function OwnerBackers({
       <h2 className="text-base font-semibold">Backers</h2>
       <div className="mt-3 grid grid-cols-3 gap-2">
         <div className={cell}>
-          <div className="text-xl font-semibold">{stats.backers}{data.capped ? "+" : ""}</div>
-          <div className="text-xs text-muted">backers</div>
+          <div className="stat-num text-4xl font-bold text-accent">{stats.backers}{data.capped ? "+" : ""}</div>
+          <div className="text-xs text-muted">{stats.backers === 1 ? "backer" : "backers"}</div>
         </div>
         <div className={cell}>
-          <div className="text-xl font-semibold">{stats.boosts}</div>
-          <div className="text-xs text-muted">boosts</div>
+          <div className="stat-num text-4xl font-bold text-accent">{stats.boosts}</div>
+          <div className="text-xs text-muted">{stats.boosts === 1 ? "boost" : "boosts"}</div>
         </div>
         <div className={cell}>
-          <div className="text-xl font-semibold">{stats.lastWeek}</div>
+          <div className="stat-num text-4xl font-bold text-accent">{stats.lastWeek}</div>
           <div className="text-xs text-muted">last 7 days</div>
         </div>
       </div>

@@ -41,6 +41,8 @@ test("HearthSettingsPage denies hidden Hearths and withholds owner_wallet from n
     mocks.set(`@/app/_components/${name}`, `import React from "react"; export default function ${name}(props) { return React.createElement(React.Fragment, null, React.createElement("i", { "data-component": "${name}" }), props.children ?? null); }`);
   }
   mocks.set("@/app/_components/OwnerOnly", `import React from "react"; export default function OwnerOnly({ children }) { return React.createElement(React.Fragment, null, children); }`);
+  mocks.set("@/app/_components/SettingsTabs", `import React from "react"; export default function SettingsTabs({ panes }) { return React.createElement(React.Fragment, null, ...panes.map((p) => React.createElement("div", { key: p.id }, p.content))); }`);
+  mocks.set("@/app/_components/SettingsHero", `import React from "react"; export default function SettingsHero({ name, line, children }) { return React.createElement("header", null, name, line, children); }`);
   mocks.set("next/link", `import React from "react"; export default function Link({ href, children, ...props }) { return React.createElement("a", { href, ...props }, children); }`);
   mocks.set("next/navigation", `export function notFound() { throw Object.assign(new Error("NEXT_NOT_FOUND"), { digest: "NEXT_NOT_FOUND" }); }`);
   mocks.set("next/headers", `export async function cookies() { return { get: () => ({ value: globalThis.__settingsTestViewer ? "signed-in" : undefined }) }; }`);

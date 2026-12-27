@@ -22,6 +22,7 @@ export default function VisibilitySettings({
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [denial, setDenial] = useState<401 | 403>(401);
   const [miniApp, setMiniApp] = useState(false);
 
@@ -66,6 +67,7 @@ export default function VisibilitySettings({
   async function save() {
     setSaving(true);
     setSaved(false);
+    setFailed(false);
     try {
       const r = await fetch("/api/capsules/visibility", {
         method: "POST",
@@ -74,6 +76,9 @@ export default function VisibilitySettings({
       });
       const j = await r.json();
       if (j.ok) setSaved(true);
+      else setFailed(true);
+    } catch {
+      setFailed(true);
     } finally {
       setSaving(false);
     }
@@ -116,56 +121,41 @@ export default function VisibilitySettings({
   }
 
   return (
-    <div>
-      <div className="space-y-2">
+    <section>
+      <h2>What visitors see</h2>
+      <p>Switch something off and it disappears from {name}&apos;s page. Nothing is deleted.</p>
+      <ul className="set-list">
         {integrations.map((i) => {
           const visible = !hidden.has(i.id);
           return (
-            <div
-              key={i.id}
-              className="flex items-center gap-3 rounded-lg border border-border bg-card p-3"
-            >
-              <span
-                className={`h-2 w-2 shrink-0 rounded-full ${i.connected ? "bg-green-500" : "bg-muted/40"}`}
-                aria-hidden
-              />
-              <div className="min-w-0 flex-1">
-                <div className="text-sm font-medium text-foreground">{i.label}</div>
-                <div className="text-xs text-muted">
-                  {i.sub} - {i.value}
-                </div>
-              </div>
+            <li key={i.id} className="py-3">
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{i.label}</span>
+                <span className="block text-[15px] text-muted">
+                  {i.connected ? i.value : `Not connected. ${i.sub}`}
+                </span>
+              </span>
               <button
                 type="button"
+                role="switch"
+                aria-checked={visible}
+                aria-label={`Show ${i.label}`}
                 onClick={() => toggle(i.id)}
-                aria-pressed={visible}
-                className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                  visible
-                    ? "bg-accent/15 text-accent border border-accent/30"
-                    : "border border-border text-muted"
-                }`}
-              >
-                {visible ? "Visible" : "Hidden"}
-              </button>
-            </div>
+                className="set-toggle"
+              />
+            </li>
           );
         })}
-      </div>
-
-      <div className="mt-5 flex items-center gap-3">
-        <button
-          type="button"
-          onClick={save}
-          disabled={saving}
-          className="btn-spark rounded-lg px-5 py-2 text-sm font-semibold disabled:opacity-60"
-        >
+      </ul>
+      <div className="mt-6 flex flex-wrap items-center gap-4">
+        <button type="button" onClick={save} disabled={saving} className="btn-spark disabled:opacity-60">
           {saving ? "Saving..." : "Save"}
         </button>
-        {saved && <span className="text-xs text-accent">Saved - live on the public page.</span>}
-        <Link href={`/c/${slug}`} className="ml-auto text-xs text-muted hover:text-foreground">
-          View {name} -&gt;
-        </Link>
+        <span role="status">
+          {saved && <span className="text-accent">Saved. <Link href={`/c/${slug}`} className="underline">See the page</Link></span>}
+          {failed && <span className="text-red-400">Could not save. Try again.</span>}
+        </span>
       </div>
-    </div>
+    </section>
   );
 }

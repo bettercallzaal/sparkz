@@ -38,7 +38,7 @@ export default function SongchainnProfile({
     <section className={`glass mb-8 overflow-hidden ${glowing ? "spark-glow" : ""}`} aria-labelledby="songchainn-profile">
       {artist.cover ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={artist.cover} alt="" className="h-32 w-full object-cover sm:h-40" />
+        <img src={artist.cover} alt="" className="h-auto max-h-80 w-full bg-black object-contain sm:max-h-[28rem]" />
       ) : null}
       <div className="p-4">
         <div className="flex items-center gap-3">

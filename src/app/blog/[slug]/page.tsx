@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getArticle, listArticles } from "@/lib/articles";
 import { canonicalOrigin } from "@/lib/origin";
+import "../../pages.css";
 
 export const dynamic = "force-static";
 // Only the slugs built by generateStaticParams; any other path is a 404.
@@ -44,31 +45,24 @@ export default async function ArticlePage({
   if (!a) notFound();
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-10">
-      <Link href="/blog" className="text-xs text-muted hover:text-foreground">
-        &lt;- Blog
+    <main className="pg pg-top">
+      <Link href="/blog" className="pg-link inline-flex min-h-11 items-center">
+        Back to the blog
       </Link>
-      <header className="mt-4 mb-8 border-b border-border pb-6">
-        <h1 className="text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+      <header className="mt-4 mb-10">
+        <h1>
           {a.title}
         </h1>
-        {a.subtitle && <p className="mt-3 text-lg text-muted">{a.subtitle}</p>}
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted">
-          <span>{a.author}</span>
-          <span className="opacity-40">-</span>
-          <span>{a.date}</span>
-          {a.tags.map((t) => (
-            <span key={t} className="rounded-full border border-border px-2 py-0.5">
-              {t}
-            </span>
-          ))}
-        </div>
+        {a.subtitle && <p className="pg-lead">{a.subtitle}</p>}
+        <p className="pg-small">
+          {a.author}, <time dateTime={a.date}>{a.date}</time>
+        </p>
       </header>
 
       <article className="article" dangerouslySetInnerHTML={{ __html: a.html }} />
 
-      <footer className="mt-12 border-t border-border pt-6">
-        <Link href="/blog" className="btn-spark inline-block rounded-md px-4 py-2 text-sm">
+      <footer className="mt-14">
+        <Link href="/blog" className="btn-spark">
           More articles
         </Link>
       </footer>

@@ -114,36 +114,35 @@ export default function StartForm() {
 
   if (allowed === false) {
     return (
-      <div className="space-y-4">
-        <p className="text-sm">{HEARTH_CREATE_CLOSED_MESSAGE}</p>
+      <div className="pg-form">
+        <p>{HEARTH_CREATE_CLOSED_MESSAGE}</p>
         <JoinForm interest="hearth" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-5">
+    <div className="pg-form">
       {signedIn && (
-        <p className="text-xs text-muted">
+        <p className="text-muted">
           Creating as {username ? `@${username}` : `fid ${fid}`}. It lists under your account.
         </p>
       )}
 
       <label className="block">
-        <span className="mb-1 block text-sm font-medium">Name</span>
+        <span>Name</span>
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && submit()}
           placeholder="e.g. Midnight Sessions"
           maxLength={80}
-          className="min-h-11 w-full rounded-lg border border-border bg-card px-3 py-2.5 text-base outline-none focus:border-accent sm:text-sm"
         />
       </label>
 
       <fieldset>
-        <legend className="mb-2 block text-sm font-medium">What is it?</legend>
-        <div className="grid grid-cols-2 gap-2">
+        <legend>What is it?</legend>
+        <div className="pg-kinds">
           {TYPES.map((t) => {
             const on = type === t.v;
             return (
@@ -152,12 +151,9 @@ export default function StartForm() {
                 type="button"
                 aria-pressed={on}
                 onClick={() => setType(t.v)}
-                className={`min-h-14 rounded-lg border px-3 py-2 text-left active:scale-[0.99] ${
-                  on ? "border-accent bg-accent/10" : "border-border bg-card"
-                }`}
               >
-                <span className="block text-sm font-medium">{t.label}</span>
-                <span className="block text-[11px] text-muted">{t.hint}</span>
+                <b>{t.label}</b>
+                <small>{t.hint}</small>
               </button>
             );
           })}
@@ -165,7 +161,7 @@ export default function StartForm() {
       </fieldset>
 
       <label className="block">
-        <span className="mb-1 block text-sm font-medium">
+        <span>
           One line about it <span className="text-muted">(optional)</span>
         </span>
         <input
@@ -173,22 +169,20 @@ export default function StartForm() {
           onChange={(e) => setBio(e.target.value)}
           placeholder="What is it, in a sentence?"
           maxLength={280}
-          className="min-h-11 w-full rounded-lg border border-border bg-card px-3 py-2.5 text-base outline-none focus:border-accent sm:text-sm"
         />
       </label>
 
       {fid === null && (
         <label className="block">
-          <span className="mb-1 block text-sm font-medium">Your email</span>
+          <span>Your email</span>
           <input
             type="email"
             inputMode="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@email.com"
-            className="min-h-11 w-full rounded-lg border border-border bg-card px-3 py-2.5 text-base outline-none focus:border-accent sm:text-sm"
           />
-          <span className="mt-1 block text-xs text-muted">
+          <span className="mt-2 block text-base text-muted">
             So the Hearth is yours. No wallet needed. Or sign in with Farcaster under Me.
           </span>
         </label>
@@ -208,12 +202,12 @@ export default function StartForm() {
       <button
         onClick={submit}
         disabled={state === "busy" || !ready || fid === undefined || allowed !== true}
-        className="btn-spark min-h-12 w-full rounded-lg px-5 py-3 text-sm disabled:opacity-40"
+        className="btn-spark disabled:opacity-40"
       >
         {state === "busy" ? "Creating..." : "Create Hearth"}
       </button>
-      <TermsNote action="creating a Hearth" className="text-xs text-muted" />
-      {state === "error" && <p className="text-xs text-red-400">{err}</p>}
+      <TermsNote action="creating a Hearth" className="text-base text-muted" />
+      {state === "error" && <p className="pg-bad">{err}</p>}
     </div>
   );
 }

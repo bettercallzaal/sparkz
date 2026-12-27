@@ -4,19 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { ActivityResponse, ActivityEvent } from "@/app/api/activity/route";
 import { timeAgo as ago } from "@/lib/time-ago";
+import Flame from "./Flame";
 
-const DOT: Record<ActivityEvent["kind"], string> = {
-  spark: "bg-accent",
-  boost: "bg-accent-3",
-  receipt: "bg-accent-2",
-};
-
-// Three rows, 44px each: the height the box below reserves.
-const ROWS = 3;
+// Rows of 94px: six beside the projects, the first three on a phone. .now-list in home.css
+// reserves that height and hides the rest.
+const ROWS = 6;
 
 const eventKey = (e: ActivityEvent) => `${e.kind}:${e.slug}:${e.at}`;
 
-export default function ActivityStrip() {
+/** `pictures` is each Hearth's picture by slug; one without a picture shows the flame. */
+export default function ActivityStrip({ pictures }: { pictures: Record<string, string> }) {
   const [data, setData] = useState<ActivityResponse | null>(null);
   const [failed, setFailed] = useState(false);
   // Rows that arrived since the last poll slide in once; the first load shows still.
@@ -65,30 +62,39 @@ export default function ActivityStrip() {
   const note = data ? "Nothing new yet." : failed ? "The feed could not load." : "Loading the latest...";
 
   return (
-    <div className="glass p-4">
-      <div className="flex h-9 items-center gap-6 border-b border-border pb-2">
+    <div className="now">
+      <div className="now-count">
         {data && (
           <>
-            <Stat n={data.stats.sparks} label="sparks" />
-            <Stat n={data.stats.backers} label="backers" />
+            <Stat n={data.stats.sparks} label="Hearths" />
+            {/* The feed counts the backers in its latest 20 backings, not everybody ever. */}
+            <Stat n={data.stats.backers} label="backers lately" />
           </>
         )}
       </div>
 
-      <div className="mt-2 h-[132px]">
+      <div className="now-list">
         {events.length === 0 ? (
-          <p className="flex h-11 items-center text-sm text-muted">{note}</p>
+          <p className="text-muted">{note}</p>
         ) : (
           <ul>
             {events.map((e, i) => (
               <li key={`${e.slug}-${e.at}-${i}`} className={fresh.has(eventKey(e)) ? "feed-in" : ""}>
-                <Link
-                  href={`/c/${e.slug}`}
-                  className="flex h-11 items-center gap-2.5 text-sm text-muted hover:text-foreground"
-                >
-                  <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${DOT[e.kind]}`} />
-                  <span className="min-w-0 flex-1 truncate">{e.label}</span>
-                  <span className="shrink-0 text-xs">{ago(e.at)}</span>
+                <Link href={`/c/${e.slug}`}>
+                  <span aria-hidden>
+                    {pictures[e.slug] ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={pictures[e.slug]} alt="" />
+                    ) : (
+                      <span className="no-pic">
+                        <Flame />
+                      </span>
+                    )}
+                  </span>
+                  <span className="min-w-0">
+                    <b>{e.label.charAt(0).toUpperCase() + e.label.slice(1)}</b>
+                    <small>{ago(e.at)}</small>
+                  </span>
                 </Link>
               </li>
             ))}
@@ -113,9 +119,9 @@ function Stat({ n, label }: { n: number; label: string }) {
     prev.current = n;
   }, [n]);
   return (
-    <span className="flex items-baseline gap-1.5">
-      <span className={`spark-text stat-num inline-block text-2xl font-bold ${pop ? "flame-pop" : ""}`}>{n}</span>
-      <span className="text-xs uppercase tracking-wide text-muted">{label}</span>
+    <span>
+      <span className={`spark-text stat-num ${pop ? "flame-pop" : ""}`}>{n}</span>
+      <small>{label}</small>
     </span>
   );
 }

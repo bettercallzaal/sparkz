@@ -8,6 +8,13 @@ import JoinTeamForm from "./_components/JoinTeamForm";
 import ActivityStrip from "./_components/ActivityStrip";
 import MyHome from "./_components/MyHome";
 import Showcase from "./_components/Showcase";
+import HearthRing, { type Seat } from "./_components/HearthRing";
+import { hearthLogo } from "@/lib/hearth-logo";
+import { SONGCHAINN_PARTNER } from "@/lib/partner-songchainn";
+import { smallPicture } from "@/lib/small-picture";
+import { TOP_FIVE } from "@/lib/showcase";
+import { loadLitHearths } from "@/lib/torches";
+import "./home.css";
 import { publicTestflightUrl } from "@/lib/admin-settings";
 import { enabledProviders } from "@/lib/sign-in-providers";
 import { signInWaysSentence } from "@/lib/sign-in-copy";
@@ -52,6 +59,23 @@ const THINGS_TO_DO = [
   },
 ];
 
+/** How many pictures fit round the fire without hiding each other. */
+const SEATS = 14;
+
+// Who sits round the fire: the front-page projects first, then the other projects, with an
+// artist between each. Only a public Hearth with a picture gets a seat.
+function seatsRoundTheFire(projects: Seat[], artists: Seat[]): Seat[] {
+  const first = TOP_FIVE.map((t) => t.slug);
+  const rank = (s: Seat) => (first.includes(s.slug) ? first.indexOf(s.slug) : first.length);
+  const inOrder = [...projects].sort((a, b) => rank(a) - rank(b));
+  const seats: Seat[] = [];
+  for (let i = 0; i < Math.max(inOrder.length, artists.length) && seats.length < SEATS; i++) {
+    if (inOrder[i]) seats.push(inOrder[i]);
+    if (artists[i]) seats.push(artists[i]);
+  }
+  return seats.slice(0, SEATS);
+}
+
 // Zaal, 24 Dec 2026 (ORD-2564): a new person on a phone should know in five seconds what
 // this is and what to tap. One button, the live feed, then the five projects
 // (lib/showcase.ts). Everything longer is folded away below.
@@ -60,74 +84,94 @@ export default async function Home() {
   // Also left out: Hearths whose owner blocked the viewer (fails closed: a failed read throws).
   const [blockedByMe, blockedBy] = await Promise.all([viewerBlockedOwners(), viewerOwnersWhoBlocked()]);
   // A failed read is "unavailable", and Showcase says so in place of the empty-list line.
-  const list = await loadPublicHearthsResult(undefined, unionSets(blockedByMe, blockedBy));
+  const hidden = unionSets(blockedByMe, blockedBy);
+  const [list, lit] = await Promise.all([
+    loadPublicHearthsResult(undefined, hidden),
+    // The artists whose Hearths SONGCHAINN opened. A failed read is an empty list.
+    loadLitHearths(SONGCHAINN_PARTNER, hidden),
+  ]);
+  const pictures: Record<string, string> = {};
+  for (const h of list.hearths) {
+    const picture = smallPicture(hearthLogo(h));
+    if (picture) pictures[h.slug] = picture;
+  }
+  const artists = lit.flatMap((a) => {
+    const image = smallPicture(a.image);
+    return image ? [{ slug: a.slug, name: a.name, image }] : [];
+  });
+  const isArtist = new Set(lit.map((a) => a.slug));
+  const projects = list.hearths.flatMap((h) =>
+    pictures[h.slug] && !isArtist.has(h.slug) ? [{ slug: h.slug, name: h.name, image: pictures[h.slug] }] : [],
+  );
+  const seats = seatsRoundTheFire(projects, artists);
   const betaUrl = await publicTestflightUrl();
   const firstStep = signInWaysSentence(enabledProviders());
 
   return (
-    <main className="w-full min-w-0 flex-1 overflow-x-hidden">
+    <main className="home w-full min-w-0 flex-1 overflow-x-clip">
       <MyHome />
       {/* Public home. In the iPhone app, hidden only when MyHome has signed-in work
           to show; guests can browse the same Hearth showcase as web visitors. */}
       <div className="[html[data-shell=ios][data-mine]_&]:hidden">
-        <section className="relative overflow-hidden">
-          <div
-            className="pointer-events-none absolute inset-0 -z-10"
-            aria-hidden
-            style={{
-              background:
-                "radial-gradient(120% 80% at 50% -10%, rgba(232,198,106,0.10), transparent 60%)",
-            }}
-          />
-          <div className="mx-auto max-w-5xl px-4 pt-6 pb-6 sm:pt-12">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/brand/sparkz-logo.png"
-              alt=""
-              width={48}
-              height={48}
-              className="h-12 w-12 rounded-xl"
-              style={{ filter: "drop-shadow(0 8px 28px rgba(232,198,106,0.32))" }}
-            />
-            <h1 className="mt-4 max-w-2xl text-[clamp(1.9rem,6.5vw,3.2rem)] font-bold leading-[1.05] tracking-tight">
-              Where The ZAO&apos;s projects live.
-            </h1>
-            <p className="mt-3 max-w-xl text-lg leading-snug">
-              Everyone who helps, person or agent, gets fair credit.
-            </p>
-            <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
-              A Hearth is a project&apos;s page: who helps, what it has done and what it needs.
-            </p>
-            <a href="#showcase" className="btn-spark mt-5 inline-flex min-h-12 items-center rounded-lg px-6 text-base">
-              See the projects
-            </a>
+        <section className="fireside">
+          <div className="fireside-words">
+            <h1>Where The ZAO&apos;s projects live.</h1>
+            <div>
+              <p>
+                <b>Everyone who helps, person or agent, gets fair credit.</b>
+                A Hearth is a project&apos;s page: who helps, what it has done and what it needs.
+              </p>
+              <a href="#showcase" className="btn-spark">
+                See the projects
+              </a>
+            </div>
           </div>
+          <HearthRing seats={seats} />
         </section>
 
-        <div className="mx-auto grid max-w-5xl grid-cols-1 gap-8 px-4 pb-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
+        <div className="mx-auto grid max-w-5xl grid-cols-1 gap-14 px-4 pt-14 pb-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
           {/* The live feed first: the page should show it is alive before the list (desk #249). */}
-          <section aria-labelledby="live-heading">
-            <h2 id="live-heading" className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">
+          <section aria-labelledby="live-heading" className="lg:sticky lg:top-20">
+            <h2 id="live-heading">
               Happening now
             </h2>
-            <ActivityStrip />
+            <ActivityStrip pictures={pictures} />
           </section>
           <section id="showcase" aria-labelledby="projects-heading" className="scroll-mt-20">
-            <h2 id="projects-heading" className="mb-3 text-sm font-medium uppercase tracking-wide text-muted">
+            <h2 id="projects-heading">
               Projects
             </h2>
             <Showcase hearths={list.hearths} unavailable={list.status === "unavailable"} />
           </section>
         </div>
 
-        <div className="border-t border-border">
+        {artists.length >= 6 && (
+          <section className="faces" aria-labelledby="faces-heading">
+            <div className="faces-head">
+              <div>
+                <h2 id="faces-heading">Artists with a Hearth</h2>
+                <p>Their songs play right here on Sparkz.</p>
+              </div>
+              <Link href="/explore?music=1" className="btn-spark inline-flex items-center">
+                Listen
+              </Link>
+            </div>
+            <div className="faces-track">
+              <FaceList artists={artists} />
+              {/* The same faces again, so the row has no end. Hidden from the Tab key and screen readers. */}
+              <FaceList artists={artists} copy />
+            </div>
+          </section>
+        )}
+
+        <div className="home-more">
           <div className="mx-auto max-w-5xl px-4 py-4">
             <Fold title="About Sparkz">
-              <p className="mb-4 text-sm text-muted">
+              <p className="mb-5">
                 Sparkz is The ZAO&apos;s home for ZAO projects. Every project gets a Hearth: one home for
                 the people who back it, help it and show up for it. {firstStep}
               </p>
-              <p className="mb-4 flex flex-wrap gap-x-5 text-sm">
+              <p className="mb-4 flex flex-wrap gap-x-6">
                 <Link href="/demo" className="inline-flex min-h-11 items-center text-accent hover:underline">
                   How it works
                 </Link>
@@ -143,17 +187,17 @@ export default async function Home() {
                   </a>
                 )}
               </p>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-x-12 gap-y-7 sm:grid-cols-2">
                 {[...THINGS_TO_DO, ...GOALS].map((t) => (
                   <div key={t.h}>
-                    <h3 className="mb-1 font-semibold">{t.h}</h3>
-                    <p className="text-sm text-muted">{t.p}</p>
+                    <h3>{t.h}</h3>
+                    <p>{t.p}</p>
                   </div>
                 ))}
               </div>
             </Fold>
             <Fold title="Have a ZAO project?">
-              <p className="mb-4 text-sm text-muted">
+              <p className="mb-5">
                 Hearths are for ZAO projects. Join The ZAO, then propose yours; Zaal approves who opens each Hearth. Join the list and we will be in touch.
               </p>
               <div className="max-w-md">
@@ -164,7 +208,7 @@ export default async function Home() {
                 apply to be part of the sparkz team". Applications land in team_signups on
                 the sparkz Hearth with source "apply"; admins read them at /admin/team. */}
             <Fold title="Help build Sparkz">
-              <p className="mb-4 text-sm text-muted">
+              <p className="mb-5">
                 Sparkz is open source and built in the open with The ZAO. Any other collective can
                 fork it for their own. Apply to the team with a name and a wallet.
               </p>
@@ -179,12 +223,29 @@ export default async function Home() {
   );
 }
 
+function FaceList({ artists, copy = false }: { artists: Seat[]; copy?: boolean }) {
+  return (
+    <ul aria-hidden={copy || undefined}>
+      {artists.map((a) => (
+        <li key={a.slug}>
+          <Link href={`/c/${a.slug}`} tabIndex={copy ? -1 : undefined}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={a.image} alt="" loading="lazy" />
+            <span className="fire-fade" aria-hidden />
+            <b>{a.name}</b>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 // A closed section a keyboard or screen reader can open: the browser's own disclosure.
 function Fold({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <details>
-      <summary className="flex min-h-12 cursor-pointer items-center font-semibold">{title}</summary>
-      <div className="pb-6">{children}</div>
+      <summary>{title}</summary>
+      <div>{children}</div>
     </details>
   );
 }

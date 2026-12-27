@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Flame from "./Flame";
+import "../pages.css";
 
 // Shared by the My Hearths and My Sparkz tabs: load the signed-in person's list from a
 // /api/me route, and when signed out show a plain sign-in prompt with a way to keep
@@ -39,39 +39,32 @@ export function useMeList<T, M = undefined>(url: string): MeListState<T, M> {
 
 export function MeListHeader({ title, blurb }: { title: string; blurb: string }) {
   return (
-    <header className="mb-6 flex items-center gap-3">
-      <Flame className="h-8 w-8" />
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        <p className="text-sm text-muted">{blurb}</p>
-      </div>
+    <header>
+      <h1>{title}</h1>
+      <p className="pg-lead">{blurb}</p>
     </header>
   );
 }
 
 export function SignInPrompt({ what }: { what: string }) {
   return (
-    <section className="glass p-5 text-center" data-testid="sign-in-prompt">
-      <p className="text-sm text-muted">Sign in to see {what}.</p>
-      <Link
-        href="/profile"
-        className="btn-spark mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-lg px-5 text-sm"
-      >
-        Sign in
-      </Link>
-      <Link
-        href="/explore"
-        className="mt-3 inline-flex min-h-11 items-center px-3 text-sm text-muted active:text-foreground"
-      >
-        Look around first
-      </Link>
+    <section className="mine-empty" data-testid="sign-in-prompt">
+      <p>Sign in to see {what}.</p>
+      <div>
+        <Link href="/profile" className="btn-spark">
+          Sign in
+        </Link>
+        <Link href="/explore" className="pg-btn">
+          Look around first
+        </Link>
+      </div>
     </section>
   );
 }
 
 export function LoadError() {
   return (
-    <p className="text-sm text-muted">
+    <p className="pg-lead">
       This did not load. Pull down or reopen the tab to try again.
     </p>
   );

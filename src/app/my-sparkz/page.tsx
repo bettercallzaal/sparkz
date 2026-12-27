@@ -1,4 +1,5 @@
 import { mySparkzQueryOrDefault } from "@/lib/my-sparkz-view";
+import HearthDrift from "@/app/_components/HearthDrift";
 import MySparkzList from "./MySparkzList";
 
 // The My Sparkz tab (Zaal, 25 Nov 2026: "the sparkz someone owns in what hearth they lie
@@ -15,5 +16,5 @@ export default async function MySparkzPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const query = mySparkzQueryOrDefault(await searchParams);
-  return <MySparkzList query={query} />;
+  return <MySparkzList query={query} drift={<HearthDrift />} />;
 }

@@ -1,0 +1,121 @@
+/* Home. Everybody round one fire, then what is happening, the projects and the artists.
+   Open ground, big type, real pictures; no dark boxes. */
+.home { font-size: 16px; line-height: 1.5; }
+.home h2 { font-size: clamp(28px, 3.4vw, 40px); line-height: 1.05; font-weight: 700; letter-spacing: -0.04em; }
+.home .btn-spark { min-height: 52px; padding: 0 26px; border-radius: 14px; font-size: 17px; }
+
+/* the first screen */
+.fireside { position: relative; isolation: isolate; display: flex; flex-direction: column; height: calc(100svh - 56px); min-height: 500px; max-height: 800px; overflow: hidden; }
+.fireside-words { position: relative; z-index: 3; display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 40px; align-items: end; width: 100%; max-width: 1024px; margin: 0 auto; padding: 30px 16px 0; pointer-events: none; }
+.fireside-words a { pointer-events: auto; }
+.fireside h1 { font-size: clamp(42px, 5.6vw, 76px); line-height: 0.94; font-weight: 700; letter-spacing: -0.055em; text-wrap: balance; }
+.fireside-words p { font-size: 17px; line-height: 1.4; color: #d3cbb9; }
+.fireside-words p b { display: block; margin-bottom: 4px; font-size: 19px; font-weight: 600; color: var(--foreground); }
+.fireside-words .btn-spark { display: inline-flex; align-items: center; margin-top: 14px; }
+
+.fire-ring { --rx: min(37vw, 580px); --ry: 62px; --size: clamp(160px, 30svh, 236px); position: relative; flex: 1; min-height: 0; isolation: isolate; touch-action: pan-y; cursor: grab; user-select: none; }
+.fire-ring:active { cursor: grabbing; }
+.ring-floor { position: absolute; z-index: 1; left: 50%; top: 56%; width: 1500px; height: 460px; margin: -230px 0 0 -750px; pointer-events: none; background: radial-gradient(closest-side, rgba(249, 115, 22, 0.46), rgba(232, 160, 60, 0.15) 48%, transparent); animation: ring-breathe 3.6s ease-in-out infinite; }
+@keyframes ring-breathe { 0%, 100% { opacity: 0.72; } 35% { opacity: 1; } 60% { opacity: 0.82; } }
+.ring-fire { position: absolute; z-index: 100; left: 50%; top: 50%; height: min(118%, 440px); width: auto; transform: translate(-50%, -66%); pointer-events: none; mix-blend-mode: screen; }
+.fire-ring li { position: absolute; left: 50%; top: 47%; width: var(--size); height: var(--size); margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2); transform: translate(calc(var(--x) * var(--rx)), calc(var(--z) * var(--ry))) scale(calc(0.71 + var(--z) * 0.29)); will-change: transform; }
+.fire-ring li a { position: relative; display: block; width: 100%; height: 100%; border-radius: 24px; -webkit-touch-callout: none; }
+.fire-ring li img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; border-radius: inherit; background: #17120a; box-shadow: 0 18px 44px -14px #000, 0 0 0 1px rgba(255, 190, 90, 0.28); }
+/* further from us is darker, but the fire still catches it */
+.fire-ring li a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(to top, rgba(120, 48, 4, 0.75), rgba(10, 9, 8, 0.86)); opacity: calc(0.36 - var(--z) * 0.42); transition: opacity 0.2s; }
+.fire-ring li a:hover::after, .fire-ring li a:focus-visible::after { opacity: 0; }
+.fire-ring li a:hover img { box-shadow: 0 18px 44px -14px #000, 0 0 0 3px var(--accent); }
+.fire-ring li b { position: absolute; z-index: 1; left: 50%; bottom: 10px; max-width: calc(100% - 16px); padding: 5px 13px; transform: translateX(-50%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 99px; background: rgba(10, 9, 8, 0.82); font-size: 15px; font-weight: 600; opacity: calc((var(--z) - 0.55) * 5); }
+.fire-ring li a:hover b, .fire-ring li a:focus-visible b { opacity: 1; }
+.ring-stop { position: absolute; z-index: 200; right: max(16px, calc(50vw - 496px)); bottom: 14px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(10, 9, 8, 0.66); color: var(--muted); }
+.ring-stop:hover { color: var(--accent); }
+
+/* happening now */
+.now { margin-top: 20px; }
+.now-count { display: flex; gap: 30px; min-height: 66px; }
+.now-count .stat-num { display: block; font-size: 46px; line-height: 1; font-weight: 700; }
+.now-count small { font-size: 15px; color: var(--muted); }
+.now-list { height: 564px; margin-top: 14px; }
+.now-list a { display: flex; align-items: center; gap: 16px; height: 94px; }
+.now-list img, .now-list .no-pic { flex: none; width: 74px; height: 74px; border-radius: 18px; object-fit: cover; object-position: 50% 12%; transition: transform 0.25s; }
+.now-list a > span:first-child { flex: none; }
+.now-list a:hover img { transform: scale(1.06); }
+.now-list b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 17px; font-weight: 500; line-height: 1.25; }
+.now-list small { font-size: 15px; color: var(--muted); }
+.now-list li:first-child a > span:first-child { border-radius: 18px; animation: spark-breathe 3.2s ease-in-out infinite; }
+.no-pic { display: grid; place-items: center; background: radial-gradient(circle at 50% 85%, #55290a, #17120a 72%); }
+.no-pic svg { width: 46%; height: 46%; }
+
+/* projects */
+/* the List or Cards switch, on the heading's line */
+.home #showcase h2 + div > div:first-of-type { margin: -46px 0 26px; }
+.proj-list li + li { margin-top: 30px; }
+.proj-row { display: flex; align-items: center; gap: 26px; }
+.proj-pic { flex: none; display: block; width: 178px; aspect-ratio: 1; border-radius: 26px; overflow: hidden; }
+.proj-pic img, .proj-card-pic img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.proj-row:hover img, .proj-card:hover img { transform: scale(1.05); }
+.proj-name { display: block; font-size: 30px; line-height: 1.05; font-weight: 700; letter-spacing: -0.035em; }
+.proj-row:hover .proj-name { color: var(--accent); }
+.proj-story { margin-top: 8px; font-size: 17px; line-height: 1.4; color: #c4bba8; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.proj-also { display: inline-flex; align-items: center; min-height: 44px; font-size: 16px; color: var(--accent); }
+.proj-row + .proj-also { margin-left: 204px; }
+.proj-also:hover { text-decoration: underline; }
+.proj-card-pic { display: block; aspect-ratio: 1; border-radius: 26px; overflow: hidden; }
+.proj-card-pic.no-pic { display: grid; }
+.proj-card .proj-name { margin-top: 14px; font-size: 25px; }
+
+/* the artists drift past by themselves */
+.faces { margin-top: 30px; padding: 44px 0 56px; overflow: hidden; }
+.faces-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px 30px; max-width: 1024px; margin: 0 auto 24px; padding: 0 16px; }
+.faces-head p { margin-top: 6px; font-size: 17px; color: #c4bba8; }
+.faces-track { display: flex; width: max-content; animation: faces-drift 90s linear infinite; }
+.faces-track:hover, .faces-track:focus-within, html[data-still] .faces-track { animation-play-state: paused; }
+@keyframes faces-drift { to { transform: translateX(-50%); } }
+.faces-track ul { display: flex; gap: 14px; padding-right: 14px; }
+.faces-track a { position: relative; display: block; width: 236px; aspect-ratio: 4 / 5; border-radius: 26px; overflow: hidden; }
+.faces-track img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.faces-track a:hover img { transform: scale(1.05); }
+.faces-track b { position: absolute; left: 18px; right: 18px; bottom: 14px; z-index: 1; font-size: 23px; line-height: 1.05; font-weight: 700; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+html[data-still] .ring-floor, html[data-still] .now-list span { animation-play-state: paused; }
+
+/* the longer reading, folded away */
+.home-more { border-top: 1px solid var(--border); }
+.home-more details + details { border-top: 1px solid var(--border); }
+.home-more summary { display: flex; align-items: center; justify-content: space-between; min-height: 84px; cursor: pointer; list-style: none; font-size: clamp(22px, 2.6vw, 28px); font-weight: 600; letter-spacing: -0.03em; }
+.home-more summary::-webkit-details-marker { display: none; }
+.home-more summary::after { content: ""; flex: none; width: 13px; height: 13px; margin: 0 8px 6px 16px; border-right: 3px solid var(--accent); border-bottom: 3px solid var(--accent); transform: rotate(45deg); transition: transform 0.2s; }
+.home-more details[open] summary::after { margin-bottom: -6px; transform: rotate(-135deg); }
+.home-more summary:hover { color: var(--accent); }
+.home-more details > div { padding-bottom: 36px; }
+.home-more p { max-width: 62ch; font-size: 17px; color: #c4bba8; }
+.home-more h3 { font-size: 20px; font-weight: 600; }
+.home-more .text-xs { font-size: 14px; }
+.home-more input { min-height: 52px; font-size: 16px; border-radius: 12px; }
+
+@media (max-width: 1023px) {
+  .now-list { height: 282px; }
+  .now-list li:nth-child(n + 4) { display: none; }
+  .now { margin-bottom: 20px; }
+}
+@media (max-width: 700px) {
+  .fireside { height: auto; min-height: calc(100svh - 56px); max-height: none; }
+  .fireside-words { display: block; padding-top: 24px; }
+  .fireside h1 { font-size: clamp(42px, 13vw, 58px); }
+  .fireside-words p { margin-top: 14px; }
+  .fire-ring { --rx: 76vw; --ry: 62px; --size: 138px; flex: 1 0 360px; margin-top: 6px; }
+  .ring-floor { width: 760px; margin-left: -380px; }
+  .ring-fire { height: 330px; }
+  .fire-ring li b { font-size: 14px; }
+  .proj-row { gap: 18px; }
+  .proj-pic { width: 128px; border-radius: 22px; }
+  .proj-row + .proj-also { margin-left: 146px; }
+  .proj-name { font-size: 25px; }
+  .proj-story { font-size: 16px; }
+  .faces-track a { width: 190px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ring-floor, .faces-track, .now-list li:first-child a > span:first-child { animation: none !important; }
+  .faces { overflow-x: auto; }
+  .faces-head { position: sticky; left: 0; width: 100vw; }
+  .faces-track ul + ul { display: none; }
+}

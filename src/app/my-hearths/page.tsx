@@ -1,4 +1,5 @@
 import { myHearthsQueryOrDefault } from "@/lib/my-hearths-view";
+import HearthDrift from "@/app/_components/HearthDrift";
 import MyHearthsList from "./MyHearthsList";
 
 // The My Hearths tab: Hearths the signed-in person owns or contributes to
@@ -15,5 +16,5 @@ export default async function MyHearthsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const query = myHearthsQueryOrDefault(await searchParams);
-  return <MyHearthsList query={query} />;
+  return <MyHearthsList query={query} drift={<HearthDrift />} />;
 }

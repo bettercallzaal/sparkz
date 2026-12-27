@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { canonicalOrigin } from "@/lib/origin";
+import LawPage from "@/app/_components/LawPage";
 
 const BASE = canonicalOrigin();
 const UPDATED = "2 December 2026";
@@ -76,48 +77,21 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 
 export default function PrivacyPage() {
   return (
-    <main className="mx-auto max-w-2xl px-4 py-16 space-y-10">
-      <section>
-        <h1 className="text-4xl font-bold mb-3">Privacy</h1>
-        <p className="text-muted text-sm">Last updated {UPDATED}.</p>
-        <p className="text-muted leading-relaxed mt-4">
-          Sparkz is open source and part of The ZAO. This page covers trysparkz.com and the
-          Sparkz iOS app, which loads the same site.
-        </p>
-      </section>
-
-      {SECTIONS.map((s) => (
-        <section key={s.heading}>
-          <h2 className="font-bold text-lg mb-3">{s.heading}</h2>
-          <ul className="space-y-2">
-            {s.body.map((line) => (
-              <li key={line} className="flex gap-3 text-sm">
-                <span className="text-muted shrink-0" aria-hidden="true">
-                  -
-                </span>
-                <span className="text-muted leading-relaxed">{line}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-
-      <section className="text-sm text-muted">
-        Contact:{" "}
-        <a
-          href="https://github.com/bettercallzaal/sparkz/issues"
-          target="_blank"
-          rel="noreferrer"
-          className="text-accent-3 hover:underline"
-        >
-          github.com/bettercallzaal/sparkz/issues
-        </a>
-        . Back to{" "}
-        <Link href="/" className="text-accent-3 hover:underline">
-          Sparkz
-        </Link>
-        .
-      </section>
-    </main>
+    <LawPage
+      title="Privacy"
+      updated={UPDATED}
+      sections={SECTIONS}
+      lead="Sparkz is open source and part of The ZAO. This page covers trysparkz.com and the Sparkz iOS app, which loads the same site."
+    >
+      Contact:{" "}
+      <a href="https://github.com/bettercallzaal/sparkz/issues" target="_blank" rel="noreferrer" className="pg-link">
+        github.com/bettercallzaal/sparkz/issues
+      </a>
+      . Back to{" "}
+      <Link href="/" className="pg-link">
+        Sparkz
+      </Link>
+      .
+    </LawPage>
   );
 }

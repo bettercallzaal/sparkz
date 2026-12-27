@@ -5,6 +5,11 @@ import { loadPublicHearths } from "@/lib/public-hearths";
 import { CREATORZ_FOLD, creatorzName } from "@/lib/zao-seed";
 import JoinTeamForm from "@/app/_components/JoinTeamForm";
 import FirstHat from "@/app/_components/FirstHat";
+import HitPic from "@/app/_components/HitPic";
+import { hearthLogo } from "@/lib/hearth-logo";
+import HearthDrift from "@/app/_components/HearthDrift";
+import "../pages.css";
+import "../words.css";
 
 const BASE = canonicalOrigin();
 const OG = `${BASE}/api/og?title=${encodeURIComponent("The ZAO")}&subtitle=${encodeURIComponent("Music first · Community second · Technology third")}`;
@@ -41,14 +46,14 @@ export const metadata: Metadata = {
   },
 };
 
-// Read per request: the zao-devz card's name comes from the live row.
+// Read per request: the CreatorZ card's name comes from the live row.
 export const dynamic = "force-dynamic";
 
 const RETURNS = ["Credit", "Data", "Rights"];
 
 // The ZAO's Hearths (scripts/seed-zao-projects.mjs creates them).
 const PROJECTS = [
-  { slug: CREATORZ_FOLD.slug, name: CREATORZ_FOLD.from_name, body: "The builders and creators. Open-source tools for artists." },
+  { slug: CREATORZ_FOLD.slug, name: CREATORZ_FOLD.name, body: "The builders and creators. Open-source tools for artists." },
   { slug: "iman-afrikah", name: "IMan Afrikah", body: "Zambian artist and DJ. Back the music, catch the next set." },
   { slug: "zabal", name: "ZABAL", body: "The ZABAL community. Boost, climb and build it together." },
   { slug: "coc-concertz", name: "COC Concertz", body: "The concert series. Back the next show before the lineup drops." },
@@ -85,152 +90,116 @@ const FACTS = [
 ];
 
 export default async function ZaoPage() {
-  const liveName = creatorzName(await loadPublicHearths());
+  const hearths = await loadPublicHearths();
+  const liveName = creatorzName(hearths);
+  const pictures = new Map(hearths.map((h) => [h.slug, hearthLogo(h)]));
   const projects = PROJECTS.map((p) => (p.slug === CREATORZ_FOLD.slug ? { ...p, name: liveName } : p));
 
   return (
-    <main className="mx-auto max-w-2xl px-4 py-16 space-y-14">
-      {/* Header */}
-      <section>
-        <p className="text-accent text-sm font-semibold mb-3 uppercase tracking-wider">
-          The network
+    <main className="pg pg-top">
+      <h1>The ZAO</h1>
+      <p className="pg-lead">
+        Sparkz is part of The ZAO, the network behind it. The ZAO helps artists keep
+        their credit, their data and their rights. Music is its first domain.
+      </p>
+      <HearthDrift across />
+
+      {/* What artists keep with The ZAO */}
+      <section className="pg-band">
+        <h2 className="pg-lead">What artists keep</h2>
+        <ul className="keep">
+          {RETURNS.map((r) => (
+            <li key={r} className="spark-text">{r}</li>
+          ))}
+        </ul>
+        <p className="pg-small">Technology is the means, not the headline.</p>
+      </section>
+
+      {/* The ZAO's own Hearths */}
+      <section className="pg-band">
+        <h2 className="big">ZAO projects on Sparkz</h2>
+        <p className="pg-lead">
+          The ZAO&apos;s own projects, each one a Hearth. Back them now and show up for their next Spark.
         </p>
-        <h1 className="text-4xl font-bold mb-4">The ZAO</h1>
-        <p className="text-muted text-lg leading-relaxed">
-          Sparkz is part of The ZAO, the network behind it. The ZAO helps artists keep
-          their credit, their data and their rights. Music is its first domain.
+        <ul className="zao-wall">
+          {projects.map(({ slug, name, body }) => (
+            <li key={slug}>
+              <Link href={`/c/${slug}`}>
+                <HitPic image={pictures.get(slug)} />
+                <b>{name}</b>
+              </Link>
+              <p>{body}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* Principles */}
+      <section className="pg-band">
+        <h2 className="big">Principles</h2>
+        <p className="pg-lead">
+          Learned from watching creator platforms fail: speculation as the product,
+          extraction dressed as &ldquo;for creators&rdquo;.
         </p>
-        <p className="text-muted text-sm mt-3">
-          Its priority stack is music first, community second, technology third. Sparkz
+        <ul className="tell">
+          {PRINCIPLES.map((g) => (
+            <li key={g.title}>
+              <h3>{g.title}</h3>
+              <p>{g.body}</p>
+            </li>
+          ))}
+        </ul>
+        <p className="pg-small">
+          The ZAO&apos;s priority stack is music first, community second, technology third. Sparkz
           follows the same order: light a Hearth, grow it with real backing, one Spark at a time.
         </p>
       </section>
 
-      {/* Key facts */}
-      <section>
-        <div className="card-solid border border-border rounded-2xl divide-y divide-border">
-          {FACTS.map(({ label, value, href }) => (
-            <div
-              key={label}
-              className="flex items-center justify-between px-5 py-3 text-sm"
-            >
-              <span className="text-muted">{label}</span>
-              <span className="font-medium">
-                {href ? (
-                  <a
-                    href={href}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-accent hover:underline"
-                  >
-                    {value} ↗
-                  </a>
-                ) : (
-                  value
-                )}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* What artists keep with The ZAO */}
-      <section>
-        <h2 className="text-xl font-bold mb-5">What artists keep</h2>
-        <div className="grid sm:grid-cols-3 gap-4">
-          {RETURNS.map((r) => (
-            <div key={r} className="card-solid border border-border rounded-xl p-5">
-              <div className="font-bold text-sm text-accent">{r}</div>
-            </div>
-          ))}
-        </div>
-        <p className="text-muted text-sm mt-4 leading-relaxed">
-          Technology is the means, not the headline.
-        </p>
-      </section>
-
-      {/* Principles */}
-      <section>
-        <h2 className="text-xl font-bold mb-2">Principles</h2>
-        <p className="text-muted text-sm mb-5 leading-relaxed">
-          Learned from watching creator platforms fail: speculation as the product,
-          extraction dressed as &ldquo;for creators&rdquo;.
-        </p>
-        <div className="space-y-3">
-          {PRINCIPLES.map((g, i) => (
-            <div key={g.title} className="card-solid rounded-xl p-4 flex gap-4">
-              <div className="text-accent font-black text-sm shrink-0 w-5">
-                {i + 1}
-              </div>
-              <div>
-                <div className="font-semibold text-sm mb-1">{g.title}</div>
-                <div className="text-muted text-xs leading-relaxed">{g.body}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* The ZAO's own Sparks */}
-      <section>
-        <h2 className="text-xl font-bold mb-2">ZAO projects on Sparkz</h2>
-        <p className="text-muted text-sm mb-5 leading-relaxed">
-          The ZAO&apos;s own projects, each one a Hearth. Back them now and show up for their next Spark.
-        </p>
-        <div className="grid sm:grid-cols-3 gap-4">
-          {projects.map(({ slug, name, body }) => (
-            <Link
-              key={slug}
-              href={`/c/${slug}`}
-              className="card-solid border border-border rounded-xl p-5 hover:border-accent transition-colors"
-            >
-              <div className="font-bold text-sm text-accent mb-1">{name}</div>
-              <div className="text-muted text-xs leading-relaxed">{body}</div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
       {/* The first free hat: connect, then claim the ZAO Member hat from your own wallet */}
-      <section id="hat">
-        <h2 className="text-xl font-bold mb-2">Get your member badge</h2>
-        <p className="text-muted text-sm mb-5 leading-relaxed">
+      <section id="hat" className="pg-band">
+        <h2 className="big">Get your member badge</h2>
+        <p className="pg-lead">
           Membership in The ZAO is a member badge, the ZAO Member hat below, that you cannot
           send or sell to anyone. The badge is free. When claiming opens, you connect a wallet
           and confirm in it, and you cover a small processing fee of a fraction of a cent.
         </p>
-        <FirstHat />
+        <div className="zao-form">
+          <FirstHat />
+        </div>
       </section>
 
       {/* Join the team: name + wallet on one of the ZAO Hearths */}
-      <section id="join">
-        <h2 className="text-xl font-bold mb-2">Join the team</h2>
-        <p className="text-muted text-sm mb-5 leading-relaxed">
+      <section id="join" className="pg-band">
+        <h2 className="big">Join the team</h2>
+        <p className="pg-lead">
           Put your name on a ZAO Hearth. Nothing to buy and no wallet to connect: you type your
           wallet address (0x, on Base) into the form. This is the team list: the people who were
           here from the start.
         </p>
-        <JoinTeamForm sparks={projects.map(({ slug, name }) => ({ slug, name }))} />
+        <div className="zao-form">
+          <JoinTeamForm sparks={projects.map(({ slug, name }) => ({ slug, name }))} />
+        </div>
       </section>
 
-      {/* CTAs */}
-      <section className="flex flex-wrap gap-3">
-        <a
-          href="https://thezao.com"
-          target="_blank"
-          rel="noreferrer"
-          className="px-5 py-2.5 text-sm border border-border rounded-lg text-muted hover:text-foreground hover:border-border/80 transition-colors"
-        >
-          thezao.com ↗
-        </a>
-        <a
-          href="https://zaoos.com"
-          target="_blank"
-          rel="noreferrer"
-          className="px-5 py-2.5 text-sm border border-border rounded-lg text-muted hover:text-foreground hover:border-border/80 transition-colors"
-        >
-          zaoos.com ↗
-        </a>
+      {/* Key facts */}
+      <section className="pg-band">
+        <h2 className="big">The short facts</h2>
+        <dl className="facts">
+          {FACTS.map(({ label, value, href }) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>
+                {href ? (
+                  <a href={href} target="_blank" rel="noreferrer" className="pg-link">
+                    {value}
+                  </a>
+                ) : (
+                  value
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
       </section>
     </main>
   );

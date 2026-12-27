@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { canonicalOrigin } from "@/lib/origin";
+import HearthDrift from "@/app/_components/HearthDrift";
+import "../pages.css";
+import "../words.css";
 
 const BASE = canonicalOrigin();
 const OG = `${BASE}/api/og?title=${encodeURIComponent("The Sparkz Manifesto")}&subtitle=${encodeURIComponent("Generative, not extractive. Symbiotic, not parasitic.")}`;
@@ -87,108 +90,68 @@ const WHAT_WE_ARE_NOT = [
   "An autonomous system - ZOL advises; humans decide",
 ];
 
+const SAY = [
+  "Light a Hearth, grow it with sparks",
+  "Back the album, back the show",
+  "Back the work",
+  "Access, not speculation",
+  "Fees are set when the Hearth launches. Nothing is promised.",
+  "Contribution, then points, then standing",
+  "Generative, not extractive",
+];
+
+// Read per request: the drifting pictures leave out anybody the viewer blocked.
+export const dynamic = "force-dynamic";
+
 export default function ManifestoPage() {
   return (
-    <main className="mx-auto max-w-2xl px-4 py-16 space-y-14">
-      {/* Header */}
-      <section>
-        <p className="text-accent text-sm font-semibold mb-3 uppercase tracking-wider">
-          What Sparkz is for
-        </p>
-        <h1 className="text-4xl font-bold mb-4">The Sparkz Manifesto</h1>
-        <p className="text-muted text-xl leading-relaxed font-medium">
-          Generative, not extractive. Symbiotic, not parasitic.
-        </p>
-      </section>
+    <main className="pg">
+      <header className="mani-top">
+        <h1>The Sparkz Manifesto</h1>
+        <p>Generative, not extractive. Symbiotic, not parasitic.</p>
+      </header>
+      <HearthDrift across />
 
-      {/* Principles */}
-      <section>
-        <div className="space-y-8">
-          {PRINCIPLES.map((p) => (
-            <div key={p.n} className="flex gap-6">
-              <div className="text-accent font-black text-sm shrink-0 w-8 pt-1 opacity-60">
-                {p.n}
-              </div>
-              <div>
-                <h2 className="font-bold text-lg mb-2">{p.headline}</h2>
-                <p className="text-muted text-sm leading-relaxed">{p.body}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+      <ol className="mani">
+        {PRINCIPLES.map((p) => (
+          <li key={p.n}>
+            <h2>{p.headline}</h2>
+            <p>{p.body}</p>
+          </li>
+        ))}
+      </ol>
 
-      {/* What we are not */}
-      <section className="card-solid border border-border rounded-2xl p-6">
-        <div className="text-xs font-semibold text-muted uppercase tracking-wider mb-4">
-          What Sparkz is NOT
-        </div>
-        <ul className="space-y-2">
+      <section className="pg-band">
+        <h2 className="big">What Sparkz is not</h2>
+        <ul className="plain">
           {WHAT_WE_ARE_NOT.map((w) => (
-            <li key={w} className="flex gap-3 text-sm">
-              <span className="text-muted shrink-0" aria-hidden="true">-</span>
-              <span className="text-muted">{w}</span>
-            </li>
+            <li key={w}>{w}</li>
           ))}
         </ul>
       </section>
 
-      {/* The framing */}
-      <section>
-        <div className="text-xs font-semibold text-muted uppercase tracking-wider mb-4">
-          The framing - use this language
-        </div>
-        <div className="grid gap-4">
-          <div className="card-solid border border-accent/20 rounded-xl p-4">
-            <div className="text-xs font-semibold text-accent mb-3">Say this</div>
-            <ul className="space-y-1.5 text-xs">
-              {[
-                "Light a Hearth, grow it with sparks",
-                "Back the album, back the show",
-                "Back the work",
-                "Access, not speculation",
-                "Fees are set when the Hearth launches. Nothing is promised.",
-                "Contribution → points → standing",
-                "Generative, not extractive",
-              ].map((s) => (
-                <li key={s} className="flex gap-2">
-                  <span className="text-accent shrink-0">→</span>
-                  <span className="text-foreground/80">{s}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
+      <section className="pg-band">
+        <h2 className="big">Say it like this</h2>
+        <ul className="plain lit">
+          {SAY.map((s) => (
+            <li key={s}>{s}</li>
+          ))}
+        </ul>
       </section>
 
-      {/* Live example */}
-      <section className="card-solid border border-border rounded-2xl p-6">
-        <div className="text-xs font-semibold text-muted uppercase tracking-wider mb-3">
-          The first live Hearth
-        </div>
-        <p className="text-sm text-foreground/80 leading-relaxed mb-3">
+      <section className="pg-band">
+        <h2 className="big">The first live Hearth</h2>
+        <p className="pg-lead">
           Zoostr (ZABAL × Boostr) was the first live Hearth. Culture comes first:
           the community pulls, and every Spark grows it.
         </p>
-        <Link href="/c/zoostr" className="text-accent text-sm hover:underline">
-          Zoostr&apos;s Hearth on Sparkz →
-        </Link>
-      </section>
-
-      {/* CTAs */}
-      <section className="flex flex-wrap gap-3">
-        <Link
-          href="/explore"
-          className="btn-spark px-5 py-2.5 text-sm font-semibold rounded-lg"
-        >
-          Explore Hearths
-        </Link>
-        <Link
-          href="/zao"
-          className="px-5 py-2.5 text-sm border border-border rounded-lg text-muted hover:text-foreground hover:border-border/80 transition-colors"
-        >
-          The ZAO
-        </Link>
+        <p className="pg-go">
+          <Link href="/explore" className="btn-spark">
+            Explore Hearths
+          </Link>
+          <Link href="/c/zoostr">Zoostr&apos;s Hearth on Sparkz</Link>
+          <Link href="/zao">The ZAO</Link>
+        </p>
       </section>
     </main>
   );

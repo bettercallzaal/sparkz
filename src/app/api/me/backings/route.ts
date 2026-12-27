@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { currentHearth } from "@/lib/zao-seed";
 import { NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
 import { ok, serverError } from "@/lib/http";
@@ -50,7 +51,7 @@ export async function GET(req: NextRequest) {
       withoutBlocked(
         (hearths as { id: string; slug: string; name: string; type: string; status: string; owner_fid: number | null; owner_wallet: string | null }[]) ?? [],
         blockedBy,
-      ).map((h) => [h.id, h]),
+      ).map((h) => [h.id, currentHearth(h)]),
     );
 
     return privateNoStore(ok(

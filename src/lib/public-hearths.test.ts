@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { isProjectHearth } from "./partner-songchainn";
 import { loadPublicHearths, loadPublicHearthsResult, readPublicHearths } from "./public-hearths";
 import { PUBLIC_REVIEW_FILTER } from "./sanitize";
 
@@ -66,4 +69,27 @@ test("the llms.txt and home read applies PUBLIC_REVIEW_FILTER to the hearths tab
   const or = calls.filter((c) => c.method === "or");
   assert.equal(or.length, 1);
   assert.deepEqual(or[0].args, [PUBLIC_REVIEW_FILTER]);
+});
+
+test("Home's list leaves out SONGCHAINN's musicians by their stored mark, which is not sent out", async () => {
+  const rows = [
+    { id: "1", slug: "songchainn", name: "SONGCHAINN", metadata: {} },
+    { id: "2", slug: "zabal", name: "ZABAL", metadata: null },
+    { id: "3", slug: "a-musician", name: "A musician", metadata: { partner: "songchainn" } },
+  ];
+  const read = async () => ({ data: rows, error: null });
+  assert.deepEqual((await loadPublicHearthsResult(read, undefined, isProjectHearth)).hearths.map((h) => h.slug), ["songchainn", "zabal"]);
+  // Without the rule everybody is there: search, the sitemap and llms.txt keep the musicians.
+  assert.equal((await loadPublicHearthsResult(read)).hearths.length, 3);
+});
+
+test("a Hearth another partner opened is still a project", () => {
+  assert.equal(isProjectHearth({ slug: "x", metadata: { partner: "other-app" } }), true);
+  assert.equal(isProjectHearth({ slug: "x" }), true);
+});
+
+test("Home, the checklist and the drifting pictures all use the one rule", () => {
+  for (const f of ["page.tsx", "hearths/page.tsx", "_components/HearthDrift.tsx"]) {
+    assert.match(readFileSync(join(process.cwd(), "src", "app", f), "utf8"), /isProjectHearth[()]/, f);
+  }
 });

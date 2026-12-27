@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { currentHearth } from "@/lib/zao-seed";
 import { NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
 import { serverError, zodError } from "@/lib/http";
@@ -64,7 +65,7 @@ export async function GET(req: NextRequest) {
       [...backed, ...team].map((r) => r.hearth_id).filter((id) => !ownedIds.has(id)),
     );
 
-    const rows = assembleMyHearths({ owned, backings: backed, team, hearths: others });
+    const rows = assembleMyHearths({ owned, backings: backed, team, hearths: others }).map(currentHearth);
 
     // Boosts, backers and last activity for every listed Hearth in ONE read, and the bio
     // (the one-line description) in ONE more read, both by the listed ids (no query per
@@ -85,7 +86,7 @@ export async function GET(req: NextRequest) {
       for (const b of (bioRes.data as { id: string; bio: unknown }[]) ?? []) bioById.set(b.id, b.bio);
     }
 
-    const withBio = listed.map((h) => ({ ...h, bio: bioById.get(h.id) }));
+    const withBio = listed.map((h) => currentHearth({ ...h, bio: bioById.get(h.id) }));
     const decorated = decorateMyHearths(rows, withBio, activityByHearth(backingRows));
     const { matched, shown } = viewMyHearths(decorated, parsed.data);
     return NextResponse.json({

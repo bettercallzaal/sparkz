@@ -232,6 +232,10 @@ export default function ExploreClient({ items }: { items: DirectoryItem[] }) {
             {musicOnlyEmpty ? (
               <>Music coming soon. <Link href="https://dj.thezao.com" className="text-accent hover:underline">DJ ZAO</Link></>
             ) : anyFilter ? "No Hearth matches that. Try another word, or show all." : "No Hearths yet."}
+            {/* The musicians SONGCHAINN opened a Hearth for are not on this wall; Search finds them. */}
+            {q.trim() && (
+              <> <Link href={`/search?q=${encodeURIComponent(q.trim())}`} className="text-accent hover:underline">Looking for a musician? Search every Hearth.</Link></>
+            )}
           </li>
         )}
       </ul>

@@ -2,6 +2,8 @@ import { SONGCHAINN_HEARTH, SONGCHAINN_SITE } from "@/lib/songchainn-site";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { canonicalOrigin } from "@/lib/origin";
+import "../pages.css";
+import "../words.css";
 
 const BASE = canonicalOrigin();
 
@@ -12,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 type Res = { label: string; href: string; note: string };
-type Colab = { id: string; name: string; what: string; onSparkz: string[]; build: Res[] };
+type Colab = { id: string; name: string; picture?: string; what: string; onSparkz: string[]; build: Res[] };
 
 // Permissionless colabs (Zaal, 1 Dec 2026): open protocols anyone can build on without asking.
 // "On Sparkz today" restates only what the code does; the comment on each line names the file.
@@ -69,6 +71,7 @@ const COLABS: Colab[] = [
   {
     id: "songchainn",
     name: "SONGCHAINN",
+    picture: "/hearths/songchainn.png",
     what: "A music home where every artist has a profile, every song has its own player page, and what is hot today is published as open feeds anyone can read with no key. Its player can be framed on any site.",
     onSparkz: [
       // src/app/api/partners/songchainn/hearths/route.ts
@@ -112,45 +115,45 @@ const COLABS: Colab[] = [
 
 export default function ColabsPage() {
   return (
-    <main className="mx-auto max-w-2xl space-y-10 px-4 py-10">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-medium">Permissionless colabs</h1>
-        <p className="text-muted leading-relaxed">
-          Sparkz builds on open protocols that anyone can use without asking. Here is what each one does on a Hearth
-          today, and where to start if you want to build with it, on Sparkz or on your own.
-        </p>
-        <nav className="flex gap-4 text-sm">
-          {COLABS.map((c) => (
-            <a key={c.id} href={`#${c.id}`} className="text-accent-3 hover:underline">
-              {c.name}
-            </a>
-          ))}
-        </nav>
-      </header>
+    <main className="pg pg-top">
+      <h1>Permissionless colabs</h1>
+      <p className="pg-lead">
+        Sparkz builds on open protocols that anyone can use without asking. Here is what each one does on a Hearth
+        today, and where to start if you want to build with it, on Sparkz or on your own.
+      </p>
+      <nav className="pg-go" aria-label="On this page">
+        {COLABS.map((c) => (
+          <a key={c.id} href={`#${c.id}`}>
+            {c.name}
+          </a>
+        ))}
+      </nav>
 
       {COLABS.map((c) => (
-        <section key={c.id} id={c.id} className="space-y-4">
-          <h2 className="text-xl font-medium">{c.name}</h2>
-          <p className="text-muted leading-relaxed">{c.what}</p>
-
-          <div className="space-y-2">
-            <h3 className="text-base font-medium">On Sparkz today</h3>
-            <ul className="list-disc space-y-1 pl-5 text-muted leading-relaxed">
+        <section key={c.id} id={c.id} className="colab" aria-labelledby={`${c.id}-name`}>
+          <div>
+            {c.picture && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={c.picture} alt="" className="colab-pic" loading="lazy" />
+            )}
+            <h2 id={`${c.id}-name`} className="big">{c.name}</h2>
+          </div>
+          <div>
+            <p className="colab-what">{c.what}</p>
+            <h3>On Sparkz today</h3>
+            <ul>
               {c.onSparkz.map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>
-          </div>
-
-          <div className="space-y-2">
-            <h3 className="text-base font-medium">Build with {c.name}</h3>
-            <ul className="space-y-2">
+            <h3>Build with {c.name}</h3>
+            <ul>
               {c.build.map((r) => (
                 <li key={r.href}>
-                  <a href={r.href} target="_blank" rel="noopener noreferrer" className="text-accent-3 hover:underline">
+                  <a href={r.href} target="_blank" rel="noopener noreferrer">
                     {r.label}
                   </a>
-                  <span className="text-muted">: {r.note}</span>
+                  <small>{r.note}</small>
                 </li>
               ))}
             </ul>
@@ -158,16 +161,14 @@ export default function ColabsPage() {
         </section>
       ))}
 
-      <section className="text-sm text-muted">
-        Want your project on Sparkz?{" "}
-        <Link href="/start" className="text-accent-3 hover:underline">
-          Start here
-        </Link>
-        . Questions? See{" "}
-        <Link href="/help" className="text-accent-3 hover:underline">
-          Help
-        </Link>
-        .
+      <section className="pg-band">
+        <h2 className="big">Want your project on Sparkz?</h2>
+        <p className="pg-go">
+          <Link href="/start" className="btn-spark">
+            Start here
+          </Link>
+          <Link href="/help">Help</Link>
+        </p>
       </section>
     </main>
   );

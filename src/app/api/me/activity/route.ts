@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { currentHearth } from "@/lib/zao-seed";
 import { NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
 import { ok, serverError } from "@/lib/http";
@@ -41,7 +42,7 @@ export async function GET(req: NextRequest) {
 
     const list = (hearths as { id: string; slug: string; name: string }[]) ?? [];
     if (list.length === 0) return ok([]);
-    const byId = new Map(list.map((h) => [h.id, h]));
+    const byId = new Map(list.map((h) => [h.id, currentHearth(h)]));
 
     const { data: rows, error: bErr } = await supabase
       .from("hearth_backers")

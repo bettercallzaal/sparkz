@@ -44,6 +44,22 @@ const SMALL: Readonly<Record<string, string>> = {
     "/hearths/small/coc-concertz.webp",
   "/brand/sparkz-logo.png":
     "/hearths/small/sparkz.webp",
+  "https://jnlh9i8kujmkkgaw.public.blob.vercel-storage.com/empire-logos/d374c810-2d73-4fd1-94b0-1eaa89765abb.png":
+    "/hearths/small/dj-zao.webp",
+  "https://jnlh9i8kujmkkgaw.public.blob.vercel-storage.com/empire-logos/cfc0da80-f12b-424f-8c80-31519ee0560f.png":
+    "/hearths/small/zao-music.webp",
+  "https://jnlh9i8kujmkkgaw.public.blob.vercel-storage.com/empire-logos/a9721a6c-e6d0-46ad-b1df-f1942c11f77a.png":
+    "/hearths/small/zao-newsletter.webp",
+  "/hearths/zao-fractal.png":
+    "/hearths/small/zao-fractal.webp",
+  "/hearths/snapback.png":
+    "/hearths/small/snapback.webp",
+  "/hearths/songchainn.png":
+    "/hearths/small/songchainn.webp",
+  "/hearths/zao-devz.png":
+    "/hearths/small/zao-devz.webp",
+  "/hearths/zao-festivals.png":
+    "/hearths/small/zao-festivals.webp",
 };
 
 export function smallPicture(url: string | null): string | null {

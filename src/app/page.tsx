@@ -65,10 +65,11 @@ const THINGS_TO_DO = [
 const SEATS = 14;
 
 // Who sits round the fire: the front-page projects first, then the other projects, with an
-// artist between each. A Hearth without a picture sits there too, with the flame.
+// artist between each. Hearths with a picture sit down first; one without gets the flame, if
+// there is a seat left. All of them are on Explore.
 function seatsRoundTheFire(projects: Seat[], artists: Seat[]): Seat[] {
   const first = TOP_FIVE.map((t) => t.slug);
-  const rank = (s: Seat) => (first.includes(s.slug) ? first.indexOf(s.slug) : first.length);
+  const rank = (s: Seat) => (!s.image ? first.length + 1 : first.includes(s.slug) ? first.indexOf(s.slug) : first.length);
   const inOrder = [...projects].sort((a, b) => rank(a) - rank(b));
   const seats: Seat[] = [];
   for (let i = 0; i < Math.max(inOrder.length, artists.length) && seats.length < SEATS; i++) {

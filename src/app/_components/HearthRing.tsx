@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import Flame from "./Flame";
-import SafePic from "./SafePic";
 
 // The top of Home: the people and projects of The ZAO, sitting round one fire. The circle
 // turns by itself, can be dragged, stops under the pointer, and brings a picture to the front
@@ -85,6 +84,34 @@ function makeFire(canvas: HTMLCanvasElement): (dt: number) => void {
     }
     g.globalAlpha = 1;
   };
+}
+
+/**
+ * A seat's picture over a flame, so a seat is never blank while its picture is on the way. The
+ * flame goes once the picture is there, and stays when there is none or its host is down.
+ * `near`: in the front when the page opens, so it is fetched before the others.
+ */
+function RingPic({ src, near }: { src: string | null; near: boolean }) {
+  const [state, setState] = useState<"waiting" | "here" | "broken">("waiting");
+  const look = (el: HTMLImageElement) => setState(el.naturalWidth > 0 ? "here" : "broken");
+  return (
+    <>
+      {state !== "here" && <span className="no-pic pic-out"><Flame /></span>}
+      {src && state !== "broken" && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          // It can load or fail before React is listening, so look when it is attached too.
+          ref={(el) => { if (el?.complete) look(el); }}
+          src={src}
+          alt=""
+          draggable={false}
+          fetchPriority={near ? "high" : "low"}
+          onLoad={(e) => look(e.currentTarget)}
+          onError={() => setState("broken")}
+        />
+      )}
+    </>
+  );
 }
 
 export default function HearthRing({ seats }: { seats: Seat[] }) {
@@ -201,7 +228,7 @@ export default function HearthRing({ seats }: { seats: Seat[] }) {
               onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) bringToFront(i); }}
               onBlur={() => { aim.current = null; }}
             >
-              {s.image ? <SafePic src={s.image}><span className="no-pic pic-out"><Flame /></span></SafePic> : <span className="no-pic pic-out"><Flame /></span>}
+              <RingPic src={s.image} near={place(i, n, 0).z > 0.5} />
               <b>{s.name}</b>
             </Link>
           </li>

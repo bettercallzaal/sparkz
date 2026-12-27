@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Flame from "@/app/_components/Flame";
+import SafePic from "@/app/_components/SafePic";
 import { smallPicture } from "@/lib/small-picture";
 import type { DirectoryItem } from "@/lib/directory";
 
@@ -43,8 +44,7 @@ export default function RisingDeck({ items, rising }: { items: DirectoryItem[]; 
             <li key={c.id} data-back={back === n - 1 && n > 3 ? "gone" : Math.min(back, 3)} style={{ zIndex: n - back }}>
               <Link href={`/c/${c.slug}`} onFocus={() => setAt(i)}>
                 {image ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={image} alt="" />
+                  <SafePic src={image}><span className="wall-flame"><Flame /></span></SafePic>
                 ) : (
                   <span className="wall-flame"><Flame /></span>
                 )}

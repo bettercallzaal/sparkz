@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import Flame from "@/app/_components/Flame";
+import SafePic from "@/app/_components/SafePic";
 import RisingDeck from "./RisingDeck";
 import { smallPicture } from "@/lib/small-picture";
 import type { DirectoryItem } from "@/lib/directory";
@@ -124,7 +125,7 @@ export default function ExploreClient({ items }: { items: DirectoryItem[] }) {
       <div className="wall-top">
         <div className="min-w-0">
           <h1>Explore Sparkz</h1>
-          <p className="wall-lead">Every ZAO Hearth, on one wall.</p>
+          <p className="wall-lead">Find a project and back it.</p>
           <label className="wall-search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden>
               <circle cx="10.5" cy="10.5" r="6.5" />
@@ -199,8 +200,7 @@ export default function ExploreClient({ items }: { items: DirectoryItem[] }) {
               <Link href={`/c/${c.slug}`}>
                 <span className="wall-pic" aria-hidden>
                   {image ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={image} alt="" loading={i < 6 ? undefined : "lazy"} />
+                    <SafePic src={image} lazy={i >= 6}><span className="wall-flame"><Flame /></span></SafePic>
                   ) : (
                     <span className="wall-flame">
                       <Flame />

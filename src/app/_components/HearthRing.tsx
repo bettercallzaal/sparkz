@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
+import Flame from "./Flame";
+import SafePic from "./SafePic";
 
 // The top of Home: the people and projects of The ZAO, sitting round one fire. The circle
 // turns by itself, can be dragged, stops under the pointer, and brings a picture to the front
@@ -11,7 +13,8 @@ import Link from "next/link";
 export interface Seat {
   slug: string;
   name: string;
-  image: string;
+  /** Null shows the flame, until the Hearth has a picture. */
+  image: string | null;
 }
 
 const FULL = Math.PI * 2;
@@ -198,8 +201,7 @@ export default function HearthRing({ seats }: { seats: Seat[] }) {
               onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) bringToFront(i); }}
               onBlur={() => { aim.current = null; }}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={s.image} alt="" draggable={false} />
+              {s.image ? <SafePic src={s.image}><span className="no-pic pic-out"><Flame /></span></SafePic> : <span className="no-pic pic-out"><Flame /></span>}
               <b>{s.name}</b>
             </Link>
           </li>

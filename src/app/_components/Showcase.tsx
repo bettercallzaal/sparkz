@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Flame from "./Flame";
+import SafePic from "./SafePic";
 import ProjectsView from "./ProjectsView";
 import { hearthLogo } from "@/lib/hearth-logo";
 import { smallPicture } from "@/lib/small-picture";
@@ -25,8 +26,7 @@ export default function Showcase({ hearths, unavailable = false }: { hearths: Pu
             <li key={hearth.slug}>
               <Link href={`/c/${hearth.slug}`} className="proj-row">
                 <span className="proj-pic" aria-hidden>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={picture} alt="" loading="lazy" />
+                  <SafePic src={picture} lazy><span className="no-pic pic-out"><Flame /></span></SafePic>
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="proj-name">{hearth.name}</span>
@@ -60,8 +60,7 @@ export default function Showcase({ hearths, unavailable = false }: { hearths: Pu
             <Link href={`/c/${hearth.slug}`} className="proj-card block">
               <span className={`proj-card-pic ${picture ? "" : "no-pic"}`} aria-hidden>
                 {picture ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={picture} alt="" loading="lazy" />
+                  <SafePic src={picture} lazy><span className="no-pic pic-out"><Flame /></span></SafePic>
                 ) : (
                   <Flame />
                 )}
@@ -80,7 +79,7 @@ export default function Showcase({ hearths, unavailable = false }: { hearths: Pu
 
       <p className="mt-6 text-lg">
         <Link href="/explore" className="inline-flex min-h-11 items-center text-accent hover:underline">
-          See all {hearths.length} Hearths
+          See the projects on Explore
         </Link>
       </p>
     </ProjectsView>

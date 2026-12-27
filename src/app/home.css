@@ -45,6 +45,8 @@
 .now-list li:first-child a > span:first-child { border-radius: 18px; animation: spark-breathe 3.2s ease-in-out infinite; }
 .no-pic { display: grid; place-items: center; background: radial-gradient(circle at 50% 85%, #55290a, #17120a 72%); }
 .no-pic svg { width: 46%; height: 46%; }
+/* The flame in place of a picture whose host is down. */
+.pic-out { width: 100%; height: 100%; border-radius: inherit; }
 
 /* projects */
 /* the List or Cards switch, on the heading's line */

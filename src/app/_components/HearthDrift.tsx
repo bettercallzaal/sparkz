@@ -4,6 +4,7 @@ import { loadPublicHearthsResult } from "@/lib/public-hearths";
 import { viewerBlockedOwners } from "@/lib/blocks-viewer";
 import { viewerOwnersWhoBlocked } from "@/lib/blocked-by-owner-viewer";
 import { unionSets } from "@/lib/blocked-by-owner";
+import SafePic from "./SafePic";
 import "../pages.css";
 
 // The people and projects on Sparkz drifting past, beside a page that has little to show of
@@ -33,8 +34,7 @@ export default async function HearthDrift({ across = false }: { across?: boolean
       {lanes.map((lane, l) => (
         <div key={l} className="drift-lane">
           {[...lane, ...lane].map((src, i) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img key={i} src={src} alt="" loading="lazy" />
+            <SafePic key={i} src={src} lazy>{null}</SafePic>
           ))}
         </div>
       ))}

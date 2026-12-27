@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ActivityResponse, ActivityEvent } from "@/app/api/activity/route";
 import { timeAgo as ago } from "@/lib/time-ago";
 import Flame from "./Flame";
+import SafePic from "./SafePic";
 
 // Rows of 94px: six beside the projects, the first three on a phone. .now-list in home.css
 // reserves that height and hides the rest.
@@ -83,8 +84,7 @@ export default function ActivityStrip({ pictures }: { pictures: Record<string, s
                 <Link href={`/c/${e.slug}`}>
                   <span aria-hidden>
                     {pictures[e.slug] ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={pictures[e.slug]} alt="" />
+                      <SafePic src={pictures[e.slug]}><span className="no-pic"><Flame /></span></SafePic>
                     ) : (
                       <span className="no-pic">
                         <Flame />

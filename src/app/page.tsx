@@ -8,6 +8,8 @@ import JoinTeamForm from "./_components/JoinTeamForm";
 import ActivityStrip from "./_components/ActivityStrip";
 import MyHome from "./_components/MyHome";
 import Showcase from "./_components/Showcase";
+import Flame from "./_components/Flame";
+import SafePic from "./_components/SafePic";
 import HearthRing, { type Seat } from "./_components/HearthRing";
 import { hearthLogo } from "@/lib/hearth-logo";
 import { SONGCHAINN_PARTNER } from "@/lib/partner-songchainn";
@@ -63,7 +65,7 @@ const THINGS_TO_DO = [
 const SEATS = 14;
 
 // Who sits round the fire: the front-page projects first, then the other projects, with an
-// artist between each. Only a public Hearth with a picture gets a seat.
+// artist between each. A Hearth without a picture sits there too, with the flame.
 function seatsRoundTheFire(projects: Seat[], artists: Seat[]): Seat[] {
   const first = TOP_FIVE.map((t) => t.slug);
   const rank = (s: Seat) => (first.includes(s.slug) ? first.indexOf(s.slug) : first.length);
@@ -95,14 +97,11 @@ export default async function Home() {
     const picture = smallPicture(hearthLogo(h));
     if (picture) pictures[h.slug] = picture;
   }
-  const artists = lit.flatMap((a) => {
-    const image = smallPicture(a.image);
-    return image ? [{ slug: a.slug, name: a.name, image }] : [];
-  });
+  const artists: Seat[] = lit.map((a) => ({ slug: a.slug, name: a.name, image: smallPicture(a.image) }));
   const isArtist = new Set(lit.map((a) => a.slug));
-  const projects = list.hearths.flatMap((h) =>
-    pictures[h.slug] && !isArtist.has(h.slug) ? [{ slug: h.slug, name: h.name, image: pictures[h.slug] }] : [],
-  );
+  const projects: Seat[] = list.hearths
+    .filter((h) => !isArtist.has(h.slug))
+    .map((h) => ({ slug: h.slug, name: h.name, image: pictures[h.slug] ?? null }));
   const seats = seatsRoundTheFire(projects, artists);
   const betaUrl = await publicTestflightUrl();
   const firstStep = signInWaysSentence(enabledProviders());
@@ -229,8 +228,7 @@ function FaceList({ artists, copy = false }: { artists: Seat[]; copy?: boolean }
       {artists.map((a) => (
         <li key={a.slug}>
           <Link href={`/c/${a.slug}`} tabIndex={copy ? -1 : undefined}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={a.image} alt="" loading="lazy" />
+            {a.image ? <SafePic src={a.image} lazy><span className="no-pic pic-out"><Flame /></span></SafePic> : <span className="no-pic pic-out"><Flame /></span>}
             <span className="fire-fade" aria-hidden />
             <b>{a.name}</b>
           </Link>

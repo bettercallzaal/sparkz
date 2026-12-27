@@ -6,6 +6,7 @@ import { after, test } from "node:test";
 import { createElement, type ComponentType, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import { BEFORE } from "./search-text-before";
 
 // What a search engine reads (ORD-2608). Google showed two neighbouring home page links as
 // one word, "See the HearthsHow it works", because nothing but layout kept them apart.
@@ -80,6 +81,16 @@ function joinedWords(html: string): string[] {
   return found;
 }
 
+// The checks. Today's page must pass them and the page from before the fix must fail them, so
+// both go through these same functions.
+const PLAIN = "Sparkz is where ZAO people turn an idea into a real project, together.";
+const FEED_GAPS = [/\{n\}<\/span>\{" "\}/, /\{e\.label\}<\/span>\{" "\}/];
+type Descriptions = { search: string; openGraph: string; twitter: string };
+
+const checkDescription = (text: string) => assert.equal(text, PLAIN);
+const checkWordsApart = (html: string) => assert.deepEqual(joinedWords(html), []);
+const checkFeedGap = (source: string, gap: RegExp) => assert.match(source, gap);
+
 test("the checker sees the fault Google showed", () => {
   assert.deepEqual(joinedWords("<a>See the Hearths</a><a>How it works</a>"), ["See the Hearths|How it works"]);
   assert.deepEqual(joinedWords("<a>See the Hearths</a> <a>How it works</a>"), []);
@@ -88,20 +99,28 @@ test("the checker sees the fault Google showed", () => {
 
 test("search results and link previews all carry the one plain description", async () => {
   const { metadata } = await import(build(join(APP, "layout.tsx")));
-  const plain =
-    "Sparkz is where ZAO people turn an idea into a real project, together.";
-  assert.equal(metadata.description, plain);
-  assert.equal(metadata.openGraph.description, plain);
-  assert.equal(metadata.twitter.description, plain);
+  const now: Descriptions = {
+    search: metadata.description,
+    openGraph: metadata.openGraph.description,
+    twitter: metadata.twitter.description,
+  };
+  for (const text of Object.values(now)) checkDescription(text);
+});
+
+test("the same check rejects each description from before the fix", () => {
+  const before: Descriptions = BEFORE.descriptions;
+  for (const text of Object.values(before)) {
+    assert.throws(() => checkDescription(text), { code: "ERR_ASSERTION", actual: text });
+  }
 });
 
 test("neighbouring links on the home page read as separate words", async () => {
   const { default: Home } = await import(build(join(APP, "page.tsx")));
   const html = renderToStaticMarkup((await Home()) as ReactElement);
+  checkWordsApart(html);
   assert.match(html, /How it works<\/a> <a[^>]*>Try the iOS beta/);
   assert.match(html, /Also: ZABAL GAMEZ/);
   assert.match(html, /Also in The ZAO:/);
-  assert.deepEqual(joinedWords(html), []);
 });
 
 test("neighbouring links in the header read as separate words", async () => {
@@ -109,11 +128,54 @@ test("neighbouring links in the header read as separate words", async () => {
   const html = renderToStaticMarkup(createElement(Header as ComponentType));
   assert.match(html, /How it works/);
   assert.match(html, /Try Sparkz/);
-  assert.deepEqual(joinedWords(html), []);
+  checkWordsApart(html);
 });
 
 test("the live feed keeps a number apart from its label, and a label from its time", () => {
   const src = readFileSync(join(APP, "_components", "ActivityStrip.tsx"), "utf8");
-  assert.match(src, /\{n\}<\/span>\{" "\}/);
-  assert.match(src, /\{e\.label\}<\/span>\{" "\}/);
+  for (const gap of FEED_GAPS) checkFeedGap(src, gap);
+});
+
+// The red controls: the real page from before the fix, through the same checks. Each names the
+// exact words that ran together, so a check that stops seeing one of them fails here.
+test("the same check rejects the home page from before the fix", () => {
+  assert.throws(() => checkWordsApart(BEFORE.home), {
+    code: "ERR_ASSERTION",
+    actual: [
+      "List|Cards",
+      "WaveWarZ|Music battles.",
+      "Music battles.|›",
+      "ZABAL|The ZAO&#x27;s culture community, with ZABAL GAMEZ.",
+      "The ZAO&#x27;s culture community, with ZABAL GAMEZ.|›",
+      "›|Also: ZABAL GAMEZ",
+      "Also in The ZAO:|ZAO Fractal",
+      "ZAO Fractal|ZAO Newsletter",
+      "WaveWarZ|Music battles.",
+      "ZAO Fractal|ZAO Fractal",
+      "ZAO Fractal|Members meet.",
+      "ZABAL|The ZAO&#x27;s culture community, with ZABAL GAMEZ.",
+      "The ZAO&#x27;s culture community, with ZABAL GAMEZ.|Also: ZABAL GAMEZ",
+      "ZAO Newsletter|ZAO Newsletter",
+      "ZAO Newsletter|News.",
+      "How it works|Try the iOS beta",
+    ],
+  });
+});
+
+test("the same check rejects the header from before the fix", () => {
+  assert.throws(() => checkWordsApart(BEFORE.header), {
+    code: "ERR_ASSERTION",
+    actual: [
+      "Explore|Listen",
+      "Listen|How it works",
+      "How it works|Feedback",
+      "Sign in|Try Sparkz",
+    ],
+  });
+});
+
+test("the same check rejects the live feed from before the fix", () => {
+  for (const gap of FEED_GAPS) {
+    assert.throws(() => checkFeedGap(BEFORE.feed, gap), { code: "ERR_ASSERTION", actual: BEFORE.feed });
+  }
 });

@@ -52,7 +52,7 @@ export function MeListHeader({ title, blurb }: { title: string; blurb: string })
 export function SignInPrompt({ what }: { what: string }) {
   return (
     <section className="glass p-5 text-center" data-testid="sign-in-prompt">
-      <p className="text-sm text-muted">Sign in with Farcaster to see {what}.</p>
+      <p className="text-sm text-muted">Sign in to see {what}.</p>
       <Link
         href="/profile"
         className="btn-spark mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-lg px-5 text-sm"

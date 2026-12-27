@@ -10,6 +10,9 @@ import OwnerBackers from "@/app/_components/OwnerBackers";
 import SharePreview from "@/app/_components/SharePreview";
 import { readContext } from "@/lib/hearth-context";
 import SparksPanel from "@/app/_components/SparksPanel";
+import SettingsTabs, { type SettingsPane } from "@/app/_components/SettingsTabs";
+import SettingsHero from "@/app/_components/SettingsHero";
+import { hearthLogo } from "@/lib/hearth-logo";
 import { cookies } from "next/headers";
 import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
 import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
@@ -18,7 +21,7 @@ import { canManageHearth } from "@/lib/can-manage";
 
 export const dynamic = "force-dynamic";
 
-// Owner settings for a Hearth: control which integrations show on the public page.
+// Owner settings for a Hearth, one tab per type of setting.
 // Hidden Hearths are gated on the server. Settings forms are rendered only for an
 // authenticated owner or admin, so owner_wallet never reaches an unrelated viewer.
 export default async function HearthSettingsPage({
@@ -49,59 +52,93 @@ export default async function HearthSettingsPage({
     empire_address?: string | null;
   };
 
-  return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-12">
-      <Link href={`/c/${data.slug}`} className="text-sm text-muted hover:text-foreground">
-        &lt;- {data.name}
-      </Link>
-      <h1 className="mt-4 text-2xl font-bold tracking-tight">Manage {data.name}</h1>
-      {canManage ? (
-      <>
-        <p className="mt-2 text-sm text-muted">
-          Choose which integrations show on {data.name}&apos;s public page. Toggle one to
-          Hidden and it disappears from the Hearth; toggle it Visible to bring it back.
+  const picture = hearthLogo(data);
+  const back = <Link href={`/c/${data.slug}`} className="set-btn">See the page</Link>;
+
+  if (!canManage) {
+    return (
+      <main className="set mx-auto w-full max-w-5xl flex-1 px-4 pb-20">
+        <SettingsHero picture={picture} name={data.name} line={`Only ${data.name}'s owner can manage it.`}>
+          {!viewer && <Link href="/profile" className="btn-spark set-main inline-flex items-center">Sign in</Link>}
+          {back}
+        </SettingsHero>
+        <p className="text-muted">
+          {viewer ? "You are signed in, but this Hearth belongs to someone else." : "If this is your Hearth, sign in first."}
         </p>
-        <div className="mt-6">
-          <SparksPanel slug={data.slug} hearthId={data.id} manage />
-        </div>
+      </main>
+    );
+  }
+
+  const channel = ((data.metadata ?? {}) as { farcaster?: FarcasterLink }).farcaster?.channel ?? null;
+  const owner = { ownerFid: data.owner_fid ?? null, ownerWallet: data.owner_wallet ?? null };
+  const panes: SettingsPane[] = [
+    {
+      id: "page",
+      label: "Page",
+      hint: "Name, picture and links",
+      icon: "page",
+      content: (
         <EditHearthForm
           hearthId={data.id}
-          ownerFid={data.owner_fid ?? null} ownerWallet={data.owner_wallet ?? null}
+          {...owner}
+          picture={picture}
           current={{ name: data.name, bio: data.bio ?? null, ...pickDetails(data.metadata) }}
         />
-        <div className="mt-6">
-          <VisibilitySettings hearthId={data.id} slug={data.slug} name={data.name} />
-        </div>
-        <LinkFarcasterForm
-          hearthId={data.id}
-          current={((data.metadata ?? {}) as { farcaster?: FarcasterLink }).farcaster ?? null}
-        />
-        <LinkEmpireForm
-          hearthId={data.id}
-          current={{ empire_id: econ.empire_id ?? null, empire_address: econ.empire_address ?? null }}
-        />
-        <SharePreview
-          slug={data.slug}
-          name={data.name}
-          ownerFid={data.owner_fid ?? null} ownerWallet={data.owner_wallet ?? null}
-          channel={((data.metadata ?? {}) as { farcaster?: { channel?: string | null } }).farcaster?.channel ?? null}
-        />
-        <OwnerBackers hearthId={data.id} ownerFid={data.owner_fid ?? null} ownerWallet={data.owner_wallet ?? null} />
-        <SleepHearthButton hearthId={data.id} ownerFid={data.owner_fid ?? null} ownerWallet={data.owner_wallet ?? null} status={data.status} />
-      </>
-      ) : (
-        <div className="glass mt-6 p-4 text-sm">
-          <p>Only {data.name}&apos;s owner can manage it.</p>
-          <p className="mt-2 text-muted">
-            {!viewer ? (
-              <>If this is your Hearth, <Link href="/profile" className="underline">sign in</Link> first. </>
-            ) : (
-              <>You are signed in, but this Hearth belongs to someone else. </>
-            )}
-            <Link href={`/c/${data.slug}`} className="underline">Back to {data.name}</Link>
-          </p>
-        </div>
-      )}
+      ),
+    },
+    {
+      id: "sparks",
+      label: "Sparks",
+      hint: "Shows, drops and launches",
+      icon: "spark",
+      content: <SparksPanel slug={data.slug} hearthId={data.id} manage />,
+    },
+    {
+      id: "show",
+      label: "Show",
+      hint: "What visitors can see",
+      icon: "eye",
+      content: <VisibilitySettings hearthId={data.id} slug={data.slug} name={data.name} />,
+    },
+    {
+      id: "share",
+      label: "Share",
+      hint: "Your link and its card",
+      icon: "share",
+      content: <SharePreview slug={data.slug} name={data.name} {...owner} channel={channel} />,
+    },
+    {
+      id: "backers",
+      label: "Backers",
+      hint: "Who is behind you",
+      icon: "backers",
+      content: <OwnerBackers hearthId={data.id} {...owner} />,
+    },
+    {
+      id: "more",
+      label: "More",
+      hint: admin ? "Connections and sleep" : "Put it to sleep",
+      icon: "more",
+      content: (
+        <>
+          <LinkFarcasterForm
+            hearthId={data.id}
+            current={((data.metadata ?? {}) as { farcaster?: FarcasterLink }).farcaster ?? null}
+          />
+          <LinkEmpireForm
+            hearthId={data.id}
+            current={{ empire_id: econ.empire_id ?? null, empire_address: econ.empire_address ?? null }}
+          />
+          <SleepHearthButton hearthId={data.id} {...owner} status={data.status} />
+        </>
+      ),
+    },
+  ];
+
+  return (
+    <main className="set mx-auto w-full max-w-5xl flex-1 px-4 pb-20">
+      <SettingsHero picture={picture} name={data.name} line="Settings for this Hearth">{back}</SettingsHero>
+      <SettingsTabs label={`Settings for ${data.name}`} panes={panes} />
     </main>
   );
 }

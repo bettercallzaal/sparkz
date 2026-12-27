@@ -7,6 +7,7 @@ import { sessionClaims } from "@/lib/session";
 import { canViewHearth } from "@/lib/hearth-visibility";
 import { ownersWhoBlocked, privateNoStore } from "@/lib/blocked-by-owner";
 import { withoutBlocked } from "@/lib/moderation";
+import { hearthLogo } from "@/lib/hearth-logo";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +66,7 @@ export async function GET(req: NextRequest) {
         type: cleaned.type,
         status: cleaned.status,
         bio: cleaned.bio,
+        image: hearthLogo(cleaned), // the public picture, already on the Hearth's own page
         review, // 'pending' | 'approved' | null so the UI can badge unlisted ones
         boosts: boosts.get(c.id) ?? 0,
         backers: backers.get(c.id)?.size ?? 0,

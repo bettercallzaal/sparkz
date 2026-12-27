@@ -91,7 +91,9 @@
   .wall-panel > span { margin-top: 8px; }
   .wall { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 14px; }
   .wall li[data-size="big"] { grid-row: auto; }
-  .wall li[data-size="big"] .wall-pic { flex: none; aspect-ratio: 1; }
+  .wall li[data-size="big"] a { flex-direction: row; align-items: flex-start; gap: 16px; }
+  .wall li[data-size="big"] .wall-pic { flex: none; aspect-ratio: 1; width: calc(50% - 5px); border-radius: 24px; }
+  .wall li[data-size="big"] .wall-words { flex: 1; padding: 6px 0 0; }
   .wall li[data-size="big"] b { font-size: 34px; }
   .wall li[data-size="wide"] a { gap: 16px; }
   .wall-words b { font-size: 18px; }
@@ -120,9 +122,6 @@
   .wall-word { min-height: 44px; font-size: 15px; }
   .wall-sort select, .wall-count, .wall-panel > span { font-size: 14px; }
   .wall { gap: 18px 12px; }
-  .wall li[data-size="big"] a { flex-direction: row; align-items: flex-start; gap: 16px; }
-  .wall li[data-size="big"] .wall-pic { flex: none; width: calc(50% - 5px); border-radius: 24px; }
-  .wall li[data-size="big"] .wall-words { flex: 1; padding: 6px 0 0; }
   .wall li[data-size="big"] b { font-size: 20px; letter-spacing: -0.03em; }
   .wall li[data-size="wide"] b { font-size: 17px; }
   .wall-words b { font-size: 16px; }

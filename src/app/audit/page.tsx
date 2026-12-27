@@ -11,6 +11,8 @@ import {
 } from "@/lib/brand-audit/types";
 import AdminSignIn from "@/app/_components/AdminSignIn";
 import { api, ApiError } from "@/lib/api-client";
+import "../pages.css";
+import "../words.css";
 
 const GATE_ORDER: GateKey[] = [
   "earn",
@@ -95,13 +97,15 @@ export default function AuditPage() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
-      <div className="mb-6 flex items-center justify-between">
-        <Link href="/" className="text-sm text-muted hover:text-foreground">
-          &larr; Hearths
+    <main className="pg pg-top">
+      <h1>Brand audit</h1>
+      <p className="pg-lead mb-8">
+        Turn a ZAO repo into a Hearth. Back to{" "}
+        <Link href="/" className="pg-link">
+          Home
         </Link>
-        <span className="text-sm font-medium">Brand Audit - repo -&gt; Spark</span>
-      </div>
+        .
+      </p>
 
       {err && (
         <div className="mb-4 rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">
@@ -121,56 +125,57 @@ export default function AuditPage() {
         </section>
       )}
 
-      <section className="mb-8 rounded-lg border border-border bg-card p-4">
-        <h2 className="mb-3 text-sm font-medium">Import a ZAO repo as a Hearth candidate</h2>
+      <section className="mb-14 max-w-xl">
+        <h2 className="mb-4 text-2xl font-bold tracking-tight">Import a ZAO repo as a Hearth candidate</h2>
         <input
           value={ref}
           onChange={(e) => setRef(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && ref.trim() && importRepo()}
           placeholder="owner/repo or github.com URL"
-          className="mb-3 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+          aria-label="Repo to import"
+          className="mb-3"
         />
         <button
           onClick={importRepo}
           disabled={busy || !ref.trim()}
-          className="w-full rounded-md bg-accent px-3 py-2 text-sm font-medium text-white disabled:opacity-40"
+          className="btn-spark disabled:opacity-40"
         >
           {busy ? "Importing..." : "Import + scan"}
         </button>
       </section>
 
       <section>
-        <h2 className="mb-3 text-sm font-medium">OSS Hearth candidates</h2>
+        <h2 className="mb-4 text-2xl font-bold tracking-tight">OSS Hearth candidates</h2>
         {loaded && hearths.length === 0 && (
-          <p className="text-sm text-muted">None yet. Import a repo above.</p>
+          <p className="text-muted">None yet. Import a repo above.</p>
         )}
         <ul className="space-y-4">
           {hearths.map((c) => {
             const meta = c.metadata as OssHearthMetadata;
             const gates = meta.audit_result?.gates ?? {};
             return (
-              <li key={c.id} className="rounded-lg border border-border bg-card p-4">
+              <li key={c.id} className="border-t border-border pt-6 pb-4">
                 <div className="flex items-center justify-between">
                   <a
                     href={meta.repo_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="font-medium hover:text-accent"
+                    className="text-2xl font-bold tracking-tight hover:text-accent"
                   >
                     {meta.repo_owner}/{meta.repo_name}
                   </a>
-                  <span className="text-xs text-muted">
+                  <span className="text-base text-muted">
                     {meta.stars ?? 0} stars - {meta.contributors?.length ?? 0} contributors
                   </span>
                 </div>
-                {c.bio && <p className="mt-1 text-sm text-muted">{c.bio}</p>}
+                {c.bio && <p className="mt-1 text-muted">{c.bio}</p>}
 
                 <div className="mt-3 space-y-1.5">
                   {GATE_ORDER.map((key) => (
                     <button
                       key={key}
                       onClick={() => cycleGate(c, key)}
-                      className="flex w-full items-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-left text-xs hover:border-accent"
+                      className="flex min-h-12 w-full items-center gap-3 text-left text-base hover:text-accent"
                     >
                       <span
                         className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT[(gates as Record<GateKey, GateVerdict>)[key] ?? "unknown"]}`}
@@ -183,7 +188,7 @@ export default function AuditPage() {
                   ))}
                 </div>
                 {meta.contributors?.length > 0 && (
-                  <p className="mt-3 text-xs text-muted">
+                  <p className="mt-3 text-base text-muted">
                     top: {meta.contributors.slice(0, 6).map((x) => x.login).join(", ")}
                   </p>
                 )}

@@ -6,6 +6,7 @@ import { viewerBlockedOwners } from "@/lib/blocks-viewer";
 import { viewerOwnersWhoBlocked } from "@/lib/blocked-by-owner-viewer";
 import { unionSets } from "@/lib/blocked-by-owner";
 import { buildChecklist, readAllPages, type ChecklistRow } from "@/lib/hearth-checklist";
+import { hearthLogo } from "@/lib/hearth-logo";
 import type { Hearth } from "@/lib/supabase/types";
 import ChecklistClient from "./ChecklistClient";
 
@@ -23,6 +24,7 @@ export default async function HearthChecklistPage() {
   const [blockedByMe, blockedBy] = await Promise.all([viewerBlockedOwners(), viewerOwnersWhoBlocked()]);
   const hidden = unionSets(blockedByMe, blockedBy);
   let rows: ChecklistRow[] = [];
+  const pictures: Record<string, string | null> = {};
   let failed = false;
   let partial = false;
   try {
@@ -39,10 +41,12 @@ export default async function HearthChecklistPage() {
       return { rows: (data as Hearth[]) ?? [], total: count };
     });
     partial = !read.complete;
-    rows = buildChecklist(read.rows.filter((h) => !isBlockedHearth(h, hidden)));
+    const open = read.rows.filter((h) => !isBlockedHearth(h, hidden));
+    rows = buildChecklist(open);
+    for (const h of open) pictures[h.slug] = hearthLogo(h);
   } catch (err) {
     console.error("[sparkz:hearths]", err);
     failed = true;
   }
-  return <ChecklistClient rows={rows} failed={failed} partial={partial} />;
+  return <ChecklistClient rows={rows} pictures={pictures} failed={failed} partial={partial} />;
 }

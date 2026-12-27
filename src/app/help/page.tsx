@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { canonicalOrigin } from "@/lib/origin";
+import HearthDrift from "@/app/_components/HearthDrift";
+import "../pages.css";
+import "../words.css";
 
 const BASE = canonicalOrigin();
 
@@ -70,40 +73,44 @@ const FAQ: { q: string; a: string }[] = [
   },
 ];
 
+// Read per request: the pictures beside the words leave out anybody the viewer blocked.
+export const dynamic = "force-dynamic";
+
 export default function HelpPage() {
   return (
-    <main className="mx-auto max-w-2xl space-y-8 px-4 py-10">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-medium">Help</h1>
-        <p className="text-muted leading-relaxed">
+    <main className="pg pg-split">
+      <div className="pg-words">
+        <h1>Help</h1>
+        <p className="pg-lead">
           Looking for a project?{" "}
-          <Link href="/search" className="text-accent-3 hover:underline">
+          <Link href="/search" className="pg-link">
             Search Hearths
           </Link>{" "}
           or{" "}
-          <Link href="/explore" className="text-accent-3 hover:underline">
+          <Link href="/explore" className="pg-link">
             explore them all
           </Link>
           .
         </p>
-      </header>
 
-      <dl className="space-y-6">
-        {FAQ.map((item) => (
-          <div key={item.q} className="space-y-1">
-            <dt className="text-base font-medium">{item.q}</dt>
-            <dd className="text-muted leading-relaxed">{item.a}</dd>
-          </div>
-        ))}
-      </dl>
+        <dl className="asks">
+          {FAQ.map((item) => (
+            <div key={item.q}>
+              <dt>{item.q}</dt>
+              <dd>{item.a}</dd>
+            </div>
+          ))}
+        </dl>
 
-      <section className="text-sm text-muted">
-        Still stuck? See{" "}
-        <Link href="/support" className="text-accent-3 hover:underline">
-          Support
-        </Link>{" "}
-        to reach the team.
-      </section>
+        <p className="pg-lead">
+          Still stuck? See{" "}
+          <Link href="/support" className="pg-link">
+            Support
+          </Link>{" "}
+          to reach the team.
+        </p>
+      </div>
+      <HearthDrift />
     </main>
   );
 }

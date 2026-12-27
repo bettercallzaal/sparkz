@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { canonicalOrigin } from "@/lib/origin";
+import HearthDrift from "@/app/_components/HearthDrift";
+import "../pages.css";
+import "../words.css";
 import { OnboardingReopen } from "@/app/_components/Onboarding";
 
 const BASE = canonicalOrigin();
@@ -31,50 +34,56 @@ const SECTIONS = [
   },
 ];
 
+// Read per request: the pictures beside the words leave out anybody the viewer blocked.
+export const dynamic = "force-dynamic";
+
 export default function SupportPage() {
   return (
-    <main className="mx-auto max-w-2xl space-y-8 px-4 py-10">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-medium">Support</h1>
-        <p className="text-muted leading-relaxed">
+    <main className="pg pg-split">
+      <div className="pg-words">
+        <h1>Support</h1>
+        <p className="pg-lead">
           Sparkz is The ZAO&apos;s home for ZAO projects. Need help, or want to report something? Start here.
         </p>
-      </header>
 
-      {SECTIONS.map((s) => (
-        <section key={s.heading} className="space-y-2">
-          <h2 className="text-base font-medium">{s.heading}</h2>
-          <p className="text-muted leading-relaxed">{s.body}</p>
-        </section>
-      ))}
+        <div className="asks">
+          {SECTIONS.map((s) => (
+            <section key={s.heading}>
+              <h2>{s.heading}</h2>
+              <p>{s.body}</p>
+            </section>
+          ))}
 
-      <section className="space-y-2">
-        <h2 className="text-base font-medium">New to Sparkz?</h2>
-        <OnboardingReopen />
-      </section>
+          <section>
+            <h2>New to Sparkz?</h2>
+            <OnboardingReopen />
+          </section>
 
-      <section className="space-y-2">
-        <h2 className="text-base font-medium">Contact the team</h2>
-        <p className="text-muted leading-relaxed">
-          Send questions or problems to{" "}
-          <a href={ISSUES} target="_blank" rel="noreferrer" className="text-accent-3 hover:underline">
-            github.com/bettercallzaal/sparkz/issues
-          </a>
+          <section>
+            <h2>Contact the team</h2>
+            <p>
+              Send questions or problems to{" "}
+              <a href={ISSUES} target="_blank" rel="noreferrer" className="pg-link [overflow-wrap:anywhere]">
+                github.com/bettercallzaal/sparkz/issues
+              </a>
+              .
+            </p>
+          </section>
+        </div>
+
+        <p className="pg-small">
+          Read the{" "}
+          <Link href="/terms" className="pg-link">
+            Terms of Use
+          </Link>{" "}
+          and the{" "}
+          <Link href="/privacy" className="pg-link">
+            Privacy Policy
+          </Link>
           .
         </p>
-      </section>
-
-      <section className="text-sm text-muted">
-        Read the{" "}
-        <Link href="/terms" className="text-accent-3 hover:underline">
-          Terms of Use
-        </Link>{" "}
-        and the{" "}
-        <Link href="/privacy" className="text-accent-3 hover:underline">
-          Privacy Policy
-        </Link>
-        .
-      </section>
+      </div>
+      <HearthDrift />
     </main>
   );
 }

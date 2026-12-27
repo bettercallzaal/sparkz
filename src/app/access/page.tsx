@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { canonicalOrigin } from "@/lib/origin";
+import "../pages.css";
+import "../words.css";
 
 const BASE = canonicalOrigin();
 
@@ -48,72 +50,78 @@ export const ROWS: { feature: string; tiers: Tier[]; note?: string }[] = [
 // Drawn marks, not text symbols: an SVG tick for yes and a short line for no.
 function Mark({ on }: { on: boolean }) {
   return on ? (
-    <svg role="img" aria-label="yes" viewBox="0 0 16 16" className="inline-block h-4 w-4 text-accent-3">
+    <svg role="img" aria-label="yes" viewBox="0 0 16 16" className="inline-block text-accent">
       <path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   ) : (
-    <svg role="img" aria-label="no" viewBox="0 0 16 16" className="inline-block h-4 w-4 text-muted">
+    <svg role="img" aria-label="no" viewBox="0 0 16 16" className="inline-block text-muted opacity-50">
       <path d="M6 8h4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
 }
 
+const EVERYBODY = TIERS.length;
+
+// The same row in words, for a phone, where five columns do not fit.
+function who(tiers: Tier[]): string {
+  if (tiers.length === EVERYBODY) return "Everybody, no sign-in needed";
+  return TIERS.filter((t) => tiers.includes(t.key)).map((t) => t.name).join(", ");
+}
+
 export default function AccessPage() {
   return (
-    <main className="mx-auto max-w-3xl space-y-8 px-4 py-10">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-medium">What you can do</h1>
-        <p className="text-muted leading-relaxed">
-          Anyone can look around. Signing in opens more. Here is what each way in gets you.
-        </p>
-      </header>
+    <main className="pg pg-top">
+      <h1>What you can do</h1>
+      <p className="pg-lead">
+        Anyone can look around. Signing in opens more. Here is what each way in gets you.
+      </p>
 
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-white/10">
-              <th className="py-3 pr-3 text-left font-medium" scope="col">
-                <span className="sr-only">Feature</span>
+      <table className="can">
+        <thead>
+          <tr>
+            <th scope="col">
+              <span className="sr-only">Feature</span>
+            </th>
+            {TIERS.map((t) => (
+              <th key={t.key} scope="col">
+                {t.name}
+                <small>{t.how}</small>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {ROWS.map((r) => (
+            <tr key={r.feature}>
+              <th scope="row">
+                {r.feature}
+                {r.tiers.length > 0 && <span className="can-who">{who(r.tiers)}</span>}
+                {r.note ? <small>{r.note}</small> : null}
               </th>
               {TIERS.map((t) => (
-                <th key={t.key} className="px-2 py-3 text-center align-bottom font-medium" scope="col">
-                  <div>{t.name}</div>
-                  <div className="text-xs font-normal text-muted">{t.how}</div>
-                </th>
+                <td key={t.key}>
+                  <Mark on={r.tiers.includes(t.key)} />
+                </td>
               ))}
             </tr>
-          </thead>
-          <tbody>
-            {ROWS.map((r) => (
-              <tr key={r.feature} className="border-b border-white/5">
-                <th className="py-3 pr-3 text-left font-normal" scope="row">
-                  <div>{r.feature}</div>
-                  {r.note ? <div className="text-xs text-muted">{r.note}</div> : null}
-                </th>
-                {TIERS.map((t) => (
-                  <td key={t.key} className="px-2 py-3 text-center text-base">
-                    <Mark on={r.tiers.includes(t.key)} />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </table>
 
-      <section className="space-y-2 text-sm text-muted">
-        <p>
-          Sparkz never asks for a secret recovery phrase or a password for your money. Anything that costs money,
-          even a tiny fee, asks you to confirm first.
-        </p>
-        <p>
-          Questions? See{" "}
-          <Link href="/support" className="text-accent-3 hover:underline">
-            Support
-          </Link>
-          .
-        </p>
-      </section>
+      <p className="pg-small">
+        Google, Apple and GitHub sign-in are on the website, not in the App Store iPhone app yet.
+      </p>
+      <p className="pg-small">
+        Sparkz never asks for a secret recovery phrase or a password for your money. Anything that costs money,
+        even a tiny fee, asks you to confirm first.
+      </p>
+      <p className="pg-small">
+        Questions? See{" "}
+        <Link href="/support" className="pg-link">
+          Support
+        </Link>
+        .
+      </p>
     </main>
   );
 }

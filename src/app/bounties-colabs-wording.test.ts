@@ -8,8 +8,9 @@ import ts from "typescript";
 
 // The Bounties tab and /colabs say what happens to a visitor's money in plain words. Each
 // changed line is listed here with the sentence it replaced, so putting an old one back fails.
-// BountyView, HearthBountiesTab and /colabs are really rendered. CreateBountyForm needs a
-// connected wallet to render, so its words are read from its source, comments left out.
+// BountyView, HearthBountiesTab and /colabs are really rendered. CreateBountyForm shows
+// nothing until the browser knows who is signed in, so its words are read from its source,
+// comments left out.
 
 type Line = { now: string; was: string };
 type Props = Record<string, unknown>;

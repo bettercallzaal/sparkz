@@ -120,7 +120,10 @@
   .wall-word { min-height: 44px; font-size: 15px; }
   .wall-sort select, .wall-count, .wall-panel > span { font-size: 14px; }
   .wall { gap: 18px 12px; }
-  .wall li[data-size="big"] b { font-size: 21px; }
+  .wall li[data-size="big"] a { flex-direction: row; align-items: flex-start; gap: 16px; }
+  .wall li[data-size="big"] .wall-pic { flex: none; width: calc(50% - 5px); border-radius: 24px; }
+  .wall li[data-size="big"] .wall-words { flex: 1; padding: 6px 0 0; }
+  .wall li[data-size="big"] b { font-size: 20px; letter-spacing: -0.03em; }
   .wall li[data-size="wide"] b { font-size: 17px; }
   .wall-words b { font-size: 16px; }
   .wall li[data-size="wide"] .wall-bio, .wall-bio { font-size: 14px; -webkit-line-clamp: 2; }

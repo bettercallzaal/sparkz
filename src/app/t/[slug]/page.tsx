@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import { getServiceClient } from "@/lib/supabase/server";
 import type { Hearth } from "@/lib/supabase/types";
-import Avatar from "@/app/_components/Avatar";
+import HearthHero from "@/app/_components/HearthHero";
+import LitWall from "@/app/_components/LitWall";
 import { hearthLogo } from "@/lib/hearth-logo";
 import { httpsHref } from "@/lib/safe-href";
 import { isPublicReview } from "@/lib/sanitize";
@@ -15,13 +16,11 @@ import { viewerBlockedOwners } from "@/lib/blocks-viewer";
 import { blockedOwnerOf } from "@/lib/moderation";
 import { hearthPageGate } from "@/lib/hearth-page-gate";
 import { unionSets } from "@/lib/blocked-by-owner";
-import { isTorch, loadLitHearths, torchPartnerId, MAX_LIT, type TorchRelative } from "@/lib/torches";
+import { isTorch, loadLitHearths, torchPartnerId, MAX_LIT } from "@/lib/torches";
 import { SONGCHAINN_PARTNER } from "@/lib/partner-songchainn";
-import { glowingHearths, loadScArtists, loadScSignal, type ScArtist } from "@/lib/songchainn-feed";
-import SparkCount from "@/app/_components/SparkCount";
+import { glowingHearths, loadScArtists, loadScSignal } from "@/lib/songchainn-feed";
 import SongchainnSignal from "@/app/_components/SongchainnSignal";
 import { songchainnLink } from "@/lib/songchainn-site";
-import Flame from "@/app/_components/Flame";
 
 export const dynamic = "force-dynamic";
 
@@ -74,14 +73,9 @@ export default async function TorchPage({ params }: { params: Promise<{ slug: st
   const partner = torchPartnerId(hearth);
   // SONGCHAINN's Torch carries its live signal, and its artists' real pictures and streams.
   const songchainn = partner === SONGCHAINN_PARTNER;
-  const litRaw = await loadLitHearths(torchPartnerId(hearth), unionSets(blocked, gate.blockedBy));
+  const lit = await loadLitHearths(torchPartnerId(hearth), unionSets(blocked, gate.blockedBy));
   const [scArtists, signal] = songchainn ? await Promise.all([loadScArtists(), loadScSignal()]) : [null, null];
   const glowing = glowingHearths(signal);
-  const byHearth = new Map((scArtists ?? []).map((a) => [a.hearth_slug, a] as const));
-  // Most streamed first when SONGCHAINN says so; otherwise the name order the Torch always had.
-  const lit: (TorchRelative & { sc: ScArtist | null })[] = litRaw
-    .map((h) => ({ ...h, sc: byHearth.get(h.slug) ?? null }))
-    .sort((a, b) => (b.sc?.plays ?? -1) - (a.sc?.plays ?? -1));
   const meta = hearth.metadata as { links?: { website?: string } };
   const safeSite = httpsHref(meta.links?.website);
   const siteHref = safeSite && songchainnLink(safeSite);
@@ -89,71 +83,39 @@ export default async function TorchPage({ params }: { params: Promise<{ slug: st
   const site = siteHref === `/c/${hearth.slug}` ? null : siteHref;
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
-      <Link href="/explore" className="text-sm text-muted hover:text-foreground">
-        &larr; Explore
-      </Link>
-
-      <header className="mb-6 mt-4 flex items-start gap-4">
-        <Avatar name={hearth.name} image={hearthLogo(hearth)} className="h-16 w-16 text-2xl" />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight">{hearth.name}</h1>
-            <span className="rounded-md bg-accent/20 px-2 py-0.5 text-[10px] uppercase tracking-wide text-accent">
-              Torch
-            </span>
-          </div>
-          <p className="mt-1 text-sm text-muted">An app that runs on Sparkz and carries the fire out to its own site.</p>
-          {hearth.bio ? <p className="mt-3 text-sm">{hearth.bio}</p> : null}
-          <div className="mt-3 flex flex-wrap gap-3 text-sm">
-            {site ? (
-              <a href={site} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
-                Open {hearth.name}
-              </a>
-            ) : null}
-            <Link href={`/c/${hearth.slug}`} className="text-muted hover:text-foreground">
-              Its Hearth and Sparks
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      {signal ? <SongchainnSignal signal={signal} openHearths={new Set(litRaw.map((h) => h.slug))} /> : null}
-
-      <section className="glass p-4">
-        <h2 className="text-lg font-semibold">
-          Hearths lit by {hearth.name}{" "}
-          <span className="text-sm font-normal text-muted">
-            ({lit.length}
-            {lit.length >= MAX_LIT ? "+" : ""})
+    <main className="hearth torch mx-auto w-full max-w-5xl flex-1 px-4 pb-20">
+      <HearthHero picture={hearthLogo(hearth)} name={hearth.name} glowing={glowing.size > 0}>
+        <p className="hearth-bio">{hearth.bio ?? "An app that runs on Sparkz and carries the fire out to its own site."}</p>
+        <p className="hearth-facts">
+          <span>A Torch on Sparkz</span>
+          <span>
+            {lit.length}
+            {lit.length >= MAX_LIT ? "+" : ""} {lit.length === 1 ? "Hearth" : "Hearths"} lit
           </span>
-        </h2>
+          <Link href="/explore">Explore</Link>
+        </p>
+        <div className="hearth-row">
+          {site ? (
+            <a href={site} target="_blank" rel="noopener noreferrer" className="btn-spark inline-flex items-center">
+              Open {hearth.name}
+            </a>
+          ) : null}
+          <Link href={`/c/${hearth.slug}`} className="torch-link">
+            Its Hearth and Sparks
+          </Link>
+        </div>
+      </HearthHero>
+
+      <section aria-labelledby="torch-lit">
+        <h2 id="torch-lit">Hearths lit by {hearth.name}</h2>
         {lit.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">None live yet. They show here once approved.</p>
+          <p className="mt-2 text-muted">None live yet. They show here once approved.</p>
         ) : (
-          <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {lit.map((h) => (
-              <li key={h.slug}>
-                <Link
-                  href={`/c/${h.slug}`}
-                  className={`glass glass-hover flex items-center gap-3 p-3 ${glowing.has(h.slug) ? "spark-glow" : ""}`}
-                >
-                  <Avatar name={h.name} image={h.image ?? h.sc?.image ?? null} className="h-10 w-10 text-base" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{h.name}</span>
-                    {h.sc ? (
-                      <span className="flex items-center gap-2 text-xs text-muted">
-                        <SparkCount n={h.sc.plays} className="text-sm" /> {h.sc.songs} {h.sc.songs === 1 ? "song" : "songs"}
-                      </span>
-                    ) : null}
-                  </span>
-                  {glowing.has(h.slug) ? <Flame className="h-4 w-4 shrink-0 flame-live" /> : null}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <LitWall lit={lit} artists={scArtists} glowing={glowing} />
         )}
       </section>
+
+      {signal ? <SongchainnSignal signal={signal} openHearths={new Set(lit.map((h) => h.slug))} /> : null}
     </main>
   );
 }

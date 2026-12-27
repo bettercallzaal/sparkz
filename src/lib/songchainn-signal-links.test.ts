@@ -16,7 +16,7 @@ test("signal: songs and moments link to a Hearth only when it is open", () => {
 
 test("signal: both pages pass the open Hearths the Torch lit", () => {
   const torch = read("../app/t/[slug]/page.tsx");
-  assert.match(torch, /<SongchainnSignal signal=\{signal\} openHearths=\{new Set\(litRaw\.map\(\(h\) => h\.slug\)\)\} \/>/);
+  assert.match(torch, /<SongchainnSignal signal=\{signal\} openHearths=\{new Set\(lit\.map\(\(h\) => h\.slug\)\)\} \/>/);
   const hearth = read("../app/c/[slug]/page.tsx");
   assert.match(hearth, /loadLitHearths\(SONGCHAINN_PARTNER, unionSets\(blocked, blockedByOwners\)\)/);
   assert.match(hearth, /<SongchainnSignal signal=\{scSignal\} openHearths=\{scOpen\} \/>/);

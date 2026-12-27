@@ -1,0 +1,160 @@
+/* The pages that explain Sparkz: features, colabs, how it works, The ZAO, the manifesto, help
+   and support, and the Hearth checklist. Used together with pages.css. */
+.pg h2.big { font-size: clamp(34px, 4.6vw, 56px); line-height: 0.98; font-weight: 700; letter-spacing: -0.05em; text-wrap: balance; }
+.pg-band { margin-top: clamp(56px, 9svh, 92px); scroll-margin-top: 80px; }
+.pg-go { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 28px; }
+.pg-go a:not(.btn-spark) { display: inline-flex; align-items: center; min-height: 48px; font-weight: 500; color: var(--accent); text-underline-offset: 4px; }
+.pg-go a:not(.btn-spark):hover { text-decoration: underline; }
+
+/* long lists of a name and what it means */
+.tell { margin-top: 26px; }
+.tell > li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 8px 44px; padding: 30px 0; border-top: 1px solid var(--border); scroll-margin-top: 72px; }
+.tell h3, .tell dt { font-size: clamp(25px, 3vw, 36px); line-height: 1.04; font-weight: 700; letter-spacing: -0.04em; text-wrap: balance; }
+.tell p, .tell dd { font-size: 18px; line-height: 1.5; color: #d3cbb9; }
+.tell-links { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 8px; }
+.tell-links a { display: inline-flex; align-items: center; min-height: 44px; font-size: 17px; color: var(--accent); text-underline-offset: 4px; }
+.tell-links a:hover { text-decoration: underline; }
+
+/* questions and answers beside the drifting pictures */
+.asks { margin-top: 36px; }
+.asks > * + * { margin-top: 34px; }
+.asks dt, .asks h2 { font-size: clamp(23px, 2.5vw, 29px); line-height: 1.1; font-weight: 700; letter-spacing: -0.035em; text-wrap: balance; }
+.asks dd, .asks p { margin-top: 8px; max-width: 54ch; font-size: 18px; color: #c4bba8; }
+.asks button { margin-top: 14px; min-height: 52px; font-size: 16px; }
+
+.code { margin-top: 20px; max-width: 760px; overflow-x: auto; padding: 22px 26px; border-radius: 20px; background: #16120b; font-family: var(--font-mono, monospace); font-size: 15px; line-height: 1.55; color: #ffe7a3; }
+.pg code { font-size: 0.92em; color: #ffe7a3; overflow-wrap: anywhere; }
+
+/* colabs: the name stays while its part goes by */
+.colab { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 20px 56px; margin-top: 76px; scroll-margin-top: 70px; }
+.colab > div:first-child { position: sticky; top: 92px; align-self: start; }
+.colab-pic { display: block; width: 190px; aspect-ratio: 1; margin-bottom: 20px; border-radius: 32px; object-fit: cover; }
+.colab-what { font-size: clamp(21px, 2.2vw, 26px); line-height: 1.32; letter-spacing: -0.02em; }
+.colab h3 { margin-top: 34px; font-size: 18px; font-weight: 600; color: var(--accent); }
+.colab li { padding: 13px 0; font-size: 18px; line-height: 1.45; color: #d3cbb9; }
+.colab li + li { border-top: 1px solid var(--border); }
+.colab li a { display: inline-block; padding: 4px 0; font-weight: 600; color: var(--foreground); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 5px; }
+.colab li a:hover { color: var(--accent); }
+.colab li small { display: block; font-size: 16px; color: #b5ab97; }
+
+/* how it works */
+.show section { border: 0; padding: 0; margin-top: clamp(60px, 10svh, 100px); }
+.show-top { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 48px; align-items: center; }
+.show .show-top { margin-top: 0; }
+.show-pic { position: relative; display: block; border-radius: 40px; overflow: hidden; aspect-ratio: 1; }
+.show-pic img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.show-pic:hover img { transform: scale(1.04); }
+.show-pic::after { content: ""; position: absolute; inset: 45% -10% -25%; pointer-events: none; background: radial-gradient(closest-side, rgba(255, 140, 40, 0.5), transparent); mix-blend-mode: screen; animation: pg-breathe 4s ease-in-out infinite; }
+.steps { margin-top: 30px; }
+.step { display: grid; grid-template-columns: 120px minmax(0, 5fr) minmax(0, 6fr); gap: 6px 30px; align-items: baseline; padding: 28px 0; border-top: 1px solid var(--border); }
+.step > span { font-size: 92px; line-height: 0.75; font-weight: 700; letter-spacing: -0.07em; }
+.step h3 { font-size: clamp(25px, 3vw, 36px); line-height: 1.04; font-weight: 700; letter-spacing: -0.04em; }
+.step p, .show section > p { font-size: 18px; line-height: 1.5; color: #d3cbb9; }
+.show section > p { margin-top: 16px; max-width: 58ch; }
+
+/* The ZAO */
+.keep { display: flex; flex-wrap: wrap; gap: 0 clamp(26px, 4vw, 52px); margin-top: 14px; }
+.keep li { font-size: clamp(56px, 7.8vw, 104px); line-height: 1; font-weight: 700; letter-spacing: -0.065em; }
+.facts { margin-top: 30px; }
+.facts div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 24px; padding: 14px 0; border-top: 1px solid var(--border); }
+.facts dt { font-size: 17px; color: #b5ab97; }
+.facts dd { font-size: 20px; font-weight: 600; }
+.zao-wall { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 34px 20px; margin-top: 28px; }
+.zao-wall li { grid-column: span 2; }
+.zao-wall li:nth-child(-n + 2) { grid-column: span 3; }
+.zao-wall .hit-pic { display: grid; width: 100%; }
+.zao-wall li:nth-child(-n + 2) .hit-pic { aspect-ratio: 5 / 4; }
+.zao-wall b { display: block; margin-top: 14px; font-size: clamp(22px, 2.4vw, 29px); line-height: 1.05; font-weight: 700; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+.zao-wall a:hover b { color: var(--accent); }
+.zao-wall a:hover img { transform: scale(1.05); }
+.zao-wall p { margin-top: 6px; font-size: 17px; line-height: 1.4; color: #c4bba8; }
+.zao-form { max-width: 620px; margin-top: 24px; }
+.zao-form .text-xs { font-size: 15px; }
+.zao-form .card-solid { border: 0; padding: 0; background: none; box-shadow: none; }
+.zao-form select { min-height: 56px; border-radius: 16px; font-size: 17px; }
+
+/* the manifesto: one line at a time, lit as it comes up the screen */
+.mani-top { display: flex; flex-direction: column; justify-content: center; padding: clamp(28px, 6svh, 56px) 0 0; }
+.pg .mani-top h1 { font-size: clamp(54px, 8.2vw, 112px); }
+.mani-top p { margin-top: 18px; font-size: clamp(22px, 2.8vw, 34px); line-height: 1.2; letter-spacing: -0.03em; color: #ffe7a3; }
+.mani li { padding: clamp(38px, 8svh, 80px) 0; }
+.mani h2 { max-width: 17ch; font-size: clamp(40px, 6.8vw, 88px); line-height: 0.95; font-weight: 700; letter-spacing: -0.058em; text-wrap: balance; }
+.mani p { margin: 20px 0 0 auto; max-width: 54ch; font-size: 19px; line-height: 1.55; color: #d3cbb9; }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .mani h2 { animation: mani-lit linear both; animation-timeline: view(); animation-range: entry 20% cover 42%; }
+  }
+}
+@keyframes mani-lit { from { color: #5d5341; } to { color: var(--foreground); text-shadow: 0 0 60px rgba(255, 150, 50, 0.35); } }
+.plain li { padding: 15px 0; border-top: 1px solid var(--border); font-size: clamp(19px, 2vw, 23px); line-height: 1.35; letter-spacing: -0.015em; color: #d3cbb9; }
+.plain { margin-top: 24px; }
+.plain.lit li { color: #ffe7a3; }
+
+/* the Hearth checklist */
+.check-words { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 24px; }
+.check-words button { min-height: 50px; border-bottom: 3px solid transparent; font-size: 18px; font-weight: 500; color: var(--muted); }
+.check-words button:hover { color: var(--foreground); }
+.check-words [aria-pressed="true"] { color: var(--foreground); border-color: var(--accent); }
+.check-list > li { display: flex; align-items: center; gap: 28px; padding: 22px 0; border-top: 1px solid var(--border); }
+.check-list { margin-top: 14px; }
+.check-list .hit-pic { width: 132px; border-radius: 26px; }
+.check-list a:hover img { transform: scale(1.05); }
+.check-list a:hover .hit-name { color: var(--accent); }
+.check-list .hit-name { font-size: clamp(25px, 3vw, 34px); }
+.check-has { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 4px; font-size: 17px; }
+.check-has a { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; color: #ffe7a3; text-underline-offset: 4px; }
+.check-has a:hover { text-decoration: underline; }
+.check-has svg { flex: none; width: 17px; height: 17px; }
+
+@media (max-width: 760px) {
+  .tell > li, .colab { grid-template-columns: minmax(0, 1fr); }
+  .tell > li { padding: 24px 0; }
+  .colab { margin-top: 56px; }
+  .colab > div:first-child { position: static; }
+  .colab-pic { width: 132px; border-radius: 26px; }
+  .show-top { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .step { grid-template-columns: 70px minmax(0, 1fr); }
+  .step > span { grid-row: span 2; font-size: 66px; }
+  .step p { grid-column: 2; }
+  .zao-wall { grid-template-columns: 1fr 1fr; gap: 28px 14px; }
+  .zao-wall li, .zao-wall li:nth-child(-n + 2) { grid-column: span 1; }
+  .zao-wall li:first-child { grid-column: 1 / -1; }
+  .zao-wall li:nth-child(2) .hit-pic { aspect-ratio: 1; }
+  .code { padding: 18px; font-size: 14px; }
+  .check-list > li { gap: 16px; align-items: flex-start; }
+  .check-list .hit-pic { width: 92px; border-radius: 20px; }
+  .check-has { gap: 0 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .show-pic::after { animation: none; } }
+
+/* what you can do: a table on a computer, one line at a time on a phone */
+.can { width: 100%; margin-top: 34px; border-collapse: collapse; table-layout: fixed; }
+.can th, .can td { padding: 20px 10px; border-bottom: 1px solid var(--border); text-align: center; vertical-align: middle; }
+.can thead th { padding-top: 0; font-size: 17px; line-height: 1.2; font-weight: 600; vertical-align: bottom; }
+.can th:first-child { width: 36%; padding-left: 0; text-align: left; }
+.can tbody th { font-size: 21px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; }
+.can small { display: block; margin-top: 5px; font-size: 15px; line-height: 1.35; font-weight: 400; letter-spacing: 0; color: #b5ab97; }
+.can svg { width: 28px; height: 28px; }
+.can tbody tr:hover { background: linear-gradient(90deg, transparent, rgba(232, 198, 106, 0.08), transparent); }
+.can-who { display: none; }
+@media (max-width: 760px) {
+  .can, .can tbody, .can tr, .can th:first-child { display: block; width: auto; }
+  .can thead, .can td { display: none; }
+  .can tr { padding: 20px 0; border-bottom: 1px solid var(--border); }
+  .can tbody th { padding: 0; border: 0; font-size: 23px; }
+  .can-who { display: block; margin-top: 8px; font-size: 17px; line-height: 1.4; font-weight: 500; letter-spacing: 0; color: #ffe7a3; }
+}
+
+/* terms and privacy: a page to read, with its parts listed beside it */
+.law { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 56px; margin-top: 44px; }
+.law nav { position: sticky; top: 84px; align-self: start; }
+.law nav a { display: flex; align-items: center; min-height: 40px; font-size: 16px; line-height: 1.2; color: #b5ab97; }
+.law nav a:hover { color: var(--accent); }
+.law section { scroll-margin-top: 80px; }
+.law section + section { margin-top: 46px; }
+.law h2 { font-size: clamp(27px, 3vw, 36px); line-height: 1.05; font-weight: 700; letter-spacing: -0.04em; text-wrap: balance; }
+.law section p { margin-top: 13px; max-width: 64ch; font-size: 18px; line-height: 1.6; color: #d3cbb9; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .law { grid-template-columns: minmax(0, 1fr); margin-top: 30px; }
+  .law nav { display: none; }
+}

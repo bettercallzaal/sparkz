@@ -1,6 +1,7 @@
 import { getServiceClient } from "@/lib/supabase/server";
 import { isPublicReview, PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
 import { hearthLogo } from "@/lib/hearth-logo";
+import { currentHearth } from "@/lib/zao-seed";
 import { withoutBlocked } from "@/lib/moderation";
 
 // A Hearth's family: the parent it sits under and the Hearths under it (parent_hearth_id,
@@ -22,7 +23,7 @@ const MAX_CHILDREN = 60;
 type Row = { slug: string; name: string; metadata: unknown; owner_fid?: number | null; owner_wallet?: string | null };
 
 function relative(row: Row): HearthRelative {
-  return { slug: row.slug, name: row.name, image: hearthLogo(row) };
+  return { slug: row.slug, name: currentHearth(row).name, image: hearthLogo(row) };
 }
 
 export async function loadParent(

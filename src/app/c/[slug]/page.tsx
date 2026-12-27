@@ -52,6 +52,7 @@ import { canManageHearth } from "@/lib/can-manage";
 import { viewerBoosted } from "@/lib/boost-state";
 import { blockedOwnerOf, hearthOwnerIdentity } from "@/lib/moderation";
 import { loadChildren, loadParent } from "@/lib/hearth-family";
+import { currentHearth } from "@/lib/zao-seed";
 import { isTorch, litBySlug, loadLitHearths, loadTorch } from "@/lib/torches";
 import { SONGCHAINN_PARTNER, songchainnHearthSlug } from "@/lib/partner-songchainn";
 import { artistForHearth, glowingHearths, loadScArtist, loadScArtists, loadScSignal } from "@/lib/songchainn-feed";
@@ -90,7 +91,7 @@ export async function generateMetadata({
     const claims = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
     const visible = data ? (await hearthPageGate(data as Pick<Hearth, "owner_fid" | "owner_wallet">, claims)).visible : false;
     return buildHearthMetadata(
-      data ? (data as Pick<Hearth, "name" | "bio" | "metadata">) : null,
+      data ? currentHearth({ ...(data as Pick<Hearth, "name" | "bio" | "metadata">), slug }) : null,
       visible,
       slug,
       play,
@@ -117,7 +118,7 @@ async function load(slug: string): Promise<HearthView | null> {
     .maybeSingle();
   if (!hearth) return null;
 
-  const c = hearth as Hearth;
+  const c = currentHearth(hearth as Hearth);
   const { data: backers } = await supabase
     .from("hearth_backers")
     .select("*")

@@ -6,6 +6,7 @@ import { sessionClaims } from "@/lib/session";
 import { blockedOwners } from "@/lib/blocks-server";
 import { isBlockedHearth } from "@/lib/moderation";
 import { ownersWhoBlocked, privateNoStore, unionSets } from "@/lib/blocked-by-owner";
+import { currentHearth } from "@/lib/zao-seed";
 import type { Hearth, HearthBacker, MemeReceipt } from "@/lib/supabase/types";
 
 export const dynamic = "force-dynamic";
@@ -52,7 +53,7 @@ export async function GET(req: NextRequest) {
     // Hearths owned by someone the viewer blocked are left out (migration 0009).
     const hearths = (
       (hearthRows as Pick<Hearth, "id" | "name" | "slug" | "created_at" | "owner_fid" | "owner_wallet">[]) ?? []
-    ).filter((c) => !isBlockedHearth(c, blocked));
+    ).filter((c) => !isBlockedHearth(c, blocked)).map(currentHearth);
     const byId = new Map(hearths.map((c) => [c.id, c]));
     const publicIds = new Set(hearths.map((c) => c.id));
 

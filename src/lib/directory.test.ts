@@ -90,3 +90,18 @@ test("buildDirectory carries each Hearth's picture, so Explore shows its logo", 
   );
   assert.deepEqual(items.map((i) => i.image), ["https://x.test/icon.png", "https://x.test/z.png", "/hearths/coc-concertz.jpeg", null]);
 });
+
+test("SONGCHAINN's musicians are never on Explore, with or without a parent; SONGCHAINN is", () => {
+  const musician = (id: string, parent: string | null) =>
+    ({ ...row(id, 3), type: "creator", parent_hearth_id: parent, metadata: { partner: "songchainn" } }) as unknown as Hearth;
+  const items = buildDirectory([row("songchainn", 1), row("zabal", 2), musician("one", "songchainn"), musician("two", null)], [], [], new Set());
+  assert.deepEqual(items.map((i) => i.slug), ["songchainn", "zabal"]);
+});
+
+test("Explore shows ZAO CreatorZ for the row that still has the old name", () => {
+  const old = { ...row("zao-devz", 1), name: "ZAO DEVZ", bio: "The old bio." } as unknown as Hearth;
+  const [item] = buildDirectory([old], [], [], new Set());
+  assert.equal(item.slug, "zao-devz");
+  assert.equal(item.name, "ZAO CreatorZ");
+  assert.notEqual(item.bio, "The old bio.");
+});

@@ -118,3 +118,12 @@ test("a failed read is an error, not an empty result", async () => {
   setServiceClientForTests(createQueryClient(exec));
   await assert.rejects(searchHearths("zao", new Set()), /hearth search/);
 });
+
+test("the row still named ZAO DEVZ is found by its new name, once, and only while public", async () => {
+  const old = (metadata: Record<string, unknown> = {}) => hearth("8", "ZAO DEVZ", "The old bio.", metadata);
+  const find = async (q: string) => (await searchHearths(q, new Set())).filter((h) => h.slug === "zao-devz").map((h) => h.name);
+  tables.hearths.push(old());
+  for (const q of ["creatorz", "ZAO CreatorZ", "zao"]) assert.deepEqual(await find(q), ["ZAO CreatorZ"], q);
+  tables.hearths[tables.hearths.length - 1] = old({ review: "pending" });
+  assert.deepEqual(await find("creatorz"), []);
+});

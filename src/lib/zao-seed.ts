@@ -85,11 +85,21 @@ export const CREATORZ_FOLD = {
   bio: "The builders and creators of The ZAO. Open-source tools for artists and the people who make things with them: ZAO MixZ, the ZAO bots, ZAOresearch and more.",
 } as const;
 
-// The name /zao shows for that Hearth: whatever the live row holds, so the page agrees with
-// the Hearth it links to whether the fold has run or not. With no readable row it keeps the
-// old name rather than claim a rename that may not have happened.
+/**
+ * A Hearth row with the name visitors should read. ZAO DEVZ is called ZAO CreatorZ now
+ * (Zaal, 12 Dec 2026), but its live row can still hold the old name: until it is renamed, it is
+ * shown with the new name and bio. Once the row has any other name, the row wins. Only for
+ * showing a Hearth: the settings form and every write read the real row.
+ */
+export function currentHearth<T extends { slug: string; name: string }>(h: T): T {
+  if (h.slug !== CREATORZ_FOLD.slug || h.name !== CREATORZ_FOLD.from_name) return h;
+  return { ...h, name: CREATORZ_FOLD.name, ...("bio" in h && { bio: CREATORZ_FOLD.bio }) };
+}
+
+/** The name /zao shows for that Hearth: its row's, through currentHearth, or the new name. */
 export function creatorzName(hearths: readonly { slug: string; name: string }[]): string {
-  return hearths.find((h) => h.slug === CREATORZ_FOLD.slug)?.name ?? CREATORZ_FOLD.from_name;
+  const row = hearths.find((h) => h.slug === CREATORZ_FOLD.slug);
+  return row ? currentHearth(row).name : CREATORZ_FOLD.name;
 }
 
 // Live Hearths that had no owner on 12 Nov 2026 (read from /api/capsules). Filled only

@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CREATORZ_FOLD, creatorzName, OWNER_BACKFILL, ZAO_HEARTHS } from "./zao-seed";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { CREATORZ_FOLD, creatorzName, currentHearth, OWNER_BACKFILL, ZAO_HEARTHS } from "./zao-seed";
 import { ADMIN_FIDS } from "./admin-identities";
 import { ALPHA_FIDS } from "./alpha-access";
 
@@ -44,12 +46,26 @@ test("the fold renames only the old-named zao-devz row, to what the seed holds",
   assert.equal(CREATORZ_FOLD.bio, creatorz.bio);
 });
 
-test("the zao-devz card takes its name from the live row, before and after the fold", () => {
+test("the old name is never shown: the zao-devz row reads ZAO CreatorZ, before and after the fold", () => {
   const other = { slug: "zabal", name: "ZABAL" };
-  assert.equal(creatorzName([other, { slug: "zao-devz", name: "ZAO DEVZ" }]), "ZAO DEVZ");
+  assert.equal(creatorzName([other, { slug: "zao-devz", name: "ZAO DEVZ" }]), "ZAO CreatorZ");
   assert.equal(creatorzName([other, { slug: "zao-devz", name: "ZAO CreatorZ" }]), "ZAO CreatorZ");
+  assert.equal(creatorzName([]), "ZAO CreatorZ");
 });
 
-test("with no readable zao-devz row the card does not claim the new name", () => {
-  assert.equal(creatorzName([]), "ZAO DEVZ");
+test("currentHearth changes only the old-named zao-devz row, and a later rename wins", () => {
+  const old = { slug: "zao-devz", name: "ZAO DEVZ", bio: "The old bio.", id: "1" };
+  assert.deepEqual(currentHearth(old), { ...old, name: CREATORZ_FOLD.name, bio: CREATORZ_FOLD.bio });
+  assert.equal(old.name, "ZAO DEVZ", "the row itself is not changed");
+  // A read without the bio does not get one added.
+  assert.deepEqual(currentHearth({ slug: "zao-devz", name: "ZAO DEVZ" }), { slug: "zao-devz", name: "ZAO CreatorZ" });
+  const later = { slug: "zao-devz", name: "Another name", bio: "Its own bio." };
+  assert.equal(currentHearth(later), later);
+  const same = { slug: "someone", name: "ZAO DEVZ" };
+  assert.equal(currentHearth(same), same);
+});
+
+test("the settings form reads the real row, so opening it never saves the shown name", () => {
+  const page = readFileSync(join(process.cwd(), "src", "app", "c", "[slug]", "settings", "page.tsx"), "utf8");
+  assert.doesNotMatch(page, /currentHearth/);
 });

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { canonicalOrigin } from "@/lib/origin";
+import LawPage from "@/app/_components/LawPage";
 
 const BASE = canonicalOrigin();
 const UPDATED = "25 November 2026";
@@ -102,52 +103,25 @@ const SECTIONS: { heading: string; body: string[] }[] = [
 
 export default function TermsPage() {
   return (
-    <main className="mx-auto max-w-2xl px-4 py-16 space-y-10">
-      <section>
-        <h1 className="text-4xl font-bold mb-3">Terms of Use</h1>
-        <p className="text-muted text-sm">Last updated {UPDATED}.</p>
-        <p className="text-muted leading-relaxed mt-4">
-          These terms cover trysparkz.com and the Sparkz iOS app, which loads the same site.
-          Sparkz is open source and part of The ZAO.
-        </p>
-      </section>
-
-      {SECTIONS.map((s) => (
-        <section key={s.heading}>
-          <h2 className="font-bold text-lg mb-3">{s.heading}</h2>
-          <ul className="space-y-2">
-            {s.body.map((line) => (
-              <li key={line} className="flex gap-3 text-sm">
-                <span className="text-muted shrink-0" aria-hidden="true">
-                  -
-                </span>
-                <span className="text-muted leading-relaxed">{line}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-
-      <section className="text-sm text-muted">
-        Questions or problems? See the{" "}
-        <Link href="/support" className="text-accent-3 hover:underline">
-          Support
-        </Link>{" "}
-        page, or write to us at{" "}
-        <a
-          href="https://github.com/bettercallzaal/sparkz/issues"
-          target="_blank"
-          rel="noreferrer"
-          className="text-accent-3 hover:underline"
-        >
-          github.com/bettercallzaal/sparkz/issues
-        </a>
-        . See also{" "}
-        <Link href="/privacy" className="text-accent-3 hover:underline">
-          Privacy
-        </Link>
-        .
-      </section>
-    </main>
+    <LawPage
+      title="Terms of Use"
+      updated={UPDATED}
+      sections={SECTIONS}
+      lead="These terms cover trysparkz.com and the Sparkz iOS app, which loads the same site. Sparkz is open source and part of The ZAO."
+    >
+      Questions or problems? See the{" "}
+      <Link href="/support" className="pg-link">
+        Support
+      </Link>{" "}
+      page, or write to us at{" "}
+      <a href="https://github.com/bettercallzaal/sparkz/issues" target="_blank" rel="noreferrer" className="pg-link">
+        github.com/bettercallzaal/sparkz/issues
+      </a>
+      . See also{" "}
+      <Link href="/privacy" className="pg-link">
+        Privacy
+      </Link>
+      .
+    </LawPage>
   );
 }

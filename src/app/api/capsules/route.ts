@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { currentHearth } from "@/lib/zao-seed";
 import { getServiceClient } from "@/lib/supabase/server";
 import { createHearthSchema } from "@/lib/validation/schemas";
 import { ok, serverError, zodError, forbidCrossSite } from "@/lib/http";
@@ -51,7 +52,7 @@ export async function GET(req: NextRequest) {
     const claims = sessionClaims(req);
     const [{ data, error }, blocked, blockedBy] = await Promise.all([query, blockedOwners(claims), ownersWhoBlocked(claims)]);
     if (error) throw error;
-    return privateNoStore(ok(withoutBlocked((data as Hearth[]) ?? [], unionSets(blocked, blockedBy)).map(publicHearth)));
+    return privateNoStore(ok(withoutBlocked((data as Hearth[]) ?? [], unionSets(blocked, blockedBy)).map(currentHearth).map(publicHearth)));
   } catch (err) {
     return privateNoStore(serverError(err, "hearths.GET"));
   }

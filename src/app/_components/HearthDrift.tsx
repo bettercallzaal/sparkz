@@ -4,16 +4,17 @@ import { loadPublicHearthsResult } from "@/lib/public-hearths";
 import { viewerBlockedOwners } from "@/lib/blocks-viewer";
 import { viewerOwnersWhoBlocked } from "@/lib/blocked-by-owner-viewer";
 import { unionSets } from "@/lib/blocked-by-owner";
+import { isProjectHearth } from "@/lib/partner-songchainn";
 import SafePic from "./SafePic";
 import "../pages.css";
 
-// The people and projects on Sparkz drifting past, beside a page that has little to show of
+// The projects on Sparkz drifting past, beside a page that has little to show of
 // its own. It is only a picture: a read that fails leaves it out, never the page. Hearths of
 // owners blocked in either direction are left out, as in every other list.
 async function pictures(): Promise<string[]> {
   try {
     const [blockedByMe, blockedBy] = await Promise.all([viewerBlockedOwners(), viewerOwnersWhoBlocked()]);
-    const { hearths } = await loadPublicHearthsResult(undefined, unionSets(blockedByMe, blockedBy));
+    const { hearths } = await loadPublicHearthsResult(undefined, unionSets(blockedByMe, blockedBy), isProjectHearth);
     return hearths.flatMap((h) => smallPicture(hearthLogo(h)) ?? []);
   } catch (err) {
     console.error("[sparkz:drift]", err);

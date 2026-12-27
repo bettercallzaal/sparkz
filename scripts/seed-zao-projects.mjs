@@ -65,7 +65,7 @@ const projects = [
     owner_fid: IMAN_FID,
     type: "creator",
     name: "IMan Afrikah",
-    bio: "Zambian artist and DJ in The ZAO. WaveWarZ, SongChainn and ZAO Music. Back the music first, the coin comes later.",
+    bio: "Hybrid artist and DJ in The ZAO. WaveWarZ, SongChainn and ZAO Music. Back the music first, the coin comes later.",
     status: "spark",
     economic_config: { tokenization_rail: "clanker", launch_via: "empire-builder", graduated: false },
     metadata: { entry_point: "creator", zao: true },

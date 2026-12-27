@@ -44,7 +44,7 @@ export function zaoMusicHearthSlug(): string {
 
 /**
  * Is this a project, for the lists of Hearths (Home, Explore, the checklist)? Every Hearth is,
- * except the musicians SONGCHAINN opened one for: those are shown on SONGCHAINN's own page, so
+ * except the musicians SONGCHAINN opened one for: those are shown on SONGCHAINN's own page and in one strip on Home, so
  * the lists hold SONGCHAINN once instead of every artist beside it (Ernest, 27 Dec 2026).
  * The mark is the one loadLitHearths reads. Search and an artist's own page do not use this.
  * It needs the stored metadata: publicHearth() strips the mark.

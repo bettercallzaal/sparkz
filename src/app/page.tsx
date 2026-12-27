@@ -8,6 +8,8 @@ import JoinTeamForm from "./_components/JoinTeamForm";
 import ActivityStrip from "./_components/ActivityStrip";
 import MyHome from "./_components/MyHome";
 import Showcase from "./_components/Showcase";
+import Flame from "./_components/Flame";
+import SafePic from "./_components/SafePic";
 import HearthRing, { type Seat } from "./_components/HearthRing";
 import { hearthLogo } from "@/lib/hearth-logo";
 import { isProjectHearth, SONGCHAINN_PARTNER } from "@/lib/partner-songchainn";
@@ -64,7 +66,8 @@ const SEATS = 14;
 
 // Who sits round the fire: the front-page projects first, then the others. Projects with a
 // picture sit down first; one without gets the flame, if there is a seat left. All of them are
-// on Explore. SONGCHAINN sits here once; its musicians are on its own page.
+// on Explore. SONGCHAINN sits here once; its musicians are
+// in their own strip lower down (Ernest, 27 Dec 2026) and on SONGCHAINN's page.
 function seatsRoundTheFire(projects: Seat[]): Seat[] {
   const first = TOP_FIVE.map((t) => t.slug);
   const rank = (s: Seat) => (!s.image ? first.length + 1 : first.includes(s.slug) ? first.indexOf(s.slug) : first.length);
@@ -82,7 +85,7 @@ export default async function Home() {
   const hidden = unionSets(blockedByMe, blockedBy);
   const [list, lit] = await Promise.all([
     loadPublicHearthsResult(undefined, hidden, isProjectHearth),
-    // The musicians, only for their pictures in the live feed. A failed read is an empty list.
+    // The artists whose Hearths SONGCHAINN opened, for their strip. A failed read is an empty list.
     loadLitHearths(SONGCHAINN_PARTNER, hidden),
   ]);
   const pictures: Record<string, string> = {};
@@ -90,6 +93,7 @@ export default async function Home() {
     const picture = smallPicture(h.image);
     if (picture) pictures[h.slug] = picture;
   }
+  const artists: Seat[] = lit.map((a) => ({ slug: a.slug, name: a.name, image: smallPicture(a.image) }));
   const seats = seatsRoundTheFire(list.hearths.map((h) => ({ slug: h.slug, name: h.name, image: pictures[h.slug] ?? null })));
   const betaUrl = await publicTestflightUrl();
   const firstStep = signInWaysSentence(enabledProviders());
@@ -131,6 +135,25 @@ export default async function Home() {
             <Showcase hearths={list.hearths} unavailable={list.status === "unavailable"} />
           </section>
         </div>
+
+        {artists.length >= 6 && (
+          <section className="faces" aria-labelledby="faces-heading">
+            <div className="faces-head">
+              <div>
+                <h2 id="faces-heading">Artists with a Hearth</h2>
+                <p>Their songs play right here on Sparkz.</p>
+              </div>
+              <Link href="/explore?music=1" className="btn-spark inline-flex items-center">
+                Listen
+              </Link>
+            </div>
+            <div className="faces-track">
+              <FaceList artists={artists} />
+              {/* The same faces again, so the row has no end. Hidden from the Tab key and screen readers. */}
+              <FaceList artists={artists} copy />
+            </div>
+          </section>
+        )}
 
         <div className="home-more">
           <div className="mx-auto max-w-5xl px-4 py-4">
@@ -188,6 +211,22 @@ export default async function Home() {
         </div>
       </div>
     </main>
+  );
+}
+
+function FaceList({ artists, copy = false }: { artists: Seat[]; copy?: boolean }) {
+  return (
+    <ul aria-hidden={copy || undefined}>
+      {artists.map((a) => (
+        <li key={a.slug}>
+          <Link href={`/c/${a.slug}`} tabIndex={copy ? -1 : undefined}>
+            {a.image ? <SafePic src={a.image} lazy><span className="no-pic pic-out"><Flame /></span></SafePic> : <span className="no-pic pic-out"><Flame /></span>}
+            <span className="fire-fade" aria-hidden />
+            <b>{a.name}</b>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 

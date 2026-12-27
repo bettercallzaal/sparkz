@@ -75,3 +75,17 @@ test("a feed answer with no data is a failed load, not an endless loading line",
   const strip = readFileSync(join(process.cwd(), "src", "app", "_components", "ActivityStrip.tsx"), "utf8");
   assert.match(strip, /if \(j\.ok && j\.data\) setData\(j\.data\);/);
 });
+
+test("Home shows the musicians in their one strip, and never round the fire", () => {
+  const page = readFileSync(join(process.cwd(), "src", "app", "page.tsx"), "utf8");
+  const strip = page.slice(page.indexOf('<section className="faces"'), page.indexOf('<div className="home-more">'));
+  assert.match(strip, /Artists with a Hearth/);
+  assert.match(strip, /href="\/explore\?music=1"[\s\S]*Listen/);
+  assert.match(strip, /<FaceList artists=\{artists\} \/>/);
+  assert.match(page, /const artists: Seat\[\] = lit\.map\(/);
+  assert.match(page, /href=\{`\/c\/\$\{a\.slug\}`\}/);
+  // The ring and the project list are drawn from the project list only.
+  assert.match(page, /loadPublicHearthsResult\(undefined, hidden, isProjectHearth\)/);
+  assert.match(page, /const seats = seatsRoundTheFire\(list\.hearths\.map\(/);
+  assert.match(page, /<HearthRing seats=\{seats\} \/>/);
+});

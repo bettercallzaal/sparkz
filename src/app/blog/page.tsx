@@ -1,6 +1,6 @@
 import Link from "next/link";
-import Flame from "@/app/_components/Flame";
 import { listArticles } from "@/lib/articles";
+import "../pages.css";
 
 export const dynamic = "force-static";
 
@@ -17,29 +17,28 @@ export const metadata = {
 export default function BlogIndex() {
   const articles = listArticles();
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-10">
-      <div className="mb-8 flex items-center gap-2">
-        <Flame className="h-7 w-7 flame-live" />
+    <main className="pg">
+      <div className="blog-top">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Blog</h1>
-          <p className="text-sm text-muted">The thesis and the stack.</p>
+          <h1>Why we build it this way.</h1>
+          <p className="pg-lead">The Sparkz blog: the thesis and the stack.</p>
         </div>
+        <video autoPlay muted loop playsInline poster="/hearths/small/sparkz.webp" aria-hidden>
+          <source src="/brand/sparkz-logo.webm" type="video/webm" />
+          <source src="/brand/sparkz-logo.mp4" type="video/mp4" />
+        </video>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img className="blog-still" src="/hearths/small/sparkz.webp" alt="" />
       </div>
-
-      <ul className="space-y-3">
+      <ul className="blog-list">
         {articles.map((a) => (
           <li key={a.slug}>
-            <Link href={`/blog/${a.slug}`} className="glass glass-hover block p-5">
-              <div className="text-lg font-semibold tracking-tight">{a.title}</div>
-              {a.subtitle && <p className="mt-1 text-sm text-muted">{a.subtitle}</p>}
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">
-                <span>{a.date}</span>
-                {a.tags.slice(0, 3).map((t) => (
-                  <span key={t} className="rounded-full border border-border px-2 py-0.5">
-                    {t}
-                  </span>
-                ))}
-              </div>
+            <Link href={`/blog/${a.slug}`}>
+              <b>{a.title}</b>
+              {a.subtitle && <p>{a.subtitle}</p>}
+              <small>
+                <time dateTime={a.date}>{a.date}</time>
+              </small>
             </Link>
           </li>
         ))}

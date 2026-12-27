@@ -1,9 +1,10 @@
 import Link from "next/link";
-import Flame from "@/app/_components/Flame";
+import HearthDrift from "@/app/_components/HearthDrift";
 import StartForm from "@/app/_components/StartForm";
 import { cookies } from "next/headers";
 import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
 import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
+import "../pages.css";
 
 export const dynamic = "force-dynamic";
 
@@ -22,32 +23,25 @@ export default async function StartPage() {
   const claims = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
   const admin = isAdminFid(claims?.fid) || isAdminAddress(claims?.address);
   return (
-    <main className="mx-auto w-full max-w-lg flex-1 px-4 py-8 sm:py-12">
-      <div className="mb-6 flex items-center gap-3">
-        <Flame className="h-9 w-9 flame-live" />
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">New Hearth</h1>
-          <p className="text-sm text-muted">A home for your project. No wallet needed.</p>
-        </div>
-      </div>
-
-      {admin && (
-        <div className="card-solid p-5">
-          <StartForm />
-        </div>
-      )}
-
-      <p className="mt-4 text-center text-xs text-muted">
-        {/* Zaal, 2026-11-19: opening a Hearth is allowlist-only for now (#408). Say so,
-            instead of promising every visitor a Hearth in a minute. */}
-        Sparkz is The ZAO&apos;s home for ZAO projects. Hearths are created by admins. To propose a
-        project,{" "}
-        <Link href="/support" className="text-accent-3 hover:underline">
-          contact The ZAO
+    <main className="pg pg-split">
+      <div className="pg-words">
+        <h1>New Hearth</h1>
+        <p className="pg-lead">A home for your project. No wallet needed.</p>
+        {admin && <StartForm />}
+        <p className={admin ? "pg-small" : "pg-lead"}>
+          {/* Zaal, 2026-11-19: opening a Hearth is allowlist-only for now (#408). Say so,
+              instead of promising every visitor a Hearth in a minute. */}
+          Sparkz is The ZAO&apos;s home for ZAO projects. Hearths are created by admins.
+        </p>
+        <Link href="/support" className={admin ? "pg-btn mt-5" : "btn-spark mt-7"}>
+          Propose a project
         </Link>
-        . Every show, drop or gathering after that is a Spark that grows it. The code is open, so any
-        other collective can fork it for their own.
-      </p>
+        <p className="pg-small">
+          Every show, drop or gathering after that is a Spark that grows it. The code is open, so any
+          other collective can fork it for their own.
+        </p>
+      </div>
+      <HearthDrift />
     </main>
   );
 }

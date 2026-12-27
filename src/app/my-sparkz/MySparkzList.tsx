@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import Avatar from "@/app/_components/Avatar";
+import HitPic from "@/app/_components/HitPic";
 import ShareButton from "@/app/_components/ShareButton";
 import { LoadError, MeListHeader, SignInPrompt, useMeList } from "@/app/_components/MeList";
 import type { MySpark } from "@/lib/my-sparkz";
@@ -28,12 +28,7 @@ interface MySparkzListProps {
 
 type Meta = { counts?: MySparkzCounts };
 
-const chipClass = (on: boolean) =>
-  `inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-colors active:opacity-80 ${
-    on ? "border-accent bg-accent/15 text-accent" : "border-border bg-card text-muted hover:border-accent/50"
-  }`;
-
-export default function MySparkzList({ query }: MySparkzListProps) {
+export default function MySparkzList({ query, drift }: MySparkzListProps & { drift: React.ReactNode }) {
   const apiUrl = `/api/me/sparkz${mySparkzHref(query).slice("/my-sparkz".length)}`;
   const state = useMeList<MySpark, Meta>(apiUrl);
 
@@ -44,31 +39,34 @@ export default function MySparkzList({ query }: MySparkzListProps) {
   if (fresh && fresh !== counts) setCounts(fresh);
 
   return (
-    <main className="mx-auto w-full max-w-md flex-1 px-4 py-10">
+    <main className={state.kind === "signed-out" ? "pg pg-split" : "pg"}>
+      <div className={state.kind === "signed-out" ? "pg-words" : "mine-top"}>
       <MeListHeader title="My Sparkz" blurb="Your Sparks, and the Hearth each one lives in." />
 
       {state.kind === "signed-out" && <SignInPrompt what="your Sparkz" />}
       {state.kind !== "signed-out" && <Filters query={query} counts={counts} />}
 
-      {state.kind === "loading" && <p className="text-sm text-muted">Loading your Sparkz...</p>}
+      {state.kind === "loading" && <p className="pg-lead">Loading your Sparkz...</p>}
       {state.kind === "error" && <LoadError />}
       {state.kind === "ready" &&
         (state.rows.length === 0 ? <EmptyList query={query} /> : (
-          <ul className="space-y-2">
+          <ul className="hits">
             {state.rows.map((r) => (
               <SparkRow key={r.key} row={r} />
             ))}
           </ul>
         ))}
+      </div>
+      {state.kind === "signed-out" && drift}
     </main>
   );
 }
 
 function Filters({ query, counts }: { query: MySparkzQuery; counts: MySparkzCounts | undefined }) {
   return (
-    <>
-      <nav aria-label="Filter by kind" className="mb-3">
-        <ul className="flex flex-wrap gap-2">
+    <div className="mine-bar">
+      <nav aria-label="Filter by kind" className="min-w-0">
+        <ul className="mine-words">
           {MY_SPARKZ_FILTERS.map((f) => {
             const on = f.value === query.kind;
             const n = counts?.[f.value];
@@ -78,11 +76,10 @@ function Filters({ query, counts }: { query: MySparkzQuery; counts: MySparkzCoun
                   href={mySparkzHref({ ...query, kind: f.value })}
                   aria-current={on ? "page" : undefined}
                   aria-label={n === undefined ? f.label : `${f.label}, ${n}`}
-                  className={chipClass(on)}
                   scroll={false}
                 >
                   {f.label}
-                  {n !== undefined && <span className={on ? "text-accent" : "text-foreground/70"}>{n}</span>}
+                  {n !== undefined && <span>{n}</span>}
                 </Link>
               </li>
             );
@@ -90,9 +87,8 @@ function Filters({ query, counts }: { query: MySparkzQuery; counts: MySparkzCoun
         </ul>
       </nav>
 
-      <nav aria-label="Sort" className="mb-5 flex items-center gap-2 text-sm">
-        <span className="text-muted">Sort</span>
-        <ul className="flex gap-1 rounded-full border border-border bg-card p-1">
+      <nav aria-label="Sort" className="min-w-0">
+        <ul className="mine-words">
           {MY_SPARKZ_SORTS.map((s) => {
             const on = s.value === query.sort;
             return (
@@ -101,9 +97,6 @@ function Filters({ query, counts }: { query: MySparkzQuery; counts: MySparkzCoun
                   href={mySparkzHref({ ...query, sort: s.value })}
                   aria-current={on ? "page" : undefined}
                   scroll={false}
-                  className={`inline-flex min-h-9 items-center rounded-full px-3 ${
-                    on ? "bg-accent/15 text-accent" : "text-muted hover:text-foreground"
-                  }`}
                 >
                   {s.label}
                 </Link>
@@ -112,24 +105,24 @@ function Filters({ query, counts }: { query: MySparkzQuery; counts: MySparkzCoun
           })}
         </ul>
       </nav>
-    </>
+    </div>
   );
 }
 
 function EmptyList({ query }: MySparkzListProps) {
   const empty = emptyStateFor(query.kind);
   return (
-    <div className="rounded-lg border border-dashed border-border p-5 text-sm">
-      <p className="mb-3 text-muted">{empty.text}</p>
-      <div className="flex flex-wrap gap-2">
-        <Link href={empty.cta.href} className="btn-spark inline-flex min-h-11 items-center rounded-lg px-4 text-sm">
+    <div className="mine-empty">
+      <p>{empty.text}</p>
+      <div>
+        <Link href={empty.cta.href} className="btn-spark">
           {empty.cta.label}
         </Link>
         {query.kind !== "all" && (
           <Link
             href={mySparkzHref({ ...query, kind: "all" })}
             scroll={false}
-            className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm text-muted hover:border-accent"
+            className="pg-btn"
           >
             Show all
           </Link>
@@ -138,9 +131,6 @@ function EmptyList({ query }: MySparkzListProps) {
     </div>
   );
 }
-
-const actionClass =
-  "inline-flex min-h-11 shrink-0 items-center rounded-md border border-border bg-card px-4 text-sm hover:border-accent active:bg-white/10";
 
 function SparkRow({ row }: { row: MySpark }) {
   const action = nextAction(row);
@@ -151,42 +141,37 @@ function SparkRow({ row }: { row: MySpark }) {
   const where = row.kind === "boost" ? null : row.hearth.name;
 
   return (
-    <li className="glass flex items-start gap-3 p-3">
-      <Avatar name={row.hearth.name} image={row.hearth.logo} className="h-11 w-11 text-base" />
+    <li className="mine-spark">
+      <HitPic image={row.hearth.logo} />
       <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-2">
-          <Link href={row.hearth.href} className="min-w-0 truncate font-medium hover:underline">
-            {row.title}
-          </Link>
-          <span className="shrink-0 rounded bg-white/5 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted">
-            {KIND_LABEL[row.kind]}
-          </span>
-        </div>
-        <p className="truncate text-xs text-muted">
-          {where && <span className="text-foreground/80">{where}</span>}
-          {where && date && " · "}
+        <Link href={row.hearth.href} className="hit-name">
+          {row.title}
+        </Link>
+        <p className="hit-row">
+          <b>{KIND_LABEL[row.kind]}</b>
+          {where && <span>{where}</span>}
           {date && <time dateTime={row.at}>{date}</time>}
         </p>
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <p className={`min-w-0 truncate text-xs ${open ? "text-accent" : "text-muted"}`}>{detail}</p>
-          {action.type === "share" ? (
-            <ShareButton path={action.path} text={action.text} />
-          ) : action.external ? (
-            <a
-              href={action.href}
-              target="_blank"
-              rel="noreferrer"
-              className={actionClass}
-              aria-label={`${action.label}: ${row.title} (opens poidh.xyz)`}
-            >
-              {action.label}
-            </a>
-          ) : (
-            <Link href={action.href} className={actionClass} aria-label={`${action.label} ${row.hearth.name}`}>
-              {action.label}
-            </Link>
-          )}
-        </div>
+        <p className={open ? "text-accent" : "text-muted"}>{detail}</p>
+      </div>
+      <div className="mine-act">
+        {action.type === "share" ? (
+          <ShareButton path={action.path} text={action.text} />
+        ) : action.external ? (
+          <a
+            href={action.href}
+            target="_blank"
+            rel="noreferrer"
+            className="pg-btn"
+            aria-label={`${action.label}: ${row.title} (opens poidh.xyz)`}
+          >
+            {action.label}
+          </a>
+        ) : (
+          <Link href={action.href} className="pg-btn" aria-label={`${action.label} ${row.hearth.name}`}>
+            {action.label}
+          </Link>
+        )}
       </div>
     </li>
   );

@@ -50,3 +50,13 @@ test("SnapBack shows the hat, not the FEF picture it was launched with; a new up
   assert.equal(hearthLogo({ slug: "fef", metadata: { logo_uri: fef } }), "/hearths/snapback.png");
   assert.equal(hearthLogo({ slug: "fef", metadata: { image: "https://x.test/new.png" } }), "https://x.test/new.png");
 });
+
+test("zoostr shows its bundled logo until its owner uploads a picture", () => {
+  assert.equal(hearthLogo({ slug: "zoostr", metadata: {} }), "/hearths/zoostr.png");
+  assert.equal(hearthLogo({ slug: "zoostr", metadata: { image: "https://x.test/new.png" } }), "https://x.test/new.png");
+});
+
+test("zao-fractal shows its bundled logo until its owner uploads a picture", () => {
+  assert.equal(hearthLogo({ slug: "zao-fractal", metadata: {} }), "/hearths/zao-fractal.png");
+  assert.equal(hearthLogo({ slug: "zao-fractal", metadata: { image: "https://x.test/new.png" } }), "https://x.test/new.png");
+});

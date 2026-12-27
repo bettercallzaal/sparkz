@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Avatar from "@/app/_components/Avatar";
+import HearthDrift from "@/app/_components/HearthDrift";
+import HitPic from "@/app/_components/HitPic";
 import { viewerBlockedOwners } from "@/lib/blocks-viewer";
 import { viewerOwnersWhoBlocked } from "@/lib/blocked-by-owner-viewer";
 import { unionSets } from "@/lib/blocked-by-owner";
 import { hearthLogo } from "@/lib/hearth-logo";
-import { hearthStatusLabel } from "@/lib/hearth-status";
 import { searchHearths, searchQuerySchema, SEARCH_MAX, type HearthSearchResult } from "@/lib/hearth-search";
+import "../pages.css";
 
 export const dynamic = "force-dynamic";
 
@@ -49,10 +50,10 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const current = outcome.kind === "results" ? outcome.q : (Array.isArray(q) ? q[0] : q) ?? "";
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-      <h1 className="mb-4 text-2xl font-semibold tracking-tight">Search Hearths</h1>
+    <main className="pg pg-top">
+      <h1>Search Hearths</h1>
 
-      <form action="/search" method="get" role="search" className="glass mb-5 flex gap-2 p-3">
+      <form action="/search" method="get" role="search" className="pg-search">
         <label htmlFor="hearth-search" className="sr-only">
           Search Hearths by name or description
         </label>
@@ -63,43 +64,49 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
           defaultValue={current.slice(0, SEARCH_MAX)}
           maxLength={SEARCH_MAX}
           placeholder="Search by name or description"
-          className="min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-3 py-2 text-base sm:min-h-0 sm:text-sm"
         />
-        <button type="submit" className="btn-spark min-h-11 shrink-0 rounded-md px-4 text-sm sm:min-h-0 sm:py-2">
+        <button type="submit" className="btn-spark shrink-0">
           Search
         </button>
       </form>
 
+      {outcome.kind === "empty" && (
+        <>
+          <p className="pg-lead">
+            Type a name, or{" "}
+            <Link href="/explore" className="pg-link">
+              browse them all
+            </Link>
+            .
+          </p>
+          <HearthDrift across />
+        </>
+      )}
       {outcome.kind === "invalid" && (
-        <p className="text-sm text-red-400">Keep the search under {SEARCH_MAX} characters.</p>
+        <p className="pg-lead pg-bad">Keep the search under {SEARCH_MAX} characters.</p>
       )}
       {outcome.kind === "error" && (
-        <p className="text-sm text-red-400">Search is not working right now. Try again in a moment.</p>
+        <p className="pg-lead pg-bad">Search is not working right now. Try again in a moment.</p>
       )}
       {outcome.kind === "results" && outcome.items.length === 0 && (
-        <p className="py-10 text-center text-sm text-muted">
+        <p className="pg-lead">
           No Hearths match &ldquo;{outcome.q}&rdquo;.{" "}
-          <Link href="/explore" className="text-accent-3 hover:underline">
+          <Link href="/explore" className="pg-link">
             Browse them all
           </Link>
           .
         </p>
       )}
       {outcome.kind === "results" && outcome.items.length > 0 && (
-        <ul className="space-y-2" aria-label="Search results">
+        <ul className="hits" aria-label="Search results">
           {outcome.items.map((h) => (
             <li key={h.id}>
-              <Link href={`/c/${h.slug}`} className="glass glass-hover flex items-start gap-3 p-4">
-                <Avatar name={h.name} image={hearthLogo(h)} className="h-10 w-10 text-sm" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{h.name}</span>
-                    <span className="rounded bg-accent/15 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-accent">
-                      {hearthStatusLabel(h.status)}
-                    </span>
-                  </div>
-                  {h.bio && <p className="mt-1 line-clamp-2 text-xs text-muted">{h.bio}</p>}
-                </div>
+              <Link href={`/c/${h.slug}`}>
+                <HitPic image={hearthLogo(h)} />
+                <span className="min-w-0">
+                  <span className="hit-name">{h.name}</span>
+                  {h.bio && <span className="hit-bio">{h.bio}</span>}
+                </span>
               </Link>
             </li>
           ))}

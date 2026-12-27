@@ -190,7 +190,7 @@ export function BackButton({ songId, title }: { songId: string; title: string })
         onClick={() => void back()}
         disabled={state === "busy" || state === "done"}
         aria-label={`Back ${title}`}
-        className={`inline-flex min-h-9 items-center gap-1 rounded-full border px-3 text-xs font-medium transition-colors ${
+        className={`inline-flex min-h-9 items-center gap-1 rounded-full border px-2 text-xs sm:px-3 font-medium transition-colors ${
           state === "done" ? "spark-glow border-accent bg-accent/15 text-accent" : "border-border text-muted hover:border-accent hover:text-foreground"
         }`}
       >
@@ -296,9 +296,9 @@ export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; la
         const sounding = own ? open && !player.paused : open;
         return (
           <li key={s.id} className={`py-2 ${s.rank && s.rank <= 3 ? "spark-row" : ""}`}>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 max-[350px]:gap-1.5 sm:gap-3">
               {s.rank ? (
-                <span className={`w-6 shrink-0 text-center text-sm font-bold tabular-nums ${s.rank <= 3 ? "text-accent" : "text-muted"}`}>{s.rank}</span>
+                <span className={`w-6 shrink-0 text-center text-sm font-bold tabular-nums ${s.rank <= 3 ? "text-accent" : "text-muted"} max-sm:w-5`}>{s.rank}</span>
               ) : null}
               <button
                 type="button"
@@ -312,7 +312,7 @@ export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; la
                   }
                 }}
                 aria-label={sounding ? `Pause ${s.title}` : `Play ${s.title}`}
-                className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-black/40"
+                className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-black/40 max-[350px]:h-11 max-[350px]:w-11"
               >
                 {s.artwork ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -327,10 +327,10 @@ export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; la
                 </span>
               </button>
               <div className="min-w-0 flex-1">
-                <Link href={songHref(s)} className="block truncate text-sm font-medium hover:text-accent">
+                <Link href={songHref(s)} className="block text-sm font-medium leading-tight max-[350px]:text-[13px] hover:text-accent [overflow-wrap:anywhere] sm:truncate">
                   {s.title}
                 </Link>
-                <p className="truncate text-xs text-muted">
+                <p className="text-xs text-muted sm:truncate">
                   {s.hearthHref ? <Link href={s.hearthHref} className="hover:text-foreground">{s.artist}</Link> : s.artist}
                   {s.weekLabel ? ` · ${s.weekLabel} this week` : ""}
                 </p>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 
 // Segmented control for the lower half of a Hearth page: one section visible at a
 // time instead of one long scroll. Pattern credit (design brief D2): Partiful's event
@@ -43,33 +43,43 @@ export default function HearthTabs({ panes }: { panes: HearthPane[] }) {
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   };
 
+  // A real link, so a tap made before the page is ready is kept in the address and opens then.
+  function onTab(e: MouseEvent, id: string) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    choose(id);
+  }
+  function onKey(e: KeyboardEvent) {
+    if (e.key !== " ") return;
+    e.preventDefault();
+    (e.target as HTMLElement).click();
+  }
+
   return (
     <div>
       <div
         role="tablist"
         aria-label="Hearth sections"
-        className="mb-4 flex gap-1 rounded-xl border border-border bg-card p-1"
+        className="hearth-tabs"
       >
         {panes.map((p) => {
           const on = p.id === active;
           return (
-            <button
+            <a
               key={p.id}
-              type="button"
+              href={`#tab-${p.id}`}
               role="tab"
               id={`hearth-tab-${p.id}`}
               aria-selected={on}
               aria-controls={`hearth-pane-${p.id}`}
-              onClick={() => choose(p.id)}
-              className={`min-h-11 flex-1 rounded-lg px-2 text-sm transition-colors active:opacity-70 ${
-                on ? "bg-background font-medium text-foreground" : "text-muted"
-              }`}
+              onClick={(e) => onTab(e, p.id)}
+              onKeyDown={onKey}
             >
               {p.label}
               {typeof p.count === "number" && (
-                <span className="ml-1 text-xs text-muted">{p.count}</span>
+                <span>{p.count}</span>
               )}
-            </button>
+            </a>
           );
         })}
       </div>
@@ -80,6 +90,7 @@ export default function HearthTabs({ panes }: { panes: HearthPane[] }) {
           id={`hearth-pane-${p.id}`}
           aria-labelledby={`hearth-tab-${p.id}`}
           hidden={p.id !== active}
+          className="hearth-pane"
         >
           {p.content}
         </div>

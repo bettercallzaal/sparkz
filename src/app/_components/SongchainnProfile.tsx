@@ -41,14 +41,14 @@ export default function SongchainnProfile({
         <img src={artist.cover} alt="" className="h-auto max-h-80 w-full bg-black object-contain sm:max-h-[28rem]" />
       ) : null}
       <div className="p-4">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
           {artist.image ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={artist.image} alt={artist.name} className={`h-14 w-14 shrink-0 rounded-full object-cover ${artist.cover ? "-mt-10 border-2 border-background" : ""}`} />
+            <img src={artist.image} alt={artist.name} className={`h-14 w-14 shrink-0 rounded-full object-cover object-top ${artist.cover ? "-mt-10 border-2 border-background" : ""}`} />
           ) : null}
           <div className="min-w-0 flex-1">
             <h2 id="songchainn-profile" className="flex items-center gap-1.5 text-lg font-semibold">
-              <span className="truncate">{artist.name}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{artist.name}</span>
               {artist.verified ? (
                 <svg width="16" height="16" viewBox="0 0 24 24" className="shrink-0 text-accent" aria-label="Verified on SONGCHAINN" role="img">
                   <path fill="currentColor" d="M12 2l2.4 2.1 3.2-.3.9 3.1 2.8 1.6-1.2 3 1.2 3-2.8 1.6-.9 3.1-3.2-.3L12 22l-2.4-2.1-3.2.3-.9-3.1-2.8-1.6 1.2-3-1.2-3 2.8-1.6.9-3.1 3.2.3z" />
@@ -65,7 +65,7 @@ export default function SongchainnProfile({
             href={`${SONGCHAINN_SITE}/${artist.slug}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="shrink-0 rounded-md border border-border px-3 py-1.5 text-xs text-muted hover:border-accent hover:text-foreground"
+            className="flex min-h-11 w-full shrink-0 items-center justify-center rounded-md border border-border px-3 py-1.5 text-sm text-muted sm:min-h-0 sm:w-auto sm:text-xs hover:border-accent hover:text-foreground"
           >
             On SONGCHAINN -&gt;
           </a>

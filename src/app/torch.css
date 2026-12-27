@@ -1,0 +1,24 @@
+/* A Torch's page: the app, then the people it lit, as a wall of faces. */
+.torch > .hearth-hero + section { margin-top: clamp(22px, 3vw, 34px); }
+.torch-link { display: inline-flex; align-items: center; border: 1px solid var(--border); color: var(--foreground); transition: border-color 0.2s; }
+.torch-link:hover { border-color: var(--accent); }
+/* Full rows: LitWall shares the pictures out (wallRows), and each frame is its picture's own shape (--r).
+   --s is the shapes in its row added up, --n how many are in it. */
+.torch-wall { --gap: clamp(8px, 1.2vw, 14px); display: flex; flex-wrap: wrap; gap: var(--gap); margin-top: 18px; }
+.torch-wall li { --s: var(--ws); --n: var(--wn); flex: none; width: calc((100% - (var(--n) - 1) * var(--gap)) * var(--r) / var(--s) - 0.1px); container-type: inline-size; animation: hearth-rise 0.6s ease both; }
+@media (max-width: 960px) { .torch-wall li { --s: var(--ts); --n: var(--tn); } }
+@media (max-width: 640px) { .torch-wall li { --s: var(--ps); --n: var(--pn); } }
+.torch-wall a { position: relative; display: block; aspect-ratio: var(--r, 1); border-radius: clamp(14px, 2vw, 22px); overflow: hidden; isolation: isolate; background: radial-gradient(circle at 50% 85%, #6b340b, #17120a 72%); }
+.torch-wall a::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(10, 8, 6, 0.92), transparent 52%); }
+.torch-face { position: absolute; inset: 0; z-index: -1; display: grid; place-items: center; }
+.torch-face img { width: 100%; height: 100%; object-fit: contain; animation: torch-light 7s ease-in-out infinite alternate; }
+.torch-wall li:nth-child(3n) img { animation-delay: -2.4s; } .torch-wall li:nth-child(3n + 1) img { animation-delay: -4.8s; }
+@keyframes torch-light { from { filter: brightness(0.86); } to { filter: brightness(1.12); } }
+.torch-name { position: absolute; z-index: 1; left: clamp(9px, 1.4vw, 16px); right: 8px; bottom: clamp(9px, 1.2vw, 14px); }
+.torch-name b { display: block; font-size: clamp(15px, 1.7vw, 21px); line-height: 1.1; font-weight: 700; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.torch-name .spark-count { margin-top: 4px; font-size: clamp(13px, 1.3vw, 16px); }
+.torch-hot { position: absolute; z-index: 1; top: clamp(7px, 1vw, 12px); right: clamp(7px, 1vw, 12px); }
+@container (max-width: 128px) { .torch-name .spark-count [class*="0.7em"] { display: none; } .torch-hot svg { width: 18px; height: 18px; } }
+.torch > section + section { margin: clamp(34px, 5vw, 56px) 0 0; box-shadow: none; animation: none; }
+
+@media (prefers-reduced-motion: reduce) { .torch-wall li, .torch-face img { animation: none; } }

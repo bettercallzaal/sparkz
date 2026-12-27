@@ -50,7 +50,7 @@ const PRINCIPLES = [
   {
     n: "III",
     headline: "Contribution counts. Watching waits.",
-    body: "The people who show up, help and share earn standing in the Hearth, and the onchain record shows who did the work. Standing comes from doing, never from buying in. This is the only model that does not corrupt the culture.",
+    body: "The people who show up, help and share earn standing in the Hearth, and the public record shows who did the work. Standing comes from doing, never from buying in. This is the only model that does not corrupt the culture.",
   },
   {
     n: "IV",
@@ -81,7 +81,7 @@ const PRINCIPLES = [
 
 const WHAT_WE_ARE_NOT = [
   "A launchpad - the work is the point, not a launch",
-  "A permissionless minting farm - ZAO-curated, self-serve goes through review",
+  "A place where anyone can open a Hearth unchecked - ZAO-curated, self-serve goes through review",
   "An investment platform - a culture-backing tool, not a security",
   "A passive product - standing comes from taking part",
   "An autonomous system - ZOL advises; humans decide",

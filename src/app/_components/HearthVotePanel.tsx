@@ -90,7 +90,7 @@ export default function HearthVotePanel({
               <button className="btn-spark rounded-lg px-4 py-2 text-sm disabled:opacity-50" disabled={busy} onClick={() => call("/api/hearth-votes", { proposal_id: proposal.id, choice: "no" })}>Vote No</button>
             </div>
           )}
-          {proposal.status === "voting" && !signedIn && <p className="mb-2 text-xs text-muted">Sign in with a wallet that holds OG or ZOR to vote.</p>}
+          {proposal.status === "voting" && !signedIn && <p className="mb-2 text-xs text-muted">To vote, sign in with a crypto wallet that holds Respect (OG or ZOR).</p>}
           {admin && proposal.status === "proposed" && (
             <button className="btn-spark mb-2 rounded-lg px-4 py-2 text-sm disabled:opacity-50" disabled={busy} onClick={() => call("/api/hearth-proposals", { action: "open", proposal_id: proposal.id })}>Open voting for 7 days</button>
           )}
@@ -111,7 +111,7 @@ export default function HearthVotePanel({
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-muted">A code stands in for a person and only its owner can match it (you are shown yours when you vote). Wallet addresses are never shown. The same list is at /api/hearth-votes?hearth_id={hearthId}.</p>
+            <p className="mt-2 text-muted">A code stands in for a person and only its owner can match it (you are shown yours when you vote). Crypto wallet addresses are never shown. The same list is at /api/hearth-votes?hearth_id={hearthId}.</p>
           </details>
         </>
       )}

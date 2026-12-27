@@ -1,4 +1,5 @@
 import { FUND_NOTE, isCrowdstakeFundUrl } from "@/lib/hearth-fund";
+import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import { httpsHref } from "@/lib/safe-href";
 import Link from "next/link";
@@ -10,9 +11,10 @@ import BoostForm from "@/app/_components/BoostForm";
 import Avatar from "@/app/_components/Avatar";
 import HypersnapProfile from "@/app/_components/HypersnapProfile";
 import CopyButton from "@/app/_components/CopyButton";
-import OwnerBadge from "@/app/_components/OwnerBadge";
 import FollowButton from "@/app/_components/FollowButton";
 import { maskBacker } from "@/lib/sanitize";
+import LitWall from "@/app/_components/LitWall";
+import HearthHero from "@/app/_components/HearthHero";
 import HearthActions from "@/app/_components/HearthActions";
 import PendingApprove from "@/app/_components/PendingApprove";
 import Flame from "@/app/_components/Flame";
@@ -40,6 +42,7 @@ import { readMedia } from "@/lib/embeds/stored";
 import { hearthPath, isDotSlug, playIndex } from "@/lib/hearth-media-meta";
 import { buildHearthMetadata } from "@/lib/hearth-metadata";
 import SparksPanel from "@/app/_components/SparksPanel";
+import { timeAgo } from "@/lib/time-ago";
 import { hearthStatusLabel } from "@/lib/hearth-status";
 import ReportMenu from "@/app/_components/ReportMenu";
 import UnblockButton from "@/app/_components/UnblockButton";
@@ -133,51 +136,32 @@ async function load(slug: string): Promise<HearthView | null> {
   };
 }
 
-function IntegrationCard({
-  label,
-  sub,
-  value,
-  connected,
-  href,
-}: {
-  label: string;
-  sub: string;
-  value: string;
-  connected: boolean;
-  href?: string;
-}) {
-  const inner = (
-    <div className={`glass glass-hover h-full p-3 ${connected ? "" : "opacity-60"}`}>
-      <div className="flex items-center justify-between">
-        <span className="text-sm font-medium">{label}</span>
-        <span
-          className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-green-500" : "bg-zinc-600"}`}
-        />
-      </div>
-      <div className="mt-0.5 text-[10px] uppercase tracking-wide text-muted">{sub}</div>
-      <div
-        className={`mt-2 truncate font-mono text-xs ${connected ? "text-foreground" : "text-muted"}`}
-      >
-        {value}
-      </div>
-    </div>
-  );
-  return href ? (
-    <a href={href} target="_blank" rel="noreferrer" className="block">
-      {inner}
-    </a>
-  ) : (
-    inner
+function BackerList({ backers }: { backers: HearthBacker[] }) {
+  return (
+    <ul className="hearth-people">
+      {backers.map((b) => {
+        const who = maskBacker(b.backer_id);
+        return (
+          <li key={b.id}>
+            <Flame className="h-7 w-7 shrink-0" />
+            <span>
+              {who === "a supporter" ? "A supporter" : who} {b.kind === "boost" ? "boosted this" : "backed this"}
+            </span>
+            <span>{timeAgo(b.created_at)}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
-function Stat({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="glass p-3 text-center sm:text-left">
-      <div className="stat-num spark-text text-2xl font-bold">{value}</div>
-      <div className="text-[11px] uppercase tracking-wide text-muted">{label}</div>
-    </div>
-  );
+// The site a link goes to, shown beside its name.
+function hostOf(href: string): string {
+  try {
+    return new URL(href).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
 }
 
 // The newest proposal on this Hearth with its public record. A failed read (for example
@@ -319,12 +303,16 @@ export default async function HearthPage({
   // Hearth shows the signal. Read live from songchainn.com; a failed read leaves them out.
   const scLit = (hearth.metadata as { partner?: unknown } | null)?.partner === SONGCHAINN_PARTNER;
   const scHome = hearth.slug === songchainnHearthSlug();
-  const [scArtists, scSignal] = scLit || scHome ? await Promise.all([scLit ? loadScArtists() : null, loadScSignal()]) : [null, null];
+  const [scArtists, scSignal] = scLit || scHome ? await Promise.all([loadScArtists(), loadScSignal()]) : [null, null];
   const scMatch = scLit ? artistForHearth(hearth.slug, scArtists) : null;
   const scProfile = scMatch ? await loadScArtist(scMatch.slug) : null;
   const scGlowing = glowingHearths(scSignal).has(hearth.slug);
   // The signal links only to Hearths anyone can open (see SongchainnSignal).
-  const scOpen = scHome && scSignal ? new Set((await loadLitHearths(SONGCHAINN_PARTNER, unionSets(blocked, blockedByOwners))).map((h) => h.slug)) : new Set<string>();
+  // Its musicians show here even when SONGCHAINN's feed does not answer.
+  const musicians = scHome ? await loadLitHearths(SONGCHAINN_PARTNER, unionSets(blocked, blockedByOwners)) : [];
+  const scOpen = new Set(musicians.map((h) => h.slug));
+  // They sit under this Hearth too, so they are not listed a second time further down.
+  const family = children.filter((c) => !scOpen.has(c.slug));
   const pending = meta.review === "pending";
   const isCreator = hearth.type === "creator";
   const tags = Array.isArray(meta.tags) ? meta.tags : [];
@@ -349,14 +337,37 @@ export default async function HearthPage({
   // The crowdstake fund (lib/hearth-fund.ts): its own button with the risk note, not a plain link.
   const fundHref = typeof links.fund === "string" && isCrowdstakeFundUrl(links.fund) ? links.fund : null;
 
+  const proposal = (await loadVoteRecord(hearth.id))[0] ?? null;
+  // An open vote is the news on this page, so it leads the main column until it closes.
+  const voting = proposal?.status === "voting";
+  const votePanel = (
+    <HearthVotePanel
+      hearthId={hearth.id}
+      proposal={proposal}
+      signedIn={!!viewer}
+      hasWallet={!!viewer?.address}
+      admin={admin}
+      canVeto={canVeto(viewer?.fid)}
+      now={new Date().toISOString()}
+    />
+  );
+  const hidden = hiddenIntegrations(hearth);
+  const extraLinks = [
+    ...(oss ? [{ label: `${oss.repo_owner}/${oss.repo_name}`, href: oss.repo_url }] : []),
+    ...(isCreator && fc?.username ? [{ label: `@${fc.username}`, href: `https://farcaster.xyz/${fc.username}` }] : []),
+    ...(fc?.channel ? [{ label: `/${fc.channel}`, href: `https://farcaster.xyz/~/channel/${fc.channel}` }] : []),
+    ...linkRow,
+  ];
+  // What this Hearth is connected to, in the same list as its links, never the same address twice.
+  // The owner can hide any of these in settings.
+  const connected = [...hearthIntegrations(hearth, emailCount), ...connectorCards].filter(
+    (i) => i.connected && !hidden.includes(i.id) && !extraLinks.some((l) => l.href === i.href || l.label === i.value),
+  );
+
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
+    <main className="hearth mx-auto w-full max-w-5xl flex-1 px-4 pb-16">
       <SparkLit />
       <HearthViewEvent slug={hearth.slug} />
-      <Link href="/explore" className="text-sm text-muted hover:text-foreground">
-        &larr; Explore
-      </Link>
-
       {pending && (
         <div className="mt-4 flex items-center gap-2 rounded-lg border border-accent-3/40 bg-accent-3/10 p-3 text-sm">
           <Flame className="h-5 w-5 shrink-0" />
@@ -368,23 +379,12 @@ export default async function HearthPage({
         </div>
       )}
 
-      <header className="mb-6 mt-4">
-        <div className="flex items-start gap-4">
-          <Avatar name={hearth.name} image={image ?? scMatch?.image ?? null} className={`h-16 w-16 text-2xl ${scGlowing ? "spark-glow" : ""}`} />
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight">{hearth.name}</h1>
-              <span className="rounded-md bg-black/40 px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted">
-                {hearth.type}
-              </span>
-              <span className="rounded-md bg-accent/20 px-2 py-0.5 text-[10px] uppercase tracking-wide text-accent">
-                {hearthStatusLabel(hearth.status)}
-              </span>
-              <OwnerBadge ownerFid={hearth.owner_fid} ownerWallet={ownerWalletForViewer} />
-              <FollowButton fid={hearth.owner_fid} />
-            </div>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
+      <HearthHero
+        picture={image ?? scMatch?.image ?? null}
+        name={hearth.name}
+        glowing={scGlowing}
+        tools={
+          <>
             <CopyButton
               value={`${canonicalOrigin()}${hearthPath(hearth.slug) ?? "/"}`}
               label="Hearth link copied"
@@ -398,143 +398,72 @@ export default async function HearthPage({
               ownerWallet={ownerWalletForViewer}
               hasOwner={ownerIdentity !== null}
             />
-          </div>
+          </>
+        }
+      >
+        {hearth.bio && <p className="hearth-bio">{hearth.bio}</p>}
+        <p className="hearth-facts">
+          <span className="capitalize">{hearth.type}</span>
+          <span className="capitalize">{hearthStatusLabel(hearth.status)}</span>
+          {tags.filter((t) => t.toLowerCase() !== hearth.type).map((t) => (
+            <span key={t}>#{t}</span>
+          ))}
+          {parent && (
+            <span>
+              Part of <Link href={`/c/${parent.slug}`}>{parent.name}</Link>
+            </span>
+          )}
+          {litBy && (
+            <span>
+              Lit by <Link href={`/t/${litBy.slug}`}>{litBy.name}</Link>
+            </span>
+          )}
+          {torch && (
+            <span>
+              Runs on Sparkz. <Link href={`/t/${hearth.slug}`}>See the Hearths it lit</Link>
+            </span>
+          )}
+        </p>
+        <div className="hearth-row">
+          <HearthActions
+            slug={hearth.slug}
+            name={hearth.name}
+            ownerFid={hearth.owner_fid}
+            ownerWallet={ownerWalletForViewer}
+            channel={fc?.channel ?? undefined}
+          />
+          <FollowButton fid={hearth.owner_fid} />
         </div>
-        <HearthActions
-          slug={hearth.slug}
-          name={hearth.name}
-          ownerFid={hearth.owner_fid}
-          ownerWallet={ownerWalletForViewer}
-          channel={fc?.channel ?? undefined}
-        />
-        {parent && (
-          <p className="mt-3 text-sm text-muted">
-            Part of{" "}
-            <Link href={`/c/${parent.slug}`} className="font-medium text-foreground underline-offset-2 hover:underline">
-              {parent.name}
-            </Link>
-          </p>
-        )}
-        {litBy && (
-          <p className="mt-3 text-sm text-muted">
-            Lit by{" "}
-            <Link href={`/t/${litBy.slug}`} className="font-medium text-foreground underline-offset-2 hover:underline">
-              {litBy.name}
-            </Link>
-          </p>
-        )}
-        {torch && (
-          <p className="mt-3 text-sm text-muted">
-            {hearth.name} is a Torch, an app that runs on Sparkz.{" "}
-            <Link href={`/t/${hearth.slug}`} className="font-medium text-foreground underline-offset-2 hover:underline">
-              See the Hearths it lit
-            </Link>
-          </p>
-        )}
-        {hearth.bio && <p className="mt-3 text-sm text-muted">{hearth.bio}</p>}
-        {tags.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {tags.map((t) => (
-              <span
-                key={t}
-                className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted"
-              >
-                {t}
-              </span>
-            ))}
-          </div>
-        )}
-        {oss && (
-          <a
-            href={oss.repo_url}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-2 inline-block text-sm text-accent hover:underline"
-          >
-            {oss.repo_owner}/{oss.repo_name} -&gt;
-          </a>
-        )}
-        {/* The owner's profile card only on a Creator Hearth, where the Hearth is that
-            person. On a culture, OSS or meme Hearth it read as if the Hearth were the owner. */}
-        {fc?.fid && isCreator ? <HypersnapProfile fid={fc.fid} /> : null}
-        {fc && (fc.channel || (isCreator && (fc.username || fc.fid))) && (
-          <div className="mt-2 flex flex-wrap gap-2 text-xs">
-            {isCreator && fc.username && (
-              <a
-                href={`https://farcaster.xyz/${fc.username}`}
-                target="_blank"
-                rel="noreferrer"
-                className="rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-accent hover:border-accent"
-              >
-                @{fc.username}
-              </a>
-            )}
-            {fc.channel && (
-              <a
-                href={`https://farcaster.xyz/~/channel/${fc.channel}`}
-                target="_blank"
-                rel="noreferrer"
-                className="rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-accent hover:border-accent"
-              >
-                /{fc.channel}
-              </a>
-            )}
-            {isCreator && fc.fid && !fc.username && (
-              <span className="rounded-full border border-border px-2 py-0.5 text-muted">
-                fid {fc.fid}
-              </span>
-            )}
-          </div>
-        )}
-        {linkRow.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2">
-            {linkRow.map((l) => (
-              <a
-                key={l.label}
-                href={l.href}
-                target="_blank"
-                rel="noreferrer"
-                className="rounded-md border border-border px-3 py-1 text-xs text-muted hover:border-accent hover:text-foreground"
-              >
-                {l.label} -&gt;
-              </a>
-            ))}
-          </div>
-        )}
-        {fundHref && (
-          <div className="mt-4 rounded-md border border-border p-3">
-            <a
-              href={fundHref}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-block rounded-md bg-accent px-3 py-1 text-xs font-medium text-background hover:opacity-90"
-            >
-              Fund this Hearth -&gt;
-            </a>
-            <p className="mt-2 text-xs text-muted">{FUND_NOTE}</p>
-          </div>
-        )}
-      </header>
+      </HearthHero>
 
-      {scProfile ? <SongchainnProfile artist={scProfile.artist} songs={scProfile.songs} glowing={scGlowing} /> : null}
-      {scHome && scSignal ? <SongchainnSignal signal={scSignal} openHearths={scOpen} /> : null}
-
-      {/* Stats only once there is something to count; an all-zero row is noise. */}
-      {backers.length + boostCount > 0 && (
-        <div className="mb-6 grid grid-cols-2 gap-2">
-          <Stat label="Backers" value={backers.length} />
-          <Stat label="Boosts" value={boostCount} />
-        </div>
+      {musicians.length > 0 && (
+        <section className="hearth-music" aria-labelledby="musicians">
+          <h2 id="musicians">The musicians</h2>
+          <LitWall lit={musicians} artists={scArtists} glowing={glowingHearths(scSignal)} />
+        </section>
       )}
 
-      {/* Boost engine: free public support signal (not a payment). The one Boost on the
-          page (Zaal, 16 Nov: the header's Boost only jumped down to this box, "kinda weird"),
-          so it sits right under the header. */}
-      <section id="boost" className="glass mb-8 scroll-mt-20 p-4">
-        <h2 className="mb-1 text-sm font-medium">Boost {hearth.name}</h2>
-        <p className="mb-3 text-xs text-muted">Back the work with a free boost.</p>
-        <BoostForm hearthId={hearth.id} initialBoosted={alreadyBoosted} boostCount={boostCount} />
-      </section>
+
+      <div className={`hearth-cols ${musicians.length > 0 ? "hearth-cols-low" : ""}`}>
+      <aside className="hearth-side">
+        {/* Boost engine: free public support signal (not a payment). The one Boost on the
+            page (Zaal, 16 Nov: the header's Boost only jumped down to this box, "kinda weird").
+            Beside the page on a computer, right under the header on a phone. */}
+        <section id="boost" className="hearth-boost" style={{ "--heat": Math.min(1, backers.length / 10) } as CSSProperties}>
+          <Flame className="hearth-fire" />
+          <p className="hearth-count">
+            {backers.length > 0 ? (
+              <>
+                <b>{backers.length}</b>
+                {backers.length === 1 ? "backer keeps" : "backers keep"} this fire lit
+              </>
+            ) : (
+              "Nobody has backed this yet. Be the first."
+            )}
+          </p>
+          <h2>Back it with a free boost</h2>
+          <BoostForm hearthId={hearth.id} initialBoosted={alreadyBoosted} />
+        </section>
 
       {/* Per-Hearth hat (Zaal, week focus 5 Dec): shown only when an operator gave this Hearth
           its own hat. The member claims it from their own wallet, free, on Optimism. */}
@@ -544,33 +473,33 @@ export default async function HearthPage({
         </section>
       )}
 
-      <HearthVotePanel
-        hearthId={hearth.id}
-        proposal={(await loadVoteRecord(hearth.id))[0] ?? null}
-        signedIn={!!viewer}
-        admin={admin}
-        canVeto={canVeto(viewer?.fid)}
-        now={new Date().toISOString()}
-      />
+      {!voting && votePanel}
+
+      </aside>
+
+      <div className="hearth-main">
+      {voting && votePanel}
+      {scProfile ? <SongchainnProfile artist={scProfile.artist} songs={scProfile.songs} glowing={scGlowing} /> : null}
+      {scHome && scSignal ? <SongchainnSignal signal={scSignal} openHearths={scOpen} /> : null}
 
       {showBoostr && <BoostrPanel stats={boostrStats} />}
 
       <HearthContextPanel context={readContext(hearth.metadata)} />
 
-      {children.length > 0 && (
+      {family.length > 0 && (
         <section className="mb-6" aria-labelledby="hearth-children">
           <h2 id="hearth-children" className="mb-2 text-sm font-semibold">
-            In {hearth.name} <span className="font-normal text-muted">({children.length})</span>
+            In {hearth.name} <span className="font-normal text-muted">({family.length})</span>
           </h2>
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {children.map((c) => (
+          <ul className="hearth-family">
+            {family.map((c) => (
               <li key={c.slug}>
                 <Link
                   href={`/c/${c.slug}`}
-                  className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-2 py-2 text-sm hover:bg-black/20"
+                  className="block hover:text-accent"
                 >
-                  <Avatar name={c.name} image={c.image} className="h-8 w-8 shrink-0 text-sm" />
-                  <span className="truncate">{c.name}</span>
+                  <Avatar name={c.name} image={c.image} className="block" />
+                  <span className="block">{c.name}</span>
                 </Link>
               </li>
             ))}
@@ -585,7 +514,12 @@ export default async function HearthPage({
             label: "About",
             content: (
               <>
-
+                {isCreator && fc?.fid ? <HypersnapProfile fid={fc.fid} /> : null}
+                {meta.about && (
+                  <section className="mb-10">
+                    <p className="max-w-[62ch] whitespace-pre-line text-lg leading-relaxed text-[#e2dac8]">{meta.about}</p>
+                  </section>
+                )}
                 {econ.empire_id && (
                   <div className="web-only">
                     <section className="mb-8">
@@ -597,24 +531,13 @@ export default async function HearthPage({
                   </div>
                 )}
 
-                {meta.about && (
-                  <section className="mb-8">
-                    <h2 className="mb-3 text-sm font-medium">About</h2>
-                    <div className="card-solid p-4">
-                      <p className="whitespace-pre-line text-sm leading-relaxed text-muted">
-                        {meta.about}
-                      </p>
-                    </div>
-                  </section>
-                )}
-
                 {/* Listen and watch - the Hearth's music and video links (doc 2491 PR 2). */}
                 {(() => {
                   const media = readMedia(hearth.metadata);
                   if (media.length === 0) return null;
                   return (
-                    <section className="space-y-3">
-                      <h2 className="text-sm font-medium text-muted">Listen and watch</h2>
+                    <section className="mb-10 space-y-3">
+                      <h2>Listen and watch</h2>
                       <div className="space-y-2">
                         {media.map((m, i) => (
                           <div key={m.url} id={`play-${i}`} className="scroll-mt-20">
@@ -631,43 +554,51 @@ export default async function HearthPage({
                   );
                 })()}
 
-                {/* Integrations - the Spark as a hub. Connected first, available ones dimmed. */}
-                {(() => {
-                  const hidden = hiddenIntegrations(hearth);
-                  const integrations = [...hearthIntegrations(hearth, emailCount), ...connectorCards]
-                    // Only connected integrations show publicly; the rest stay on Manage.
-                    .filter((i) => !hidden.includes(i.id) && i.connected);
-                  if (integrations.length === 0) return null;
-                  const liveCount = integrations.length;
-                  return (
-                    <section className="mb-8">
-                      <div className="mb-3 flex items-center justify-between">
-                        <h2 className="text-sm font-medium">Integrations</h2>
-                        <div className="flex items-center gap-3">
-                          <span className="text-xs text-muted">{liveCount} live</span>
-                          <Link
-                            href={`/c/${hearth.slug}/settings`}
-                            className="text-xs text-muted hover:text-accent"
-                          >
-                            Manage
-                          </Link>
-                        </div>
+                {(extraLinks.length > 0 || connected.length > 0 || fundHref) && (
+                  <section className="mb-10">
+                    <h2>Links</h2>
+                    <div className="hearth-links">
+                      {extraLinks.map((l) => (
+                        <a key={l.label + l.href} href={l.href} target={l.href.startsWith("/") ? undefined : "_blank"} rel="noreferrer">
+                          {l.label}
+                          <span>{hostOf(l.href)}</span>
+                        </a>
+                      ))}
+                      {connected.map((i) =>
+                        i.href ? (
+                          <a key={i.id} href={i.href} target="_blank" rel="noreferrer">
+                            {i.label}
+                            <span>{i.sub}</span>
+                          </a>
+                        ) : (
+                          <p key={i.id}>
+                            {i.label}
+                            <span>{i.value}</span>
+                          </p>
+                        ),
+                      )}
+                    </div>
+                    {fundHref && (
+                      <div className="mt-6">
+                        <a href={fundHref} target="_blank" rel="noreferrer" className="btn-spark inline-flex items-center px-5">
+                          Fund this Hearth
+                        </a>
+                        <p className="mt-2 text-xs text-muted">{FUND_NOTE}</p>
                       </div>
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                        {integrations.map((i) => (
-                          <IntegrationCard
-                            key={i.id}
-                            label={i.label}
-                            sub={i.sub}
-                            value={i.value}
-                            connected={i.connected}
-                            href={i.href}
-                          />
-                        ))}
-                      </div>
-                    </section>
-                  );
-                })()}
+                    )}
+                  </section>
+                )}
+
+                {/* Something true and recent on every Hearth, even one with nothing written yet. */}
+                {backers.length > 0 && (
+                  <section>
+                    <h2>Lately</h2>
+                    <BackerList backers={backers.slice(0, 5)} />
+                  </section>
+                )}
+                {backers.length === 0 && !meta.about && extraLinks.length === 0 && connected.length === 0 && (
+                  <p className="text-lg text-muted">This Hearth was just lit. Its story, links and backers will show here.</p>
+                )}
               </>
             ),
           },
@@ -708,32 +639,21 @@ export default async function HearthPage({
                     <RespectLeaderboard result={respectData} dataUnavailable={respectDataUnavailable} />
                   </div>
                 )}
-                <h2 className="mb-3 text-sm font-medium">Backers</h2>
+                <h2 className="mb-3">Backers</h2>
                 {backers.length === 0 ? (
                   <p className="rounded-lg border border-dashed border-border p-5 text-sm text-muted">
-                    No backers yet. Be the first - boost above, no wallet needed.
+                    No backers yet. Be the first to boost it. No wallet needed.
                   </p>
                 ) : (
-                  <ul className="space-y-2">
-                    {backers.map((b) => (
-                      <li
-                        key={b.id}
-                        className="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-2.5 text-sm"
-                      >
-                        <span className="flex items-center gap-2">
-                          <span className="h-1.5 w-1.5 rounded-full bg-accent-3" />
-                          {maskBacker(b.backer_id)}
-                        </span>
-                        <span className="text-xs uppercase tracking-wide text-muted">{b.kind}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <BackerList backers={backers} />
                 )}
               </section>
             ),
           },
         ]}
       />
+      </div>
+      </div>
     </main>
   );
 }

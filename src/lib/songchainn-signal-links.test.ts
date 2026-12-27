@@ -16,8 +16,20 @@ test("signal: songs and moments link to a Hearth only when it is open", () => {
 
 test("signal: both pages pass the open Hearths the Torch lit", () => {
   const torch = read("../app/t/[slug]/page.tsx");
-  assert.match(torch, /<SongchainnSignal signal=\{signal\} openHearths=\{new Set\(litRaw\.map\(\(h\) => h\.slug\)\)\} \/>/);
+  assert.match(torch, /<SongchainnSignal signal=\{signal\} openHearths=\{new Set\(lit\.map\(\(h\) => h\.slug\)\)\} \/>/);
   const hearth = read("../app/c/[slug]/page.tsx");
   assert.match(hearth, /loadLitHearths\(SONGCHAINN_PARTNER, unionSets\(blocked, blockedByOwners\)\)/);
   assert.match(hearth, /<SongchainnSignal signal=\{scSignal\} openHearths=\{scOpen\} \/>/);
+});
+
+// Ernest, 27 Dec 2026: the musicians live under SONGCHAINN, "when you click on songchainn then
+// you see them". Its Hearth is the main way to find them, so they are above the tabs and do not
+// depend on SONGCHAINN's feed answering.
+test("SONGCHAINN's Hearth shows its musicians above the tabs, feed or no feed", () => {
+  const hearth = read("../app/c/[slug]/page.tsx");
+  assert.match(hearth, /const musicians = scHome \? await loadLitHearths\(/);
+  const wall = hearth.indexOf("<LitWall lit={musicians}");
+  assert.ok(wall > hearth.indexOf("</HearthHero>") && wall < hearth.indexOf('className={`hearth-cols'));
+  assert.ok(wall < hearth.indexOf("<HearthTabs"));
+  assert.match(read("../app/_components/LitWall.tsx"), /href=\{`\/c\/\$\{h\.slug\}`\}/);
 });

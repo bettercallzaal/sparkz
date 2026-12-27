@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import Avatar from "./Avatar";
 import ProjectsView from "./ProjectsView";
@@ -9,7 +10,8 @@ import type { PublicHearth } from "@/lib/sanitize";
 // the Hearth) and large picture cards. Both are in the page and ProjectsView's data-view
 // shows one, so a visitor's remembered choice needs no second load and nothing jumps. The
 // hidden one is display:none, so a screen reader and the Tab key meet each project once.
-// What gets a row or a card is decided in lib/showcase.ts.
+// What gets a row or a card is decided in lib/showcase.ts. The {" "} between neighbours keeps
+// their words apart for a search engine; the layout does not draw it.
 export default function Showcase({ hearths, unavailable = false }: { hearths: PublicHearth[]; unavailable?: boolean }) {
   const { projects, plain, cards } = pickTopFive(hearths, hearthLogo);
 
@@ -27,11 +29,11 @@ export default function Showcase({ hearths, unavailable = false }: { hearths: Pu
                   <Avatar name={hearth.name} image={picture} className="h-20 w-20 text-3xl" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-lg font-semibold leading-tight">{hearth.name}</span>
+                  <span className="block text-lg font-semibold leading-tight">{hearth.name}</span>{" "}
                   <span className="mt-1 line-clamp-2 text-sm text-muted">{story}</span>
-                </span>
+                </span>{" "}
                 <span aria-hidden className="text-xl text-accent">&rsaquo;</span>
-              </Link>
+              </Link>{" "}
               {companion && (
                 <Link
                   href={`/c/${companion.slug}`}
@@ -45,11 +47,13 @@ export default function Showcase({ hearths, unavailable = false }: { hearths: Pu
         </ul>
         {plain.length > 0 && (
           <p className="mt-4 flex flex-wrap items-center gap-x-4 text-sm text-muted">
-            Also in The ZAO:
+            Also in The ZAO:{" "}
             {plain.map((h) => (
-              <Link key={h.slug} href={`/c/${h.slug}`} className="inline-flex min-h-11 items-center text-accent hover:underline">
-                {h.name}
-              </Link>
+              <Fragment key={h.slug}>
+                <Link href={`/c/${h.slug}`} className="inline-flex min-h-11 items-center text-accent hover:underline">
+                  {h.name}
+                </Link>{" "}
+              </Fragment>
             ))}
           </p>
         )}
@@ -71,12 +75,12 @@ export default function Showcase({ hearths, unavailable = false }: { hearths: Pu
                 >
                   {hearth.name}
                 </span>
-              )}
+              )}{" "}
               <span className="block p-4">
-                <span className="block text-xl font-semibold leading-tight">{hearth.name}</span>
+                <span className="block text-xl font-semibold leading-tight">{hearth.name}</span>{" "}
                 <span className="mt-1 line-clamp-2 text-sm text-muted">{story}</span>
               </span>
-            </Link>
+            </Link>{" "}
             {companion && (
               <Link
                 href={`/c/${companion.slug}`}

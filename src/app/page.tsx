@@ -130,7 +130,7 @@ export default async function Home() {
               <p className="mb-4 flex flex-wrap gap-x-5 text-sm">
                 <Link href="/demo" className="inline-flex min-h-11 items-center text-accent hover:underline">
                   How it works
-                </Link>
+                </Link>{" "}
                 {/* The iOS beta is website-only and appears only when its public link is configured. */}
                 {betaUrl && (
                   <a

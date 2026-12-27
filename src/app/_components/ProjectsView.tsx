@@ -56,7 +56,7 @@ export default function ProjectsView({ children }: { children: ReactNode }) {
             className={`${BUTTON} group-data-[view=list]/pv:bg-accent group-data-[view=list]/pv:text-black`}
           >
             List
-          </button>
+          </button>{" "}
           <button
             type="button"
             aria-pressed={view === "cards"}

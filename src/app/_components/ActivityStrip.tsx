@@ -87,7 +87,7 @@ export default function ActivityStrip() {
                   className="flex h-11 items-center gap-2.5 text-sm text-muted hover:text-foreground"
                 >
                   <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${DOT[e.kind]}`} />
-                  <span className="min-w-0 flex-1 truncate">{e.label}</span>
+                  <span className="min-w-0 flex-1 truncate">{e.label}</span>{" "}
                   <span className="shrink-0 text-xs">{ago(e.at)}</span>
                 </Link>
               </li>
@@ -114,7 +114,7 @@ function Stat({ n, label }: { n: number; label: string }) {
   }, [n]);
   return (
     <span className="flex items-baseline gap-1.5">
-      <span className={`spark-text stat-num inline-block text-2xl font-bold ${pop ? "flame-pop" : ""}`}>{n}</span>
+      <span className={`spark-text stat-num inline-block text-2xl font-bold ${pop ? "flame-pop" : ""}`}>{n}</span>{" "}
       <span className="text-xs uppercase tracking-wide text-muted">{label}</span>
     </span>
   );

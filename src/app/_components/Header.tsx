@@ -10,6 +10,8 @@ import TryCta from "./TryCta";
 // Global sticky header - every page gets it via the root layout. Flame home,
 // a few key destinations, and a persistent "Try Sparkz" CTA so a first-time
 // visitor always has a way forward.
+// The {" "} between neighbouring links keeps their words apart for a search engine, which
+// reads the text and not the layout. A flex row does not draw it, so nothing moves.
 export default function Header() {
   return (
     <header className="sticky top-[env(safe-area-inset-top)] z-50 border-b border-border/80 bg-background/80 backdrop-blur-md">
@@ -23,13 +25,13 @@ export default function Header() {
         <nav className="ml-2 hidden items-center gap-5 text-sm text-muted sm:flex">
           <Link href="/explore" className="hover:text-foreground">
             Explore
-          </Link>
+          </Link>{" "}
           <Link href="/explore?music=1" className="hover:text-foreground">
             Listen
-          </Link>
+          </Link>{" "}
           <Link href="/demo" className="hover:text-foreground">
             How it works
-          </Link>
+          </Link>{" "}
           <a
             href={FEEDBACK_URL}
             target="_blank"
@@ -42,7 +44,7 @@ export default function Header() {
 
         <div className="ml-auto flex items-center gap-3">
           <AddMiniApp />
-          <HeaderAuth />
+          <HeaderAuth />{" "}
           <TryCta />
           <MobileNav />
         </div>

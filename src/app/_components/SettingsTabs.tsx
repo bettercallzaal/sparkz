@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import "../settings.css";
 
 // One tab per type of setting (Zaal, 27 Dec 2026: "make diff tabs for diff types of
@@ -27,7 +27,19 @@ export default function SettingsTabs({ label, panes }: { label: string; panes: S
   const chosen = useSyncExternalStore(subscribe, readTab, serverTab);
   const at = Math.max(0, panes.findIndex((p) => p.id === chosen));
 
+  // A real link, so a tap made before the page is ready is kept in the address and opens then.
+  function onTab(e: MouseEvent, id: string) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    e.preventDefault();
+    openSettingsTab(id);
+  }
+
   function onKey(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key === " ") {
+      e.preventDefault();
+      (e.target as HTMLElement).click();
+      return;
+    }
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     const to = e.key === "Home" ? 0 : e.key === "End" ? panes.length - 1 : step ? (at + step + panes.length) % panes.length : null;
     if (to === null) return;
@@ -47,22 +59,22 @@ export default function SettingsTabs({ label, panes }: { label: string; panes: S
       >
         <span className="set-ember" aria-hidden />
         {panes.map((p, i) => (
-          <button
+          <a
             key={p.id}
-            type="button"
+            href={`#tab-${p.id}`}
             role="tab"
             id={`set-tab-${p.id}`}
             aria-selected={i === at}
             aria-controls={`set-pane-${p.id}`}
             tabIndex={i === at ? 0 : -1}
-            onClick={() => openSettingsTab(p.id)}
+            onClick={(e) => onTab(e, p.id)}
           >
             <Icon name={p.icon} />
             <span className="set-tab-words">
               <b>{p.label}</b>
               <small>{p.hint}</small>
             </span>
-          </button>
+          </a>
         ))}
       </div>
       <div className="min-w-0">

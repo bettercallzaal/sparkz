@@ -18,6 +18,7 @@
 .set-nopic { display: grid; place-items: center; background: radial-gradient(circle at 50% 80%, #4a2609, #17120a 70%); }
 .set-hero h1 { font-size: clamp(30px, 4.2vw, 44px); line-height: 1.02; font-weight: 700; letter-spacing: -0.04em; overflow-wrap: anywhere; text-wrap: balance; }
 .set-hero-line { margin-top: 5px; max-width: 96ch; color: #d3cbb9; font-size: 17px; }
+.set-hero-bio { display: -webkit-box; margin-top: 4px; min-height: 1.5em; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .set-hero-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
 .set-pill { white-space: nowrap; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px; border-radius: 99px; background: rgba(10, 9, 8, 0.62); font-size: 15px; font-weight: 500; border: 1px solid #ffffff24; }
 .set-pill[data-on="true"] { border-color: rgba(232, 198, 106, 0.6); color: #ffe7a3; }
@@ -26,8 +27,8 @@
 /* tabs: a list at the side, an icon row on a phone. The ember slides to the chosen one. */
 .set-grid { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 52px; align-items: start; }
 .set-tabs { position: sticky; top: 84px; display: grid; grid-auto-rows: 56px; }
-.set-tabs button { position: relative; display: flex; align-items: center; gap: 15px; padding: 0 16px; text-align: left; color: var(--muted); border-radius: 14px; transition: color 0.2s; }
-.set-tabs button:hover, .set-tabs [aria-selected="true"] { color: var(--foreground); }
+.set-tabs a { position: relative; display: flex; align-items: center; gap: 15px; padding: 0 16px; text-align: left; color: var(--muted); border-radius: 14px; transition: color 0.2s; }
+.set-tabs a:hover, .set-tabs [aria-selected="true"] { color: var(--foreground); }
 .set-tabs [aria-selected="true"] svg { color: var(--accent-2); }
 .set-tabs svg { flex: none; }
 .set-tab-words { min-width: 0; }
@@ -127,7 +128,7 @@ html[data-shell="ios"] .set-save { bottom: calc(4rem + env(safe-area-inset-botto
 @media (max-width: 860px) {
   .set-grid { grid-template-columns: minmax(0, 1fr); gap: 26px; }
   .set-tabs { z-index: 6; top: calc(56px + env(safe-area-inset-top)); grid-auto-rows: auto; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: 0 -16px; padding: 0 8px; background: var(--background); border-bottom: 1px solid var(--border); }
-  .set-tabs button { flex-direction: column; justify-content: center; gap: 5px; min-height: 66px; padding: 0; text-align: center; }
+  .set-tabs a { flex-direction: column; justify-content: center; gap: 5px; min-height: 66px; padding: 0; text-align: center; }
   .set-tabs b { font-size: 13px; }
   .set-tabs small { display: none; }
   .set-ember { inset: 0 auto 0 8px; width: calc((100% - 16px) / var(--n)); height: auto; transform: translateX(calc(var(--at) * 100%)); background: radial-gradient(60% 70% at 50% 100%, rgba(249, 115, 22, 0.42), transparent); }
@@ -141,6 +142,7 @@ html[data-shell="ios"] .set-save { bottom: calc(4rem + env(safe-area-inset-botto
   .set-hero { padding-top: 26px; padding-bottom: 20px; margin-bottom: 8px; }
   .set-hero-in { gap: 18px; align-items: flex-start; }
   .set-hero-pic { width: 88px; height: 88px; }
+  .set-hero-bio { min-height: 4.5em; -webkit-line-clamp: 3; }
   .set-hero-line { font-size: 16px; }
   .set-pill { gap: 8px; padding: 0 13px; font-size: 14px; }
   .wallet-top { grid-template-columns: minmax(0, 1fr); gap: 16px; }

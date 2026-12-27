@@ -63,8 +63,8 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-// The one title and the one sentence search results and link previews show. Search, Open Graph
-// and Twitter all use these constants, so they cannot drift apart (ORD-2608).
+// The default title and sentence for search results and link previews. Search, Open Graph and
+// Twitter all use these constants, so they cannot drift apart (ORD-2608).
 const TITLE = "Sparkz: where The ZAO builds together";
 const DESCRIPTION =
   "Sparkz is where ZAO people turn an idea into a real project, together.";

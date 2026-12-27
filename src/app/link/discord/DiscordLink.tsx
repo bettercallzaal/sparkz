@@ -33,7 +33,7 @@ function Inner({ discordId, code }: Props) {
       const signature = await signMessageAsync({ message: discordLinkMessage(discordId, code) });
       setReply(linkReply(address, signature));
     } catch {
-      setError("The wallet did not sign. Try again when you are ready.");
+      setError("Your wallet did not confirm. Try again when you are ready.");
     } finally {
       setBusy(false);
     }
@@ -46,19 +46,19 @@ function Inner({ discordId, code }: Props) {
   };
 
   return (
-    <div className="glass space-y-3 p-4 text-sm">
-      <p className="text-muted">
-        Sign one message with the wallet that holds your hats. It proves the wallet is yours. Nothing is
-        sent and there is no fee.
+    <div className="pg-form">
+      <p className="pg-lead">
+        Confirm one message in the Ethereum wallet that holds your hats. It proves the wallet is yours.
+        Nothing is sent and there is no fee.
       </p>
       {!reply ? (
         <button
           type="button"
           onClick={sign}
           disabled={busy}
-          className="w-full rounded-lg bg-accent px-4 py-3 font-semibold text-black disabled:opacity-60"
+          className="btn-spark disabled:opacity-60"
         >
-          {busy ? "Check your wallet..." : address ? "Sign to link" : "Connect wallet"}
+          {busy ? "Check your Ethereum wallet..." : address ? "Confirm to link" : "Connect an Ethereum wallet"}
         </button>
       ) : (
         <>
@@ -67,20 +67,20 @@ function Inner({ discordId, code }: Props) {
             readOnly
             value={reply}
             rows={4}
-            className="w-full break-all rounded-md border border-border bg-card p-2 font-mono text-xs"
+            className="break-all font-mono"
             onFocus={(e) => e.currentTarget.select()}
           />
           <button
             type="button"
             onClick={copy}
-            className="w-full rounded-lg bg-accent px-4 py-3 font-semibold text-black"
+            className="btn-spark"
           >
             {copied ? "Copied" : "Copy link code"}
           </button>
         </>
       )}
-      {error && <p className="text-xs text-red-400">{error}</p>}
-      {address && <p className="text-xs text-muted">Wallet {address.slice(0, 6)}...{address.slice(-4)}</p>}
+      {error && <p className="pg-bad">{error}</p>}
+      {address && <p className="text-muted">Wallet {address.slice(0, 6)}...{address.slice(-4)}</p>}
     </div>
   );
 }

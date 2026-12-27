@@ -8,15 +8,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { BEFORE } from "./search-text-before";
 
-// What a search engine reads (ORD-2608). Google showed two neighbouring home page links as
-// one word, "See the HearthsHow it works", because nothing but layout kept them apart.
+// What a search engine reads (ORD-2608). Two neighbouring links with nothing but layout
+// between them read as one word, such as "See the HearthsHow it works".
 
 const APP = join(process.cwd(), "src", "app");
 const TMP = mkdtempSync(join(APP, ".search-text-test-"));
 after(() => rmSync(TMP, { recursive: true, force: true }));
 
 // Rendered for real; every other component import becomes an empty one.
-const REAL = new Set(["Showcase", "ProjectsView"]);
+const REAL = new Set(["Showcase", "ProjectsView", "HearthRing", "SafePic", "Flame", "JoinTeamForm"]);
 const HEARTHS = [
   { slug: "wavewarz", name: "WaveWarZ", bio: "Music battles." },
   { slug: "zao-fractal", name: "ZAO Fractal", bio: "Members meet." },
@@ -24,11 +24,17 @@ const HEARTHS = [
   { slug: "zabal-gamez", name: "ZABAL GAMEZ", bio: "Games." },
   { slug: "zao-newsletter", name: "ZAO Newsletter", bio: "News." },
 ];
+// Six is the fewest that shows the "Artists with a Hearth" row.
+const ARTISTS = ["Ada", "Bo", "Cy", "Di", "Ed", "Flo"].map((name) => ({ slug: name.toLowerCase(), name, image: null }));
 const STUBS: Record<string, string> = {
   "next/link": `import { createElement } from "react"; export default (p) => createElement("a", p);`,
   "next/font/local": `export default () => ({ variable: "" });`,
   "@/lib/public-hearths": `export const loadPublicHearthsResult = async () => ({ status: "ok", hearths: ${JSON.stringify(HEARTHS)} });`,
   "@/lib/hearth-logo": `export const hearthLogo = (h) => ["wavewarz", "zabal"].includes(h.slug) ? "/x.png" : null;`,
+  "@/lib/torches": `export const loadLitHearths = async () => ${JSON.stringify(ARTISTS)};`,
+  "@/lib/view-as": `export const useViewer = () => ({ ready: false, writesOpen: false });`,
+  "@/lib/analytics-client": `export const trackEvent = () => {};`,
+  "./toast": `export const useToast = () => () => {};`,
   "@/lib/blocks-viewer": `export const viewerBlockedOwners = async () => new Set();`,
   "@/lib/blocked-by-owner-viewer": `export const viewerOwnersWhoBlocked = async () => new Set();`,
   "@/lib/admin-settings": `export const publicTestflightUrl = async () => "https://example.com/beta";`,
@@ -61,10 +67,11 @@ function build(file: string): string {
   );
 }
 
-// Places where two pieces of text touch with only a link, button or span tag between them.
-// A block tag (p, li, h2, div...) already breaks the text, so it does not count.
+// Places where two pieces of text touch with only inline tags between them, whatever the CSS
+// makes of those tags. A block tag (p, li, h2, div...) already breaks the text, so it does not
+// count.
 function joinedWords(html: string): string[] {
-  const inline = /^<\/?(a|button|span)\b/;
+  const inline = /^<\/?(a|b|button|img|input|label|small|span)\b/;
   const found: string[] = [];
   let last = "";
   let touching = false;
@@ -85,7 +92,7 @@ function joinedWords(html: string): string[] {
 // both go through these same functions.
 const TITLE = "Sparkz: where The ZAO builds together";
 const PLAIN = "Sparkz is where ZAO people turn an idea into a real project, together.";
-const FEED_GAPS = [/\{n\}<\/span>\{" "\}/, /\{e\.label\}<\/span>\{" "\}/];
+const FEED_GAPS = [/\{n\}<\/span>\{" "\}/, /\{e\.label\.[^<]+<\/b>\{" "\}/];
 type Tags = { search: string; openGraph: string; twitter: string };
 
 const checkTitle = (text: string) => assert.equal(text, TITLE);
@@ -98,6 +105,9 @@ test("the checker sees the fault Google showed", () => {
   assert.deepEqual(joinedWords("<a>See the Hearths</a><a>How it works</a>"), ["See the Hearths|How it works"]);
   assert.deepEqual(joinedWords("<a>See the Hearths</a> <a>How it works</a>"), []);
   assert.deepEqual(joinedWords("<p>One</p><p>Two</p>"), []);
+  assert.deepEqual(joinedWords("<p><b>One.</b>Two</p>"), ["One.|Two"]);
+  assert.deepEqual(joinedWords("<span>3</span><small>backers</small>"), ["3|backers"]);
+  assert.deepEqual(joinedWords("<label>Name<input/></label><label>Wallet<input/></label>"), ["Name|Wallet"]);
 });
 
 test("search results and link previews all carry the one title", async () => {
@@ -143,6 +153,9 @@ test("neighbouring links on the home page read as separate words", async () => {
   assert.match(html, /How it works<\/a> <a[^>]*>Try the iOS beta/);
   assert.match(html, /Also: ZABAL GAMEZ/);
   assert.match(html, /Also in The ZAO:/);
+  assert.match(html, /Artists with a Hearth/);
+  assert.match(html, /gets fair credit\.<\/b> A Hearth is/);
+  assert.match(html, /Crypto wallet address/);
 });
 
 test("the home page does not call Sparkz member-owned", async () => {
@@ -165,8 +178,9 @@ test("the live feed keeps a number apart from its label, and a label from its ti
   for (const gap of FEED_GAPS) checkFeedGap(src, gap);
 });
 
-// The red controls: the real page from before the fix, through the same checks. Each names the
-// exact words that ran together, so a check that stops seeing one of them fails here.
+// The red controls: the real page from before the fix, through the same checks. The home page
+// and header ones name the exact words that ran together, so a check that stops seeing one of
+// them fails here.
 test("the same check rejects the home page from before the fix", () => {
   assert.throws(() => checkWordsApart(BEFORE.home), {
     code: "ERR_ASSERTION",

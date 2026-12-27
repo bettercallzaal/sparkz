@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 
-const FIELD = "mt-1 w-full rounded-lg border border-border bg-transparent px-3 text-sm";
-
 // No account needed. What is typed becomes a public GitHub issue, so it says that up front.
 export default function FeedbackForm() {
   const [text, setText] = useState("");
@@ -35,15 +33,15 @@ export default function FeedbackForm() {
 
   if (sent) {
     return (
-      <section role="status" className="glass mt-6 p-5">
-        <p className="font-medium">Thank you, we got it.</p>
+      <section role="status" className="mine-empty">
+        <p>Thank you, we got it.</p>
         <button
           type="button"
           onClick={() => {
             setText("");
             setSent(false);
           }}
-          className="mt-3 inline-flex min-h-11 items-center text-sm text-muted hover:text-foreground"
+          className="pg-btn mt-5"
         >
           Send something else
         </button>
@@ -52,42 +50,42 @@ export default function FeedbackForm() {
   }
 
   return (
-    <form onSubmit={submit} className="glass mt-6 p-5">
-      <label htmlFor="feedback-text" className="text-sm font-medium">
-        What happened, or what would you change?
-      </label>
+    <form onSubmit={submit} className="pg-form">
+      <div>
+      <label htmlFor="feedback-text">What happened, or what would you change?</label>
       <textarea
         id="feedback-text"
         required
         minLength={5}
         maxLength={3000}
-        rows={6}
+        rows={5}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        className={`${FIELD} py-2`}
+        className="mt-2"
       />
-      <label htmlFor="feedback-name" className="mt-4 block text-sm font-medium">
-        Your name or handle (optional)
-      </label>
+      </div>
+      <div>
+      <label htmlFor="feedback-name">Your name or handle (optional)</label>
       <input
         id="feedback-name"
         maxLength={60}
         value={name}
         onChange={(e) => setName(e.target.value)}
-        className={`${FIELD} min-h-11`}
+        className="mt-2"
       />
-      <p className="mt-3 text-xs text-muted">
+      </div>
+      <p className="text-base text-muted">
         Feedback is public. Leave out emails, phone numbers and anything private.
       </p>
       <button
         type="submit"
         disabled={busy}
-        className="btn-spark mt-4 min-h-11 w-full rounded-lg px-5 text-sm font-semibold disabled:opacity-60"
+        className="btn-spark disabled:opacity-60"
       >
         {busy ? "Sending..." : "Send feedback"}
       </button>
       {error && (
-        <p role="alert" className="mt-3 text-sm text-red-400">
+        <p role="alert" className="pg-bad">
           {error}
         </p>
       )}

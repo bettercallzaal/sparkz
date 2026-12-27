@@ -121,7 +121,7 @@ export default function SparksPanel({
               {s.ends_at && <span>Ends {new Date(s.ends_at).toLocaleDateString()}</span>}
               {onchainHref(s.chain_ref) && (
                 <a href={onchainHref(s.chain_ref) ?? undefined} target="_blank" rel="noreferrer" className="web-only text-accent hover:underline">
-                  Onchain
+                  Public record
                 </a>
               )}
               {httpsHref(s.link) && (
@@ -206,7 +206,7 @@ function LightSparkForm({ hearthId, onDone }: { hearthId: string; onDone: () => 
         : undefined;
     if (pointer && !chain_ref) {
       setBusy(false);
-      setMsg("Onchain must be a 0x contract address or transaction hash on Base.");
+      setMsg("The public record must be a contract address or transaction ID on Base, starting with 0x.");
       return;
     }
     const res = await fetch("/api/sparks", {
@@ -238,7 +238,7 @@ function LightSparkForm({ hearthId, onDone }: { hearthId: string; onDone: () => 
 
   return (
     <div className="glass mb-4 flex flex-col gap-3 p-4">
-      <div className="text-sm font-medium">Light a Spark</div>
+      <h3 className="text-sm font-medium">Light a Spark</h3>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1 text-xs text-muted">
           Kind
@@ -259,7 +259,7 @@ function LightSparkForm({ hearthId, onDone }: { hearthId: string; onDone: () => 
           <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://" className={input} />
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted sm:col-span-2">
-          Onchain, if any: a contract address or transaction on Base (optional)
+          Public record, if any: a contract address or transaction ID on Base (optional)
           <input value={onchain} onChange={(e) => setOnchain(e.target.value)} placeholder="0x..." spellCheck={false} className={input} />
         </label>
         <label className="flex flex-col gap-1 text-xs text-muted">

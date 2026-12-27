@@ -90,8 +90,8 @@ export default function JoinTeamForm({
     }
     return (
       <div className="rounded-lg border border-accent/40 bg-accent/10 p-4 text-sm">
-        You are on the {spark} team list. The wallet you gave is the one that counts for
-        this Hearth&apos;s onchain record.
+        You are on the {spark} team list. The crypto wallet address you gave is the one
+        that counts for your credit on this Hearth.
       </div>
     );
   }
@@ -123,9 +123,9 @@ export default function JoinTeamForm({
             placeholder="your name or handle"
             className={input}
           />
-        </label>
+        </label>{" "}
         <label className="flex flex-col gap-1 text-xs text-muted sm:col-span-2">
-          Wallet (0x address on Base)
+          Crypto wallet address (starts with 0x)
           <input
             value={wallet}
             onChange={(e) => setWallet(e.target.value)}
@@ -134,9 +134,11 @@ export default function JoinTeamForm({
             className={input}
           />
           {wallet && !walletOk && (
-            <span className="text-red-400">that is not a 0x address</span>
+            <span className="text-red-400">
+              That is not a crypto wallet address. It starts with 0x and is 42 characters long.
+            </span>
           )}
-        </label>
+        </label>{" "}
         <label className="flex flex-col gap-1 text-xs text-muted sm:col-span-2">
           Farcaster or X handle (optional)
           <input

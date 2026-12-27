@@ -1,6 +1,6 @@
 // Test data for search-text.test.ts, used nowhere else: what Sparkz gave a search engine
-// before ORD-2608, taken from main at 29767d190d85d4fc6b003f9aa7e4fa7d4d37bcb8. It is a
-// record of the fault, so do not tidy it or bring it up to date.
+// before ORD-2608, taken from main at 29767d190d85d4fc6b003f9aa7e4fa7d4d37bcb8, except the
+// feed lines. It is a record of the fault, so do not tidy it or bring it up to date.
 export const BEFORE = {
   // The three titles in layout.tsx.
   titles: {
@@ -17,9 +17,9 @@ export const BEFORE = {
     twitter: "Back the album, back the show.",
   },
   // The whole home page, page.tsx, as that version rendered it in the test's own setup. The
-  // project names, their short texts and the beta link are the test's sample data. Line breaks
-  // here are only for reading; the pieces are joined with nothing between them. The class and
-  // style attributes are left out, and nothing else.
+  // project names, their short texts (except ZABAL's, from lib/showcase.ts) and the beta link
+  // are the test's sample data. Line breaks here are only for reading; the pieces are joined
+  // with nothing between them. The class and style attributes are left out, and nothing else.
   home: [
     '<link rel="preload" as="image" href="/brand/sparkz-logo.png"/>',
     '<main>',
@@ -114,11 +114,12 @@ export const BEFORE = {
     '<a>Try Sparkz</a></div></div></header>',
   ].join(""),
   // The two places in ActivityStrip.tsx, as source lines without className, because the
-  // feed loads in the browser.
+  // feed loads in the browser. From main at a7077851659e3264280b6260803f2be911453ca3, whose
+  // new look (#685) rewrote these lines.
   feed: [
-    '                  <span>{e.label}</span>',
-    '                  <span>{ago(e.at)}</span>',
+    '                    <b>{e.label.charAt(0).toUpperCase() + e.label.slice(1)}</b>',
+    '                    <small>{ago(e.at)}</small>',
     '      <span>{n}</span>',
-    '      <span>{label}</span>',
+    '      <small>{label}</small>',
   ].join("\n"),
 };

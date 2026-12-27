@@ -74,8 +74,9 @@
 .faces-track:hover, .faces-track:focus-within, html[data-still] .faces-track { animation-play-state: paused; }
 @keyframes faces-drift { to { transform: translateX(-50%); } }
 .faces-track ul { display: flex; gap: 14px; padding-right: 14px; }
-.faces-track a { position: relative; display: block; width: 236px; aspect-ratio: 4 / 5; border-radius: 26px; overflow: hidden; }
-.faces-track img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* Each card is as wide as its own picture, so no face is ever cut off. */
+.faces-track a { position: relative; display: block; height: 295px; border-radius: 26px; overflow: hidden; }
+.faces-track img, .faces-track .no-pic { width: auto; max-width: none; height: 100%; aspect-ratio: auto 4 / 5; transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .faces-track a:hover img { transform: scale(1.05); }
 .faces-track b { position: absolute; left: 18px; right: 18px; bottom: 14px; z-index: 1; font-size: 23px; line-height: 1.05; font-weight: 700; letter-spacing: -0.03em; overflow-wrap: anywhere; }
 html[data-still] .ring-floor, html[data-still] .now-list span { animation-play-state: paused; }
@@ -113,7 +114,7 @@ html[data-still] .ring-floor, html[data-still] .now-list span { animation-play-s
   .proj-row + .proj-also { margin-left: 146px; }
   .proj-name { font-size: 25px; }
   .proj-story { font-size: 16px; }
-  .faces-track a { width: 190px; }
+  .faces-track a { height: 238px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ring-floor, .faces-track, .now-list li:first-child a > span:first-child { animation: none !important; }
@@ -162,7 +163,7 @@ html[data-still] .ring-floor, html[data-still] .now-list span { animation-play-s
   .faces-head { flex-wrap: nowrap; align-items: center; gap: 12px; margin-bottom: 14px; }
   .faces-head p { margin-top: 3px; font-size: 14px; }
   .faces-track ul { gap: 10px; padding-right: 10px; }
-  .faces-track a { width: 138px; border-radius: 18px; }
+  .faces-track a { height: 176px; border-radius: 18px; }
   .faces-track b { left: 12px; right: 12px; bottom: 10px; font-size: 16px; }
   .home-more summary { min-height: 58px; font-size: 18px; }
   .home-more details > div { padding-bottom: 24px; }

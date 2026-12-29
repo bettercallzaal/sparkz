@@ -1,5 +1,5 @@
 import { SONGCHAINN_PARTNER } from "@/lib/partner-songchainn";
-import { formatCount, loadListenArtists, loadScSignal, songEmbedUrl, type ScSong } from "@/lib/songchainn-feed";
+import { formatCount, loadListenArtists, loadScSignal, pulsesText, songEmbedUrl, type ScSong } from "@/lib/songchainn-feed";
 import { loadLitHearths } from "@/lib/torches";
 import type { SongRow } from "@/app/_components/SongchainnSongs";
 import type { ListenArtistRow, ListenData } from "@/app/explore/ListenClient";
@@ -14,6 +14,7 @@ function toRow(s: ScSong, hearth: string): SongRow {
     audioUrl: s.audio_url,
     plays: s.plays,
     playsLabel: formatCount(s.plays),
+    pulsesLabel: s.pulses > 0 ? pulsesText(s.pulses) : null,
     hearthHref: `/c/${hearth}`,
   };
 }

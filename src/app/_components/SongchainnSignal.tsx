@@ -1,6 +1,7 @@
 import Flame from "./Flame";
+import PulseInfo from "./PulseInfo";
 import SongchainnSongs, { type SongRow } from "./SongchainnSongs";
-import { formatCount, songEmbedUrl, type ScSignal } from "@/lib/songchainn-feed";
+import { formatCount, pulsesText, songEmbedUrl, type ScSignal } from "@/lib/songchainn-feed";
 
 // The signal (IMan, 13 Dec 2026: "its the signal so it must do just that, show the signal of
 // whats going on"): SONGCHAINN's top 10 for the day, each song playable and backable here,
@@ -32,6 +33,7 @@ export default function SongchainnSignal({ signal, openHearths }: { signal: ScSi
     audioUrl: s.audio_url,
     plays: s.plays,
     playsLabel: formatCount(s.plays),
+    pulsesLabel: s.pulses > 0 ? pulsesText(s.pulses) : null,
     rank: s.rank,
     weekLabel: formatCount(s.plays_week),
     hearthHref: hearthHref(s.hearth_slug),
@@ -44,7 +46,7 @@ export default function SongchainnSignal({ signal, openHearths }: { signal: ScSi
           <Flame className="h-5 w-5 flame-live" /> The signal
         </h2>
         <p className="text-xs text-muted">
-          {formatCount(signal.plays_week)} streams this week · {formatCount(signal.plays_total)} all time
+          {formatCount(signal.plays_week)} streams{signal.pulses_week > 0 ? <> and <PulseInfo>{pulsesText(signal.pulses_week)}</PulseInfo></> : null} this week · {formatCount(signal.plays_total)} all time
         </p>
       </div>
 

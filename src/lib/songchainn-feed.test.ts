@@ -9,6 +9,7 @@ import {
   loadScArtist,
   loadScArtists,
   loadScSignal,
+  pulsesText,
   songEmbedUrl,
 } from "./songchainn-feed";
 import { SONGCHAINN_SITE } from "./songchainn-site";
@@ -105,6 +106,23 @@ test("the Hearths of today's top 10 artists glow", async () => {
   assert.equal(signal?.top10.length, 2);
   assert.deepEqual([...glowingHearths(signal)], ["faith"]);
   assert.equal(glowingHearths(null).size, 0);
+});
+
+test("pulses show beside streams, and a feed without them still reads", async () => {
+  const at = "2026-12-29T10:00:00.000Z";
+  const signal = await loadScSignal(
+    answer({
+      top10: [{ ...song, rank: 1, plays_week: 4, pulses: 48 }, { ...song, id: "57", rank: 2, plays_week: 3 }],
+      moments: [{ kind: "pulse", at, text: "NO SEATS was pulsed at 0:42", artist_slug: "faith" }],
+      updated_at: at,
+      pulses_week: 31,
+    }),
+  );
+  assert.deepEqual(signal?.top10.map((s) => s.pulses), [48, 0]);
+  assert.equal(signal?.pulses_week, 31);
+  assert.equal(signal?.moments[0].text, "NO SEATS was pulsed at 0:42");
+  assert.equal(pulsesText(1), "1 pulse");
+  assert.equal(pulsesText(48), "48 pulses");
 });
 
 test("streams read the way SONGCHAINN shows them", () => {

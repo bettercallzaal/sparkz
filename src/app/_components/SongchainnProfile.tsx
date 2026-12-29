@@ -1,7 +1,8 @@
 import SongchainnSongs, { type SongRow } from "./SongchainnSongs";
 import Flame from "./Flame";
+import PulseInfo from "./PulseInfo";
 import SparkCount from "./SparkCount";
-import { formatCount, songEmbedUrl, type ScArtist, type ScSong } from "@/lib/songchainn-feed";
+import { formatCount, pulsesText, songEmbedUrl, type ScArtist, type ScSong } from "@/lib/songchainn-feed";
 import { SONGCHAINN_SITE } from "@/lib/songchainn-site";
 
 // A SONGCHAINN artist's Hearth looks like their SONGCHAINN profile (IMan, 13 Dec 2026: "it
@@ -20,6 +21,7 @@ export function toSongRows(songs: readonly ScSong[]): SongRow[] {
     audioUrl: s.audio_url,
     plays: s.plays,
     playsLabel: formatCount(s.plays),
+    pulsesLabel: s.pulses > 0 ? pulsesText(s.pulses) : null,
   }));
 }
 
@@ -34,6 +36,7 @@ export default function SongchainnProfile({
   glowing: boolean;
 }) {
   const rows = toSongRows([...songs].sort((a, b) => b.plays - a.plays));
+  const pulses = songs.reduce((sum, s) => sum + s.pulses, 0);
   return (
     <section className={`glass mb-8 overflow-hidden ${glowing ? "spark-glow" : ""}`} aria-labelledby="songchainn-profile">
       {artist.cover ? (
@@ -59,6 +62,7 @@ export default function SongchainnProfile({
             <SparkCount n={artist.plays} className="text-base" />
             <p className="text-xs text-muted">
               {artist.songs} {artist.songs === 1 ? "song" : "songs"} · {formatCount(artist.supporters)} {artist.supporters === 1 ? "backer" : "backers"}
+              {pulses > 0 ? <> · <PulseInfo>{pulsesText(pulses)}</PulseInfo></> : null}
             </p>
           </div>
           <a

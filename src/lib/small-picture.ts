@@ -65,3 +65,16 @@ const SMALL: Readonly<Record<string, string>> = {
 export function smallPicture(url: string | null): string | null {
   return url && Object.hasOwn(SMALL, url) ? SMALL[url] : url;
 }
+
+// Width over height of the small copies that are not square, so a frame can be the picture's own
+// shape. Any other picture gets a square frame and is shown whole inside it.
+const TALL: Readonly<Record<string, number>> = {
+  "/hearths/small/7roo7h.webp": 0.667,
+  "/hearths/small/jmn.webp": 0.667,
+  "/hearths/small/nda.webp": 0.667,
+  "/hearths/small/prp.webp": 0.667,
+  "/hearths/small/sammie.webp": 0.667,
+  "/hearths/small/santana.webp": 0.667,
+  "/hearths/small/faith.webp": 0.739,
+};
+export const pictureShape = (src: string | null): number => (src && TALL[src]) || 1;

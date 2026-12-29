@@ -71,7 +71,7 @@ export default function SongchainnSignal({ signal, openHearths }: { signal: ScSi
               return (
               <li key={`${m.at}-${i}`} className="flex items-center gap-2 text-sm" style={{ animationDelay: `${i * 90}ms` }}>
                 <span className={`spark-dot ${i === 0 ? "" : "spark-dot-still"}`} aria-hidden />
-                <span className="min-w-0 flex-1 truncate">
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere] sm:truncate">
                   {href ? (
                     <a href={href} className="hover:text-accent">{m.text}</a>
                   ) : (

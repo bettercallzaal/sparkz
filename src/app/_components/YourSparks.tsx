@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Flame from "./Flame";
 import { hearthLogo } from "@/lib/hearth-logo";
+import { smallPicture } from "@/lib/small-picture";
 
 interface Row {
   slug: string;
@@ -77,7 +78,7 @@ export default function YourSparks({ fid }: { fid: number }) {
 }
 
 function Tile({ row }: { row: Row }) {
-  const src = hearthLogo({ slug: row.slug, metadata: { image: row.image } });
+  const src = smallPicture(hearthLogo({ slug: row.slug, metadata: { image: row.image } }));
   const [broken, setBroken] = useState(false);
   return (
     <Link href={`/c/${row.slug}`} className="set-tile" tabIndex={-1} aria-hidden>

@@ -20,12 +20,10 @@ import { boostOutcome } from "@/lib/boost-state";
 export default function BoostForm({
   hearthId,
   initialBoosted = false,
-  boostCount = 0,
 }: {
   hearthId: string;
   // The server saw that this viewer's session already has a boost on this Hearth.
   initialBoosted?: boolean;
-  boostCount?: number;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -99,8 +97,7 @@ export default function BoostForm({
       <div className="flex items-center gap-3 rounded-lg border border-accent/40 bg-accent/10 p-3 text-sm">
         <Flame className="h-7 w-7 shrink-0 flame-pop" />
         <span>
-          Boosted{boostCount > 0 ? ` (${boostCount})` : ""} - you are in the data now. Thanks for
-          backing the work.
+          You boosted this. Thanks for backing the work.
         </span>
       </div>
     );

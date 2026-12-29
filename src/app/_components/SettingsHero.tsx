@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Flame from "./Flame";
+import SafePic from "./SafePic";
 import "../settings.css";
 
 // The top of a settings page: whose settings these are, with their picture lit from below.
@@ -16,6 +17,12 @@ export default function SettingsHero({
   round?: boolean;
   children?: ReactNode;
 }) {
+  const shape = round ? "rounded-full" : "rounded-3xl";
+  const flame = (
+    <span className={`set-hero-pic set-nopic ${shape}`}>
+      <Flame className="h-1/2 w-1/2" />
+    </span>
+  );
   return (
     <header className="set-hero">
       {picture && <span className="set-hero-back" style={{ backgroundImage: `url(${JSON.stringify(picture)})` }} aria-hidden />}
@@ -27,12 +34,11 @@ export default function SettingsHero({
       </span>
       <div className="set-hero-in">
         {picture ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={picture} alt="" className={`set-hero-pic ${round ? "rounded-full" : "rounded-3xl"}`} />
+          <SafePic src={picture} className={`set-hero-pic ${shape}`}>
+            {flame}
+          </SafePic>
         ) : (
-          <span className={`set-hero-pic set-nopic ${round ? "rounded-full" : "rounded-3xl"}`}>
-            <Flame className="h-1/2 w-1/2" />
-          </span>
+          flame
         )}
         <div className="min-w-0">
           <h1>{name}</h1>

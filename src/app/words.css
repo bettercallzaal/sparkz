@@ -158,3 +158,69 @@
   .law { grid-template-columns: minmax(0, 1fr); margin-top: 30px; }
   .law nav { display: none; }
 }
+
+/* Phones: normal phone sizes. */
+@media (max-width: 700px) {
+  .pg h2.big { font-size: 24px; line-height: 1.08; letter-spacing: -0.035em; }
+  .pg-band { margin-top: 40px; }
+  .pg-go { gap: 6px 18px; margin-top: 16px; }
+  .pg-go a:not(.btn-spark) { min-height: 44px; }
+  .tell { margin-top: 14px; }
+  .tell > li { gap: 4px; padding: 16px 0; }
+  .tell h3, .tell dt, .step h3 { font-size: 18px; line-height: 1.15; letter-spacing: -0.025em; }
+  .tell p, .tell dd, .step p, .show section > p, .colab li, .asks dd, .asks p, .law section p, .mani p { font-size: 15px; line-height: 1.5; }
+  .tell-links { margin-top: 2px; }
+  .tell-links a { font-size: 15px; }
+  .asks { margin-top: 24px; }
+  .asks > * + * { margin-top: 22px; }
+  .asks dt, .asks h2 { font-size: 18px; letter-spacing: -0.025em; }
+  .asks dd, .asks p { margin-top: 5px; }
+  .asks button { min-height: 44px; font-size: 15px; }
+  .code { font-size: 13px; }
+  .colab { gap: 10px; margin-top: 40px; }
+  .colab-pic { width: 76px; margin-bottom: 12px; border-radius: 16px; }
+  .colab-what { font-size: 17px; line-height: 1.4; letter-spacing: -0.01em; }
+  .colab h3 { margin-top: 20px; font-size: 16px; }
+  .colab li { padding: 9px 0; }
+  .colab li small { font-size: 14px; }
+  .show section { margin-top: 40px; }
+  .show-top { gap: 20px; }
+  .show-pic { width: 200px; border-radius: 26px; }
+  .steps { margin-top: 18px; }
+  .step { grid-template-columns: 44px minmax(0, 1fr); gap: 4px 12px; padding: 16px 0; }
+  .step > span { font-size: 36px; }
+  .keep { gap: 0 18px; margin-top: 8px; }
+  .keep li { font-size: 32px; line-height: 1.1; letter-spacing: -0.045em; }
+  .facts { margin-top: 18px; }
+  .facts div { padding: 10px 0; }
+  .facts dt { font-size: 15px; }
+  .facts dd { font-size: 16px; }
+  .zao-wall { gap: 20px 12px; margin-top: 18px; }
+  .zao-wall li:nth-child(-n + 2) .hit-pic { aspect-ratio: 1; }
+  .zao-wall li:first-child { grid-column: span 1; }
+  .zao-wall b { margin-top: 8px; font-size: 17px; }
+  .zao-wall p { margin-top: 3px; font-size: 14px; }
+  .zao-form select { min-height: 48px; font-size: 16px; }
+  .pg .mani-top h1 { font-size: 36px; line-height: 1; }
+  .mani-top { padding-top: 22px; }
+  .mani-top p { margin-top: 10px; font-size: 18px; }
+  .mani li { padding: 26px 0; }
+  .mani h2 { font-size: 27px; line-height: 1.05; letter-spacing: -0.04em; }
+  .mani p { margin-top: 10px; }
+  .plain li { padding: 11px 0; font-size: 16px; }
+  .check-words { gap: 0 18px; margin-top: 14px; }
+  .check-words button { min-height: 44px; font-size: 15px; }
+  .check-list > li { gap: 14px; padding: 14px 0; }
+  .check-list .hit-pic { width: 64px; border-radius: 14px; }
+  .check-list .hit-name { font-size: 17px; }
+  .check-has { font-size: 14px; }
+  .can { margin-top: 18px; }
+  .can tr { padding: 14px 0; }
+  .can tbody th { font-size: 17px; }
+  .can small { font-size: 14px; }
+  .can-who { margin-top: 4px; font-size: 15px; }
+  .law { margin-top: 20px; }
+  .law h2 { font-size: 21px; letter-spacing: -0.03em; }
+  .law section p { margin-top: 8px; }
+  .law section + section { margin-top: 28px; }
+}

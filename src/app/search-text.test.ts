@@ -158,6 +158,14 @@ test("neighbouring links on the home page read as separate words", async () => {
   assert.match(html, /Crypto wallet address/);
 });
 
+test("neighbouring labels in the Help build Sparkz form read as separate words", async () => {
+  const { default: Form } = await import(build(join(APP, "_components", "JoinTeamForm.tsx")));
+  const props = { sparks: [{ slug: "sparkz", name: "Sparkz" }], source: "apply" };
+  const html = renderToStaticMarkup(createElement(Form as ComponentType<typeof props>, props));
+  checkWordsApart(html);
+  assert.match(html, /Name \(required\).*Crypto wallet address.*Farcaster or X handle/);
+});
+
 test("the home page does not call Sparkz member-owned", async () => {
   const { default: Home } = await import(build(join(APP, "page.tsx")));
   const html = renderToStaticMarkup((await Home()) as ReactElement);
@@ -178,9 +186,9 @@ test("the live feed keeps its two counts, a number and its label, and a line and
   for (const gap of FEED_GAPS) checkFeedGap(src, gap);
 });
 
-// The red controls: the real page from before the fix, through the same checks. The home page
-// and header ones name the exact words that ran together, so a check that stops seeing one of
-// them fails here.
+// The red controls: the real page from before the fix, through the same checks. The home page,
+// headline, form and header ones name the exact words that ran together, so a check that stops
+// seeing one of them fails here.
 test("the same check rejects the home page from before the fix", () => {
   assert.throws(() => checkWordsApart(BEFORE.home), {
     code: "ERR_ASSERTION",
@@ -201,6 +209,25 @@ test("the same check rejects the home page from before the fix", () => {
       "ZAO Newsletter|ZAO Newsletter",
       "ZAO Newsletter|News.",
       "How it works|Try the iOS beta",
+    ],
+  });
+});
+
+test("the same check rejects the line beside the headline from before the fix", () => {
+  assert.throws(() => checkWordsApart(BEFORE.headline), {
+    code: "ERR_ASSERTION",
+    actual: [
+      "Everyone who helps, person or agent, gets fair credit.|A Hearth is a project&#x27;s page: who helps, what it has done and what it needs.",
+    ],
+  });
+});
+
+test("the same check rejects the Help build Sparkz form from before the fix", () => {
+  assert.throws(() => checkWordsApart(BEFORE.form), {
+    code: "ERR_ASSERTION",
+    actual: [
+      "Name (required)|Crypto wallet address (starts with 0x)",
+      "Crypto wallet address (starts with 0x)|Farcaster or X handle (optional)",
     ],
   });
 });

@@ -1,6 +1,8 @@
 // Test data for search-text.test.ts, used nowhere else: what Sparkz gave a search engine
 // before ORD-2608, taken from main at 29767d190d85d4fc6b003f9aa7e4fa7d4d37bcb8, except the
-// feed lines. It is a record of the fault, so do not tidy it or bring it up to date.
+// headline, the form and the feed lines, which are from main at
+// 3899b85cac62d75b385fb4199db755d5b4508d87, which has the new look. It is a record of the
+// fault, so do not tidy it or bring it up to date.
 export const BEFORE = {
   // The three titles in layout.tsx.
   titles: {
@@ -17,11 +19,12 @@ export const BEFORE = {
     twitter: "Back the album, back the show.",
   },
   // The home page, page.tsx, as that version rendered it signed out. Left out: the class and
-  // style attributes, the live feed (ActivityStrip), both forms (JoinForm and JoinTeamForm),
-  // the project pictures (Avatar) and the signed-in part (MyHome). So the words that ran
-  // together inside JoinTeamForm and the feed are not in this record. The project names, their
-  // short texts (except ZABAL's, from lib/showcase.ts) and the beta link are the test's sample
-  // data. Line breaks here are only for reading; the pieces are joined with nothing between them.
+  // style attributes, the live feed (ActivityStrip), both forms (JoinForm and JoinTeamForm), the
+  // project pictures (Avatar) and the signed-in part (MyHome). JoinTeamForm and the feed have
+  // their own records below, and so does the line beside the headline, which the new look put in
+  // one paragraph. The project names, their short texts (except ZABAL's, from lib/showcase.ts)
+  // and the beta link are the test's sample data. Line breaks here are only for reading; the
+  // pieces are joined with nothing between them.
   home: [
     '<link rel="preload" as="image" href="/brand/sparkz-logo.png"/>',
     '<main>',
@@ -118,10 +121,23 @@ export const BEFORE = {
     '<a>Sign in</a>',
     '<a>Try Sparkz</a></div></div></header>',
   ].join(""),
+  // The line beside the headline in page.tsx, as the version with the new look rendered it,
+  // without the class attributes.
+  headline:
+    '<p><b>Everyone who helps, person or agent, gets fair credit.</b>A Hearth is a project&#x27;s page: who helps, what it has done and what it needs.</p>',
+  // JoinTeamForm.tsx, the "Help build Sparkz" form, as the version with the new look rendered it
+  // on the home page signed out, without the class attributes.
+  form: [
+    '<div>',
+    '<div>',
+    '<label>Name (required)<input maxLength="60" placeholder="your name or handle" value=""/></label>',
+    '<label>Crypto wallet address (starts with 0x)<input placeholder="0x..." spellCheck="false" value=""/></label>',
+    '<label>Farcaster or X handle (optional)<input maxLength="60" placeholder="@you" value=""/></label></div>',
+    '<div><button disabled="">Apply to the team</button></div></div>',
+  ].join(""),
   // The three places in ActivityStrip.tsx, as source lines without className, because the
   // feed loads in the browser: after the first count, between a feed line and its time, and
-  // between a number and its label. From main at 3899b85cac62d75b385fb4199db755d5b4508d87,
-  // which has the new look.
+  // between a number and its label. Also from the version with the new look.
   feed: [
     '            {projects > 0 && <Stat n={projects} label={projects === 1 ? "project" : "projects"} />}',
     '                    <b>{e.label.charAt(0).toUpperCase() + e.label.slice(1)}</b>',

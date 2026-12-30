@@ -3,6 +3,7 @@ import { publicHearth, PUBLIC_REVIEW_FILTER, type PublicHearth } from "@/lib/san
 import type { Hearth } from "@/lib/supabase/types";
 import { currentHearth } from "@/lib/zao-seed";
 import { withoutBlocked } from "@/lib/moderation";
+import { cachedPublicRead } from "@/lib/public-cache";
 
 // The public Hearth list, or "unavailable" when it could not be read. An empty list
 // means the read worked and there are no public Hearths; a caller shows the two
@@ -25,7 +26,15 @@ export const readPublicHearths = async (
     .order("created_at", { ascending: false });
 };
 
-const readHearths: Read = () => readPublicHearths();
+// Shared between visitors (lib/public-cache.ts). Blocks are applied after, per viewer.
+const readHearths: Read = async () => ({
+  data: await cachedPublicRead("hearths", async () => {
+    const { data, error } = await readPublicHearths();
+    if (error) throw error;
+    return data;
+  }),
+  error: null,
+});
 
 // Shared public read of Hearths for the landing surfaces. Server-side, never throws.
 // A query error (data null, no throw) and a thrown error both come back as

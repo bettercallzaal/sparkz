@@ -7,6 +7,7 @@ import { blockedOwners } from "@/lib/blocks-server";
 import { isBlockedHearth } from "@/lib/moderation";
 import { ownersWhoBlocked, privateNoStore, unionSets } from "@/lib/blocked-by-owner";
 import { currentHearth } from "@/lib/zao-seed";
+import { cachedPublicRead } from "@/lib/public-cache";
 import type { Hearth, HearthBacker, MemeReceipt } from "@/lib/supabase/types";
 
 export const dynamic = "force-dynamic";
@@ -31,46 +32,56 @@ function backerLabel(id: string): string {
   return id.startsWith("@") ? id : "a supporter";
 }
 
+// The rows behind the feed, the same for every viewer, so they are shared (lib/public-cache.ts).
+// Any failed read throws: the route answers 500, not an empty feed that reads as "nothing
+// happened" or a headline of zero receipts.
+async function readActivity() {
+  const supabase = getServiceClient();
+  const { data: hearthRows, error: hearthErr } = await supabase
+    .from("hearths")
+    .select("id, name, slug, created_at, owner_fid, owner_wallet")
+    .or(PUBLIC_REVIEW_FILTER)
+    .order("created_at", { ascending: false });
+  if (hearthErr) throw hearthErr;
+  const [{ data: backerRows, error: backerErr }, { data: receiptRows, error: receiptErr }] = await Promise.all([
+    supabase
+      .from("hearth_backers")
+      .select("hearth_id, backer_id, kind, created_at")
+      .order("created_at", { ascending: false })
+      .limit(20),
+    supabase
+      .from("meme_receipts")
+      .select("hearth_id, reach, published_at, created_at")
+      .order("created_at", { ascending: false })
+      .limit(20),
+  ]);
+  if (backerErr) throw backerErr;
+  if (receiptErr) throw receiptErr;
+  const { count: receiptCount, error: countErr } = await supabase
+    .from("meme_receipts")
+    .select("id", { count: "exact", head: true });
+  if (countErr) throw countErr;
+  return { hearthRows, backerRows, receiptRows, receiptCount };
+}
+
 // GET /api/activity - a proof-of-life feed: recent sparks, boosts, and receipts
 // across public Hearths, plus headline counts. Value, not price - no numbers a
 // speculator would trade on. Only approved/unreviewed Hearths are included, and
 // backer identities are sanitized.
 export async function GET(req: NextRequest) {
   try {
-    const supabase = getServiceClient();
     const claims = sessionClaims(req);
     // Owners the viewer blocked plus owners who blocked the viewer (the latter fails closed).
     const [blockedByMe, blockedBy] = await Promise.all([blockedOwners(claims), ownersWhoBlocked(claims)]);
     const blocked = unionSets(blockedByMe, blockedBy);
 
-    const { data: hearthRows, error: hearthErr } = await supabase
-      .from("hearths")
-      .select("id, name, slug, created_at, owner_fid, owner_wallet")
-      .or(PUBLIC_REVIEW_FILTER)
-      .order("created_at", { ascending: false });
-    // A database failure answers 500, not an empty feed that reads as "nothing happened".
-    if (hearthErr) throw hearthErr;
+    const { hearthRows, backerRows, receiptRows, receiptCount } = await cachedPublicRead("activity", readActivity);
     // Hearths owned by someone the viewer blocked are left out (migration 0009).
     const hearths = (
       (hearthRows as Pick<Hearth, "id" | "name" | "slug" | "created_at" | "owner_fid" | "owner_wallet">[]) ?? []
     ).filter((c) => !isBlockedHearth(c, blocked)).map(currentHearth);
     const byId = new Map(hearths.map((c) => [c.id, c]));
     const publicIds = new Set(hearths.map((c) => c.id));
-
-    const [{ data: backerRows, error: backerErr }, { data: receiptRows, error: receiptErr }] = await Promise.all([
-      supabase
-        .from("hearth_backers")
-        .select("hearth_id, backer_id, kind, created_at")
-        .order("created_at", { ascending: false })
-        .limit(20),
-      supabase
-        .from("meme_receipts")
-        .select("hearth_id, reach, published_at, created_at")
-        .order("created_at", { ascending: false })
-        .limit(20),
-    ]);
-    if (backerErr) throw backerErr;
-    if (receiptErr) throw receiptErr;
 
     const events: ActivityEvent[] = [];
 
@@ -118,12 +129,6 @@ export async function GET(req: NextRequest) {
         .filter((b) => publicIds.has(b.hearth_id))
         .map((b) => b.backer_id),
     );
-
-    const { count: receiptCount, error: countErr } = await supabase
-      .from("meme_receipts")
-      .select("id", { count: "exact", head: true });
-    // A failed count answers 500, not a headline of zero receipts.
-    if (countErr) throw countErr;
 
     const res: ActivityResponse = {
       stats: {

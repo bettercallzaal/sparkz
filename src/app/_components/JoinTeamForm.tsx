@@ -123,7 +123,7 @@ export default function JoinTeamForm({
             placeholder="your name or handle"
             className={input}
           />
-        </label>
+        </label>{" "}
         <label className="flex flex-col gap-1 text-xs text-muted sm:col-span-2">
           Crypto wallet address (starts with 0x)
           <input
@@ -138,7 +138,7 @@ export default function JoinTeamForm({
               That is not a crypto wallet address. It starts with 0x and is 42 characters long.
             </span>
           )}
-        </label>
+        </label>{" "}
         <label className="flex flex-col gap-1 text-xs text-muted sm:col-span-2">
           Farcaster or X handle (optional)
           <input

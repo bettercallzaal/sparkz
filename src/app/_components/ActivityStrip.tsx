@@ -69,7 +69,7 @@ export default function ActivityStrip({ pictures, projects }: { pictures: Record
         {data && (
           <>
             {/* The same number Explore lists. The feed's own count adds SONGCHAINN's musicians. */}
-            {projects > 0 && <Stat n={projects} label={projects === 1 ? "project" : "projects"} />}
+            {projects > 0 && <Stat n={projects} label={projects === 1 ? "project" : "projects"} />}{" "}
             {/* The feed counts the backers in its latest 20 backings, not everybody ever. */}
             <Stat n={data.stats.backers} label="backers lately" />
           </>
@@ -94,7 +94,7 @@ export default function ActivityStrip({ pictures, projects }: { pictures: Record
                     )}
                   </span>
                   <span className="min-w-0">
-                    <b>{e.label.charAt(0).toUpperCase() + e.label.slice(1)}</b>
+                    <b>{e.label.charAt(0).toUpperCase() + e.label.slice(1)}</b>{" "}
                     <small>{ago(e.at)}</small>
                   </span>
                 </Link>
@@ -122,7 +122,7 @@ function Stat({ n, label }: { n: number; label: string }) {
   }, [n]);
   return (
     <span>
-      <span className={`spark-text stat-num ${pop ? "flame-pop" : ""}`}>{n}</span>
+      <span className={`spark-text stat-num ${pop ? "flame-pop" : ""}`}>{n}</span>{" "}
       <small>{label}</small>
     </span>
   );

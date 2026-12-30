@@ -24,7 +24,7 @@ import { signInWaysSentence } from "@/lib/sign-in-copy";
 export const dynamic = "force-dynamic";
 
 // What Sparkz is for, in three lines. Plain ZAO voice, from docs/strategy/positioning.md:
-// back the album; member-owned, not SaaS.
+// back the album; not SaaS.
 const GOALS = [
   {
     h: "Back the work",
@@ -36,7 +36,7 @@ const GOALS = [
   },
   {
     h: "Owned by its people",
-    p: "Open source and member-owned. It is part of The ZAO, and nobody rents you a login.",
+    p: "Open source. It is part of The ZAO, and nobody rents you a login.",
   },
 ];
 
@@ -109,7 +109,7 @@ export default async function Home() {
             <h1>Where The ZAO&apos;s projects live.</h1>
             <div>
               <p>
-                <b>Everyone who helps, person or agent, gets fair credit.</b>
+                <b>Everyone who helps, person or agent, gets fair credit.</b>{" "}
                 A Hearth is a project&apos;s page: who helps, what it has done and what it needs.
               </p>
               <a href="#showcase" className="btn-spark">
@@ -165,7 +165,7 @@ export default async function Home() {
               <p className="mb-4 flex flex-wrap gap-x-6">
                 <Link href="/demo" className="inline-flex min-h-11 items-center text-accent hover:underline">
                   How it works
-                </Link>
+                </Link>{" "}
                 {/* The iOS beta is website-only and appears only when its public link is configured. */}
                 {betaUrl && (
                   <a

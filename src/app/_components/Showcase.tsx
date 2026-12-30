@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import Flame from "./Flame";
 import SafePic from "./SafePic";
@@ -11,7 +12,8 @@ import type { PublicHearth } from "@/lib/sanitize";
 // the Hearth) and large picture cards. Both are in the page and ProjectsView's data-view
 // shows one, so a visitor's remembered choice needs no second load and nothing jumps. The
 // hidden one is display:none, so a screen reader and the Tab key meet each project once.
-// What gets a row or a card is decided in lib/showcase.ts.
+// What gets a row or a card is decided in lib/showcase.ts. The {" "} between neighbours keeps
+// their words apart for a search engine; the layout does not draw it.
 export default function Showcase({ hearths, unavailable = false }: { hearths: PublicHearth[]; unavailable?: boolean }) {
   const { projects, plain, cards } = pickTopFive(hearths, (h) => smallPicture(hearthLogo(h)));
 
@@ -29,10 +31,10 @@ export default function Showcase({ hearths, unavailable = false }: { hearths: Pu
                   <SafePic src={picture} lazy><span className="no-pic pic-out"><Flame /></span></SafePic>
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="proj-name">{hearth.name}</span>
+                  <span className="proj-name">{hearth.name}</span>{" "}
                   <span className="proj-story">{story}</span>
                 </span>
-              </Link>
+              </Link>{" "}
               {companion && (
                 <Link href={`/c/${companion.slug}`} className="proj-also">
                   Also: {companion.name}
@@ -43,11 +45,13 @@ export default function Showcase({ hearths, unavailable = false }: { hearths: Pu
         </ul>
         {plain.length > 0 && (
           <p className="mt-6 flex flex-wrap items-center gap-x-4 text-muted">
-            Also in The ZAO:
+            Also in The ZAO:{" "}
             {plain.map((h) => (
-              <Link key={h.slug} href={`/c/${h.slug}`} className="inline-flex min-h-11 items-center text-accent hover:underline">
-                {h.name}
-              </Link>
+              <Fragment key={h.slug}>
+                <Link href={`/c/${h.slug}`} className="inline-flex min-h-11 items-center text-accent hover:underline">
+                  {h.name}
+                </Link>{" "}
+              </Fragment>
             ))}
           </p>
         )}
@@ -65,9 +69,9 @@ export default function Showcase({ hearths, unavailable = false }: { hearths: Pu
                   <Flame />
                 )}
               </span>
-              <span className="proj-name">{hearth.name}</span>
+              <span className="proj-name">{hearth.name}</span>{" "}
               <span className="proj-story">{story}</span>
-            </Link>
+            </Link>{" "}
             {companion && (
               <Link href={`/c/${companion.slug}`} className="proj-also">
                 Also: {companion.name}

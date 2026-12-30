@@ -1,0 +1,73 @@
+/* The Bounties tab on a Hearth: the open bounty as a full-width reel. While this tab is
+   open the page drops its side column under the tabs, so the reel can run edge to edge. */
+.reel { position: relative; isolation: isolate; margin: -26px calc(50% - 50vw) 44px; height: clamp(560px, calc(100dvh - 120px), 860px); overflow: hidden; background: radial-gradient(circle at 70% 45%, #3a1c08, #0a0908 62%); }
+.hearth .reel h2 { font-size: clamp(26px, 2.5vw, 42px); line-height: 1.05; text-wrap: balance; }
+.reel button { cursor: pointer; }
+.reel-words { position: absolute; z-index: 5; inset: 0 auto 0 max(20px, calc(50vw - 496px)); width: min(34vw, 430px); display: flex; flex-direction: column; justify-content: center; gap: 18px; }
+.reel-pot { font-weight: 700; white-space: nowrap; font-size: clamp(64px, 8vw, 118px); line-height: 0.86; letter-spacing: -0.065em; color: var(--accent-2); }
+.reel-pot small { margin-left: 0.2em; font-size: 0.28em; letter-spacing: -0.02em; }
+.reel-when { font-size: 21px; font-weight: 600; }
+.reel-now { display: none; }
+.reel-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; }
+.reel-go { display: inline-grid; place-items: center; min-height: 58px; padding: 0 28px; border-radius: 14px; background: var(--gold-bright); color: #0a0908; font-size: 19px; font-weight: 700; }
+.reel-go:hover { filter: brightness(1.08); }
+.reel-rules { min-height: 44px; font-size: 17px; text-decoration: underline; text-underline-offset: 5px; }
+.reel-fine { font-size: 14px; color: #d8cfbc; }
+.reel-fan { position: absolute; inset: 0 0 0 40%; perspective: 1500px; }
+.reel-card { position: absolute; top: 47%; left: 46%; height: 84%; aspect-ratio: 9 / 16; border-radius: 22px; overflow: hidden; background: linear-gradient(160deg, #6d2f07, #1b0e04 70%); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65); transform: translate(-50%, -50%); transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.5s, filter 0.5s; }
+.reel-card[data-o="0"] { z-index: 3; }
+.reel-card[data-o="1"], .reel-card[data-o="-1"] { z-index: 2; filter: brightness(0.6); }
+.reel-card[data-o="1"] { transform: translate(-50%, -50%) translateX(62%) translateZ(-230px) rotateY(-20deg); }
+.reel-card[data-o="-1"] { transform: translate(-50%, -50%) translateX(-62%) translateZ(-230px) rotateY(20deg); }
+.reel-card[data-o="2"], .reel-card[data-o="-2"] { z-index: 1; opacity: 0; pointer-events: none; }
+.reel-card video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.reel-idea { position: absolute; inset: 0; display: grid; align-items: center; padding: 26px 22px 96px; overflow: hidden; text-align: left; font-size: 25px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; color: #ffe7a3; }
+.reel-idea span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+.reel-label { position: absolute; inset: auto 0 0; padding: 80px 20px 20px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.88)); text-align: left; font-size: 22px; line-height: 1.12; font-weight: 700; letter-spacing: -0.02em; }
+.reel-label span, .reel-now span { display: block; margin-top: 6px; font-size: 15px; font-weight: 500; letter-spacing: 0; }
+.reel-bars { position: absolute; z-index: 6; left: 40%; right: 0; bottom: 4px; display: flex; justify-content: center; gap: 5px; padding: 0 20px; }
+.reel-bars button { flex: 0 1 44px; min-width: 14px; height: 44px; }
+.reel-bars i { display: block; height: 4px; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, 0.34); }
+.reel-bars b { display: block; width: 0; height: 100%; background: var(--gold-bright); }
+.reel-bars [data-done="true"] b { width: 100%; }
+.reel-sound { position: absolute; z-index: 6; right: 18px; top: 18px; min-height: 44px; padding: 0 16px; border-radius: 12px; background: rgba(0, 0, 0, 0.7); font-size: 15px; font-weight: 600; }
+.reel-dialog { width: min(620px, 100vw - 24px); max-height: 86dvh; margin: auto; padding: 0; border: 0; border-radius: 20px; background: var(--gold-bright); color: #0a0908; }
+.reel-dialog::backdrop { background: rgba(0, 0, 0, 0.82); }
+.reel-dialog > div { padding: 30px; font-size: 17px; line-height: 1.45; }
+.reel-dialog h3 { margin-bottom: 14px; font-size: 30px; font-weight: 700; letter-spacing: -0.03em; }
+.reel-dialog ol { margin-top: 16px; padding-left: 22px; list-style: decimal; }
+.reel-dialog li { margin-top: 10px; }
+.reel-dialog button { width: 100%; min-height: 52px; margin-top: 24px; border-radius: 12px; background: #0a0908; color: #fff; font-weight: 700; }
+.bounty-more { border-top: 1px solid var(--border); }
+.bounty-more summary { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 68px; cursor: pointer; font-size: 18px; font-weight: 600; list-style: none; }
+.bounty-more summary::-webkit-details-marker { display: none; }
+.bounty-more summary > span:last-child { flex: none; color: var(--accent-2); }
+.bounty-more small { display: block; font-size: 15px; font-weight: 400; color: var(--muted); }
+.bounty-more ul { padding-bottom: 20px; }
+@media (min-width: 761px) {
+  .hearth-cols:has(#hearth-pane-bounties:not([hidden]) .reel) { display: flex; flex-direction: column; align-items: stretch; }
+  .hearth-cols:has(#hearth-pane-bounties:not([hidden]) .reel) .hearth-side { order: 1; margin-top: 0; }
+}
+@media (max-width: 760px) {
+  .reel { height: clamp(540px, calc(100dvh - 72px), 780px); }
+  .reel-words { display: contents; }
+  .reel-words > * { position: absolute; z-index: 5; left: 18px; right: 18px; }
+  .reel-pot { top: 40px; font-size: 68px; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.6); }
+  .reel-when { top: 106px; font-size: 18px; text-shadow: 0 1px 8px #000; }
+  .hearth .reel h2 { top: 138px; padding-right: 110px; font-size: 18px; line-height: 1.2; font-weight: 500; text-shadow: 0 1px 8px #000; }
+  .reel-row { bottom: 20px; flex-wrap: nowrap; gap: 8px; }
+  .reel-go { flex: 1; padding: 0 12px; font-size: 18px; }
+  .reel-rules { flex: none; min-height: 58px; padding: 0 16px; border-radius: 14px; background: rgba(0, 0, 0, 0.72); font-size: 16px; font-weight: 600; text-decoration: none; }
+  .reel-fine { display: none; }
+  .reel-now { display: block; bottom: 96px; font-size: 25px; line-height: 1.08; font-weight: 700; letter-spacing: -0.03em; text-shadow: 0 1px 10px #000; }
+  .reel-fan { inset: 0; perspective: none; }
+  .reel-fan::after { content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none; background: linear-gradient(rgba(0, 0, 0, 0.78), rgba(0, 0, 0, 0.3) 28%, transparent 42%, transparent 56%, rgba(0, 0, 0, 0.88) 86%); }
+  .reel-card { inset: 0; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; transform: none; }
+  .reel-card[data-o="1"] { transform: translateX(100%); filter: none; }
+  .reel-card[data-o="-1"] { transform: translateX(-100%); filter: none; }
+  .reel-card .reel-label { display: none; }
+  .reel-bars { inset: 0 14px auto; padding: 0; }
+  .reel-bars button { flex: 1; height: 32px; }
+  .reel-sound { top: 42px; }
+}
+@media (prefers-reduced-motion: reduce) { .reel-card { transition: none; } }

@@ -125,6 +125,24 @@ test("pulses show beside streams, and a feed without them still reads", async ()
   assert.equal(pulsesText(48), "48 pulses");
 });
 
+test("a moment about a song opens that song, on SONGCHAINN's own site only", async () => {
+  const at = "2026-12-30T10:00:00.000Z";
+  const urls = [
+    "https://songchainn.com/faith/no-seats",
+    "https://songchainn.com/faith",
+    "https://evil.example/faith/no-seats",
+    "https://songchainn.com.evil.example/faith/no-seats",
+    "https://songchainn.com/faith/../admin",
+    "javascript:alert(1)",
+    7,
+    undefined,
+  ];
+  const signal = await loadScSignal(
+    answer({ top10: [], moments: urls.map((url) => ({ kind: "pulse", at, text: "NO SEATS was pulsed at 0:42", url })), updated_at: at }),
+  );
+  assert.deepEqual(signal?.moments.map((m) => m.url), [`${SONGCHAINN_SITE}/faith/no-seats`, null, null, null, null, null, null, null]);
+});
+
 test("streams read the way SONGCHAINN shows them", () => {
   assert.equal(formatCount(310), "310");
   assert.equal(formatCount(1756), "1.8K");

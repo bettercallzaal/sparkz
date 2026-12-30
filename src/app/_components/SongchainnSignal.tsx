@@ -19,7 +19,8 @@ function ago(iso: string, now: number): string {
 // `openHearths` is the slugs of the Hearths this Torch lit that anyone can open. SONGCHAINN
 // names a Hearth as soon as it asks for one, before it passes review; linking to it then sends
 // a fan to a 404. So a song or a moment links to its Hearth only once the Hearth is open, and a
-// song with no open Hearth links to the SONGCHAINN Hearth (IMan, 19 Dec 2026).
+// song with no open Hearth links to the SONGCHAINN Hearth (IMan, 19 Dec 2026). A moment about a
+// song opens that song on SONGCHAINN (IMan, 30 Dec 2026), in a new tab so music here plays on.
 export default function SongchainnSignal({ signal, openHearths }: { signal: ScSignal; openHearths: ReadonlySet<string> }) {
   // Measured from when SONGCHAINN wrote the feed, so the page renders the same every time.
   const now = Date.parse(signal.updated_at);
@@ -74,7 +75,9 @@ export default function SongchainnSignal({ signal, openHearths }: { signal: ScSi
               <li key={`${m.at}-${i}`} className="flex items-center gap-2 text-sm" style={{ animationDelay: `${i * 90}ms` }}>
                 <span className={`spark-dot ${i === 0 ? "" : "spark-dot-still"}`} aria-hidden />
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere] sm:truncate">
-                  {href ? (
+                  {m.url ? (
+                    <a href={m.url} target="_blank" rel="noopener noreferrer" className="hover:text-accent">{m.text}</a>
+                  ) : href ? (
                     <a href={href} className="hover:text-accent">{m.text}</a>
                   ) : (
                     m.text

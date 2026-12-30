@@ -64,10 +64,23 @@ const topSchema = songSchema.extend({
   hearth_slug: slug.nullish().catch(null),
 });
 
+// A song's page, /<artist>/<song> on SONGCHAINN and nothing else, rebuilt on its own site.
+const SONG_PAGE = /^https:\/\/(?:www\.)?songchainn\.com\/([a-z0-9][a-z0-9-]{0,79})\/([a-z0-9][a-z0-9-]{0,79})$/;
+const songPage = z
+  .string()
+  .nullish()
+  .transform((u) => {
+    const m = SONG_PAGE.exec(u ?? "");
+    return m ? `${SONGCHAINN_SITE}/${m[1]}/${m[2]}` : null;
+  })
+  .catch(null);
+
 const momentSchema = z.object({
   kind: z.enum(["release", "song_support", "artist_support", "battle", "pulse"]),
   at: z.string().datetime({ offset: true }),
   text: text(200).min(1),
+  /** The song it is about, on SONGCHAINN. Null: it is about an artist or a battle. */
+  url: songPage,
   artist_slug: slug.nullish().catch(null),
   hearth_slug: slug.nullish().catch(null),
 });

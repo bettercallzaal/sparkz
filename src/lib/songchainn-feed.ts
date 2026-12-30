@@ -54,6 +54,8 @@ const songSchema = z.object({
   audio_url: z.unknown().transform(safeAudioUrl),
   plays: count,
   supporters: count,
+  /** Pulses: a listener on SONGCHAINN marking the moment the song hit them. */
+  pulses: count,
 });
 
 const topSchema = songSchema.extend({
@@ -63,7 +65,7 @@ const topSchema = songSchema.extend({
 });
 
 const momentSchema = z.object({
-  kind: z.enum(["release", "song_support", "artist_support", "battle"]),
+  kind: z.enum(["release", "song_support", "artist_support", "battle", "pulse"]),
   at: z.string().datetime({ offset: true }),
   text: text(200).min(1),
   artist_slug: slug.nullish().catch(null),
@@ -87,6 +89,7 @@ export const signalFeedSchema = z.object({
   moments: listOf(momentSchema),
   plays_week: count,
   plays_total: count,
+  pulses_week: count,
   live_battle: z.object({ a: text(80), b: text(80) }).nullish().catch(null),
 });
 
@@ -107,6 +110,9 @@ export function formatCount(n: number): string {
   if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 10_000 ? 0 : 1).replace(/\.0$/, "")}K`;
   return String(n);
 }
+
+/** "1 pulse", "48 pulses". */
+export const pulsesText = (n: number) => `${formatCount(n)} ${n === 1 ? "pulse" : "pulses"}`;
 
 /** The Hearths whose artists have a song in today's top 10: they glow for the day. */
 export function glowingHearths(signal: ScSignal | null): Set<string> {

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Flame from "./Flame";
+import PulseInfo from "./PulseInfo";
 import SparkCount from "./SparkCount";
 import { BACKED_KEY, currentBackerIds, onSessionChange, sessionStamp } from "@/lib/auth-session-client";
 import { SONGCHAINN_HEARTH } from "@/lib/songchainn-site";
@@ -30,6 +31,8 @@ export interface SongRow {
   /** All-time streams on SONGCHAINN. */
   plays: number;
   playsLabel: string;
+  /** All-time pulses on SONGCHAINN, "48 pulses". Null: none yet. */
+  pulsesLabel?: string | null;
   /** Shown before the title on a ranked list. */
   rank?: number;
   /** Streams in the last seven days, for the daily top 10. */
@@ -334,7 +337,10 @@ export default function SongchainnSongs({ songs, label }: { songs: SongRow[]; la
                   {s.hearthHref ? <Link href={s.hearthHref} className="hover:text-foreground">{s.artist}</Link> : s.artist}
                   {s.weekLabel ? ` · ${s.weekLabel} this week` : ""}
                 </p>
-                <SparkCount songId={s.id} n={s.plays} className="text-sm" />
+                <span className="flex flex-wrap items-baseline gap-x-2">
+                  <SparkCount songId={s.id} n={s.plays} className="text-sm" />
+                  {s.pulsesLabel ? <PulseInfo className="whitespace-nowrap text-xs text-muted">{s.pulsesLabel}</PulseInfo> : null}
+                </span>
               </div>
               <BackButton songId={s.id} title={s.title} />
             </div>

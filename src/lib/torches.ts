@@ -1,3 +1,4 @@
+import { cachedPublicRead } from "@/lib/public-cache";
 import { getServiceClient } from "@/lib/supabase/server";
 import { isPublicReview, PUBLIC_REVIEW_FILTER } from "@/lib/sanitize";
 import { hearthLogo } from "@/lib/hearth-logo";
@@ -77,14 +78,17 @@ export async function loadTorch(slug: string, hidden: ReadonlySet<string>): Prom
  * (the caller passes both directions: owners the viewer blocked and owners who blocked the viewer). */
 export async function loadLitHearths(partnerId: string, blocked: ReadonlySet<string>): Promise<TorchRelative[]> {
   try {
-    const { data, error } = await getServiceClient()
-      .from("hearths")
-      .select("slug, name, metadata, owner_fid, owner_wallet")
-      .eq("metadata->>partner", partnerId)
-      .or(PUBLIC_REVIEW_FILTER)
-      .order("name", { ascending: true })
-      .limit(MAX_LIT);
-    if (error || !data) return [];
+    const data = await cachedPublicRead(`lit:${partnerId}`, async () => {
+      const { data, error } = await getServiceClient()
+        .from("hearths")
+        .select("slug, name, metadata, owner_fid, owner_wallet")
+        .eq("metadata->>partner", partnerId)
+        .or(PUBLIC_REVIEW_FILTER)
+        .order("name", { ascending: true })
+        .limit(MAX_LIT);
+      if (error) throw error;
+      return data ?? [];
+    });
     // Checked again here: a backend that ignores .or() must not list a pending Hearth.
     return withoutBlocked((data as Row[]).filter((r) => isPublicReview(r.metadata)), blocked).map(relative);
   } catch {

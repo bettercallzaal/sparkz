@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { createQueryClient } from "@/lib/db/query";
 import { neonExec, neonUrl } from "@/lib/db/neon";
+import { clearPublicCacheAfter } from "@/lib/public-cache";
 
 // Server-only database client. NEVER import this into a client component: it holds the
 // service credentials. All DB access in Sparkz goes through the server, so this is the
@@ -34,7 +35,13 @@ export function getServiceClient(): SupabaseClient {
     if (!url) throw new Error("Neon env missing: SPARKZ_DB=neon needs STORAGE_DATABASE_URL (Vercel Storage > sparkz-db)");
     // The builder implements the subset of the supabase-js surface Sparkz uses; typing it
     // as SupabaseClient keeps every call site unchanged. Unsupported calls throw.
-    cached = createQueryClient(neonExec(url)) as unknown as SupabaseClient;
+    const exec = neonExec(url);
+    // Every write passes here, so a change to a public list clears its saved copy at once.
+    cached = createQueryClient(async (text, params) => {
+      const res = await exec(text, params);
+      await clearPublicCacheAfter(text);
+      return res;
+    }) as unknown as SupabaseClient;
     return cached;
   }
 

@@ -31,8 +31,10 @@ export default function ActivityStrip({ pictures, projects }: { pictures: Record
 
   useEffect(() => {
     let alive = true;
-    const load = () =>
-      fetch("/api/activity")
+    let last = 0;
+    const load = () => {
+      last = Date.now();
+      return fetch("/api/activity")
         .then((r) => r.json())
         .then((j) => {
           if (!alive) return;
@@ -42,18 +44,16 @@ export default function ActivityStrip({ pictures, projects }: { pictures: Record
         .catch(() => {
           if (alive) setFailed(true);
         });
-    load();
-    // Poll only while the tab is visible, once a minute: each /api/activity
-    // call is server CPU on the Vercel Hobby cap. Coming back to the tab
-    // refreshes at once, so the strip is never stale when someone looks.
-    const tick = () => {
-      if (!document.hidden) load();
     };
-    const t = setInterval(tick, 60000);
+    load();
+    // No timer: a tab left open asked every minute and kept the database awake all day
+    // (30 Dec 2026). It loads when the page opens, and again on coming back after five minutes.
+    const tick = () => {
+      if (!document.hidden && Date.now() - last > 300000) load();
+    };
     document.addEventListener("visibilitychange", tick);
     return () => {
       alive = false;
-      clearInterval(t);
       document.removeEventListener("visibilitychange", tick);
     };
   }, []);

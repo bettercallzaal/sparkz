@@ -73,6 +73,8 @@ export function usePlayQueue() {
   const auto = useRef(false);
   // Songs started in a row with nobody touching the player (REPORT_LIMIT).
   const autoCount = useRef(0);
+  // The shuffle draw for the next song, made early so the player can download it ahead.
+  const roll = useRef(0.5);
   const [song, setSong] = useState<SongRow | null>(null);
   const { shuffle, repeatOne } = useSyncExternalStore(subscribe, readPrefs, () => DEFAULT_PREFS);
 
@@ -93,10 +95,11 @@ export function usePlayQueue() {
   const take = (fromId: string, manual: boolean, failed = false) => {
     autoCount.current = manual ? 0 : autoCount.current + 1;
     // A song that will not load is never the one repeated.
-    const n = upNext(queue.current, fromId, played.current, { shuffle, repeatOne, manual: manual || failed });
+    const n = upNext(queue.current, fromId, played.current, { shuffle, repeatOne, manual: manual || failed }, () => roll.current);
     const s = n?.song;
     const src = s?.audioUrl;
     if (!n || !s || !src) return null;
+    roll.current = Math.random();
     if (n.newRun) {
       played.current = new Set();
       // A song with no open Hearth plays when it is tapped, and is not brought round again.
@@ -120,6 +123,11 @@ export function usePlayQueue() {
       const s = history.current.find((x) => x.id === id);
       if (s) playCounted(id, s.plays);
     },
+    // What take() will pick when this song ends, so it can be downloaded ahead.
+    (id) => {
+      const s = upNext(queue.current, id, played.current, { shuffle, repeatOne, manual: false }, () => roll.current)?.song;
+      return s?.audioUrl ? { id: s.id, src: s.audioUrl } : null;
+    },
   );
 
   /** A tap on a song: play or pause it, and line up what follows. `listOnly`: a playlist. */
@@ -138,6 +146,7 @@ export function usePlayQueue() {
       line();
       played.current = new Set([s.id]);
       history.current = [s];
+      roll.current = Math.random();
       auto.current = false;
       setSong(s);
       refreshHearthSongs();

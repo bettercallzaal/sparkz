@@ -9,7 +9,7 @@ import SparkCount from "./SparkCount";
 import { BACKED_KEY, currentBackerIds, onSessionChange, sessionStamp } from "@/lib/auth-session-client";
 import { SONGCHAINN_HEARTH } from "@/lib/songchainn-site";
 import { useSongPlayer } from "./SongPlayer";
-import { clock, type SongAudio } from "./useSongAudio";
+import type { SongAudio } from "./useSongAudio";
 
 // A SONGCHAINN artist's songs on their Hearth (or the day's top 10 on the Torch page): tap a
 // song and Sparkz's own player starts (SongBar.tsx, at the bottom of every page). A song without
@@ -209,48 +209,11 @@ export function BackButton({ songId, title }: { songId: string; title: string })
   );
 }
 
-/** Previous, Shuffle, Repeat this song and Next for Sparkz's own player. */
-export function QueueControls({
-  shuffle,
-  onShuffle,
-  onNext,
-  onPrev,
-  repeatOne,
-  onRepeatOne,
-}: {
-  shuffle: boolean;
-  onShuffle: (on: boolean) => void;
-  onNext: () => void;
-  onPrev: () => void;
-  repeatOne: boolean;
-  onRepeatOne: (on: boolean) => void;
-}) {
-  const pill = "inline-flex min-h-9 items-center rounded-full border px-3 text-xs font-medium transition-colors";
-  const off = "border-border text-muted hover:border-accent hover:text-foreground";
-  const lit = "border-accent bg-accent/15 text-accent";
-  return (
-    <div className="flex flex-wrap items-center justify-end gap-2">
-      <button type="button" onClick={onPrev} className={`${pill} ${off}`}>
-        Previous
-      </button>
-      <button type="button" onClick={() => onShuffle(!shuffle)} aria-pressed={shuffle} className={`${pill} ${shuffle ? lit : off}`}>
-        {shuffle ? "Shuffle on" : "Shuffle"}
-      </button>
-      <button type="button" onClick={() => onRepeatOne(!repeatOne)} aria-pressed={repeatOne} aria-label="Repeat this song" className={`${pill} ${repeatOne ? lit : off}`}>
-        {repeatOne ? "Repeat one" : "Repeat"}
-      </button>
-      <button type="button" onClick={onNext} className={`${pill} ${off}`}>
-        Next
-      </button>
-    </div>
-  );
-}
-
 /** Volume for Sparkz's own player, kept in this browser. Left out on phones that only use their side buttons. */
 export function VolumeControl({ player }: { player: SongAudio }) {
   if (!player.volumeWorks) return null;
   return (
-    <label className="flex items-center gap-2 text-[11px] text-muted">
+    <label className="flex min-w-0 items-center gap-2 text-xs text-muted">
       <span>Volume</span>
       <input
         type="range"
@@ -260,29 +223,9 @@ export function VolumeControl({ player }: { player: SongAudio }) {
         value={player.volume}
         onChange={(e) => player.setVolume(Number(e.target.value))}
         aria-label="Volume"
-        className="h-1 w-24 cursor-pointer accent-[var(--accent)]"
+        className="h-1 w-24 min-w-0 shrink cursor-pointer accent-[var(--accent)]"
       />
     </label>
-  );
-}
-
-/** A thin bar for the song that is playing: time, and a slider to move through it. */
-export function SongProgress({ player, title }: { player: SongAudio; title: string }) {
-  return (
-    <div className="flex items-center gap-2 text-[11px] tabular-nums text-muted">
-      <span>{clock(player.time)}</span>
-      <input
-        type="range"
-        min={0}
-        max={player.duration || 0}
-        step={1}
-        value={Math.min(player.time, player.duration || 0)}
-        onChange={(e) => player.seek(Number(e.target.value))}
-        aria-label={`Move through ${title}`}
-        className="h-1 min-w-0 flex-1 cursor-pointer accent-[var(--accent)]"
-      />
-      <span>{player.duration ? clock(player.duration) : "-:--"}</span>
-    </div>
   );
 }
 

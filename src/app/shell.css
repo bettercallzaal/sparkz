@@ -43,7 +43,11 @@ html[data-native-chrome] body {
   padding-bottom: var(--cap-native-navigation-bottom, env(safe-area-inset-bottom));
 }
 
-/* Listen's player sits above the iPhone tab bar, not under it. */
+/* SONGCHAINN's own player on Listen sits above the iPhone tab bar, not under it. The song
+   card has its own place in player.css. */
 html[data-shell="ios"] .listen-player {
   bottom: calc(3.5rem + env(safe-area-inset-bottom));
+}
+html[data-native-chrome] .listen-player {
+  bottom: max(env(safe-area-inset-bottom), var(--cap-native-navigation-bottom, 0px));
 }

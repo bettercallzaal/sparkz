@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Capacitor } from "@capacitor/core";
 import { APP_TABS, tabFor } from "@/lib/app-tabs";
+import { nativeTabs } from "@/lib/native-tab-bar";
 
 // Native iOS chrome for the iPhone app: a real UITabBar drawn by the system
 // (@capgo/capacitor-native-navigation) instead of the HTML tab bar, plus native
@@ -36,12 +37,7 @@ function cssColor(name: string, fallback: string): string {
 async function syncRoute(pathname: string) {
   const { NativeNavigation } = await import("@capgo/capacitor-native-navigation");
   await NativeNavigation.setTabbar({
-    tabs: TABS.map((t) => ({
-      id: t.id,
-      title: t.title,
-      icon: { ios: { sfSymbol: t.symbol } },
-      selectedIcon: { ios: { sfSymbol: t.selected } },
-    })),
+    tabs: nativeTabs(),
     selectedId: tabFor(pathname).id,
   });
   const refreshable = pathname === "/" || pathname === "/listen" || pathname.startsWith("/explore");
@@ -82,12 +78,7 @@ export default function NativeChrome() {
 
       await NativeNavigation.configure({ enabled: true, contentInsetMode: "css", colors });
       await NativeNavigation.setTabbar({
-        tabs: TABS.map((t) => ({
-          id: t.id,
-          title: t.title,
-          icon: { ios: { sfSymbol: t.symbol } },
-          selectedIcon: { ios: { sfSymbol: t.selected } },
-        })),
+        tabs: nativeTabs(),
         selectedId: tabFor(pathRef.current).id,
         colors,
       });

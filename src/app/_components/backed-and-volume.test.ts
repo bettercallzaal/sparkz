@@ -34,7 +34,7 @@ test("the slider shows only where the page can really change the volume", () => 
 });
 
 const songs = readFileSync(new URL("./SongchainnSongs.tsx", import.meta.url), "utf8");
-const bar = readFileSync(new URL("./SongBar.tsx", import.meta.url), "utf8");
+const bar = readFileSync(new URL("./SongSheet.tsx", import.meta.url), "utf8");
 const audio = readFileSync(new URL("./useSongAudio.ts", import.meta.url), "utf8");
 
 test("the player bar has a volume slider wired to the player", () => {

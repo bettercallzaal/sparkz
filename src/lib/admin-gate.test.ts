@@ -368,6 +368,7 @@ const REVIEWED_NON_ADMIN_APIS: Record<string, string> = {
   "/api/auth/nonce": "sign-in",
   "/api/auth/siwf": "sign-in",
   "/api/auth/siwe": "sign-in",
+  "/api/auth/wallet": "changes the caller's own account only",
 };
 
 function adminSurfaceFiles(): string[] {

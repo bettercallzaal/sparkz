@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useAccount, useSignTypedData } from "wagmi";
+import { useAccount, useReadContract, useSignTypedData } from "wagmi";
 import { useAppKit } from "@reown/appkit/react";
 import WalletProviders from "@/app/admin/empire/providers";
 import { hex, keyAdd, keyRemoveSelf, type Signer, type TypedData } from "@/lib/hypersnap-proto";
@@ -38,7 +38,25 @@ async function submit(msg: Uint8Array): Promise<void> {
   if (!r.ok || !j?.ok) throw new Error(j?.error ?? `submit failed (${r.status})`);
 }
 
-function Inner({ fid, custody }: { fid: number; custody: string | null }) {
+// Farcaster's own public list of which wallet holds which account (Id Registry, Optimism).
+// Only a fresh Farcaster sign-in tells the page this, so without it a reopened page said
+// "not known here; sign in again" (Zaal, 31 Dec 2026).
+const ID_REGISTRY = "0x00000000Fc6c5F01Fc30151999387Bb99A9f489b";
+const CUSTODY_OF = [
+  { type: "function", name: "custodyOf", stateMutability: "view", inputs: [{ name: "fid", type: "uint256" }], outputs: [{ name: "custody", type: "address" }] },
+] as const;
+const NOBODY = "0x0000000000000000000000000000000000000000";
+
+function Inner({ fid, custody: signedInWith }: { fid: number; custody: string | null }) {
+  const registry = useReadContract({
+    address: ID_REGISTRY,
+    abi: CUSTODY_OF,
+    functionName: "custodyOf",
+    args: [BigInt(fid)],
+    chainId: 10,
+    query: { enabled: !signedInWith, staleTime: Infinity },
+  });
+  const custody = signedInWith ?? (registry.data && registry.data !== NOBODY ? registry.data : null);
   const [state, setState] = useState<State>({ kind: "checking" });
   const { address, isConnected } = useAccount();
   const { signTypedDataAsync } = useSignTypedData();
@@ -64,7 +82,10 @@ function Inner({ fid, custody }: { fid: number; custody: string | null }) {
   const custodyConnected = Boolean(custody && address && address.toLowerCase() === custody.toLowerCase());
 
   async function turnOn() {
-    if (!custody) return setState({ kind: "error", message: "the wallet that holds your Farcaster account is not known here; sign in again" });
+    if (!custody) {
+      if (!registry.isFetching) void registry.refetch();
+      return setState({ kind: "error", message: "still finding the wallet that holds your Farcaster account. Try again in a moment" });
+    }
     if (!isConnected) return open();
     if (!custodyConnected) {
       return setState({

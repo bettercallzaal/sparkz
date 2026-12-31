@@ -238,7 +238,7 @@ export default function ProfileScreen({ first }: { first: FirstSession }) {
               void refreshMe();
             }}
           />
-          {fid ? <HypersnapSigner fid={fid} custody={custody ?? null} /> : null}
+          {myFid ? <HypersnapSigner fid={myFid} custody={custody ?? null} /> : null}
         </>
       ),
     },

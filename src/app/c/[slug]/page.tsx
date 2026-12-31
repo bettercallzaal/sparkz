@@ -13,7 +13,7 @@ import Avatar from "@/app/_components/Avatar";
 import HypersnapProfile from "@/app/_components/HypersnapProfile";
 import CopyButton from "@/app/_components/CopyButton";
 import FollowButton from "@/app/_components/FollowButton";
-import { maskBacker } from "@/lib/sanitize";
+import { MEMBER, publicBackers, type PublicBacker } from "@/lib/public-backers";
 import LitWall from "@/app/_components/LitWall";
 import HearthHero from "@/app/_components/HearthHero";
 import HearthActions from "@/app/_components/HearthActions";
@@ -111,6 +111,7 @@ interface HearthView {
   hearth: Hearth;
   backers: HearthBacker[];
   boostCount: number;
+  people: Map<string, PublicBacker>;
 }
 
 async function load(slug: string): Promise<HearthView | null> {
@@ -134,19 +135,27 @@ async function load(slug: string): Promise<HearthView | null> {
     hearth: c,
     backers: backersList,
     boostCount: backersList.filter((b) => b.kind === "boost").length,
+    people: await publicBackers(backersList.map((b) => b.backer_id)),
   };
 }
 
-function BackerList({ backers }: { backers: HearthBacker[] }) {
+function BackerList({ backers, people }: { backers: HearthBacker[]; people: Map<string, PublicBacker> }) {
   return (
     <ul className="hearth-people">
       {backers.map((b) => {
-        const who = maskBacker(b.backer_id);
+        const who = people.get(b.backer_id) ?? { label: MEMBER, href: null };
         return (
           <li key={b.id}>
             <Flame className="h-7 w-7 shrink-0" />
             <span>
-              {who === "a supporter" ? "A supporter" : who} {b.kind === "boost" ? "boosted this" : "backed this"}
+              {who.href ? (
+                <a href={who.href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+                  {who.label}
+                </a>
+              ) : (
+                who.label
+              )}{" "}
+              {b.kind === "boost" ? "boosted this" : "backed this"}
             </span>
             <span>{timeAgo(b.created_at)}</span>
           </li>
@@ -189,7 +198,7 @@ export default async function HearthPage({
   const view = await load(slug);
   if (!view) notFound();
 
-  const { hearth, backers, boostCount } = view;
+  const { hearth, backers, boostCount, people } = view;
   const jar = await cookies();
   const viewer = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
   const admin = isAdminFid(viewer?.fid) || isAdminAddress(viewer?.address);
@@ -594,7 +603,7 @@ export default async function HearthPage({
                 {backers.length > 0 && (
                   <section>
                     <h2>Lately</h2>
-                    <BackerList backers={backers.slice(0, 5)} />
+                    <BackerList backers={backers.slice(0, 5)} people={people} />
                   </section>
                 )}
                 {backers.length === 0 && !meta.about && extraLinks.length === 0 && connected.length === 0 && (
@@ -646,7 +655,7 @@ export default async function HearthPage({
                     No backers yet. Be the first to boost it. No wallet needed.
                   </p>
                 ) : (
-                  <BackerList backers={backers} />
+                  <BackerList backers={backers} people={people} />
                 )}
               </section>
             ),

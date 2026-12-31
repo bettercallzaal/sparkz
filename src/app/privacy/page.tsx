@@ -4,7 +4,7 @@ import { canonicalOrigin } from "@/lib/origin";
 import LawPage from "@/app/_components/LawPage";
 
 const BASE = canonicalOrigin();
-const UPDATED = "2 December 2026";
+const UPDATED = "31 December 2026";
 
 export const metadata: Metadata = {
   title: "Privacy - Sparkz",
@@ -25,6 +25,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
       "A Sparkz account, if you sign in with Apple, Google, GitHub or an email code, or link one of those to Farcaster or a wallet. It holds an account ID and each way you sign in: Apple, Google or GitHub's user ID for you, your email address for email sign-in, and your FID or wallet address if linked. We keep it so you can sign back in the same way and so your Hearths and boosts stay yours.",
       "While an email code waits to be typed, we keep a keyed hash of your email and of the code, never the code itself. It expires after 10 minutes and is deleted when used or after 5 wrong tries.",
       "What you put into a Hearth: its name, bio, links, tags, images you upload, and boosts or backing you record. Hearth pages are public, so treat this as public content. Anyone can look around Sparkz without signing in; boosting needs sign-in.",
+      "Who boosted or backed is public. If you sign in with Farcaster, or linked it, your Farcaster name shows with a link to your profile. If you use only a wallet, its short address shows with a link to its public page. If you use only Apple, Google, GitHub or email, you show as a Sparkz member. This covers boosts made before 31 December 2026 too. Your email address never shows.",
       "A one-way hash of your IP address, used only to rate-limit actions like boosting. We do not store the IP itself.",
     ],
   },

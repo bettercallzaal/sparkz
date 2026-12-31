@@ -46,6 +46,7 @@ test("everything after the ? is dropped, except music=1 on Explore", () => {
   assert.equal(savablePath("/c/x", "?next=//evil.com"), "/c/x");
   assert.equal(savablePath("/explore", "?music=1"), "/explore?music=1");
   assert.equal(savablePath("/explore", "?music=1&code=abc"), "/explore?music=1");
+  assert.equal(savablePath("/listen", "?q=secret"), "/listen");
   assert.equal(savablePath("/explore", "?music=2"), "/explore");
   assert.equal(savablePath("/explore", "?q=secret"), "/explore");
   assert.equal(savablePath("/my-hearths", "?music=1"), "/my-hearths");

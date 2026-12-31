@@ -10,8 +10,8 @@ import { BACK_SLOW_CHECKS, BACK_WAIT_MS, goBackOrHome, showsAppBack } from "./ap
 
 const components = join(process.cwd(), "src", "app", "_components");
 
-test("no arrow on the four tabs", () => {
-  assert.equal(APP_TABS.length, 4);
+test("no arrow on the five tabs", () => {
+  assert.equal(APP_TABS.length, 5);
   for (const t of APP_TABS) assert.equal(showsAppBack(t.href), false, t.href);
   assert.equal(showsAppBack("/my-hearths/"), false);
 });

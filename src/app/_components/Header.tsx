@@ -24,7 +24,7 @@ export default function Header() {
           <Link href="/explore" className="hover:text-foreground">
             Explore
           </Link>
-          <Link href="/explore?music=1" className="hover:text-foreground">
+          <Link href="/listen" className="hover:text-foreground">
             Listen
           </Link>
           <Link href="/demo" className="hover:text-foreground">

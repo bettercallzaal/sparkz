@@ -4,23 +4,23 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { APP_TABS, tabFor, type AppTab } from "./app-tabs";
 
-// The iPhone app's bottom bar (Zaal, 25 Nov 2026): Home, My Hearths, My Sparkz, Me.
+// The iPhone app's bottom bar (Zaal, 25 Nov and 31 Dec 2026): Home, My Hearths, Listen, My Sparkz, Me.
 // Explore is reached from Home, not a tab. This is the live web app the released iOS app
 // loads, so a wrong list ships to every phone on merge.
 
 function checkBar(tabs: readonly Pick<AppTab, "title" | "href">[]): void {
   assert.deepEqual(
     tabs.map((t) => t.title),
-    ["Home", "My Hearths", "My Sparkz", "Me"],
+    ["Home", "My Hearths", "Listen", "My Sparkz", "Me"],
   );
   assert.ok(!tabs.some((t) => t.href.startsWith("/explore")), "Explore is not a tab");
 }
 
-test("the bar is Home, My Hearths, My Sparkz, Me, with no Explore tab", () => {
+test("the bar is Home, My Hearths, Listen, My Sparkz, Me, with no Explore tab", () => {
   checkBar(APP_TABS);
   assert.deepEqual(
     APP_TABS.map((t) => t.href),
-    ["/", "/my-hearths", "/my-sparkz", "/profile"],
+    ["/", "/my-hearths", "/listen", "/my-sparkz", "/profile"],
   );
 });
 
@@ -36,6 +36,7 @@ test("red control: a bar with Explore as a tab fails the check", () => {
   const withExplore = [
     { title: "Home", href: "/" },
     { title: "My Hearths", href: "/my-hearths" },
+    { title: "Listen", href: "/listen" },
     { title: "My Sparkz", href: "/my-sparkz" },
     { title: "Me", href: "/explore" },
   ];
@@ -47,6 +48,7 @@ test("each route selects the right tab; Explore and Hearth pages stay under Home
   assert.equal(tabFor("/explore").id, "home");
   assert.equal(tabFor("/c/zoostr").id, "home");
   assert.equal(tabFor("/my-hearths").id, "hearths");
+  assert.equal(tabFor("/listen").id, "listen");
   assert.equal(tabFor("/my-sparkz").id, "sparkz");
   assert.equal(tabFor("/my-sparkz/anything").id, "sparkz");
   assert.equal(tabFor("/profile").id, "me");

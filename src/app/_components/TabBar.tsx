@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { APP_TABS, tabFor, type AppTab } from "@/lib/app-tabs";
 
-// Bottom tab bar for the iPhone app: Home, My Hearths, My Sparkz, Me (lib/app-tabs.ts,
+// Bottom tab bar for the iPhone app: Home, My Hearths, Listen, My Sparkz, Me (lib/app-tabs.ts,
 // the same list the native bar in NativeChrome.tsx draws, so the two stay in step).
 // Explore and Hearth pages sit under Home, so Home stays selected there. Rendered on
 // every page but only visible under html[data-shell="ios"] (see NativeShell.tsx and the
@@ -29,6 +29,13 @@ const ICONS: Record<AppTab["id"], React.ReactNode> = {
   hearths: (
     <svg width="24" height="24" viewBox="0 0 24 24" {...stroke}>
       <path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5 1-8.5Z" />
+    </svg>
+  ),
+  listen: (
+    <svg width="24" height="24" viewBox="0 0 24 24" {...stroke}>
+      <path d="M9 18V5l11-2v13" />
+      <circle cx="6.5" cy="18" r="2.5" />
+      <circle cx="17.5" cy="16" r="2.5" />
     </svg>
   ),
   sparkz: (

@@ -3,7 +3,6 @@
 import { hearthStatusLabel } from "@/lib/hearth-status";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import Flame from "@/app/_components/Flame";
 import SafePic from "@/app/_components/SafePic";
 import RisingDeck from "./RisingDeck";
@@ -40,12 +39,11 @@ function Word({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 
 const people = (n: number) => `${n} ${n === 1 ? "backer" : "backers"}`;
 
-export default function ExploreClient({ items }: { items: DirectoryItem[] }) {
+export default function ExploreClient({ items, musicFirst = false }: { items: DirectoryItem[]; musicFirst?: boolean }) {
   const [q, setQ] = useState("");
   const [types, setTypes] = useState<Set<string>>(new Set());
   const [statuses, setStatuses] = useState<Set<string>>(new Set());
-  // /explore?music=1 (the Listen link) opens with the Music filter on.
-  const musicFirst = useSearchParams().get("music") === "1";
+  // musicFirst: Listen could not load its songs, so this opens with the Music filter on.
   const [flags, setFlags] = useState<Set<string>>(() => new Set(musicFirst ? ["music"] : []));
   const [sort, setSort] = useState<SortKey>("backers");
   // The kinds are always in view; status and what a Hearth is wired to sit behind one button.

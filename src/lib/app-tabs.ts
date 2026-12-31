@@ -2,7 +2,8 @@
 // (NativeChrome.tsx) and the HTML fallback (TabBar.tsx) read it, so they cannot drift.
 //
 // Zaal, 25 Nov 2026: "one should be my hearths, and other should be my sparkz at the
-// bottom". Four tabs: Home, My Hearths, My Sparkz, Me. Explore is not a tab; it is
+// bottom". 31 Dec 2026: "We need a listen button at bottom of app". Five tabs, the most an
+// iPhone bar holds: Home, My Hearths, Listen, My Sparkz, Me. Explore is not a tab; it is
 // reached from Home, and Explore and Hearth pages (/c/...) keep Home selected.
 //
 // Word note: here a Spark is a thing on a Hearth (a bounty, a token, a boost, an event),
@@ -10,7 +11,7 @@
 // 'spark', YourSparks.tsx, /api/capsules/create-spark); that is not what My Sparkz lists.
 
 export type AppTab = {
-  id: "home" | "hearths" | "sparkz" | "me";
+  id: "home" | "hearths" | "listen" | "sparkz" | "me";
   title: string;
   href: string;
   /** SF Symbol names for the native bar. */
@@ -21,6 +22,7 @@ export type AppTab = {
 export const APP_TABS: readonly AppTab[] = [
   { id: "home", title: "Home", href: "/", symbol: "house", selected: "house.fill" },
   { id: "hearths", title: "My Hearths", href: "/my-hearths", symbol: "flame", selected: "flame.fill" },
+  { id: "listen", title: "Listen", href: "/listen", symbol: "music.note", selected: "music.note" },
   { id: "sparkz", title: "My Sparkz", href: "/my-sparkz", symbol: "sparkles", selected: "sparkles" },
   { id: "me", title: "Me", href: "/profile", symbol: "person.crop.circle", selected: "person.crop.circle.fill" },
 ];

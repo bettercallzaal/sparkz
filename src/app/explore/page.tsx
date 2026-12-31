@@ -26,5 +26,5 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const data = await music;
   if (data) return <ListenClient {...data} hearths={items.filter((h) => h.music && h.status !== "dormant")} />;
   // The key resets the filters when somebody already on Explore taps Listen, or the other way.
-  return <ExploreClient key={listen ? "listen" : "explore"} items={items} />;
+  return <ExploreClient key={listen ? "listen" : "explore"} items={items} musicFirst={listen} />;
 }

@@ -8,7 +8,7 @@ export const BACK_WAIT_MS = 300;
 /** How many times to look when the browser says a page of ours is behind: it may need a full load. */
 export const BACK_SLOW_CHECKS = 12;
 
-/** The arrow shows on every page that is not exactly a tab (Home, My Hearths, My Sparkz, Me). */
+/** The arrow shows on every page that is not exactly a tab (Home, My Hearths, Listen, My Sparkz, Me). */
 export function showsAppBack(pathname: string): boolean {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   return !APP_TABS.some((t) => t.href === path);

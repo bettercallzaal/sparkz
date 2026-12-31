@@ -5,6 +5,7 @@ import { createElement, Fragment, type ReactElement } from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
+import * as entryText from "@/lib/poidh/entry-text";
 
 // The Bounties tab and /colabs say what happens to a visitor's money in plain words. Each
 // changed line is listed here with the sentence it replaced, so putting an old one back fails.
@@ -129,12 +130,18 @@ const bountyView = load("./_components/BountyView.tsx", {
 });
 const bountiesTab = load("./_components/HearthBountiesTab.tsx", {
   "@/lib/poidh/hearth-bounties": { loadBountiesTab: async () => ({ enabled: true, items: [] }) },
+  "@/lib/poidh/entry-text": entryText,
+  "@/lib/poidh/vote-state": { formatEth: String },
+  "../bounties.css": {},
+  "./BountyReel": { default: () => null },
   "./BountyView": bountyView,
   "./CreateBountyForm": { default: () => null },
 });
 const colabs = load("./colabs/page.tsx", {
   "@/lib/songchainn-site": { SONGCHAINN_HEARTH: "/c/songchainn", SONGCHAINN_SITE: "https://example.com" },
   "@/lib/origin": { canonicalOrigin: () => "https://example.com" },
+  "../pages.css": {},
+  "../words.css": {},
   "next/link": { default: (p: Props) => createElement("a", p) },
 });
 

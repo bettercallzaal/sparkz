@@ -158,12 +158,48 @@ function shortWallet(a: string): string {
   return `${a.slice(0, 6)}...${a.slice(-4)}`;
 }
 
+// The account a session already has. Never makes one, unlike accountForSession.
+async function existingAccount(claims: SessionClaims): Promise<string | null> {
+  if (claims.accountId) return claims.accountId;
+  const byFid = claims.fid ? await ownerOf("farcaster", String(claims.fid)) : null;
+  if (byFid) return byFid;
+  return claims.address ? ownerOf("wallet", claims.address.toLowerCase()) : null;
+}
+
+// Every wallet on the signed-in person's account, lower-cased, oldest first. An account can
+// hold several (Zaal, 31 Dec 2026: "Let me add wallets").
+export async function linkedWallets(claims: SessionClaims): Promise<string[]> {
+  const accountId = await existingAccount(claims);
+  if (!accountId) return [];
+  return (await identitiesOf(accountId)).filter((r) => r.provider === "wallet").map((r) => r.subject);
+}
+
+export type UnlinkResult = { ok: true; account: AccountView } | { ok: false; reason: "not-yours" | "last-way-in" };
+
+// Take a wallet off the signed-in person's own account. The last way to sign in stays, or
+// nobody could ever open the account again.
+export async function unlinkWallet(claims: SessionClaims, address: string): Promise<UnlinkResult> {
+  const subject = address.toLowerCase();
+  const accountId = await existingAccount(claims);
+  const rows = accountId ? await identitiesOf(accountId) : [];
+  if (!accountId || !rows.some((r) => r.provider === "wallet" && r.subject === subject)) {
+    return { ok: false, reason: "not-yours" };
+  }
+  if (rows.length === 1) return { ok: false, reason: "last-way-in" };
+  const { error } = await getServiceClient()
+    .from("account_identities")
+    .delete()
+    .eq("account_id", accountId)
+    .eq("provider", "wallet")
+    .eq("subject", subject);
+  if (error) throw error;
+  return { ok: true, account: await accountView(accountId) };
+}
+
 // The ways the signed-in person can sign in, for the Me page. Empty for a session with no
 // account (a Farcaster or wallet session that never linked anything).
 export async function linkedMethods(claims: SessionClaims): Promise<LinkedMethod[]> {
-  let accountId: string | null = claims.accountId ?? null;
-  if (!accountId && claims.fid) accountId = await ownerOf("farcaster", String(claims.fid));
-  if (!accountId && claims.address) accountId = await ownerOf("wallet", claims.address.toLowerCase());
+  const accountId = await existingAccount(claims);
   if (!accountId) return [];
   const rows = await identitiesOf(accountId);
   return rows.map((r) => ({

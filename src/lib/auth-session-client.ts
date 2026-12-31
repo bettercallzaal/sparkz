@@ -69,6 +69,28 @@ export async function exchangeSiwe(message: string, signature: string): Promise<
   return j.ok ? null : (j.error ?? "Sign-in failed");
 }
 
+// The wallets on the signed-in person's account (/api/auth/wallet), or null when they could
+// not be read, which is not the same as having none.
+type WalletsReply = { ok: boolean; data?: { wallets?: string[] }; error?: string };
+export async function accountWallets(): Promise<string[] | null> {
+  const j = (await call("/api/auth/wallet").catch(() => ({ ok: false }))) as WalletsReply;
+  return j.ok ? (j.data?.wallets ?? []) : null;
+}
+
+// Add or remove one. Returns the new list, or the sentence to show.
+async function changeWallets(method: "POST" | "DELETE", body: object): Promise<string[] | string> {
+  const j = (await call("/api/auth/wallet", {
+    method,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  }).catch(() => ({ ok: false }))) as WalletsReply;
+  if (!j.ok) return j.error ?? "That did not go through. Try again.";
+  sessionChanged();
+  return j.data?.wallets ?? [];
+}
+export const addWallet = (message: string, signature: string) => changeWallets("POST", { message, signature });
+export const removeWallet = (address: string) => changeWallets("DELETE", { address });
+
 // Server-issued nonce for auth-kit's SignInButton (`nonce` prop).
 export async function fetchNonce(): Promise<string> {
   const j = await call("/api/auth/nonce");

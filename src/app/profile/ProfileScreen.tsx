@@ -15,6 +15,7 @@ import OtherSignIn from "@/app/_components/OtherSignIn";
 import FarcasterSignIn from "@/app/_components/FarcasterSignIn";
 import WalletSignIn from "@/app/_components/WalletSignIn";
 import WalletPanel, { WalletPill, type KnownWallet, type WalletRead } from "@/app/_components/WalletPanel";
+import { useAccountWallets } from "@/app/_components/useAccountWallets";
 import WalletProviders from "@/app/admin/empire/providers";
 import SettingsTabs, { type SettingsPane } from "@/app/_components/SettingsTabs";
 import SettingsHero from "@/app/_components/SettingsHero";
@@ -119,13 +120,16 @@ export default function ProfileScreen({ first }: { first: FirstSession }) {
 
   const isReview = serverAddress?.toLowerCase() === REVIEW_ADDRESS;
   const myFid = fid ?? serverFid;
+  // Only a server session can hold wallets, and the App Review one is shared.
+  const canAddWallets = !isReview && (serverFid !== null || serverAddress !== null || serverAccountId !== null);
+  const { wallets: added, setWallets: setAdded } = useAccountWallets(canAddWallets);
 
   // Every wallet that is on this account, and where it came from. The Farcaster ones used to
   // come only from a fresh sign-in, so a reopened page showed no wallet at all and nobody
   // could tell if theirs was connected; the public profile fills that gap.
   const wallets = knownWallets([
     [walletSession && !isReview ? serverAddress : null, "You signed in with this one"],
-    [!walletSession ? serverAddress : null, "On your Sparkz account"],
+    ...added.map((a): [string, string] => [a, "Added by you"]),
     [custody, "Holds your Farcaster account"],
     ...(verifications ?? []).map((v): [string, string] => [v, "Verified on your Farcaster account"]),
     [looked?.address, "Main wallet on your Farcaster profile"],
@@ -224,8 +228,17 @@ export default function ProfileScreen({ first }: { first: FirstSession }) {
       icon: "wallet",
       content: (
         <>
-          <WalletPanel known={wallets} read={walletRead} />
-          {fid ? <HypersnapSigner fid={fid} custody={custody ?? null} /> : null}
+          <WalletPanel
+            known={wallets}
+            read={walletRead}
+            added={added}
+            canAdd={canAddWallets}
+            onChanged={(w) => {
+              setAdded(w);
+              void refreshMe();
+            }}
+          />
+          {myFid ? <HypersnapSigner fid={myFid} custody={custody ?? null} /> : null}
         </>
       ),
     },

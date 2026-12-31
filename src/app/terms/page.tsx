@@ -4,7 +4,7 @@ import { canonicalOrigin } from "@/lib/origin";
 import LawPage from "@/app/_components/LawPage";
 
 const BASE = canonicalOrigin();
-const UPDATED = "25 November 2026";
+const UPDATED = "31 December 2026";
 
 export const metadata: Metadata = {
   title: "Terms of Use - Sparkz",
@@ -28,6 +28,8 @@ const SECTIONS: { heading: string; body: string[] }[] = [
     heading: "Signing in",
     body: [
       "You can sign in with Farcaster or with a wallet. Other sign-in options may come later. You can look around Sparkz without signing in.",
+      "Backing is not anonymous. When you sign in, we know you by your Farcaster account, wallet or Sparkz account, and we record it with what you boost or back.",
+      "Your Farcaster name or your short wallet address then shows on the Hearth and in the live feed, for boosts you already made too, with a link to your public Farcaster profile or wallet page. Your email address never shows.",
       "Keep your wallet and sign-in safe. You are responsible for what is done with your sign-in.",
     ],
   },

@@ -8,6 +8,7 @@ import { isBlockedHearth } from "@/lib/moderation";
 import { ownersWhoBlocked, privateNoStore, unionSets } from "@/lib/blocked-by-owner";
 import { currentHearth } from "@/lib/zao-seed";
 import { cachedPublicRead } from "@/lib/public-cache";
+import { MEMBER, publicBackers } from "@/lib/public-backers";
 import type { Hearth, HearthBacker, MemeReceipt } from "@/lib/supabase/types";
 
 export const dynamic = "force-dynamic";
@@ -24,12 +25,6 @@ export interface ActivityEvent {
 export interface ActivityResponse {
   stats: { sparks: number; backers: number; receipts: number };
   events: ActivityEvent[];
-}
-
-// Show a supporter's handle only if it is a public @handle; email/fid backers are
-// generalized so no PII (or raw identifier) ever reaches the feed.
-function backerLabel(id: string): string {
-  return id.startsWith("@") ? id : "a supporter";
 }
 
 // The rows behind the feed, the same for every viewer, so they are shared (lib/public-cache.ts).
@@ -61,7 +56,9 @@ async function readActivity() {
     .from("meme_receipts")
     .select("id", { count: "exact", head: true });
   if (countErr) throw countErr;
-  return { hearthRows, backerRows, receiptRows, receiptCount };
+  // Names or short wallets, never an email or a raw account id (lib/public-backers.ts).
+  const people = Object.fromEntries(await publicBackers(((backerRows as HearthBacker[]) ?? []).map((b) => b.backer_id)));
+  return { hearthRows, backerRows, receiptRows, receiptCount, people };
 }
 
 // GET /api/activity - a proof-of-life feed: recent sparks, boosts, and receipts
@@ -75,7 +72,7 @@ export async function GET(req: NextRequest) {
     const [blockedByMe, blockedBy] = await Promise.all([blockedOwners(claims), ownersWhoBlocked(claims)]);
     const blocked = unionSets(blockedByMe, blockedBy);
 
-    const { hearthRows, backerRows, receiptRows, receiptCount } = await cachedPublicRead("activity", readActivity);
+    const { hearthRows, backerRows, receiptRows, receiptCount, people } = await cachedPublicRead("activity", readActivity);
     // Hearths owned by someone the viewer blocked are left out (migration 0009).
     const hearths = (
       (hearthRows as Pick<Hearth, "id" | "name" | "slug" | "created_at" | "owner_fid" | "owner_wallet">[]) ?? []
@@ -92,7 +89,7 @@ export async function GET(req: NextRequest) {
         kind: "boost",
         slug: c.slug,
         hearth: c.name,
-        label: `${backerLabel(b.backer_id)} backed ${c.name}`,
+        label: `${people[b.backer_id]?.label ?? MEMBER} backed ${c.name}`,
         at: b.created_at,
       });
     }

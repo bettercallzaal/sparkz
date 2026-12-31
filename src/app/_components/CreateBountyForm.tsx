@@ -130,7 +130,7 @@ function Inner({ hearthId }: { hearthId: string }) {
   async function link(hash: string) {
     setBusy("save");
     setError(null);
-    setNote("Sent. Waiting for Base to confirm...");
+    setNote("Sent. Waiting for it to be confirmed...");
     try {
       await reader!.waitForTransactionReceipt({ hash: hash as `0x${string}` });
       const res = await fetch("/api/hearth-bounties", {
@@ -149,7 +149,7 @@ function Inner({ hearthId }: { hearthId: string }) {
           setError(`Sparkz could not link ${hash}: ${json.error}`);
           return;
         }
-        setError(`The bounty is on Base (${hash}) but Sparkz could not link it: ${json.error ?? "try again"}. Use Retry linking; it will not send again.`);
+        setError(`The bounty is posted (${hash}) but Sparkz could not link it: ${json.error ?? "try again"}. Use Retry linking; it will not send again.`);
         return;
       }
       setNote("Bounty posted and linked to this Hearth.");
@@ -239,7 +239,7 @@ function Inner({ hearthId }: { hearthId: string }) {
         {usdText && <span className="mt-1 block text-xs text-muted">{usdText} at the current price. Display only; the reward sent is the ETH amount.</span>}
       </label>
       <p className="text-xs text-muted">
-        Your own wallet signs this and pays the reward plus gas. Use a regular wallet, not a smart-contract wallet.
+        Your own Ethereum wallet confirms this and pays the reward plus a network fee. Use a regular wallet, not a smart-contract wallet.
         poidh takes 2.5% when a claim is accepted. Sparkz never holds the funds.
       </p>
       {note && <p className="text-xs text-accent">{note}</p>}
@@ -281,6 +281,6 @@ function friendly(e: unknown): string {
   if (/User rejected|denied/i.test(m)) return "You cancelled in your wallet.";
   if (/ContractsCannotCreateBounties/.test(m)) return "poidh refuses smart-contract wallets. Use a regular wallet.";
   if (/MinimumBountyNotMet/.test(m)) return "The reward is below the poidh minimum.";
-  if (/insufficient funds/i.test(m)) return "Not enough ETH on Base for the reward plus gas.";
+  if (/insufficient funds/i.test(m)) return "Not enough ETH on Base for the reward plus the network fee.";
   return "That did not go through. Nothing is posted unless your wallet confirms it.";
 }

@@ -20,7 +20,7 @@ export default function BountyView({ bounty, txHash }: { bounty: ChainBounty | n
   if (!bounty) {
     return (
       <li className="card-solid p-4 text-sm text-muted">
-        The live state of this bounty could not be read from Base right now.{" "}
+        The live details of this bounty could not be loaded right now.{" "}
         <a className="text-accent hover:underline" href={basescan(`tx/${txHash}`)} target="_blank" rel="noreferrer">
           View the transaction
         </a>

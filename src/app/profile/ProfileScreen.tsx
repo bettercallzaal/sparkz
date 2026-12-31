@@ -129,7 +129,7 @@ export default function ProfileScreen({ first }: { first: FirstSession }) {
   // could tell if theirs was connected; the public profile fills that gap.
   const wallets = knownWallets([
     [walletSession && !isReview ? serverAddress : null, "You signed in with this one"],
-    ...added.map((a): [string, string] => [a, "On your Sparkz account"]),
+    ...added.map((a): [string, string] => [a, "Added by you"]),
     [custody, "Holds your Farcaster account"],
     ...(verifications ?? []).map((v): [string, string] => [v, "Verified on your Farcaster account"]),
     [looked?.address, "Main wallet on your Farcaster profile"],

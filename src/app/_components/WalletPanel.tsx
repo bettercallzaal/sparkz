@@ -118,7 +118,7 @@ export default function WalletPanel({ known, read, added, canAdd, onChanged }: {
               <li key={k.address}>
                 <span className="min-w-0 flex-1">
                   <span className="block font-mono text-base">{short(k.address)}</span>
-                  <span className="block text-[15px] text-muted">{k.from}</span>
+                  {removing !== k.address && <span className="block text-[15px] text-muted">{k.from}</span>}
                 </span>
                 {removing === k.address ? (
                   <>

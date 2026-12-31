@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { retryDelayMs } from "@/lib/play-queue";
+import { bufferedTo, shouldReconnect, timeToLoadNext } from "@/lib/song-ahead";
 import { heardStep, PLAY_COUNTS_AFTER_SECONDS, PLAY_REPORT_URL } from "@/lib/song-audio";
 
 // One audio element for the site (SongPlayer.tsx), played by Sparkz itself, so one tap on a cover starts the
@@ -73,17 +74,28 @@ const STUCK_MS = 45_000;
  * is whether any of it played.
  * `mayReport` says whether a play still counts for SONGCHAINN (REPORT_LIMIT, play-queue.ts).
  * `onCounted` is told when SONGCHAINN accepted a play of that song.
+ * `coming` names the song that will follow, so its file is downloaded before it is needed.
  */
 export function useSongAudio(
   upNext: (id: string, failed: boolean, heard: boolean) => UpNext | null,
   mayReport: () => boolean,
   onCounted: (id: string) => void,
+  coming: (id: string) => UpNext | null,
 ): SongAudio {
   const counts = useRef(mayReport);
   const counted = useRef(onCounted);
+  const follows = useRef(coming);
   const misses = useRef(0);
   const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const movedAt = useRef(0);
+  // The next song's file, whole and in memory, so it starts at once even with no signal.
+  const ahead = useRef<{ src: string; url: string | null; stop: AbortController; failedAt: number } | null>(null);
+  const playingBlob = useRef<string | null>(null);
+  // The current song's own address, and how its download is going.
+  const source = useRef("");
+  const got = useRef({ to: 0, at: 0, tries: 0 });
+  // The browser refused to start a song on its own: tried again once the page is looked at.
+  const blocked = useRef(false);
   const finished = useRef<((id: string, failed: boolean, heard: boolean) => void) | null>(null);
   const el = useRef<HTMLAudioElement | null>(null);
   const listened = useRef({ last: 0, total: 0, sent: false });
@@ -96,6 +108,41 @@ export function useSongAudio(
   const [volumeWorks, setVolumeWorks] = useState(false);
   const vol = useRef(1);
   const current = useRef<string | null>(null);
+
+  const start = useCallback((a: HTMLAudioElement) => {
+    blocked.current = false;
+    a.play().catch((e: unknown) => {
+      // A newer song took over, which is not a refusal.
+      if (e instanceof DOMException && e.name === "AbortError") return;
+      blocked.current = e instanceof DOMException && e.name === "NotAllowedError";
+      setPaused(true);
+    });
+  }, []);
+
+  const dropAhead = useCallback(() => {
+    const x = ahead.current;
+    ahead.current = null;
+    x?.stop.abort();
+    if (x?.url) URL.revokeObjectURL(x.url);
+  }, []);
+
+  const loadAhead = useCallback(() => {
+    const n = current.current ? follows.current(current.current) : null;
+    if (!n || n.id === current.current) return;
+    const had = ahead.current;
+    if (had?.src === n.src && (!had.failedAt || Date.now() - had.failedAt < 15_000)) return;
+    dropAhead();
+    const mine = { src: n.src, url: null as string | null, stop: new AbortController(), failedAt: 0 };
+    ahead.current = mine;
+    fetch(n.src, { signal: mine.stop.signal })
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+      .then((b) => {
+        if (ahead.current === mine) mine.url = URL.createObjectURL(b);
+      })
+      .catch(() => {
+        mine.failedAt = Date.now();
+      });
+  }, [dropAhead]);
 
   // The song will not play: say so, wait a little (longer each time in a row), then move on.
   const missed = useCallback(() => {
@@ -131,6 +178,7 @@ export function useSongAudio(
     a.addEventListener("timeupdate", () => {
       movedAt.current = Date.now();
       setTime(a.currentTime);
+      if (!a.paused && timeToLoadNext(a.currentTime, a.duration, bufferedTo(a.buffered, a.currentTime))) loadAhead();
       const h = listened.current;
       h.total += heardStep(h.last, a.currentTime);
       h.last = a.currentTime;
@@ -152,14 +200,14 @@ export function useSongAudio(
     });
     el.current = a;
     return a;
-  }, [missed]);
+  }, [missed, loadAhead]);
 
   const toggle = useCallback(
     (songId: string, src: string) => {
       const a = audio();
       clearTimeout(retry.current);
       if (current.current === songId) {
-        if (a.paused) void a.play().catch(() => setPaused(true));
+        if (a.paused) start(a);
         else a.pause();
         return;
       }
@@ -170,10 +218,18 @@ export function useSongAudio(
       setDuration(0);
       setError(false);
       movedAt.current = Date.now();
-      a.src = src;
-      void a.play().catch(() => setPaused(true));
+      const ready = ahead.current?.src === src ? ahead.current.url : null;
+      const before = playingBlob.current;
+      playingBlob.current = ready;
+      if (ready) ahead.current = null;
+      else dropAhead();
+      source.current = src;
+      got.current = { to: 0, at: Date.now(), tries: 0 };
+      a.src = ready ?? src;
+      start(a);
+      if (before) URL.revokeObjectURL(before);
     },
-    [audio],
+    [audio, start, dropAhead],
   );
 
   useEffect(() => {
@@ -186,13 +242,26 @@ export function useSongAudio(
     };
     counts.current = mayReport;
     counted.current = onCounted;
+    follows.current = coming;
   });
 
   useEffect(() => {
     const t = setInterval(() => {
       const a = el.current;
       if (!a || a.paused || a.error || !current.current) return;
-      if (Date.now() - movedAt.current < STUCK_MS) return;
+      const now = Date.now();
+      const to = bufferedTo(a.buffered, a.currentTime);
+      if (to > got.current.to) got.current = { ...got.current, to, at: now };
+      if (shouldReconnect(now - movedAt.current, now - got.current.at, got.current.tries)) {
+        // Ask again from where it stopped. movedAt is left alone, so STUCK_MS still ends the wait.
+        const at = a.currentTime;
+        got.current = { to: 0, at: now, tries: got.current.tries + 1 };
+        a.src = playingBlob.current ?? source.current;
+        if (at > 0) a.addEventListener("loadedmetadata", () => { a.currentTime = at; }, { once: true });
+        start(a);
+        return;
+      }
+      if (now - movedAt.current < STUCK_MS) return;
       movedAt.current = Date.now();
       missed();
     }, 5000);
@@ -200,7 +269,19 @@ export function useSongAudio(
       clearInterval(t);
       clearTimeout(retry.current);
     };
-  }, [missed]);
+  }, [missed, start]);
+
+  useEffect(() => {
+    const again = () => {
+      const a = el.current;
+      if (blocked.current && a?.paused && current.current && !document.hidden) start(a);
+    };
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      document.removeEventListener("visibilitychange", again);
+      dropAhead();
+    };
+  }, [start, dropAhead]);
 
   const seek = useCallback((t: number) => {
     const a = el.current;
@@ -213,8 +294,10 @@ export function useSongAudio(
     clearTimeout(retry.current);
     el.current?.pause();
     current.current = null;
+    blocked.current = false;
+    dropAhead();
     setId(null);
-  }, []);
+  }, [dropAhead]);
 
   // Sparkz's own song stops when another player is opened, so only one is heard.
   useEffect(() => {

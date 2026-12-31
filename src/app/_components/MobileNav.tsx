@@ -7,7 +7,7 @@ import { FEEDBACK_URL } from "./feedback-url";
 
 const LINKS = [
   { href: "/explore", label: "Explore" },
-  { href: "/explore?music=1", label: "Listen" },
+  { href: "/listen", label: "Listen" },
   { href: "/demo", label: "How it works" },
 ];
 

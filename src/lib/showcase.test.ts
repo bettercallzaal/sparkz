@@ -80,7 +80,7 @@ test("Home shows the musicians in their one strip, and never round the fire", ()
   const page = readFileSync(join(process.cwd(), "src", "app", "page.tsx"), "utf8");
   const strip = page.slice(page.indexOf('<section className="faces"'), page.indexOf('<div className="home-more">'));
   assert.match(strip, /Artists with a Hearth/);
-  assert.match(strip, /href="\/explore\?music=1"[\s\S]*Listen/);
+  assert.match(strip, /href="\/listen"[\s\S]*Listen/);
   assert.match(strip, /<FaceList artists=\{artists\} \/>/);
   assert.match(page, /const artists: Seat\[\] = lit\.map\(/);
   assert.match(page, /href=\{`\/c\/\$\{a\.slug\}`\}/);

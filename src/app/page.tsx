@@ -143,7 +143,7 @@ export default async function Home() {
                 <h2 id="faces-heading">Artists with a Hearth</h2>
                 <p>Their songs play right here on Sparkz.</p>
               </div>
-              <Link href="/explore?music=1" className="btn-spark inline-flex items-center">
+              <Link href="/listen" className="btn-spark inline-flex items-center">
                 Listen
               </Link>
             </div>

@@ -19,7 +19,7 @@ import { APP_TABS, tabFor } from "@/lib/app-tabs";
 // Decide that after seeing this build on a phone.
 
 // The tab list lives in lib/app-tabs.ts, shared with the HTML TabBar so the two bars
-// always match: Home, My Hearths, My Sparkz, Me. Explore and Hearth pages sit under
+// always match: Home, My Hearths, Listen, My Sparkz, Me. Explore and Hearth pages sit under
 // Home, so Home stays selected there.
 const TABS = APP_TABS;
 
@@ -44,7 +44,7 @@ async function syncRoute(pathname: string) {
     })),
     selectedId: tabFor(pathname).id,
   });
-  const refreshable = pathname === "/" || pathname.startsWith("/explore");
+  const refreshable = pathname === "/" || pathname === "/listen" || pathname.startsWith("/explore");
   await NativeNavigation.setPullToRefresh({ enabled: refreshable });
 }
 

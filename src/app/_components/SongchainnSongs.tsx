@@ -7,6 +7,7 @@ import Flame from "./Flame";
 import PulseInfo from "./PulseInfo";
 import SparkCount from "./SparkCount";
 import { BACKED_KEY, currentBackerIds, onSessionChange, sessionStamp } from "@/lib/auth-session-client";
+import { songPageOf } from "@/lib/playlists";
 import { SONGCHAINN_HEARTH } from "@/lib/songchainn-site";
 import { useSongPlayer } from "./SongPlayer";
 import { clock, type SongAudio } from "./useSongAudio";
@@ -41,8 +42,8 @@ export interface SongRow {
   hearthHref?: string | null;
 }
 
-/** Where a song's name leads: the artist's Hearth, or SONGCHAINN's when theirs is not open. */
-export const songHref = (s: SongRow) => s.hearthHref ?? SONGCHAINN_HEARTH;
+/** Where a song's name leads: its own page, or a Hearth when it has none (Zaal, 31 Dec 2026: "every song needs a proper link"). */
+export const songHref = (s: SongRow) => songPageOf(s) ?? s.hearthHref ?? SONGCHAINN_HEARTH;
 
 type BackState = "idle" | "busy" | "done" | "signin" | "error";
 

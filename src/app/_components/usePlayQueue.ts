@@ -63,6 +63,8 @@ export function usePlayQueue() {
   // The list the song was tapped in, and every Hearth song after it.
   const tapped = useRef<SongRow[]>([]);
   const everyHearth = useRef<SongRow[]>([]);
+  // True on a playlist: only its own songs play, round and round, never the rest of Sparkz.
+  const only = useRef(false);
   const queue = useRef<SongRow[]>([]);
   const played = useRef(new Set<string>());
   // The songs heard, in order, for Previous.
@@ -75,7 +77,7 @@ export function usePlayQueue() {
   const { shuffle, repeatOne } = useSyncExternalStore(subscribe, readPrefs, () => DEFAULT_PREFS);
 
   const line = () => {
-    queue.current = buildQueue(tapped.current, everyHearth.current);
+    queue.current = buildQueue(tapped.current, only.current ? [] : everyHearth.current);
   };
   // Read on the first tap and again at each new run, so a stream left on for hours picks up
   // new songs. A failed read keeps the songs it already has.
@@ -120,11 +122,18 @@ export function usePlayQueue() {
     },
   );
 
-  /** A tap on a song: play or pause it, and line up what follows. */
-  const tap = (s: SongRow, list: SongRow[]) => {
+  /** A tap on a song: play or pause it, and line up what follows. `listOnly`: a playlist. */
+  const tap = (s: SongRow, list: SongRow[], listOnly = false) => {
     if (!s.audioUrl) return;
     autoCount.current = 0;
+    if (player.id === s.id && only.current !== listOnly) {
+      // The same song, tapped on a page that lines up different songs after it.
+      only.current = listOnly;
+      tapped.current = list;
+      line();
+    }
     if (player.id !== s.id) {
+      only.current = listOnly;
       tapped.current = list.filter((x) => x.id === s.id || x.hearthHref !== null);
       line();
       played.current = new Set([s.id]);

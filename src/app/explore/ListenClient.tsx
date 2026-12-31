@@ -100,7 +100,7 @@ function SongCard({ song, playing, sounding, onPlay }: { song: SongRow; playing:
           )}
         </span>
       </button>
-      <p className="mt-2 truncate text-sm font-medium">{song.title}</p>
+      <p className="mt-2 truncate text-sm font-medium"><Link href={songHref(song)} className="hover:text-accent">{song.title}</Link></p>
       <p className="truncate text-xs text-muted">
         {song.hearthHref ? <Link href={song.hearthHref} className="hover:text-foreground">{song.artist}</Link> : song.artist}
       </p>

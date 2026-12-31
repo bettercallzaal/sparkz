@@ -20,12 +20,14 @@ const TIMEOUT_MS = 4000;
 
 const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{0,79}$/);
 const count = z.number().int().nonnegative().catch(0);
-// A picture that is not https (or not a string at all) is dropped, never shown.
+// A picture that is not https (or not a string at all) is dropped, never shown. An apostrophe
+// is legal in a web address and some covers have one ("don't.jpg"), so it is written as %27:
+// the picture shows, and it still cannot end a quoted url('...') early.
 const picture = z
   .string()
   .max(1000)
   .nullish()
-  .transform((u) => (typeof u === "string" && /^https:\/\/[^\s"'<>]+$/.test(u) ? u : null))
+  .transform((u) => (typeof u === "string" && /^https:\/\/[^\s"<>]+$/.test(u) ? u.replaceAll("'", "%27") : null))
   .catch(null);
 const text = (max: number) => z.string().trim().max(max);
 

@@ -53,6 +53,12 @@ test("reads every artist's profile", async () => {
   assert.equal(artistForHearth("nobody", artists), null);
 });
 
+test("a cover with an apostrophe in its name is shown, with the apostrophe made safe", async () => {
+  const artists = await loadScArtists(answer({ artists: [{ ...artist, cover: "https://x.test/style'up.png", image: 'https://x.test/a"b.png' }] }));
+  assert.equal(artists?.[0].cover, "https://x.test/style%27up.png");
+  assert.equal(artists?.[0].image, null);
+});
+
 test("a picture that is not https is dropped, never shown", async () => {
   const artists = await loadScArtists(answer({ artists: [{ ...artist, image: "javascript:alert(1)", cover: "http://x.test/c.png" }] }));
   assert.equal(artists?.[0].image, null);

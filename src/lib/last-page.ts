@@ -23,7 +23,7 @@ const ALLOWED: readonly RegExp[] = [
   new RegExp(`^/t/${SLUG}$`),
   new RegExp(`^/blog(/${SLUG})?$`),
   /^\/explore$/,
-  /^\/listen$/,
+  new RegExp(`^/listen(/${SLUG}){0,2}$`),
   /^\/my-hearths$/,
   /^\/my-sparkz$/,
   /^\/hearths$/,

@@ -19,13 +19,15 @@ function fakeClient(onChainId: bigint) {
           return 0n;
         case "bountyVotingTracker":
           return [0n, 0n, 0n];
-        case "getClaimsByBountyId":
-          return [];
         case "getParticipantsPaged":
           return [[ISSUER], [2_000_000_000_000_000n]];
         default:
           throw new Error(`unexpected read ${functionName}`);
       }
+    },
+    // No claims: every bountyClaims index is past the end.
+    async multicall({ contracts }: { contracts: unknown[] }) {
+      return contracts.map(() => ({ status: "failure", error: new Error("out of bounds") }));
     },
   };
 }

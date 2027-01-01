@@ -1,5 +1,6 @@
 import { loadBountiesTab, type HearthBountyView } from "@/lib/poidh/hearth-bounties";
 import type { ChainBounty } from "@/lib/poidh/client";
+import { CLAIMS_CAP } from "@/lib/poidh/abi";
 import { readClosing, readEntry, readRules, timeLeft } from "@/lib/poidh/entry-text";
 import { formatEth } from "@/lib/poidh/vote-state";
 import "../bounties.css";
@@ -14,7 +15,7 @@ const plainTitle = (name: string) => {
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
 const entryCount = (b: ChainBounty) =>
-  b.claims.length === 0 ? "No entries yet" : `${b.claims.length >= 10 ? "10+" : b.claims.length} ${b.claims.length === 1 ? "entry" : "entries"} in`;
+  b.claims.length === 0 ? "No entries yet" : `${b.claims.length >= CLAIMS_CAP ? `${CLAIMS_CAP}+` : b.claims.length} ${b.claims.length === 1 ? "entry" : "entries"} in`;
 
 function stateLine(b: ChainBounty, now: number): string {
   if (b.state.status === "voting") return "Vote in progress";

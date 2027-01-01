@@ -6,6 +6,7 @@
 
 import { z } from "zod";
 import type { MySpark, MySparkKind } from "@/lib/my-sparkz";
+import { CLAIMS_CAP } from "@/lib/poidh/abi";
 
 export const MY_SPARKZ_FILTERS = [
   { value: "all", label: "All" },
@@ -145,8 +146,8 @@ export function rowDetail(r: MySpark): string {
     if (r.bounty.state === "unknown") return "Status not readable right now";
     const state = r.bounty.state === "open" ? "Open" : "Closed";
     const n = r.bounty.claims ?? 0;
-    // The contract returns at most 10 claims per page (lib/poidh/client.ts).
-    const claims = n >= 10 ? "10+ claims" : `${n} claim${n === 1 ? "" : "s"}`;
+    // Every claim is read, up to CLAIMS_CAP (lib/poidh/client.ts).
+    const claims = n >= CLAIMS_CAP ? `${CLAIMS_CAP}+ claims` : `${n} claim${n === 1 ? "" : "s"}`;
     return `${state}, ${claims}`;
   }
   if (r.kind === "boost") {

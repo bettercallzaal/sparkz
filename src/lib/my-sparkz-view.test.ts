@@ -106,8 +106,11 @@ describe("row detail and next action", () => {
     const closedNone: MySpark = { ...ROWS[1], bounty: { state: "closed", claims: 0, poidhId: "1028", url: "https://poidh.xyz/base/bounty/1028" } };
     assert.equal(rowDetail(closedNone), "Closed, 0 claims");
     assert.equal(nextAction(closedNone).label, "View on poidh");
-    const many: MySpark = { ...ROWS[1], bounty: { state: "open", claims: 10, poidhId: "1028", url: "https://poidh.xyz/base/bounty/1028" } };
-    assert.equal(rowDetail(many), "Open, 10+ claims");
+    // Every claim is read now, so a count past 10 is shown as it is, not as "10+".
+    const many: MySpark = { ...ROWS[1], bounty: { state: "open", claims: 62, poidhId: "1028", url: "https://poidh.xyz/base/bounty/1028" } };
+    assert.equal(rowDetail(many), "Open, 62 claims");
+    const capped: MySpark = { ...ROWS[1], bounty: { state: "open", claims: 500, poidhId: "1028", url: "https://poidh.xyz/base/bounty/1028" } };
+    assert.equal(rowDetail(capped), "Open, 500+ claims");
   });
 
   test("red control: an unread bounty never says open", () => {

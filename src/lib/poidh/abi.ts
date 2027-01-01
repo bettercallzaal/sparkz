@@ -27,13 +27,22 @@ export function poidhBountyUrl(onChainId: bigint | number | string): string {
   return `${POIDH_SITE}/base/bounty/${poidhUrlId(onChainId)}`;
 }
 
+// The most claims Sparkz reads for one bounty: a stop for a runaway bounty. At it, the UI
+// says "500+". Here, not in client.ts, so pages can import it without pulling in viem.
+export const CLAIMS_CAP = 500;
+
 export const poidhAbi = [
   // reads
   "function MIN_BOUNTY_AMOUNT() view returns (uint256)",
   "function MIN_CONTRIBUTION() view returns (uint256)",
   "function bounties(uint256) view returns (uint256 id, address issuer, string name, string description, uint256 amount, address claimer, uint256 createdAt, uint256 claimId)",
   "function getBountiesLength() view returns (uint256)",
-  "function getClaimsByBountyId(uint256 bountyId, uint256 offset) view returns ((uint256 id, address issuer, uint256 bountyId, address bountyIssuer, string name, string description, uint256 createdAt, bool accepted)[])",
+  // A bounty's claim ids, one index at a time, and one claim by id. Together they reach
+  // every claim. The contract's getClaimsByBountyId only ever returns the newest 10 and
+  // its offset does not page (PoidhV3.sol lines 804 to 817; poidh-app SKILL.md, "Known
+  // poidh v3 Pagination Bug"), so Sparkz does not use it.
+  "function bountyClaims(uint256 bountyId, uint256 index) view returns (uint256 claimId)",
+  "function claims(uint256 claimId) view returns (uint256 id, address issuer, uint256 bountyId, address bountyIssuer, string name, string description, uint256 createdAt, bool accepted)",
   "function getParticipantsPaged(uint256 bountyId, uint256 offset, uint256 limit) view returns (address[] addrs, uint256[] amts)",
   "function bountyCurrentVotingClaim(uint256) view returns (uint256)",
   "function bountyVotingTracker(uint256) view returns (uint256 yes, uint256 no, uint256 deadline)",

@@ -1,5 +1,5 @@
 import { formatEth, type BountyStatus } from "@/lib/poidh/vote-state";
-import { POIDH_SITE } from "@/lib/poidh/abi";
+import { POIDH_SITE, CLAIMS_CAP } from "@/lib/poidh/abi";
 import type { ChainBounty } from "@/lib/poidh/client";
 
 // One poidh bounty, everything read from Base: text, funding, funders, claims, vote state.
@@ -44,7 +44,7 @@ export default function BountyView({ bounty, txHash }: { bounty: ChainBounty | n
           {bounty.participants.length >= 150 ? "150+" : bounty.participants.length} funder{bounty.participants.length === 1 ? "" : "s"}
         </span>
         <span>
-          {bounty.claims.length >= 10 ? "10+" : bounty.claims.length} claim{bounty.claims.length === 1 ? "" : "s"}
+          {bounty.claims.length >= CLAIMS_CAP ? `${CLAIMS_CAP}+` : bounty.claims.length} claim{bounty.claims.length === 1 ? "" : "s"}
         </span>
         <span>
           Posted by{" "}

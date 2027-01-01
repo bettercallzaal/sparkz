@@ -126,10 +126,11 @@ function sourceWords(path: string): string {
 
 const bountyView = load("./_components/BountyView.tsx", {
   "@/lib/poidh/vote-state": { formatEth: String },
-  "@/lib/poidh/abi": { POIDH_SITE: "https://poidh.xyz" },
+  "@/lib/poidh/abi": { POIDH_SITE: "https://poidh.xyz", CLAIMS_CAP: 500 },
 });
 const bountiesTab = load("./_components/HearthBountiesTab.tsx", {
   "@/lib/poidh/hearth-bounties": { loadBountiesTab: async () => ({ enabled: true, items: [] }) },
+  "@/lib/poidh/abi": { CLAIMS_CAP: 500 },
   "@/lib/poidh/entry-text": entryText,
   "@/lib/poidh/vote-state": { formatEth: String },
   "../bounties.css": {},

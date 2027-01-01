@@ -55,16 +55,21 @@ const fakeBase = {
         return 0n;
       case "bountyVotingTracker":
         return [0n, 0n, 0n];
-      case "getClaimsByBountyId":
-        return [
-          { id: 1n, issuer: "0x2222222222222222222222222222222222222222", bountyId: 7n, bountyIssuer: ISSUER, name: "done", description: "", createdAt: 1n, accepted: false },
-          { id: 0n, issuer: ZERO, bountyId: 0n, bountyIssuer: ZERO, name: "", description: "", createdAt: 0n, accepted: false },
-        ];
       case "getParticipantsPaged":
         return [[ISSUER], [1n]];
       default:
         throw new Error(`unexpected read ${functionName}`);
     }
+  },
+  // One claim (id 1) on the bounty: bountyClaims index 0 exists, every later index is past the end.
+  async multicall({ contracts, allowFailure }: { contracts: { functionName: string; args: readonly bigint[] }[]; allowFailure: boolean }) {
+    return contracts.map((c) => {
+      if (c.functionName === "bountyClaims") {
+        return c.args[1] === 0n ? { status: "success", result: 1n } : { status: "failure", error: new Error("out of bounds") };
+      }
+      const row = [1n, "0x2222222222222222222222222222222222222222", 7n, ISSUER, "done", "", 1n, false];
+      return allowFailure ? { status: "success", result: row } : row;
+    });
   },
 };
 

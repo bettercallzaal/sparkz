@@ -1,6 +1,6 @@
 import { createPublicClient, http, parseAbi } from "viem";
 import { base } from "viem/chains";
-import { poidhAbi, POIDH_CONTRACT_ADDRESS, poidhBountyUrl } from "./abi";
+import { poidhAbi, POIDH_CONTRACT_ADDRESS, poidhBountyUrl, CLAIMS_CAP } from "./abi";
 import { bountyState, type BountyState } from "./vote-state";
 
 // Read-only Base client. No private key exists anywhere in this module or this app: every
@@ -33,8 +33,55 @@ export type ChainBounty = {
 
 const addr = POIDH_CONTRACT_ADDRESS;
 
-// Everything about ONE bounty, read from Base. Claims and participants are capped at the
-// contract's own page size (10 claims, 150 participants) - enough for v1.
+// Every claim on one bounty, newest first, in two kinds of batched read.
+//
+// There is no length getter, so the ids are found by asking for indexes 0, 1, 2, ... until
+// one is past the end. The indexes are asked for through Multicall3, many per call. That
+// matters for more than speed: inside one multicall that itself succeeded, a failed index
+// is the contract reverting (past the end), not the RPC failing. A plain per-index read
+// cannot tell those apart, and a rate limit read as "the end" would silently drop claims.
+// If the multicall call itself fails, this throws and the bounty shows as not loaded.
+const INDEX_BATCH = 100;
+const CLAIM_BATCH = 50; // claim text can be long; keep each call's answer a sane size
+
+async function readAllClaims(bountyId: bigint, client: PublicClient): Promise<ChainClaim[]> {
+  const ids: bigint[] = [];
+  for (let start = 0; start < CLAIMS_CAP; start += INDEX_BATCH) {
+    const results = await client.multicall({
+      allowFailure: true,
+      contracts: Array.from({ length: INDEX_BATCH }, (_, i) => ({
+        address: addr, abi, functionName: "bountyClaims" as const, args: [bountyId, BigInt(start + i)] as const,
+      })),
+    });
+    const end = results.findIndex((r) => r.status !== "success");
+    const found = end === -1 ? results : results.slice(0, end);
+    // Past the end, every later index must fail too. A success after a failure means the
+    // answer cannot be trusted as a list.
+    if (end !== -1 && results.slice(end).some((r) => r.status === "success")) {
+      throw new Error(`poidh bountyClaims(${bountyId}) answered out of order`);
+    }
+    for (const r of found) ids.push(r.result as bigint);
+    if (end !== -1) break;
+  }
+  const claims: ChainClaim[] = [];
+  for (let start = 0; start < ids.length; start += CLAIM_BATCH) {
+    // allowFailure false: a claim whose id the contract just gave us must be readable.
+    const rows = await client.multicall({
+      allowFailure: false,
+      contracts: ids.slice(start, start + CLAIM_BATCH).map((id) => ({
+        address: addr, abi, functionName: "claims" as const, args: [id] as const,
+      })),
+    });
+    for (const row of rows) {
+      const c = row as readonly [bigint, string, bigint, string, string, string, bigint, boolean];
+      claims.push({ id: c[0].toString(), issuer: c[1].toLowerCase(), name: c[4], description: c[5], createdAt: Number(c[6]), accepted: c[7] });
+    }
+  }
+  return claims.reverse(); // index order is oldest first; show newest first, as before
+}
+
+// Everything about ONE bounty, read from Base. Claims are all of them (up to CLAIMS_CAP);
+// participants are capped at 150.
 async function readBountyUncached(id: bigint, client: PublicClient): Promise<ChainBounty | null> {
   const length = (await client.readContract({ address: addr, abi, functionName: "getBountiesLength" })) as bigint;
   if (id >= length) return null;
@@ -42,7 +89,7 @@ async function readBountyUncached(id: bigint, client: PublicClient): Promise<Cha
     client.readContract({ address: addr, abi, functionName: "bounties", args: [id] }),
     client.readContract({ address: addr, abi, functionName: "bountyCurrentVotingClaim", args: [id] }),
     client.readContract({ address: addr, abi, functionName: "bountyVotingTracker", args: [id] }),
-    client.readContract({ address: addr, abi, functionName: "getClaimsByBountyId", args: [id, 0n] }),
+    readAllClaims(id, client),
     client.readContract({ address: addr, abi, functionName: "getParticipantsPaged", args: [id, 0n, 150n] }),
   ]);
   const bt = b as readonly [bigint, string, string, string, bigint, string, bigint, bigint];
@@ -56,10 +103,7 @@ async function readBountyUncached(id: bigint, client: PublicClient): Promise<Cha
   return {
     id: bt[0].toString(), issuer: bt[1].toLowerCase(), name: bt[2], description: bt[3],
     amountWei: bt[4].toString(), claimer: bt[5].toLowerCase(), createdAt: Number(bt[6]), state,
-    // getClaimsByBountyId pads to 10 slots with empty structs (issuer 0x0): drop those.
-    claims: (claims as readonly { id: bigint; issuer: string; name: string; description: string; createdAt: bigint; accepted: boolean }[])
-      .filter((c) => c.issuer !== "0x0000000000000000000000000000000000000000")
-      .map((c) => ({ id: c.id.toString(), issuer: c.issuer.toLowerCase(), name: c.name, description: c.description, createdAt: Number(c.createdAt), accepted: c.accepted })),
+    claims,
     participants: addrs.map((a, i) => ({ address: a.toLowerCase(), amountWei: amts[i].toString() })),
     // The poidh.xyz page id is NOT the on-chain id (see POIDH_BASE_LAST_PRE_V3_BOUNTY).
     url: poidhBountyUrl(id),

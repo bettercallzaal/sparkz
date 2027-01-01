@@ -2,8 +2,8 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { forbidCrossSite, ok, serverError, tooManyRequests, zodError } from "@/lib/http";
-import { memoryLimitHit, SIGN_IN_LIMIT, SIGN_IN_WINDOW_MS } from "@/lib/memory-limit";
-import { clientIpHash } from "@/lib/rate-limit";
+import { SIGN_IN_LIMIT, SIGN_IN_WINDOW_MS } from "@/lib/memory-limit";
+import { clientIpHash, durableLimitHit } from "@/lib/rate-limit";
 import { providerEnabled } from "@/lib/sign-in-providers";
 import { emailHash, newCode, normalizeEmail, sendCodeEmail, storeCode } from "@/lib/email-code";
 import { SIGN_IN_NOT_CONFIGURED } from "@/lib/account-sign-in";
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
     if (!providerEnabled("email")) {
       return NextResponse.json({ ok: false, error: "Not found" }, { status: 404 });
     }
-    if (memoryLimitHit(`auth:${clientIpHash(req)}`, SIGN_IN_LIMIT, SIGN_IN_WINDOW_MS)) {
+    if (await durableLimitHit(`email-start-ip:${clientIpHash(req)}`, SIGN_IN_LIMIT, SIGN_IN_WINDOW_MS)) {
       return tooManyRequests("Too many sign-in attempts. Wait a few minutes and try again.");
     }
 
@@ -38,8 +38,12 @@ export async function POST(req: NextRequest) {
     if (!perAddress) {
       return NextResponse.json({ ok: false, error: SIGN_IN_NOT_CONFIGURED }, { status: 503 });
     }
-    if (memoryLimitHit(`email-code:${perAddress}`, EMAIL_SEND_LIMIT, SIGN_IN_WINDOW_MS)) {
-      return tooManyRequests("Too many codes for this email. Wait a few minutes and try again.");
+    if (await durableLimitHit(`email-code:${perAddress}`, EMAIL_SEND_LIMIT, SIGN_IN_WINDOW_MS)) {
+      // enterCode: codes already went to this address, so the page keeps the place to type one.
+      return NextResponse.json(
+        { ok: false, error: "Too many codes for this email. Wait a few minutes and try again.", enterCode: true },
+        { status: 429 },
+      );
     }
 
     const code = newCode();

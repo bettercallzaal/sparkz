@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
 import { resetMemoryLimits } from "@/lib/memory-limit";
 import { CANONICAL_URL } from "@/lib/origin";
+import { setServiceClientForTests } from "@/lib/supabase/server";
+import { fakeClient } from "@/lib/db/fake-client";
 
 // The request URL and the allowed Origin are the same site, so the positive case
 // below is a true same-origin request.
@@ -13,6 +15,7 @@ let calls: string[];
 
 beforeEach(() => {
   resetMemoryLimits();
+  setServiceClientForTests(fakeClient({}));
   calls = [];
   globalThis.fetch = (async (input: unknown) => {
     calls.push(String(input));
@@ -21,6 +24,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   globalThis.fetch = realFetch;
+  setServiceClientForTests(null);
 });
 
 function post(extra: Record<string, string>) {

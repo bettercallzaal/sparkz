@@ -213,10 +213,13 @@ function EmailCodeForm({ link, onDone }: { link: boolean; onDone?: () => void })
     if (!email.trim() || busy) return;
     setBusy(true);
     setError(null);
-    const err = await emailCodeStart(email.trim()).catch(() => "Could not send the code. Try again.");
+    const result = await emailCodeStart(email.trim()).catch(() => ({
+      error: "Could not send the code. Try again.",
+      enterCode: false,
+    }));
     setBusy(false);
-    if (err) setError(err);
-    else setSent(true);
+    setError(result.error);
+    if (result.enterCode) setSent(true);
   }
 
   async function verify(e: React.FormEvent) {

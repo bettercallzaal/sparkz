@@ -156,12 +156,9 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
   return (
     <>
     <main className={`mx-auto w-full max-w-5xl flex-1 px-4 py-8 ${framed ? "pb-56" : ""}`}>
-      <div className="mb-5 flex items-center gap-2">
+      <div className="flex items-center gap-2">
         <Flame className="h-7 w-7 flame-live" />
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Listen</h1>
-          <p className="text-sm text-muted">Tap a cover to play. The more streams, the hotter a song burns.</p>
-        </div>
+        <h1 className="min-w-0 flex-1 text-2xl font-semibold tracking-tight">Listen</h1>
         {onPage.some((s) => s.audioUrl) ? (
           <button
             type="button"
@@ -174,6 +171,7 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
           </button>
         ) : null}
       </div>
+      <p className="mb-5 mt-1 text-sm text-muted">Tap a cover to play. The more streams, the hotter a song burns.</p>
       <input
         type="search"
         value={q}

@@ -1,8 +1,9 @@
 import type { NextRequest } from "next/server";
 import { put } from "@vercel/blob";
 import { dbBackend, getServiceClient } from "@/lib/supabase/server";
-import { ok, badRequest, serverError, forbidCrossSite } from "@/lib/http";
-import { requireAdmin, requireHearthOwner } from "@/lib/auth";
+import { ok, badRequest, serverError, forbidCrossSite, tooManyRequests } from "@/lib/http";
+import { isAdmin, requireAdmin, requireHearthOwner } from "@/lib/auth";
+import { HEARTH_UPLOAD_LIMIT, releaseOrLog, reserveHearthUpload } from "@/lib/upload-cap";
 import { sniffImage } from "@/lib/image-sniff";
 import { stripMetadata } from "@/lib/image-strip";
 
@@ -31,6 +32,8 @@ const EXT_BY_MIME: Record<string, string> = {
 // The file's first bytes must match an accepted image type (lib/image-sniff.ts); the
 // browser-declared File.type alone is not trusted. What gets stored is never the file as it
 // came: its metadata (GPS, time, device) is removed first (lib/image-strip.ts).
+// A Hearth owner may upload HEARTH_UPLOAD_LIMIT pictures per Hearth per rolling day
+// (lib/upload-cap.ts, counted in Postgres); the next answers 429. Admins are not capped.
 export async function POST(req: NextRequest) {
   // Defence in depth (issue #381): refuse a cross-site POST with 403 before anything else.
   const crossSite = forbidCrossSite(req);
@@ -59,24 +62,48 @@ export async function POST(req: NextRequest) {
     if (!stripped) return badRequest("the image is damaged and could not be processed");
     const picture = new Blob([stripped], { type });
 
-    const key = `${crypto.randomUUID()}.${ext}`;
-
-    if (dbBackend() === "neon") {
-      // A random key and addRandomSuffix off: the name is ours, never the caller's, and an
-      // existing blob is never overwritten (put refuses by default).
-      const blob = await put(`${BUCKET}/${key}`, picture, { access: "public", contentType: type, addRandomSuffix: false });
-      return ok({ url: blob.url }, 201);
+    // Counted only once the file is valid, so a rejected file does not use up the day.
+    let reservation: string | null = null;
+    if (typeof hearthId === "string" && hearthId && !isAdmin(req)) {
+      const reserved = await reserveHearthUpload(hearthId);
+      if (!reserved.ok) {
+        const hours = Math.max(1, Math.ceil(reserved.retryAfterSeconds / 3600));
+        const res = tooManyRequests(
+          `This Hearth has reached its ${HEARTH_UPLOAD_LIMIT} uploads in a day. Try again in about ${hours} hour${hours === 1 ? "" : "s"}.`,
+        );
+        res.headers.set("Retry-After", String(reserved.retryAfterSeconds));
+        return res;
+      }
+      reservation = reserved.id;
     }
 
-    const supabase = getServiceClient();
-    const { error } = await supabase.storage
-      .from(BUCKET)
-      .upload(key, picture, { contentType: type, upsert: false });
-    if (error) throw error;
-
-    const { data } = supabase.storage.from(BUCKET).getPublicUrl(key);
-    return ok({ url: data.publicUrl }, 201);
+    try {
+      return await store(picture, type, ext);
+    } catch (err) {
+      if (reservation) await releaseOrLog(reservation);
+      throw err;
+    }
   } catch (err) {
     return serverError(err, "upload.POST");
   }
+}
+
+async function store(picture: Blob, type: string, ext: string) {
+  const key = `${crypto.randomUUID()}.${ext}`;
+
+  if (dbBackend() === "neon") {
+    // A random key and addRandomSuffix off: the name is ours, never the caller's, and an
+    // existing blob is never overwritten (put refuses by default).
+    const blob = await put(`${BUCKET}/${key}`, picture, { access: "public", contentType: type, addRandomSuffix: false });
+    return ok({ url: blob.url }, 201);
+  }
+
+  const supabase = getServiceClient();
+  const { error } = await supabase.storage
+    .from(BUCKET)
+    .upload(key, picture, { contentType: type, upsert: false });
+  if (error) throw error;
+
+  const { data } = supabase.storage.from(BUCKET).getPublicUrl(key);
+  return ok({ url: data.publicUrl }, 201);
 }

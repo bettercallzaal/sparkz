@@ -138,10 +138,30 @@ class FakeQuery implements PromiseLike<{ data: unknown; error: null | { message:
   }
 }
 
+// Mirrors migration 0032's reserve_hearth_upload: count the Hearth's rows inside the window
+// (Date.now() stands in for the database clock), then insert one or report when to retry.
+// Single-threaded, so the fake needs no lock.
+function fakeReserveHearthUpload(tables: FakeTables, args: Record<string, unknown>) {
+  const rows = (tables.hearth_uploads ??= []);
+  const now = Date.now();
+  const windowMs = Number(args.p_window_seconds) * 1000;
+  const counted = rows
+    .filter((row) => row.hearth_id === args.p_hearth_id && Date.parse(String(row.created_at)) > now - windowMs)
+    .map((row) => Date.parse(String(row.created_at)));
+  if (counted.length >= Number(args.p_limit)) {
+    const oldest = Math.min(...counted);
+    return { data: [{ id: null, retry_after_seconds: Math.max(1, Math.ceil((oldest + windowMs - now) / 1000)) }], error: null };
+  }
+  const id = crypto.randomUUID();
+  rows.push({ id, hearth_id: args.p_hearth_id, created_at: new Date(now).toISOString() });
+  return { data: [{ id, retry_after_seconds: null }], error: null };
+}
+
 export function fakeClient(tables: FakeTables, unique: FakeUnique = {}) {
   return {
     from: (table: string) => new FakeQuery(tables, table, unique),
     async rpc(name: string, args: Record<string, unknown>) {
+      if (name === "reserve_hearth_upload") return fakeReserveHearthUpload(tables, args);
       if (name !== "join_waitlist_with_limits") throw new Error(`unsupported fake rpc ${name}`);
       const rows = (tables.waitlist ??= []);
       const now = Date.now();

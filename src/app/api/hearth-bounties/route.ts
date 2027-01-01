@@ -12,6 +12,7 @@ import { hiddenByReview } from "@/lib/hearth-review-gate";
 import { POIDH_CONTRACT_ADDRESS } from "@/lib/poidh/abi";
 import { checkOwnerWallet, WRONG_WALLET_MESSAGE, WALLETS_UNAVAILABLE_MESSAGE } from "@/lib/poidh/owner-wallets";
 import type { Hex } from "viem";
+import { notifyBountyBackers } from "@/lib/push";
 
 // GET  /api/hearth-bounties?hearth_id=... - a Hearth's poidh bounties with live state read
 //      from Base (public, like the Hearth page).
@@ -112,6 +113,7 @@ export async function POST(req: NextRequest) {
     });
     if (error?.code === "23505") return ok({ recorded: true, deduped: true, bounty_id: result.bounty.bountyId }, 200);
     if (error) throw error;
+    await notifyBountyBackers(hearth_id);
     return ok({ recorded: true, bounty_id: result.bounty.bountyId }, 201);
   } catch (err) {
     return serverError(err, "hearth-bounties.POST");

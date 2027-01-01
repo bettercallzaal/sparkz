@@ -1,5 +1,6 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { generateKeyPairSync } from "node:crypto";
 import { NextRequest } from "next/server";
 import { SESSION_COOKIE, mintSession } from "@/lib/session";
 import { ADMIN_TOKEN_HEADER } from "@/lib/auth";
@@ -23,9 +24,12 @@ let tables: FakeTables;
 beforeEach(() => {
   process.env.SPARKZ_SESSION_SECRET = KEY;
   process.env.SPARKZ_AGENT_TOKEN = AGENT;
+  delete process.env.FIREBASE_PROJECT_ID;
+  delete process.env.FIREBASE_CLIENT_EMAIL;
+  delete process.env.FIREBASE_PRIVATE_KEY;
   tables = {
     hearths: [
-      { id: HEARTH, slug: "zoostr", owner_fid: OWNER },
+      { id: HEARTH, slug: "zoostr", name: "Zoostr", owner_fid: OWNER },
       { id: OTHER_HEARTH, slug: "other", owner_fid: STRANGER },
     ],
     sparks: [
@@ -79,6 +83,38 @@ test("POST: the owner lights a Spark, stamped with their FID", async () => {
   const json = await res.json();
   assert.equal(json.data.created_by_fid, OWNER);
   assert.equal(tables.sparks.length, 5);
+});
+
+test("POST: successful Spark creation notifies, and notification failure does not fail the request", async () => {
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  process.env.FIREBASE_PROJECT_ID = "sparkz-test";
+  process.env.FIREBASE_CLIENT_EMAIL = "push-test@example.invalid";
+  process.env.FIREBASE_PRIVATE_KEY = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+  tables.push_device_tokens = [{ user_id: `fid:${OWNER}`, token: "registered-token", platform: "android" }];
+  const oldFetch = globalThis.fetch;
+  const calls: string[] = [];
+  globalThis.fetch = (async (input: URL | RequestInfo) => {
+    const url = String(input);
+    calls.push(url);
+    return url.includes("oauth2.googleapis.com")
+      ? new Response(JSON.stringify({ access_token: "test-access-token" }), { status: 200 })
+      : new Response("push unavailable", { status: 503 });
+  }) as typeof fetch;
+  try {
+    const { POST } = await import("./route");
+    const response = await POST(req("POST", { fid: OWNER, body: light }));
+    assert.equal(response.status, 201);
+    assert.ok(calls.some((url) => url.includes("oauth2.googleapis.com")), "successful insert reaches the push sender");
+    assert.ok(calls.some((url) => url.includes("fcm.googleapis.com")), "push sender attempts FCM delivery");
+
+    calls.length = 0;
+    const failedClaim = await POST(req("POST", { fid: OWNER, body: { ...light, title: "" } }));
+    assert.equal(failedClaim.status, 400);
+    assert.equal(calls.length, 0, "a rejected claim does not attempt notification");
+  } finally {
+    globalThis.fetch = oldFetch;
+    setServiceClientForTests(null);
+  }
 });
 
 test("POST: an admin may light a Spark on any Hearth", async () => {

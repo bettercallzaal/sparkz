@@ -418,3 +418,18 @@ test("more backing rows than the server returns per query: every one is anonymis
   }
   assert.equal(tables.hearth_backers.filter((b) => b.backer_id === `fid:${ME}` || b.backer_id === `acct:${ACCOUNT}`).length, 0);
 });
+
+test("deleting removes every phone of the person, linked identities included, and nobody else's", async () => {
+  tables.accounts = [{ id: ACCOUNT }];
+  tables.account_identities = [
+    { id: "i1", account_id: ACCOUNT, provider: "farcaster", subject: String(ME) },
+    { id: "i2", account_id: ACCOUNT, provider: "wallet", subject: WALLET },
+  ];
+  tables.push_device_tokens = [`fid:${ME}`, WALLET, `acct:${ACCOUNT}`, `fid:${OTHER}`].map((user_id, i) => ({ id: `d${i}`, user_id, token: `t${i}`, platform: "ios" }));
+  const { POST } = await import("./route");
+  // The session carries the FID only: the wallet and the account are found through the links.
+  const res = await POST(req({ fid: ME }));
+  assert.equal(res.status, 200);
+  assert.deepEqual(tables.push_device_tokens.map((r) => r.user_id), [`fid:${OTHER}`]);
+  assert.equal(res.cookies.get("sparkz_push_device")?.value, "");
+});

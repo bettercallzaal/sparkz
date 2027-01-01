@@ -33,6 +33,8 @@ export const dynamic = "force-dynamic";
 //   - content_reports they filed, user_blocks they made (migration 0009), and follows in
 //     either direction (migration 0016). Blocks other people made of them stay: those are
 //     the other person's choice;
+//   - event_tickets they hold (migration 0036), door name included. hearth_events they set
+//     up stay on the Hearth with created_by "deleted";
 //   - sparks.created_by_fid is cleared (the Spark belongs to its Hearth and stays);
 //   - owner_fid / owner_wallet is cleared on Hearths they own that are asleep (dormant),
 //     and those Hearths lose the email and IP hash saved when they were opened
@@ -83,6 +85,11 @@ const HEARTH_PERSONAL_KEYS = ["owner_email", "ip_hash"] as const;
 // 1000 by default) cannot cut the list short. A page shorter than this is not taken as the
 // end, since the server cap may be lower: the loop stops only on an empty page.
 const BACKER_PAGE = 500;
+
+// The site can be live before migration 0036 has made the ticket tables. No table means no
+// ticket to delete; any other error still stops the delete. 42P01 is Postgres' code for a
+// missing table, PGRST205 is PostgREST's.
+const noSuchTable = (error: { code?: string }) => error.code === "42P01" || error.code === "PGRST205";
 
 type OwnedHearth = { id: string; slug: string; name: string; status: string; metadata?: Record<string, unknown> | null };
 
@@ -212,6 +219,13 @@ export async function POST(req: NextRequest) {
       if (followingErr) throw followingErr;
       const { error: followersErr } = await supabase.from("follows").delete().in("followee_id", identityKeys);
       if (followersErr) throw followersErr;
+
+      // Event tickets hold the name they typed for the door, so the whole ticket goes.
+      // Events they set up stay with the Hearth and lose the link to them.
+      const { error: ticketErr } = await supabase.from("event_tickets").delete().in("holder_id", identityKeys);
+      if (ticketErr && !noSuchTable(ticketErr)) throw ticketErr;
+      const { error: eventErr } = await supabase.from("hearth_events").update({ created_by: "deleted" }).in("created_by", identityKeys);
+      if (eventErr && !noSuchTable(eventErr)) throw eventErr;
     }
 
     // Sparks they lit stay on their Hearth; only the link to the person goes.

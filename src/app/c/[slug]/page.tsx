@@ -43,6 +43,8 @@ import { readMedia } from "@/lib/embeds/stored";
 import { hearthPath, isDotSlug, playIndex } from "@/lib/hearth-media-meta";
 import { buildHearthMetadata } from "@/lib/hearth-metadata";
 import SparksPanel from "@/app/_components/SparksPanel";
+import SeasonPeople from "@/app/_components/SeasonPeople";
+import { seasonPeople } from "@/lib/zabal-gamez-season-1";
 import { timeAgo } from "@/lib/time-ago";
 import { hearthStatusLabel } from "@/lib/hearth-status";
 import ReportMenu from "@/app/_components/ReportMenu";
@@ -563,6 +565,8 @@ export default async function HearthPage({
                     </section>
                   );
                 })()}
+
+                <SeasonPeople people={seasonPeople(hearth.slug)} />
 
                 {(extraLinks.length > 0 || connected.length > 0 || fundHref) && (
                   <section className="mb-10">

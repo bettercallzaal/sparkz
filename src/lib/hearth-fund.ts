@@ -21,6 +21,11 @@ export function isCrowdstakeFundUrl(raw: string): boolean {
   return ADDRESS.test(u.searchParams.get("i") ?? "");
 }
 
-/** Shown next to the Fund button: what the fund is, and the risk, in plain words. */
+/**
+ * Shown next to the Fund button: where the button goes, who runs that page, and
+ * the risk, in plain words. It names the outside site by its address only
+ * (crowdstake.fun), so a visitor sees where the link goes before the click, and
+ * names no protocol underneath it.
+ */
 export const FUND_NOTE =
-  "Deposit into this Hearth's fund and take it back any time. Only the interest pays for the Hearth's goals. Deposits sit in a Morpho vault on crowdstake.fun, so if that vault fails, deposits can be lost.";
+  "This button opens this Hearth's fund page on another site, crowdstake.fun. That site is run by someone else, and Sparkz does not hold the money. Read its rules for taking money back before you deposit. If the outside service that keeps the deposits fails, deposits can be lost.";

@@ -82,7 +82,7 @@ function installDb() {
       } else {
         assert.equal(table, "agents");
         if (agentInsertError) return Promise.resolve({ data: null, error: { message: "failed", code: "XX000" } });
-        if (agents.some((r) => r.name === row.name)) return duplicate;
+        if (agents.some((r) => r.name === row.name && r.operator === row.operator)) return duplicate;
         agents.push(row);
       }
       return Promise.resolve({ data: null, error: null });
@@ -316,7 +316,35 @@ test("a payout wallet in the body is never written and an existing agent is neve
   value.pull_request.body = "Operator: someone-else\nAgent: Claude Code\nPayout wallet: 0xAAA";
   const response = await POST(request(value));
   assert.equal(response.status, 200);
-  assert.deepEqual(agents, [{ name: "Claude Code", operator: "zaal-dev", payout_wallet: "0xVERIFIED" }]);
+  // Agents are keyed by operator and name, so the other operator gets a separate row
+  // with no wallet, and the existing row is untouched.
+  assert.deepEqual(agents, [
+    { name: "Claude Code", operator: "zaal-dev", payout_wallet: "0xVERIFIED" },
+    { name: "Claude Code", operator: "someone-else" },
+  ]);
+});
+
+test("the same agent name is stored separately for two operators who are each the author", async () => {
+  const first = payload() as { pull_request: Record<string, unknown> };
+  first.pull_request.body = "Operator: zaal-dev\nAgent: Claude Code";
+  const second = payload() as { pull_request: Record<string, unknown> };
+  second.pull_request.number = 13;
+  second.pull_request.user = { id: 777, login: "someone-else" };
+  second.pull_request.body = "Operator: someone-else\nAgent: Claude Code";
+  assert.equal((await POST(request(first, { deliveryId: "d-1" }))).status, 200);
+  assert.equal((await POST(request(second, { deliveryId: "d-2" }))).status, 200);
+  assert.deepEqual(agents, [
+    { name: "Claude Code", operator: "zaal-dev" },
+    { name: "Claude Code", operator: "someone-else" },
+  ]);
+});
+
+test("a private repository delivery is ignored before any write", async () => {
+  const response = await POST(request(payload({ repository: { full_name: "bettercallzaal/sparkz", private: true } })));
+  assert.deepEqual(await response.json(), { ok: true, ignored: true });
+  assert.equal(records.length, 0);
+  assert.equal(agents.length, 0);
+  assert.equal(writeAttempts, 0);
 });
 
 test("a new agent row never carries a payout wallet from the body", async () => {

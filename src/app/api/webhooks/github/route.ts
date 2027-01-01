@@ -23,7 +23,7 @@ const payloadSchema = z.object({
   pull_request: pullRequestSchema,
   // The base repository from the signed delivery. The head repository can be a fork,
   // so it is never used to name where the work was merged.
-  repository: z.object({ full_name: z.string().min(1).max(255) }),
+  repository: z.object({ full_name: z.string().min(1).max(255), private: z.boolean().optional() }),
 }).passthrough();
 
 function validSignature(raw: string, signature: string | null, secret: string): boolean {
@@ -79,6 +79,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const parsed = payloadSchema.safeParse(JSON.parse(raw));
     if (!parsed.success) return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
     const { action, pull_request: pr, repository } = parsed.data;
+    // Deliveries from a private repository are dropped before any database write.
+    if (repository.private) return NextResponse.json({ ok: true, ignored: true });
     if (action !== "closed" || !pr.merged_at) {
       return NextResponse.json({ ok: true, ignored: true });
     }

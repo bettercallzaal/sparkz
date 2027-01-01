@@ -4,7 +4,7 @@ import { canonicalOrigin } from "@/lib/origin";
 import LawPage from "@/app/_components/LawPage";
 
 const BASE = canonicalOrigin();
-const UPDATED = "31 December 2026";
+const UPDATED = "1 January 2027";
 
 export const metadata: Metadata = {
   title: "Privacy - Sparkz",
@@ -32,7 +32,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
   {
     heading: "Cookies",
     body: [
-      "When you sign in we set one session cookie so you stay signed in. It lasts up to 7 days and is removed when you sign out.",
+      "When you sign in we set one session cookie so you stay signed in. It lasts up to 30 days and is removed when you sign out.",
       "We do not use advertising cookies or third-party analytics trackers.",
       "When usage counting is on, Vercel Web Analytics counts page views, sign-ups, returning visits, Hearth views and boosts with no cookies and without your name, FID, wallet, email or IP address. It is off in the iOS app and when your browser sends Do Not Track or Global Privacy Control.",
     ],

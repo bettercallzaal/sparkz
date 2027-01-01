@@ -1,11 +1,10 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase/server";
-import { sessionClaims } from "@/lib/session";
+import { isFreshAdmin, sessionClaims } from "@/lib/session";
 import { adminGate } from "@/lib/admin-gate";
 import { ownsHearth } from "@/lib/can-manage";
 
-import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
 import { safeEqual } from "@/lib/safe-equal";
 
 // Operator (admin) authz for the service-role API routes. Because the service client
@@ -39,10 +38,10 @@ function hasAgentToken(req: NextRequest): boolean {
   );
 }
 
-// A human admin: a verified session whose FID or address is on the allowlist.
+// A human admin: a verified session whose FID or address is on the allowlist, signed in
+// within the last 12 hours.
 export function isAdminSession(req: NextRequest): boolean {
-  const claims = sessionClaims(req);
-  return isAdminFid(claims?.fid) || isAdminAddress(claims?.address);
+  return isFreshAdmin(sessionClaims(req));
 }
 
 // Boolean predicate: is this request from an admin? For routes that stay open to the

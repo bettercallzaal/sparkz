@@ -49,8 +49,7 @@ import ReportMenu from "@/app/_components/ReportMenu";
 import UnblockButton from "@/app/_components/UnblockButton";
 import { viewerBlockedOwners } from "@/lib/blocks-viewer";
 import { cookies } from "next/headers";
-import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
-import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
+import { isFreshAdmin, readSessionClaims, SESSION_COOKIE } from "@/lib/session";
 import { canViewHearth } from "@/lib/hearth-visibility";
 import { canManageHearth } from "@/lib/can-manage";
 import { viewerBoosted } from "@/lib/boost-state";
@@ -201,7 +200,7 @@ export default async function HearthPage({
   const { hearth, backers, boostCount, people } = view;
   const jar = await cookies();
   const viewer = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
-  const admin = isAdminFid(viewer?.fid) || isAdminAddress(viewer?.address);
+  const admin = isFreshAdmin(viewer);
   if (!canViewHearth(hearth.metadata, hearth.owner_fid, viewer, admin, hearth.owner_wallet)) notFound();
   // The owner blocked this viewer: answer exactly as for a missing or hidden Hearth, with no
   // exception for admins (moderation has /admin/hearths). A failed block read also answers

@@ -5,7 +5,7 @@ import { serverError } from "@/lib/http";
 import { memoryLimitHit, SIGN_IN_LIMIT, SIGN_IN_WINDOW_MS } from "@/lib/memory-limit";
 import { clientIpHash } from "@/lib/rate-limit";
 import { safeReturnPath } from "@/lib/return-path";
-import { crossSiteCookie, mintSignedValue, sessionClaims } from "@/lib/session";
+import { crossSiteCookie, mintSignedValue, signInChangeClaims } from "@/lib/session";
 import {
   OAUTH_PROVIDERS,
   OAUTH_STATE_COOKIE,
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
     // so another site cannot start a link for whoever is signed in here.
     let link: { fid?: number; addr?: string; uid?: string } | null = null;
     if (query.data.link === "1") {
-      const claims = sessionClaims(req);
+      const claims = signInChangeClaims(req);
       if (!claims) return NextResponse.redirect(signInResultUrl("needs-session"), 303);
       link = {
         ...(claims.fid ? { fid: claims.fid } : {}),

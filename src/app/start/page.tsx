@@ -2,8 +2,7 @@ import Link from "next/link";
 import HearthDrift from "@/app/_components/HearthDrift";
 import StartForm from "@/app/_components/StartForm";
 import { cookies } from "next/headers";
-import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
-import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
+import { isFreshAdmin, readSessionClaims, SESSION_COOKIE } from "@/lib/session";
 import "../pages.css";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +20,7 @@ export const metadata = {
 export default async function StartPage() {
   const jar = await cookies();
   const claims = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
-  const admin = isAdminFid(claims?.fid) || isAdminAddress(claims?.address);
+  const admin = isFreshAdmin(claims);
   return (
     <main className="pg pg-split">
       <div className="pg-words">

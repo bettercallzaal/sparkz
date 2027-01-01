@@ -17,6 +17,7 @@ import {
   readNonceCookie,
   sessionClaims,
   setSessionCookie,
+  signInChangeClaims,
 } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -62,7 +63,7 @@ export async function POST(req: NextRequest) {
     }
     const parsed = addSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return zodError(parsed.error);
-    const claims = sessionClaims(req);
+    const claims = signInChangeClaims(req);
     if (!claims) return refuse(401, SIGN_IN_FIRST);
 
     const denied = () => refuse(401, "We could not check that signature. Try again.");
@@ -101,7 +102,7 @@ export async function DELETE(req: NextRequest) {
     if (crossSite) return crossSite;
     const parsed = removeSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) return zodError(parsed.error);
-    const claims = sessionClaims(req);
+    const claims = signInChangeClaims(req);
     if (!claims) return refuse(401, SIGN_IN_FIRST);
     const gone = await unlinkWallet(claims, parsed.data.address);
     if (!gone.ok) {

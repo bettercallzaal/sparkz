@@ -4,6 +4,8 @@ import { createHmac } from "node:crypto";
 import { NextRequest } from "next/server";
 import {
   SESSION_COOKIE,
+  isFreshAdmin,
+  signInChangeClaims,
   mintAddressSession,
   mintNonceCookie,
   mintSession,
@@ -149,33 +151,56 @@ test("a valid session for an unlisted FID follows the alpha lock", () => {
   });
 });
 
-// Admin sessions last 12 hours (security review, 3 Dec 2026).
-test("an admin session is minted for 12 hours, a member session for 7 days", () => {
+// Everyone stays signed in for 30 days; admin powers last 12 hours from the sign-in
+// (security review, 3 Dec 2026; "Why do I never stay signed in on sparkz", 1 Jan 2027).
+const ADMIN_WALLET = "0x7234c36a71ec237c2ae7698e8916e0735001e9af";
+
+test("every session is minted for 30 days, and an admin one carries its issue time", () => {
   withSecret(KEY, () => {
     const now = Math.floor(Date.now() / 1000);
     const read = (v: string | null) => JSON.parse(Buffer.from(String(v).split(".")[0], "base64url").toString());
-    const admin = read(mintSession(ADMIN_FID));
-    assert.ok(admin.exp - now <= 12 * 3600 && admin.exp - now > 11 * 3600);
-    assert.equal(typeof admin.iat, "number");
-    const member = read(mintSession(424242));
-    assert.ok(member.exp - now > 6 * 24 * 3600);
-    assert.equal(member.iat, undefined);
+    for (const fid of [ADMIN_FID, 424242]) {
+      const left = read(mintSession(fid)).exp - now;
+      assert.ok(left > 29 * 24 * 3600 && left <= 30 * 24 * 3600 + 1);
+    }
+    assert.equal(typeof read(mintSession(ADMIN_FID)).iat, "number");
+    assert.equal(read(mintSession(424242)).iat, undefined);
   });
 });
 
-test("an admin cookie older than 12 hours, or from before the rule, is refused", () => {
+test("an admin stays signed in after 12 hours, without the admin powers", () => {
   withSecret(KEY, () => {
     const now = Math.floor(Date.now() / 1000);
-    // fresh admin session reads
-    assert.equal(readSessionClaims(mintSession(ADMIN_FID) ?? undefined)?.fid, ADMIN_FID);
-    // a long-lived admin cookie from before the rule: no iat, still in date
-    assert.equal(readSessionClaims(forge({ fid: ADMIN_FID, exp: now + 5 * 24 * 3600 })), null);
-    // issued 13 hours ago
-    assert.equal(readSessionClaims(forge({ fid: ADMIN_FID, exp: now + 3600, iat: now - 13 * 3600 })), null);
-    // the admin wallet too
-    assert.equal(readSessionClaims(forge({ addr: "0x7234c36a71ec237c2ae7698e8916e0735001e9af", exp: now + 3600, iat: now - 13 * 3600 })), null);
-    // a member cookie without iat keeps working
-    assert.equal(readSessionClaims(forge({ fid: 424242, exp: now + 5 * 24 * 3600 }))?.fid, 424242);
+    const exp = now + 5 * 24 * 3600;
+    const fresh = readSessionClaims(mintSession(ADMIN_FID) ?? undefined);
+    assert.equal(fresh?.adminStale, undefined);
+    assert.equal(isFreshAdmin(fresh), true);
+    assert.equal(isFreshAdmin(readSessionClaims(forge({ fid: ADMIN_FID, exp, iat: now - 11 * 3600 }))), true);
+
+    const old = [
+      { fid: ADMIN_FID, exp, iat: now - 13 * 3600 }, // issued 13 hours ago
+      { fid: ADMIN_FID, exp }, // from before the rule: no issue time
+      { fid: ADMIN_FID, exp, iat: now + 3600 }, // an issue time in the future
+      { fid: ADMIN_FID, exp, iat: String(now) }, // not a number
+      { addr: ADMIN_WALLET, exp, iat: now - 13 * 3600 }, // the admin wallet too
+      { uid: "11111111-2222-3333-4444-555555555555", addr: ADMIN_WALLET, exp, iat: now - 13 * 3600 }, // and an account holding it
+    ];
+    for (const claims of old) {
+      const read = readSessionClaims(forge(claims));
+      assert.ok(read, "still signed in");
+      assert.equal(read.adminStale, true, JSON.stringify(claims));
+      assert.equal(isFreshAdmin(read), false, JSON.stringify(claims));
+      // An old admin session may not change how the account signs in.
+      assert.equal(signInChangeClaims(request({}, forge(claims))), null);
+    }
+
+    // a member is never an admin, and never stale
+    const member = readSessionClaims(forge({ fid: 424242, exp }));
+    assert.equal(member?.fid, 424242);
+    assert.equal(member?.adminStale, undefined);
+    assert.equal(isFreshAdmin(member), false);
+    assert.equal(isFreshAdmin(null), false);
+    assert.equal(signInChangeClaims(request({}, mintSession(ADMIN_FID) ?? undefined))?.fid, ADMIN_FID);
   });
 });
 

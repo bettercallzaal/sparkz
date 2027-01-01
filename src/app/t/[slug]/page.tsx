@@ -10,8 +10,7 @@ import { hearthLogo } from "@/lib/hearth-logo";
 import { httpsHref } from "@/lib/safe-href";
 import { isPublicReview } from "@/lib/sanitize";
 import { canViewHearth } from "@/lib/hearth-visibility";
-import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
-import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
+import { isFreshAdmin, readSessionClaims, SESSION_COOKIE } from "@/lib/session";
 import { viewerBlockedOwners } from "@/lib/blocks-viewer";
 import { blockedOwnerOf } from "@/lib/moderation";
 import { hearthPageGate } from "@/lib/hearth-page-gate";
@@ -60,7 +59,7 @@ export default async function TorchPage({ params }: { params: Promise<{ slug: st
 
   const jar = await cookies();
   const viewer = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
-  const admin = isAdminFid(viewer?.fid) || isAdminAddress(viewer?.address);
+  const admin = isFreshAdmin(viewer);
   if (!canViewHearth(hearth.metadata, hearth.owner_fid, viewer, admin, hearth.owner_wallet)) notFound();
   // The owner blocked this viewer: answer as for a missing Torch, with no admin exception.
   // A failed block read is not visible either (hearthPageGate fails closed).

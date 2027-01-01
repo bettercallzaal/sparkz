@@ -12,6 +12,7 @@ import { poidhAbi, POIDH_CHAIN_ID, POIDH_CONTRACT_ADDRESS } from "@/lib/poidh/ab
 import { parseEthToWei, formatEth } from "@/lib/poidh/vote-state";
 import { usdForEth } from "@/lib/eth-usd";
 import { createBountyFormSchema } from "@/lib/poidh/schemas";
+import { albumSlug, ALBUM_MAX, ALBUM_WINDOW_MS } from "@/lib/poidh/album";
 import { browserStore, clearPendingTx, isPermanentLinkError, loadPendingTx, savePendingTx } from "@/lib/poidh/pending-tx";
 
 // Owner-only "New bounty" form. The OWNER'S OWN WALLET signs createOpenBounty on Base with
@@ -54,6 +55,9 @@ function Inner({ hearthId }: { hearthId: string }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [eth, setEth] = useState("0.002");
+  // Optional poidh album. Not part of the transaction: poidh keeps albums in its own
+  // database and only takes one in the first 5 minutes (see lib/poidh/album.ts).
+  const [album, setAlbum] = useState("");
   // Live ETH to USD, display only. null (loading or failed) hides the USD line; the form never waits on it.
   const [ethUsd, setEthUsd] = useState<number | null>(null);
   useEffect(() => {
@@ -71,7 +75,7 @@ function Inner({ hearthId }: { hearthId: string }) {
     };
   }, [show]);
   const usdText = usdForEth(eth, ethUsd);
-  const [busy, setBusy] = useState<"check" | "sign" | "save" | null>(null);
+  const [busy, setBusy] = useState<"check" | "sign" | "save" | "album" | null>(null);
   const [note, setNote] = useState<string | null>(() =>
     pending ? `A bounty you sent (${pending}) is not linked to this Hearth yet. Press Retry linking; it will not send again.` : null,
   );
@@ -89,6 +93,10 @@ function Inner({ hearthId }: { hearthId: string }) {
     const parsed = createBountyFormSchema.safeParse({ name, description, reward_wei: wei.toString() });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Check the form.");
+      return null;
+    }
+    if (album.trim() && !albumSlug.safeParse(album).success) {
+      setError("The album is lowercase letters with single hyphens, like wethemmedia. Leave it empty for no album.");
       return null;
     }
     return { ...parsed.data, wei };
@@ -152,9 +160,25 @@ function Inner({ hearthId }: { hearthId: string }) {
         setError(`The bounty is posted (${hash}) but Sparkz could not link it: ${json.error ?? "try again"}. Use Retry linking; it will not send again.`);
         return;
       }
-      setNote("Bounty posted and linked to this Hearth.");
       clearPendingTx(browserStore(), hearthId);
       setSentHash(null);
+      const wanted = albumSlug.safeParse(album);
+      if (album.trim() && wanted.success) {
+        const filed = await fileAlbum(hash, wanted.data);
+        router.refresh();
+        // The bounty is posted and linked either way. Clear the fields so the open form
+        // cannot post it a second time, and leave the album result on screen.
+        setName("");
+        setDescription("");
+        setAlbum("");
+        if (filed) setNote(`Bounty posted, linked, and filed in the ${wanted.data} album on poidh.`);
+        else {
+          setNote("Bounty posted and linked to this Hearth.");
+          setError(`poidh did not file it in the ${wanted.data} album. poidh only takes an album in the first 5 minutes, so ask poidh to add it.`);
+        }
+        return;
+      }
+      setNote("Bounty posted and linked to this Hearth.");
       setShow(false);
       router.refresh();
     } catch {
@@ -163,6 +187,35 @@ function Inner({ hearthId }: { hearthId: string }) {
     } finally {
       setBusy(null);
     }
+  }
+
+  // Ask poidh to file the linked bounty in the album. poidh needs a few seconds to index a
+  // new bounty, so ask again while it says "indexing", and stop before poidh's own
+  // 5 minute limit. True only when poidh confirmed the album.
+  async function fileAlbum(hash: string, slug: string): Promise<boolean> {
+    setBusy("album");
+    setNote(`Posted and linked. Filing it in the ${slug} album on poidh...`);
+    const stopAt = Date.now() + ALBUM_WINDOW_MS - 60_000;
+    while (Date.now() < stopAt) {
+      try {
+        const res = await fetch("/api/hearth-bounties/album", {
+          method: "POST",
+          credentials: "include",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ hearth_id: hearthId, tx_hash: hash, album: slug }),
+        });
+        const json = await res.json().catch(() => null);
+        const state = json?.data?.state;
+        if (state === "set") return true;
+        // "indexing", poidh briefly unreachable, or our own throttle: worth another try.
+        // Anything else (poidh refused, a 400 or 403 from Sparkz) will not change.
+        if (state !== "indexing" && state !== "unavailable" && res.status !== 429) return false;
+      } catch {
+        // network blip: try again
+      }
+      await new Promise((r) => setTimeout(r, 3_000));
+    }
+    return false;
   }
 
   async function post() {
@@ -238,6 +291,22 @@ function Inner({ hearthId }: { hearthId: string }) {
         />
         {usdText && <span className="mt-1 block text-xs text-muted">{usdText} at the current price. Display only; the reward sent is the ETH amount.</span>}
       </label>
+      <label className="block text-xs text-muted">
+        poidh album (optional)
+        <input
+          className="mt-1 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm"
+          placeholder="wethemmedia"
+          maxLength={ALBUM_MAX}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          value={album}
+          onChange={(e) => setAlbum(e.target.value.toLowerCase())}
+        />
+        <span className="mt-1 block text-xs text-muted">
+          Files the bounty in that album on poidh, or starts a new one. It can only be set now: after 5 minutes only poidh can change it.
+        </span>
+      </label>
       <p className="text-xs text-muted">
         Your own Ethereum wallet confirms this and pays the reward plus a network fee. Use a regular wallet, not a smart-contract wallet.
         poidh takes 2.5% when a claim is accepted. Sparkz never holds the funds.
@@ -249,7 +318,7 @@ function Inner({ hearthId }: { hearthId: string }) {
           {busy === "check" ? "Checking..." : "Check first (sends nothing)"}
         </button>
         <button type="button" disabled={busy !== null} onClick={post} className="rounded-lg bg-accent px-3 py-2 font-medium text-black disabled:opacity-50">
-          {busy === "sign" ? "Confirm in wallet..." : busy === "save" ? "Linking..." : sentHash ? "Retry linking" : address ? "Post bounty" : "Connect wallet"}
+          {busy === "sign" ? "Confirm in wallet..." : busy === "save" ? "Linking..." : busy === "album" ? "Filing in album..." : sentHash ? "Retry linking" : address ? "Post bounty" : "Connect wallet"}
         </button>
         {sentHash && (
           <button

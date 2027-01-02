@@ -64,6 +64,7 @@ import SongchainnSignal from "@/app/_components/SongchainnSignal";
 import { unionSets } from "@/lib/blocked-by-owner";
 import { hearthPageGate } from "@/lib/hearth-page-gate";
 import HearthVotePanel from "@/app/_components/HearthVotePanel";
+import { officialStanding } from "@/lib/hearth-proposals";
 import { publicRecord } from "@/lib/hearth-vote-store";
 import { canVeto } from "@/lib/hearth-proposals";
 import { songchainnLink } from "@/lib/songchainn-site";
@@ -180,7 +181,7 @@ async function loadVoteRecord(hearthId: string) {
     return await publicRecord(getServiceClient(), hearthId, new Date());
   } catch (err) {
     console.error("[sparkz:hearth-vote-panel]", err);
-    return [];
+    return null;
   }
 }
 
@@ -346,7 +347,9 @@ export default async function HearthPage({
   // The crowdstake fund (lib/hearth-fund.ts): its own button with the risk note, not a plain link.
   const fundHref = typeof links.fund === "string" && isCrowdstakeFundUrl(links.fund) ? links.fund : null;
 
-  const proposal = (await loadVoteRecord(hearth.id))[0] ?? null;
+  const votes = await loadVoteRecord(hearth.id);
+  const proposal = votes?.[0] ?? null;
+  const standing = officialStanding(votes);
   // An open vote is the news on this page, so it leads the main column until it closes.
   const voting = proposal?.status === "voting";
   const votePanel = (
@@ -412,6 +415,7 @@ export default async function HearthPage({
       >
         {hearth.bio && <p className="hearth-bio">{hearth.bio}</p>}
         <p className="hearth-facts">
+          {standing && <a href="#vote">{standing}</a>}
           <span className="capitalize">{hearth.type}</span>
           <span className="capitalize">{hearthStatusLabel(hearth.status)}</span>
           {tags.filter((t) => t.toLowerCase() !== hearth.type).map((t) => (

@@ -2,10 +2,12 @@
 
 import { useRef, useState } from "react";
 import { searchListen } from "@/lib/listen-search";
+import { randomSongs } from "@/lib/random-songs";
 import Link from "next/link";
 import Avatar from "@/app/_components/Avatar";
 import Flame from "@/app/_components/Flame";
 import { BackButton, SANDBOX, songHref, type SongRow } from "@/app/_components/SongchainnSongs";
+import SongIcon from "@/app/_components/SongIcons";
 import { useSongPlayer } from "@/app/_components/SongPlayer";
 import SparkCount, { Embers, useOnScreen, useShownPlays } from "@/app/_components/SparkCount";
 import type { DirectoryItem } from "@/lib/directory";
@@ -138,6 +140,14 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
     else player.stop();
     setFramed(s.audioUrl ? null : s);
   };
+  // The songs already on the page, so the press itself starts the sound (a phone blocks sound
+  // that waits for a download). Every other Hearth song follows, as after any tap.
+  const onPage = [...top, ...artists.flatMap((a) => a.songs)];
+  const playRandom = () => {
+    const mix = randomSongs(onPage, nowId);
+    // With one song on the page, pressing again must not pause it.
+    if (mix.length > 0 && mix[0].id !== nowId) play(mix[0], mix);
+  };
   const card = (s: SongRow, list: SongRow[]) => (
     <SongCard song={s} playing={nowId === s.id} sounding={nowId === s.id && (s.audioUrl ? !player.paused : true)} onPlay={(x) => play(x, list)} />
   );
@@ -146,13 +156,22 @@ export default function ListenClient({ top, artists, hearths }: ListenData & { h
   return (
     <>
     <main className={`mx-auto w-full max-w-5xl flex-1 px-4 py-8 ${framed ? "pb-56" : ""}`}>
-      <div className="mb-5 flex items-center gap-2">
+      <div className="flex items-center gap-2">
         <Flame className="h-7 w-7 flame-live" />
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Listen</h1>
-          <p className="text-sm text-muted">Tap a cover to play. The more streams, the hotter a song burns.</p>
-        </div>
+        <h1 className="min-w-0 flex-1 text-2xl font-semibold tracking-tight">Listen</h1>
+        {onPage.some((s) => s.audioUrl) ? (
+          <button
+            type="button"
+            onClick={playRandom}
+            aria-label="Play a random song"
+            className="flex min-h-11 shrink-0 items-center gap-2 rounded-full bg-accent px-4 text-sm font-semibold text-black"
+          >
+            <SongIcon name="shuffle" size={18} />
+            Random
+          </button>
+        ) : null}
       </div>
+      <p className="mb-5 mt-1 text-sm text-muted">Tap a cover to play. The more streams, the hotter a song burns.</p>
       <input
         type="search"
         value={q}

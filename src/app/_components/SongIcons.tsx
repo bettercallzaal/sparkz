@@ -29,6 +29,8 @@ const DRAWN = {
   down: <path {...line} d="m5 9 7 7 7-7" />,
   close: <path {...line} d="M6 6l12 12M18 6 6 18" />,
   share: <path {...line} d="M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />,
+  download: <path {...line} d="M12 3v12M8 11l4 4 4-4M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" />,
+  check: <path {...line} d="m5 12.5 4.5 4.5L19 7.5" />,
   note: <path {...line} d="M9 18V5l11-2v13M9 18a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0ZM20 16a2.500 2.500 0 1 1-5 0 2.500 2.500 0 0 1 5 0Z" />,
 };
 

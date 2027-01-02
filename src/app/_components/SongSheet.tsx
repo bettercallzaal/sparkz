@@ -6,6 +6,7 @@ import { haptic, nativeShare } from "@/lib/native";
 import { hideNativeTabBar } from "@/lib/native-tab-bar";
 import { closesSheet, playedPercent } from "@/lib/player-sheet";
 import { BackButton, songHref, VolumeControl, type SongRow } from "./SongchainnSongs";
+import SongDownload from "./SongDownload";
 import SongIcon, { SongCover } from "./SongIcons";
 import { useSongPlayer } from "./SongPlayer";
 import SparkCount from "./SparkCount";
@@ -160,7 +161,8 @@ export default function SongSheet({ song, open, onClose }: { song: SongRow; open
                 {song.artist}
               </Link>
             </div>
-            <div className="shrink-0 pt-1">
+            <div className="flex shrink-0 items-start gap-1 pt-1">
+              <SongDownload key={`save-${song.id}`} song={song} />
               <BackButton key={song.id} songId={song.id} title={song.title} />
             </div>
           </div>

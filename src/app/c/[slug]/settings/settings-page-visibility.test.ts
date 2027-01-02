@@ -47,7 +47,7 @@ test("HearthSettingsPage denies hidden Hearths and withholds owner_wallet from n
   mocks.set("next/navigation", `export function notFound() { throw Object.assign(new Error("NEXT_NOT_FOUND"), { digest: "NEXT_NOT_FOUND" }); }`);
   mocks.set("next/headers", `export async function cookies() { return { get: () => ({ value: globalThis.__settingsTestViewer ? "signed-in" : undefined }) }; }`);
   mocks.set("@/lib/supabase/server", `export function getServiceClient() { return { from: () => ({ select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: globalThis.__settingsTestHearth }) }) }; }`);
-  mocks.set("@/lib/session", `export const SESSION_COOKIE = "sparkz_session"; export function readSessionClaims() { return globalThis.__settingsTestViewer; }`);
+  mocks.set("@/lib/session", `export const SESSION_COOKIE = "sparkz_session"; export function readSessionClaims() { return globalThis.__settingsTestViewer; } export function isFreshAdmin() { return false; }`);
   mocks.set("@/lib/admin-identities", `export function isAdminAddress() { return false; } export function isAdminFid() { return false; }`);
 
   try {

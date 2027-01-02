@@ -8,7 +8,7 @@ import { providerEnabled } from "@/lib/sign-in-providers";
 import { checkCode, normalizeEmail } from "@/lib/email-code";
 import { linkTo, signInWith, type AccountView } from "@/lib/accounts";
 import { accountSessionValue } from "@/lib/account-sign-in";
-import { sessionClaims, setSessionCookie } from "@/lib/session";
+import { signInChangeClaims, setSessionCookie } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
     const email = normalizeEmail(parsed.data.email);
 
     // Checked before the code, so a link attempt without a session does not use it up.
-    const claims = parsed.data.link ? sessionClaims(req) : null;
+    const claims = parsed.data.link ? signInChangeClaims(req) : null;
     if (parsed.data.link && !claims) {
       return NextResponse.json({ ok: false, error: "Sign in first to add an email." }, { status: 401 });
     }

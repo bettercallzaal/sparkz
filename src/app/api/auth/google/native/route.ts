@@ -8,7 +8,7 @@ import {
   crossSiteCookie,
   mintSignedValue,
   readSignedValue,
-  sessionClaims,
+  signInChangeClaims,
   sessionConfigured,
   setSessionCookie,
 } from "@/lib/session";
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
     if (!parsed.success) return zodError(parsed.error);
 
     // Adding Google to an account needs a session, checked before anything is read.
-    const claims = parsed.data.link ? sessionClaims(req) : null;
+    const claims = parsed.data.link ? signInChangeClaims(req) : null;
     if (parsed.data.link && !claims) return refused("Sign in first to add Google.", 401);
 
     const saved = readSignedValue(req.cookies.get(GOOGLE_NONCE_COOKIE)?.value);

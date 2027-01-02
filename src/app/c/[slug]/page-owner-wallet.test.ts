@@ -26,6 +26,7 @@ const LIB_DEFAULTS: Record<string, string> = {
   notFound: "() => { throw Object.assign(new Error('NEXT_NOT_FOUND'), { digest: 'NEXT_NOT_FOUND' }); }",
   readSessionClaims: "() => globalThis.__hp.viewer",
   isAdminFid: "() => globalThis.__hp.admin",
+  isFreshAdmin: "() => globalThis.__hp.admin",
   isAdminAddress: "() => false",
   canViewHearth: "() => true",
   hearthPageGate: "async () => ({ visible: true, blockedBy: new Set() })",

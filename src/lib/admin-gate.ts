@@ -1,19 +1,19 @@
 import type { NextRequest } from "next/server";
-import { readSessionClaims, sessionClaims, type SessionClaims } from "@/lib/session";
+import { isFreshAdmin, readSessionClaims, sessionClaims, type SessionClaims } from "@/lib/session";
 import { isAlphaAllowed } from "@/lib/alpha-access";
-import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
 
 // The one admin gate, shared by the /admin pages (src/proxy.ts and app/admin/layout.tsx)
 // and the admin API routes (requireAdmin in lib/auth.ts). Takes already verified claims (from
 // sessionClaims, which also drops cross-site requests and alpha-locked sessions).
-//   "signed-out" - no verified session: pages send the visitor to sign in, APIs say 401.
+//   "signed-out" - no verified session, or an admin who signed in over 12 hours ago: pages
+//                  send the visitor to sign in, APIs say 401.
 //   "not-admin"  - a verified session that is not on the allowlist: pages 404, APIs 403.
 //   "admin"      - allowed.
 export type AdminGate = "signed-out" | "not-admin" | "admin";
 
 export function adminGateFor(claims: SessionClaims | null | undefined): AdminGate {
-  if (!claims) return "signed-out";
-  return isAdminFid(claims.fid) || isAdminAddress(claims.address) ? "admin" : "not-admin";
+  if (!claims || claims.adminStale) return "signed-out";
+  return isFreshAdmin(claims) ? "admin" : "not-admin";
 }
 
 export function adminGate(req: NextRequest): AdminGate {

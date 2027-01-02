@@ -14,8 +14,7 @@ import SettingsTabs, { type SettingsPane } from "@/app/_components/SettingsTabs"
 import SettingsHero from "@/app/_components/SettingsHero";
 import { hearthLogo } from "@/lib/hearth-logo";
 import { cookies } from "next/headers";
-import { readSessionClaims, SESSION_COOKIE } from "@/lib/session";
-import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
+import { isFreshAdmin, readSessionClaims, SESSION_COOKIE } from "@/lib/session";
 import { canViewHearth } from "@/lib/hearth-visibility";
 import { canManageHearth } from "@/lib/can-manage";
 
@@ -39,7 +38,7 @@ export default async function HearthSettingsPage({
   if (!data) notFound();
   const jar = await cookies();
   const viewer = readSessionClaims(jar.get(SESSION_COOKIE)?.value);
-  const admin = isAdminFid(viewer?.fid) || isAdminAddress(viewer?.address);
+  const admin = isFreshAdmin(viewer);
   if (!canViewHearth(data.metadata, data.owner_fid, viewer, admin, data.owner_wallet)) notFound();
   const canManage = canManageHearth(
     { fid: viewer?.fid ?? null, address: viewer?.address ?? null, admin },

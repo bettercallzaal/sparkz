@@ -15,7 +15,7 @@ import { isAdminAddress, isAdminFid } from "@/lib/admin-identities";
 // Fails CLOSED: with SPARKZ_SESSION_SECRET unset, no session can be minted or read.
 
 export const SESSION_COOKIE = "sparkz_session";
-export const SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
+export const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days (Zaal, 1 Jan 2027: "Why do I never stay signed in on sparkz")
 
 // The SIWF nonce this server issued (/api/auth/nonce), checked by /api/auth/siwf.
 export const NONCE_COOKIE = "sparkz_siwf_nonce";
@@ -47,14 +47,19 @@ export interface SessionClaims {
    * a wallet, fid and address carry them too, so every route keyed on those keeps working.
    */
   accountId?: string | null;
+  /**
+   * An admin who signed in more than 12 hours ago. Still signed in for everything a member
+   * can do, but admin powers are off until they sign in again (isFreshAdmin below).
+   */
+  adminStale?: true;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-// Admin sessions are short (security review, 3 Dec 2026: "Shorter admin sessions, about 12
-// hours"). A session whose FID or wallet is a Sparkz admin lasts 12 hours, not 7 days, and
-// carries its issue time. Reading refuses an admin session older than 12 hours, including
-// any admin cookie minted before this rule (no issue time): those admins sign in once more.
+// Admin POWERS are short (security review, 3 Dec 2026: "Shorter admin sessions, about 12
+// hours"). An admin stays signed in as long as anyone, but the session carries its issue
+// time, and after 12 hours (or with no issue time at all) it reads as adminStale: a normal
+// member session with no admin powers. Signing in again brings them back.
 export const ADMIN_SESSION_MAX_AGE = 60 * 60 * 12; // 12 hours
 
 const isAdminClaims = (fid: unknown, addr: unknown) =>
@@ -65,7 +70,7 @@ function mint(claims: { fid?: number; addr?: string; uid?: string }): string | n
   if (!key) return null;
   const now = Math.floor(Date.now() / 1000);
   const admin = isAdminClaims(claims.fid, claims.addr);
-  const exp = now + (admin ? ADMIN_SESSION_MAX_AGE : SESSION_MAX_AGE);
+  const exp = now + SESSION_MAX_AGE;
   const payload = Buffer.from(JSON.stringify({ ...claims, exp, ...(admin ? { iat: now } : {}) })).toString("base64url");
   return `${payload}.${sign(payload, key)}`;
 }
@@ -108,18 +113,30 @@ export function readSessionClaims(value: string | undefined): SessionClaims | nu
     const { fid, addr, uid, exp, iat } = JSON.parse(Buffer.from(payload, "base64url").toString());
     const now = Math.floor(Date.now() / 1000);
     if (typeof exp !== "number" || exp < now) return null;
-    // An admin session counts only for 12 hours from when it was issued.
-    if (isAdminClaims(fid, addr) && (typeof iat !== "number" || now - iat > ADMIN_SESSION_MAX_AGE)) return null;
+    // Admin powers count only for 12 hours from when the session was issued.
+    const stale =
+      isAdminClaims(fid, addr) && (typeof iat !== "number" || iat > now + 60 || now - iat > ADMIN_SESSION_MAX_AGE);
     const validFid = typeof fid === "number" && Number.isInteger(fid) && fid > 0 ? fid : null;
     const validAddr = typeof addr === "string" && /^0x[0-9a-f]{40}$/.test(addr) ? addr : null;
     const validUid = typeof uid === "string" && UUID.test(uid) ? uid : null;
     if (validFid === null && validAddr === null && validUid === null) return null;
     // accountId is present only on an account session, so a Farcaster or wallet session
     // reads exactly as it did before accounts existed.
-    return validUid ? { fid: validFid, address: validAddr, accountId: validUid } : { fid: validFid, address: validAddr };
+    return {
+      fid: validFid,
+      address: validAddr,
+      ...(validUid ? { accountId: validUid } : {}),
+      ...(stale ? { adminStale: true as const } : {}),
+    };
   } catch {
     return null;
   }
+}
+
+// Does this session have admin powers right now? The one question every admin check asks:
+// being on the allowlist is not enough, the sign-in must also be under 12 hours old.
+export function isFreshAdmin(claims: SessionClaims | null | undefined): boolean {
+  return Boolean(claims) && !claims?.adminStale && isAdminClaims(claims?.fid, claims?.address);
 }
 
 // Read the verified FID from a cookie value, or null on any failure.
@@ -234,4 +251,13 @@ export function readSignedValue(value: string | undefined): Record<string, unkno
   } catch {
     return null;
   }
+}
+
+// The session for a request that changes how an account signs in (adding or removing a
+// wallet, Apple, Google, GitHub or email). An admin must have signed in within 12 hours:
+// these routes mint a new session, so without this an old admin cookie could add its own
+// sign-in and come back with fresh admin powers.
+export function signInChangeClaims(req: NextRequest): SessionClaims | null {
+  const claims = sessionClaims(req);
+  return claims?.adminStale ? null : claims;
 }

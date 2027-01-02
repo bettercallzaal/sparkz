@@ -1,5 +1,6 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -7,6 +8,7 @@ import { NextRequest } from "next/server";
 import { SESSION_COOKIE, mintAddressSession, mintSession } from "@/lib/session";
 import { setServiceClientForTests } from "@/lib/supabase/server";
 import { ADMIN_SIGN_IN_PATH, adminGateFor, adminGateForCookie, isAdminApiPath, isAdminPagePath } from "@/lib/admin-gate";
+import { isAdmin, requireAdmin } from "@/lib/auth";
 import { proxy, config } from "@/proxy";
 
 // Admin access hardening. Every /admin page and every admin API route is gated on the
@@ -442,4 +444,20 @@ test("every route outside /api/admin that uses requireAdmin is tested or reviewe
     .map((f) => urlOf(f).slice(1));
   const known = [...ADMIN_ONLY_ELSEWHERE.map((r) => r.route), ...MIXED_REQUIRE_ADMIN_ROUTES];
   assert.deepEqual(found.sort(), known.sort());
+});
+
+// An admin stays signed in for 30 days, but the admin powers stop 12 hours after the
+// sign-in: every page sends them to sign in again, every admin API route says 401.
+test("an admin who signed in over 12 hours ago is asked to sign in again", async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const payload = Buffer.from(JSON.stringify({ fid: ADMIN_FID, exp: now + 86_400, iat: now - 13 * 3600 })).toString("base64url");
+  const old = `${payload}.${createHmac("sha256", KEY).update(payload).digest("base64url")}`;
+  assert.equal(adminGateForCookie(old, "same-origin"), "signed-out");
+  const req = new NextRequest(`${ORIGIN}/api/admin/settings`, {
+    headers: { origin: ORIGIN, "sec-fetch-site": "same-origin", cookie: `${SESSION_COOKIE}=${old}` },
+  });
+  assert.equal(requireAdmin(req)?.status, 401);
+  assert.equal(isAdmin(req), false);
+  assert.equal(adminGateForCookie(mintSession(ADMIN_FID) ?? undefined, "same-origin"), "admin");
+  assert.equal(reads, 0);
 });

@@ -55,6 +55,7 @@ const stubs: Record<string, unknown> = {
   "./useSongAudio": {},
   "@/lib/songchainn-site": {},
   "@/lib/auth-session-client": session,
+  "react-dom": { createPortal: (node: unknown) => node },
   "./NativeShell": { isShell: () => inApp },
 };
 
@@ -84,6 +85,7 @@ const localStorage = {
   },
 };
 Object.assign(globalThis, {
+  document: { body: null },
   window: {
     localStorage,
     addEventListener: tab.addEventListener.bind(tab),

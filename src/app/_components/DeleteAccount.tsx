@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { currentBackerIds, signOut } from "@/lib/auth-session-client";
 import { isShell } from "./NativeShell";
@@ -77,7 +78,8 @@ export default function DeleteAccount() {
         Delete your Sparkz data
       </button>
 
-      {open && (
+      {/* On the body: a settings pane moves with a transform, which would hold a fixed sheet inside it. */}
+      {open && createPortal(
         <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true" aria-labelledby="delete-account-title">
           <button
             type="button"
@@ -85,7 +87,7 @@ export default function DeleteAccount() {
             className="absolute inset-0 bg-black/70"
             onClick={() => !busy && setOpen(false)}
           />
-          <div className="relative w-full max-w-lg rounded-t-2xl border-t border-border bg-card p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+          <div className="relative max-h-[100dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border-t border-border bg-card p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
             <h2 id="delete-account-title" className="text-base font-semibold">
               Delete your Sparkz data?
             </h2>
@@ -149,7 +151,8 @@ export default function DeleteAccount() {
               Cancel
             </button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

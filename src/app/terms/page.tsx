@@ -94,7 +94,7 @@ const SECTIONS: { heading: string; body: string[] }[] = [
   {
     heading: "Your data",
     body: [
-      "You can delete what Sparkz stores about you at any time with Delete your Sparkz data on the Me page. It is refused while you still own a live Hearth, so give it to someone or put it to sleep first. Your on-chain records and your wallet stay as they are. See the Privacy page for what it removes.",
+      "You can have what Sparkz stores about you deleted at any time with Delete your Sparkz data on the Me page: by email from the website, or right there in the Sparkz app. It is refused while you still own a live Hearth, so give it to someone or put it to sleep first. Your on-chain records and your wallet stay as they are. See the Privacy page for what it removes.",
     ],
   },
   {

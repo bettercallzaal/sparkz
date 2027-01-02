@@ -69,7 +69,7 @@ const FAQ: { q: string; a: string }[] = [
   {
     // src/app/support/page.tsx
     q: "How do I delete my data?",
-    a: "Open the Me page and choose Delete your Sparkz data. Deleting is refused while you still own a live Hearth.",
+    a: "Open the Me page and choose Delete your Sparkz data. On the website it helps you email us at info@thezao.com. In the Sparkz app you can delete it there. Give any live Hearth you own to someone, or put it to sleep, first.",
   },
 ];
 

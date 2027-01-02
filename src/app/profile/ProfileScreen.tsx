@@ -309,7 +309,7 @@ export default function ProfileScreen({ first }: { first: FirstSession }) {
           <About />
           <section className="set-danger">
             <h3>Delete</h3>
-            <p className="text-muted">Removes what Sparkz stores about you. You will be asked to confirm.</p>
+            <p className="text-muted">Removes what Sparkz stores about you.</p>
             <DeleteAccount />
           </section>
         </>

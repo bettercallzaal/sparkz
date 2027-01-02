@@ -19,6 +19,7 @@ const slots: unknown[] = [];
 let cursor = 0;
 let pending: (() => void)[] = [];
 let pathname = "/";
+let inApp = false;
 
 const react = {
   useState(initial: unknown) {
@@ -54,6 +55,7 @@ const stubs: Record<string, unknown> = {
   "./useSongAudio": {},
   "@/lib/songchainn-site": {},
   "@/lib/auth-session-client": session,
+  "./NativeShell": { isShell: () => inApp },
 };
 
 const source = readFileSync(new URL("./SongchainnSongs.tsx", import.meta.url), "utf8");
@@ -410,8 +412,9 @@ test("an account change by redirect or reload is cleared by the header's session
   assert.deepEqual(backedLists(), []);
 });
 
-test("Delete your Sparkz data clears the saved Backed lists", async () => {
+test("In the app, Delete your Sparkz data clears the saved Backed lists", async () => {
   await aliceBacksAndLeaves();
+  inApp = true;
   let reloaded = false;
   Object.assign((globalThis as unknown as { window: object }).window, { location: { reload: () => (reloaded = true) } });
   // Open the sheet, then press its own delete button.
@@ -429,8 +432,29 @@ test("Delete your Sparkz data clears the saved Backed lists", async () => {
   (find(draw(), "Delete your Sparkz data")?.props.onClick as () => void)();
   (find(draw(), "Delete my Sparkz data")?.props.onClick as () => void)();
   await pause();
+  inApp = false;
   assert.equal(reloaded, true);
   assert.deepEqual(backedLists(), []);
+});
+
+test("On the website, deleting is by email: no delete button, and the email says who is asking", async () => {
+  await aliceBacksAndLeaves();
+  const draw = () => {
+    cursor = 0;
+    return DeleteAccount();
+  };
+  const all = (node: unknown): Node[] =>
+    Array.isArray(node) ? node.flatMap(all) : node && typeof node === "object" ? [node as Node, ...all((node as Node).props.children)] : [];
+  const named = (label: string) => all(draw()).find((n) => n.props.children === label);
+  (named("Delete your Sparkz data")?.props.onClick as () => void)();
+  await pause();
+  assert.equal(named("Delete my Sparkz data"), undefined);
+  const link = named("Write the email")?.props as unknown as { href: string };
+  const asked = new URL(link.href);
+  assert.equal(asked.protocol + asked.pathname, "mailto:info@thezao.com");
+  const body = asked.searchParams.get("body") ?? "";
+  assert.ok(body.includes("signed in to Sparkz as: "));
+  assert.ok(!body.includes("(your Farcaster name"), body);
 });
 
 /** Alice taps Back, the button leaves the page, and another tab signs out before the reply is used. */

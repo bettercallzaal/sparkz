@@ -30,7 +30,7 @@ const SECTIONS = [
   {
     heading: "Delete your data",
     body:
-      "Open the Me page and choose Delete your Sparkz data. Deleting is refused while you still own a live Hearth.",
+      "Open the Me page and choose Delete your Sparkz data. On the website it helps you email us at info@thezao.com. In the Sparkz app you can delete it there. Give any live Hearth you own to someone, or put it to sleep, first.",
   },
 ];
 

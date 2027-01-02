@@ -7,6 +7,7 @@ import { ViewAsSwitcher } from "@/app/_components/ViewAs";
 import YourSparks from "@/app/_components/YourSparks";
 import HypersnapSigner from "@/app/_components/HypersnapSigner";
 import DeleteAccount from "@/app/_components/DeleteAccount";
+import SongLog from "@/app/_components/SongLog";
 import BlockedList from "@/app/_components/BlockedList";
 import FollowLists from "@/app/_components/FollowLists";
 import TermsNote from "@/app/_components/TermsNote";
@@ -216,6 +217,7 @@ export default function ProfileScreen({ first }: { first: FirstSession }) {
               <p className="mt-4"><Link href="/my-hearths" className="set-link">See your Hearths</Link></p>
             </section>
           )}
+          <SongLog />
           {admin && <SettingsLink href="/admin" label="Admin" />}
           {!admin && viewer.realAdmin && <ViewAsSwitcher />}
         </>

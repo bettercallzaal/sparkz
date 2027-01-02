@@ -74,6 +74,7 @@ const STUCK_MS = 45_000;
  * is whether any of it played.
  * `mayReport` says whether a play still counts for SONGCHAINN (REPORT_LIMIT, play-queue.ts).
  * `onCounted` is told when SONGCHAINN accepted a play of that song.
+ * `onHeard` is told once a song has been heard for that long, reported or not.
  * `coming` names the song that will follow, so its file is downloaded before it is needed.
  */
 export function useSongAudio(
@@ -81,10 +82,12 @@ export function useSongAudio(
   mayReport: () => boolean,
   onCounted: (id: string) => void,
   coming: (id: string) => UpNext | null,
+  onHeard: (id: string) => void,
 ): SongAudio {
   const counts = useRef(mayReport);
   const counted = useRef(onCounted);
   const follows = useRef(coming);
+  const longEnough = useRef(onHeard);
   const misses = useRef(0);
   const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const movedAt = useRef(0);
@@ -185,6 +188,7 @@ export function useSongAudio(
       const song = current.current;
       if (!h.sent && song && h.total >= PLAY_COUNTS_AFTER_SECONDS) {
         h.sent = true;
+        longEnough.current(song);
         if (!counts.current()) return;
         void fetch(PLAY_REPORT_URL, {
           method: "POST",
@@ -242,6 +246,7 @@ export function useSongAudio(
     };
     counts.current = mayReport;
     counted.current = onCounted;
+    longEnough.current = onHeard;
     follows.current = coming;
   });
 

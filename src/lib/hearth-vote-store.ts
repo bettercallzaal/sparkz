@@ -44,6 +44,7 @@ export async function finalizeIfDue(sb: SupabaseClient, p: Proposal, now: Date):
 export interface PublicProposal {
   id: string;
   status: Proposal["status"];
+  created_at: string;
   opens_at: string | null;
   closes_at: string | null;
   decided_at: string | null;
@@ -67,6 +68,7 @@ export async function publicRecord(sb: SupabaseClient, hearthId: string, now: Da
     out.push({
       id: p.id,
       status: p.status,
+      created_at: p.created_at,
       opens_at: p.opens_at,
       closes_at: p.closes_at,
       decided_at: p.decided_at,

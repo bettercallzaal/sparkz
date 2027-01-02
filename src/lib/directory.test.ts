@@ -105,3 +105,18 @@ test("Explore shows ZAO CreatorZ for the row that still has the old name", () =>
   assert.equal(item.name, "ZAO CreatorZ");
   assert.notEqual(item.bio, "The old bio.");
 });
+
+test("Explore marks a Hearth that was voted in, and says nothing about the rest or when the votes cannot be read", async () => {
+  const vote = { hearth_id: "a", status: "passed" as const, created_at: "2026-12-01T00:00:00Z" };
+  const items = buildDirectory([row("a", 1), row("b", 2)] as unknown as Hearth[], [], [], new Set(), Date.now(), [vote]);
+  assert.deepEqual(Object.fromEntries(items.map((i) => [i.id, i.standing])), { a: "Official", b: null });
+  const failing = {
+    from: (table: string) => {
+      const answer = table === "hearths" ? { data: [row("a", 1)], error: null } : { data: null, error: table === "hearth_proposals" ? { message: "down" } : null };
+      const chain: Record<string, unknown> = { then: (res: (v: unknown) => unknown) => res(answer) };
+      for (const m of ["select", "or", "order"]) chain[m] = () => chain;
+      return chain;
+    },
+  } as never;
+  assert.deepEqual((await loadDirectory(new Set(), failing)).map((i) => i.standing), [null]);
+});

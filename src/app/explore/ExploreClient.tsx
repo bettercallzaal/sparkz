@@ -217,6 +217,7 @@ export default function ExploreClient({ items, musicFirst = false }: { items: Di
                   <b>{c.name}</b>
                   <small>
                     {people(c.backers)}
+                    {c.standing && <span>{c.standing}</span>}
                     {c.newThisWeek > 0 && <em>{c.newThisWeek} new this week</em>}
                   </small>
                   {sizes[i] !== "one" && c.bio && <span className="wall-bio">{c.bio}</span>}

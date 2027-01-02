@@ -12,6 +12,18 @@ export const VOTE_MS = VOTE_DAYS * 24 * 60 * 60 * 1000;
 
 export type ProposalStatus = "proposed" | "voting" | "passed" | "not_passed" | "vetoed";
 
+/**
+ * A Hearth is Official once it is voted in. It goes by the last vote that finished, so proposing
+ * an Official Hearth again changes nothing until that vote ends. Null shows nothing: not voted in
+ * yet, or the votes could not be read.
+ */
+export function officialStanding(votes: readonly { status: ProposalStatus; created_at: string }[] | null): "Official" | null {
+  if (!votes) return null;
+  const ended = votes.filter((v) => v.status !== "proposed" && v.status !== "voting");
+  const last = ended.sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  return last?.status === "passed" ? "Official" : null;
+}
+
 export interface Proposal {
   id: string;
   hearth_id: string;

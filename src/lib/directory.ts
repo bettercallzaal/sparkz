@@ -7,6 +7,7 @@ import { readMedia } from "@/lib/embeds/stored";
 import { isProjectHearth, songchainnHearthSlug } from "@/lib/partner-songchainn";
 import { hearthLogo } from "@/lib/hearth-logo";
 import { currentHearth } from "@/lib/zao-seed";
+import { officialStanding, type Proposal } from "@/lib/hearth-proposals";
 
 export interface DirectoryItem {
   id: string;
@@ -32,9 +33,12 @@ export interface DirectoryItem {
   newThisWeek: number; // backers + receipts added in the last 7 days (momentum)
   connections: { id: string; label: string }[]; // which integrations this Spark is wired to
   created_at: string;
+  /** "Official" once voted in (officialStanding), otherwise null. */
+  standing: ReturnType<typeof officialStanding>;
 }
 
 type BackerRow = Pick<HearthBacker, "hearth_id" | "kind" | "backer_id" | "created_at">;
+type VoteRow = Pick<Proposal, "hearth_id" | "status" | "created_at">;
 type ReceiptRow = Pick<MemeReceipt, "hearth_id" | "created_at">;
 
 // Pure shaping step shared by GET /api/directory and the server-rendered /explore page.
@@ -52,6 +56,7 @@ export function buildDirectory(
   r: ReceiptRow[],
   blocked: ReadonlySet<string>,
   now: number = Date.now(),
+  votes: VoteRow[] | null = null,
 ): DirectoryItem[] {
   const weekAgo = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
   const listed = hearths.filter((c) => !isBlockedHearth(c, blocked) && isProjectHearth(c));
@@ -98,6 +103,7 @@ export function buildDirectory(
         stars: typeof meta.stars === "number" ? meta.stars : null,
         contributors: Array.isArray(meta.contributors) ? meta.contributors.length : null,
         created_at: c.created_at,
+        standing: officialStanding(votes && votes.filter((v) => v.hearth_id === c.id)),
       };
   });
 }
@@ -108,10 +114,11 @@ export async function loadDirectory(
   blocked: ReadonlySet<string>,
   supabase: Pick<ReturnType<typeof getServiceClient>, "from"> = getServiceClient(),
 ): Promise<DirectoryItem[]> {
-  const [{ data: hearths }, { data: backers }, { data: receipts }] = await Promise.all([
+  const [{ data: hearths }, { data: backers }, { data: receipts }, { data: votes, error: votesError }] = await Promise.all([
     supabase.from("hearths").select("*").or(PUBLIC_REVIEW_FILTER).order("created_at", { ascending: false }),
     supabase.from("hearth_backers").select("hearth_id, kind, backer_id, created_at"),
     supabase.from("meme_receipts").select("hearth_id, created_at"),
+    supabase.from("hearth_proposals").select("hearth_id, status, created_at"),
   ]);
-  return buildDirectory((hearths as Hearth[]) ?? [], (backers as BackerRow[]) ?? [], (receipts as ReceiptRow[]) ?? [], blocked);
+  return buildDirectory((hearths as Hearth[]) ?? [], (backers as BackerRow[]) ?? [], (receipts as ReceiptRow[]) ?? [], blocked, Date.now(), votesError ? null : ((votes as VoteRow[] | null) ?? null));
 }

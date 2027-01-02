@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { VOTE_MS, canPropose, closesAt, isDue, proposalLabel, publicVoterCode, receiptSecret, resultOf, resultWords, timeLeft, voteRecordedWords } from "./hearth-proposals";
+import { VOTE_MS, canPropose, closesAt, isDue, officialStanding, proposalLabel, publicVoterCode, receiptSecret, resultOf, resultWords, timeLeft, voteRecordedWords } from "./hearth-proposals";
 import { OG_TOKEN, WeightUnavailableError, ZorNotConfiguredError, zorConfig, ogCallData, optimismWeightSource, unitsToNumber, zorCallData } from "./governance-weight";
 
 const W = "0x1234567890abcdef1234567890abcdef12345678";
@@ -131,4 +131,15 @@ test("ZOR config defaults publicly, permits field overrides, and rejects malform
   await assert.rejects(optimismWeightSource({ fetchImpl: f, zor: null }).read(W), ZorNotConfiguredError);
   assert.equal(calls, 0); // no OG-only half answer either
   assert.match(new ZorNotConfiguredError().message, /ZOR weight source not configured/);
+});
+
+test("a Hearth is Official only while its last finished vote is a pass", () => {
+  const v = (status: "proposed" | "voting" | "passed" | "not_passed" | "vetoed", day: number) => ({ status, created_at: `2026-12-0${day}T00:00:00Z` });
+  assert.equal(officialStanding([]), null);
+  assert.equal(officialStanding([v("voting", 1)]), null);
+  assert.equal(officialStanding([v("passed", 1)]), "Official");
+  assert.equal(officialStanding([v("voting", 2), v("passed", 1)]), "Official");
+  assert.equal(officialStanding([v("passed", 1), v("not_passed", 2)]), null);
+  assert.equal(officialStanding([v("vetoed", 2), v("passed", 1)]), null);
+  assert.equal(officialStanding(null), null);
 });

@@ -135,11 +135,11 @@ test("ZOR config defaults publicly, permits field overrides, and rejects malform
 
 test("a Hearth is Official only while its last finished vote is a pass", () => {
   const v = (status: "proposed" | "voting" | "passed" | "not_passed" | "vetoed", day: number) => ({ status, created_at: `2026-12-0${day}T00:00:00Z` });
-  assert.equal(officialStanding([]), "Unofficial");
-  assert.equal(officialStanding([v("voting", 1)]), "Unofficial");
+  assert.equal(officialStanding([]), null);
+  assert.equal(officialStanding([v("voting", 1)]), null);
   assert.equal(officialStanding([v("passed", 1)]), "Official");
   assert.equal(officialStanding([v("voting", 2), v("passed", 1)]), "Official");
-  assert.equal(officialStanding([v("passed", 1), v("not_passed", 2)]), "Unofficial");
-  assert.equal(officialStanding([v("vetoed", 2), v("passed", 1)]), "Unofficial");
+  assert.equal(officialStanding([v("passed", 1), v("not_passed", 2)]), null);
+  assert.equal(officialStanding([v("vetoed", 2), v("passed", 1)]), null);
   assert.equal(officialStanding(null), null);
 });

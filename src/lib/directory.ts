@@ -33,7 +33,7 @@ export interface DirectoryItem {
   newThisWeek: number; // backers + receipts added in the last 7 days (momentum)
   connections: { id: string; label: string }[]; // which integrations this Spark is wired to
   created_at: string;
-  /** Voted in or not (officialStanding); null when the votes could not be read. */
+  /** "Official" once voted in (officialStanding), otherwise null. */
   standing: ReturnType<typeof officialStanding>;
 }
 

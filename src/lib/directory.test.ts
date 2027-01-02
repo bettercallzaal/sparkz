@@ -106,10 +106,10 @@ test("Explore shows ZAO CreatorZ for the row that still has the old name", () =>
   assert.notEqual(item.bio, "The old bio.");
 });
 
-test("each Hearth on Explore says if it was voted in, and says nothing when the votes cannot be read", async () => {
+test("Explore marks a Hearth that was voted in, and says nothing about the rest or when the votes cannot be read", async () => {
   const vote = { hearth_id: "a", status: "passed" as const, created_at: "2026-12-01T00:00:00Z" };
   const items = buildDirectory([row("a", 1), row("b", 2)] as unknown as Hearth[], [], [], new Set(), Date.now(), [vote]);
-  assert.deepEqual(Object.fromEntries(items.map((i) => [i.id, i.standing])), { a: "Official", b: "Unofficial" });
+  assert.deepEqual(Object.fromEntries(items.map((i) => [i.id, i.standing])), { a: "Official", b: null });
   const failing = {
     from: (table: string) => {
       const answer = table === "hearths" ? { data: [row("a", 1)], error: null } : { data: null, error: table === "hearth_proposals" ? { message: "down" } : null };

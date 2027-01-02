@@ -3,6 +3,10 @@
 import { useRef, useState, useSyncExternalStore } from "react";
 import { buildQueue, previousSong, REPORT_LIMIT, RESTART_AFTER_SECONDS, upNext } from "@/lib/play-queue";
 import { playCounted } from "@/lib/heard-plays";
+import { anyLogOn, browserStore, logSong } from "@/lib/song-log";
+import { currentBackerIds } from "@/lib/auth-session-client";
+import { songPageOf } from "@/lib/playlists";
+import { SONGCHAINN_HEARTH } from "@/lib/songchainn-site";
 import type { SongRow } from "./SongchainnSongs";
 import { useSongAudio } from "./useSongAudio";
 
@@ -127,6 +131,16 @@ export function usePlayQueue() {
     (id) => {
       const s = upNext(queue.current, id, played.current, { shuffle, repeatOne, manual: false }, () => roll.current)?.song;
       return s?.audioUrl ? { id: s.id, src: s.audioUrl } : null;
+    },
+    // The listener's own log, when they switched it on (Me page).
+    (id) => {
+      const s = history.current.find((x) => x.id === id);
+      const store = browserStore();
+      if (!s || !anyLogOn(store)) return;
+      const at = Date.now();
+      void currentBackerIds().then((ids) => {
+        if (ids?.[0]) logSong(store, ids[0], { id: s.id, title: s.title, artist: s.artist, href: songPageOf(s) ?? s.hearthHref ?? SONGCHAINN_HEARTH, at });
+      });
     },
   );
 
